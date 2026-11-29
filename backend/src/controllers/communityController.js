@@ -196,19 +196,6 @@ function isValidAllowedMediaInput(value) {
   return false;
 }
 
-function postTypeToEntryKind(postType) {
-  if (postType === 'short') return 'short';
-  if (postType === 'long_video') return 'long_video';
-  // photo / post / missing → feed post
-  return 'post';
-}
-
-function isEntryMediaAllowed(allowedMedia, postType) {
-  const allowed = normalizeAllowedMedia(allowedMedia);
-  if (allowed.length === 0) return false;
-  return allowed.includes(postTypeToEntryKind(postType));
-}
-
 const EVENT_TEMPLATE_KEYS = [
   'best_short',
   'photo_dump',
