@@ -8,6 +8,7 @@ import logger from '../utils/logger'
 import { handleError } from '../utils/errorCodes'
 import {
   Users,
+  Plus,
   Search,
   Edit2,
   Trash2,
@@ -71,20 +72,6 @@ StatCards.displayName = 'StatCards'
 // ─────────────────────────────────────────────
 // Create / Edit Modal
 // ─────────────────────────────────────────────
-const CURRENCIES = [
-  { code: 'INR', symbol: '₹', label: 'INR (₹)' },
-  { code: 'USD', symbol: '$', label: 'USD ($)' },
-  { code: 'EUR', symbol: '€', label: 'EUR (€)' },
-  { code: 'GBP', symbol: '£', label: 'GBP (£)' },
-  { code: 'AUD', symbol: 'A$', label: 'AUD (A$)' },
-  { code: 'CAD', symbol: 'C$', label: 'CAD (C$)' },
-  { code: 'SGD', symbol: 'S$', label: 'SGD (S$)' },
-  { code: 'AED', symbol: 'د.إ', label: 'AED (د.إ)' },
-  { code: 'JPY', symbol: '¥', label: 'JPY (¥)' },
-  { code: 'KRW', symbol: '₩', label: 'KRW (₩)' },
-  { code: 'THB', symbol: '฿', label: 'THB (฿)' },
-]
-
 function CommunityFormModal({ isOpen, onClose, onSave, editPage }) {
   const [name, setName] = useState('')
   const [bio, setBio] = useState('')
@@ -670,7 +657,7 @@ function CommunityFormModal({ isOpen, onClose, onSave, editPage }) {
               Saving...
             </>
           ) : (
-            Update Community
+            'Update Community'
           )}
         </button>
       </ModalFooter>

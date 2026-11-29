@@ -128,8 +128,9 @@ Welcome to the Taatom API documentation. This comprehensive RESTful API provides
 - **Search**: Advanced search for posts, users, and locations
 - **Settings**: User preferences and account settings
 - **Analytics**: User behavior and engagement metrics
-- **Connect**: Connect pages, follows, subscriptions, and buy flows
-- **Community**: Multi group chats, events, teams, competitions, roles, and Find
+- **Connect**: Unified Community feed (platform + user), create (max 3 per user), follows, subscriptions, and buy flows
+- **Community**: Groups, events, teams, competitions (entry quotas + standings), roles, and Find
+- **SuperAdmin Community**: Delete-only moderation with reason; notifies host + co-admins
 - **Short URLs**: Shareable \`/s/:code\` links with OG previews and in-app resolve
 
 ## Code Generation
@@ -657,8 +658,38 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODlmMWNlYjhjYzc3NzkwODZjZGI
             },
             type: {
               type: 'string',
-              enum: ['like', 'comment', 'follow', 'follow_request', 'follow_approved', 'post_mention'],
-              example: 'like'
+              enum: [
+                'like',
+                'comment',
+                'follow',
+                'follow_request',
+                'follow_approved',
+                'follow_request_accepted',
+                'follow_request_rejected',
+                'post_mention',
+                'subscription_active',
+                'connect_follow_request',
+                'connect_follow_accepted',
+                'route_access_request',
+                'route_access_approved',
+                'route_access_accepted',
+                'route_access_rejected',
+                'creator_program',
+                'community_group_join',
+                'community_group_join_approved',
+                'community_event_published',
+                'community_event_team_invite',
+                'community_competition_removed',
+                'community_event_reminder',
+                'community_competition_closing',
+                'community_event_waitlist_promoted',
+                'community_event_showcase_published',
+                'community_admin_removed',
+                'community_event_admin_cancelled',
+              ],
+              example: 'like',
+              description:
+                'Includes SuperAdmin moderation types: community_admin_removed, community_event_admin_cancelled (metadata.reason + connectPageId).',
             },
             fromUser: {
               $ref: '#/components/schemas/User'
@@ -920,7 +951,7 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODlmMWNlYjhjYzc3NzkwODZjZGI
       },
       {
         name: 'SuperAdmin',
-        description: 'SuperAdmin endpoints - User management, moderation, system settings'
+        description: 'SuperAdmin — user/content moderation; Community list is delete-only with required reason (notifies host + co-admins; create disabled)'
       },
       {
         name: 'Feature Flags',
@@ -964,11 +995,11 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODlmMWNlYjhjYzc3NzkwODZjZGI
       },
       {
         name: 'Connect',
-        description: 'Connect pages — create/manage pages, follow/join, website & subscription content, payments'
+        description: 'Unified Community feed (platform + user) — create (max 3 per user; slot frees on host/admin delete), follow/join, website & subscription content, payments'
       },
       {
         name: 'Community',
-        description: 'Community Groups & Events — Find members, roles (owner/admin/moderator), multi group chats (public/request/invite), events, team registration, event chats, and competition rankings (likes|views)'
+        description: 'Community Groups & Events — Find, roles, group chats, events, teams (complete roster required), competitions with entry quotas + standings (legacy | points_table; hybrid removed from product)'
       },
       {
         name: 'Short URLs',

@@ -487,7 +487,15 @@ export default function ConnectHubScreen() {
       if (pNum === 1) {
         const [allRes, mineRes] = await Promise.all([
           getCommunities(1, 20),
-          getMyPages().catch((e) => { logger.error('getMyPages failed:', e); return { pages: [] }; }),
+          getMyPages().catch((e) => {
+            logger.error('getMyPages failed:', e);
+            return {
+              pages: [] as ConnectPageType[],
+              ownedCount: 0,
+              maxCommunities: MAX_COMMUNITIES_PER_USER,
+              canCreate: true,
+            };
+          }),
         ]);
         setCommunities(allRes.pages || []);
         const mine = mineRes.pages || [];

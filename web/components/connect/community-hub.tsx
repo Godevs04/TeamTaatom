@@ -31,7 +31,6 @@ import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
 import { getFriendlyErrorMessage } from "../../lib/auth-errors";
-import { useAuth } from "../../context/auth-context";
 import {
   assignCommunityRole,
   createCommunityEvent,
@@ -443,7 +442,6 @@ export function CommunityHub({
   isMember: boolean;
   enabled: boolean;
 }) {
-  const { user } = useAuth();
   const [tab, setTab] = React.useState<Tab>("chats");
   const [loading, setLoading] = React.useState(false);
   const [manageEventId, setManageEventId] = React.useState<string | null>(null);

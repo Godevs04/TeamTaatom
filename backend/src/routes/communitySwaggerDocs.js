@@ -8,7 +8,9 @@
  * @swagger
  * tags:
  *   - name: Community
- *     description: Community Groups & Events APIs
+ *     description: |
+ *       Community Groups & Events — unified with Connect communities (no Pages split).
+ *       Competitions support entry quotas and standings; teams must be complete to compete.
  */
 
 /**
@@ -347,7 +349,11 @@
  *         description: events[] with isRegistered, canManage
  *   post:
  *     summary: Create community event
- *     description: Creates event-wide chat + announcement channel. Hosts = creator, page owner, and hostIds.
+ *     description: |
+ *       Creates event-wide chat + announcement channel. Hosts = creator, page owner, and hostIds.
+ *       Optional competition entry settings: allowedEntryMedia, entryQuotaMode (total | per_type),
+ *       maxEntriesTotal / maxEntriesByType, teamSize, templateKey.
+ *       Teams must be **complete** before they count as registered or can submit competition entries.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -382,6 +388,12 @@
  *               maxParticipants:
  *                 type: integer
  *                 nullable: true
+ *               teamSize:
+ *                 type: integer
+ *                 minimum: 2
+ *                 maximum: 50
+ *                 nullable: true
+ *                 description: Required roster size for group/both modes
  *               visibility:
  *                 type: string
  *                 enum: [public, members, private]
@@ -390,6 +402,43 @@
  *                 type: string
  *                 enum: [individual, group, both]
  *                 default: individual
+ *               allowedEntryMedia:
+ *                 oneOf:
+ *                   - type: string
+ *                     enum: [post, short, long_video, all]
+ *                   - type: array
+ *                     items:
+ *                       type: string
+ *                       enum: [post, short, long_video]
+ *                 description: Competition entry media types (multi-select)
+ *               entryQuotaMode:
+ *                 type: string
+ *                 enum: [total, per_type]
+ *                 default: total
+ *                 description: total = shared cap; per_type = cap per media kind
+ *               maxEntriesTotal:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 20
+ *                 default: 1
+ *               maxEntriesByType:
+ *                 type: object
+ *                 properties:
+ *                   post:
+ *                     type: integer
+ *                     minimum: 1
+ *                     maximum: 20
+ *                   short:
+ *                     type: integer
+ *                     minimum: 1
+ *                     maximum: 20
+ *                   long_video:
+ *                     type: integer
+ *                     minimum: 1
+ *                     maximum: 20
+ *               templateKey:
+ *                 type: string
+ *                 enum: [best_short, photo_dump, long_story, open_media, team_challenge]
  *               hostIds:
  *                 type: array
  *                 items:
@@ -502,8 +551,10 @@
  *   post:
  *     summary: Create event team
  *     description: |
- *       Captain creates a team and invites memberIds. Every teammate must be a Taatom user
- *       and community member. Team is incomplete until full roster accepts — blocks competition entry.
+ *       Captain creates a team and invites memberIds (exact invite count must fill teamSize /
+ *       expectedSize). Every teammate must be a Taatom user and community member.
+ *       Team is incomplete until full roster accepts — blocks competition entry and does not
+ *       count as registered until complete. Complete teams appear on the standings board.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -593,8 +644,12 @@
  *     summary: Create or enable event competition
  *     description: |
  *       Host/community staff configure ranking. Choose `scoringSystem`:
- *       - **legacy** — `rankBy` (likes|views) + `rankMode` (engagement|judges|hybrid)
- *       - **points_table** — host place-points table across views / likes / creative axes
+ *       - **legacy** — `rankBy` (likes|views) + `rankMode` (engagement|judges). Hybrid ranking
+ *         is removed from product UI (do not rely on hybrid for new clients).
+ *       - **points_table** — standings-style place points across views / likes / creative /
+ *         custom columns (Competitors, Likes, Views, Pts, entry thumbs).
+ *       Entry quotas may also live on the event (`entryQuotaMode`, `maxEntriesTotal` /
+ *       `maxEntriesByType`). Incomplete teams are not eligible and do not appear as registered.
  *       Ties: higher engagement raw, then submission id (stable).
  *     tags: [Community]
  *     security:
@@ -618,7 +673,8 @@
  *                 enum: [likes, views]
  *               rankMode:
  *                 type: string
- *                 enum: [engagement, judges, hybrid]
+ *                 enum: [engagement, judges]
+ *                 description: Hybrid removed from product; prefer engagement or judges
  *               judgeWeight:
  *                 type: number
  *                 minimum: 0
@@ -627,6 +683,22 @@
  *                 type: string
  *                 enum: [legacy, points_table]
  *                 default: legacy
+ *               entryQuotaMode:
+ *                 type: string
+ *                 enum: [total, per_type]
+ *               maxEntriesTotal:
+ *                 type: integer
+ *                 minimum: 1
+ *                 maximum: 20
+ *               maxEntriesByType:
+ *                 type: object
+ *                 properties:
+ *                   post:
+ *                     type: integer
+ *                   short:
+ *                     type: integer
+ *                   long_video:
+ *                     type: integer
  *               pointsConfig:
  *                 type: object
  *                 description: Required axes when scoringSystem=points_table (at least one enabled)
@@ -728,9 +800,12 @@
  *   post:
  *     summary: Submit competition entry
  *     description: |
- *       Body requires postId of a Taatom post or short owned by the registrant.
- *       Teams may enter only when roster is complete. One active submission per user;
- *       after host remove, submit a **new** postId (fresh like/view counts).
+ *       Body requires postId of a Taatom post, short, or long video owned by the registrant
+ *       and allowed by `allowedEntryMedia`.
+ *       Teams may enter **only when roster is complete**. Quotas follow `entryQuotaMode`:
+ *       - **total** — up to maxEntriesTotal active entries per person/team across types
+ *       - **per_type** — up to maxEntriesByType[kind] per media type
+ *       After host remove, submit a **new** postId (fresh like/view counts).
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -753,8 +828,10 @@
  *     responses:
  *       201:
  *         description: Submission entered
+ *       400:
+ *         description: Quota exceeded, media not allowed, or team incomplete
  *       409:
- *         description: Already have an active submission
+ *         description: Active submission conflict / quota
  */
 
 /**
@@ -822,13 +899,15 @@
  * @swagger
  * /api/v1/connect/events/{eventId}/competition/leaderboard:
  *   get:
- *     summary: Competition leaderboard
+ *     summary: Competition leaderboard / standings
  *     description: |
- *       **legacy** — sorts by rankBy (likes|views) + rankMode (engagement|judges|hybrid).
- *       **points_table** — awards place points per enabled axis (views/likes absolute|ratio,
- *       creative by host score), then ranks by totalPoints sum.
- *       Team events aggregate as **sum** of members' metrics/points.
- *       Auto-freezes when competition endsAt has passed. Ties: higher engagement, then id.
+ *       **legacy** — sorts by rankBy (likes|views) + rankMode (engagement|judges).
+ *       **points_table** — standings table (Competitors, likes, views, creative/custom Pts,
+ *       entry thumbnails). Place points per enabled axis, then rank by totalPoints.
+ *       Includes roster rows for complete teams / individuals when they join (even before
+ *       a submission — empty standings show “Awaiting entry”).
+ *       Incomplete teams are excluded. Team events aggregate members' metrics/points.
+ *       Auto-freezes when competition endsAt has passed.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -842,8 +921,8 @@
  *       200:
  *         description: |
  *           competition, leaderboard[] (metric, likes, views, judgeScore, viewPoints,
- *           likePoints, creativePoints, totalPoints, creativeScore), scoringSystem,
- *           pointsConfig, rankBy, rankMode, judgeWeight, frozen
+ *           likePoints, creativePoints, totalPoints, creativeScore, entries/thumbs),
+ *           scoringSystem, pointsConfig, rankBy, rankMode, judgeWeight, frozen
  */
 
 /**

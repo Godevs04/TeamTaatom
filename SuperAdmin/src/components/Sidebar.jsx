@@ -12,8 +12,6 @@ import {
   FileText,
   Settings,
   Zap,
-  Bell,
-  Search,
   Database,
   Music,
   Globe,

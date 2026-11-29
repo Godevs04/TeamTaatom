@@ -61,6 +61,8 @@ export type Notification = {
     teamId?: string;
     teamName?: string;
     submissionId?: string;
+    /** SuperAdmin delete/cancel reason for community_admin_* notifications */
+    reason?: string;
   };
   createdAt?: string;
   updatedAt?: string;
