@@ -144,15 +144,24 @@ async function ensureCommunityRoomAccess(chat, userId) {
     if (isStaff || isEventHost(event, uid)) {
       allowed = true;
     } else {
+      // Own individual (or user-linked) registration only — never match another team's reg.
       const reg = await CommunityEventRegistration.findOne({
         eventId: event._id,
+        userId: uid,
         status: 'active',
-        $or: [{ userId: uid }, { teamId: { $ne: null } }],
-      }).lean();
-      if (reg?.userId && reg.userId.toString() === uid) allowed = true;
-      else if (reg?.teamId) {
-        const team = await CommunityEventTeam.findById(reg.teamId).select('memberIds').lean();
-        allowed = !!(team?.memberIds || []).some((id) => id && id.toString() === uid);
+      })
+        .select('_id')
+        .lean();
+      if (reg) {
+        allowed = true;
+      } else {
+        // Team captain/member for this event (forming or active)
+        const onTeam = await CommunityEventTeam.exists({
+          eventId: event._id,
+          status: { $in: ['forming', 'active'] },
+          $or: [{ captainId: uid }, { memberIds: uid }],
+        });
+        allowed = !!onTeam;
       }
     }
   } else if (chat.type === 'community_event_team') {

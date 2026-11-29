@@ -33,6 +33,11 @@ const CommunityEventSchema = new Schema(
     coverImage: { type: String, default: '' },
     coverStorageKey: { type: String, default: '' },
     maxParticipants: { type: Number, default: null, min: 1 },
+    /**
+     * Required roster size for team events (group / both).
+     * When set with maxParticipants, max must be a multiple of teamSize.
+     */
+    teamSize: { type: Number, default: null, min: 2, max: 50 },
     visibility: {
       type: String,
       enum: ['public', 'members', 'private'],
@@ -47,6 +52,23 @@ const CommunityEventSchema = new Schema(
     allowedEntryMedia: {
       type: [{ type: String, enum: ['post', 'short', 'long_video'] }],
       default: () => ['post', 'short', 'long_video'],
+    },
+    /**
+     * Entry quota for competition uploads.
+     * total = one shared cap across allowed types; per_type = cap per media kind.
+     */
+    entryQuotaMode: {
+      type: String,
+      enum: ['total', 'per_type'],
+      default: 'total',
+    },
+    /** Max active entries per person/team when entryQuotaMode is total (1–20). */
+    maxEntriesTotal: { type: Number, default: 1, min: 1, max: 20 },
+    /** Per-type caps when entryQuotaMode is per_type. */
+    maxEntriesByType: {
+      post: { type: Number, default: 1, min: 1, max: 20 },
+      short: { type: Number, default: 1, min: 1, max: 20 },
+      long_video: { type: Number, default: 1, min: 1, max: 20 },
     },
     /** Challenge template key applied at create (analytics / UI presets). */
     templateKey: {
@@ -67,6 +89,9 @@ const CommunityEventSchema = new Schema(
       default: 'published',
       index: true,
     },
+    /** Set when SuperAdmin cancels the event with a reason */
+    adminCancelReason: { type: String, default: '', maxlength: 1000 },
+    adminCancelledAt: { type: Date, default: null },
     remindersSent: {
       start24h: { type: Date, default: null },
       start1h: { type: Date, default: null },

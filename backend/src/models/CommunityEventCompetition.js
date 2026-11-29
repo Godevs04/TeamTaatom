@@ -35,11 +35,57 @@ const CommunityEventCompetitionSchema = new Schema(
       min: 0,
       max: 100,
     },
+    /**
+     * legacy = rankBy/rankMode/judges as before.
+     * points_table = multi-axis place points (views + likes + creative).
+     */
+    scoringSystem: {
+      type: String,
+      enum: ['legacy', 'points_table'],
+      default: 'legacy',
+    },
+    pointsConfig: {
+      places: { type: Number, default: 3, min: 3, max: 20 },
+      placePoints: { type: [Number], default: () => [30, 20, 10] },
+      views: {
+        enabled: { type: Boolean, default: true },
+        method: { type: String, enum: ['absolute', 'ratio'], default: 'absolute' },
+      },
+      likes: {
+        enabled: { type: Boolean, default: true },
+        method: { type: String, enum: ['absolute', 'ratio'], default: 'absolute' },
+      },
+      creative: {
+        enabled: { type: Boolean, default: false },
+      },
+      /** Host-defined columns (e.g. Wins, Style) — ranked like creative into placePoints. */
+      customColumns: {
+        type: [
+          {
+            id: { type: String, required: true, trim: true, maxlength: 40 },
+            label: { type: String, required: true, trim: true, maxlength: 40 },
+            enabled: { type: Boolean, default: true },
+          },
+        ],
+        default: () => [],
+      },
+    },
     /** Extra judges beyond event hosts (hosts always can score). */
     judgeIds: [{ type: Types.ObjectId, ref: 'User' }],
     allowedMedia: {
       type: [{ type: String, enum: ['post', 'short', 'long_video'] }],
       default: () => ['post', 'short', 'long_video'],
+    },
+    entryQuotaMode: {
+      type: String,
+      enum: ['total', 'per_type'],
+      default: 'total',
+    },
+    maxEntriesTotal: { type: Number, default: 1, min: 1, max: 20 },
+    maxEntriesByType: {
+      post: { type: Number, default: 1, min: 1, max: 20 },
+      short: { type: Number, default: 1, min: 1, max: 20 },
+      long_video: { type: Number, default: 1, min: 1, max: 20 },
     },
     rulesText: { type: String, trim: true, maxlength: 4000, default: '' },
     submissionsOpen: { type: Boolean, default: true },
@@ -60,6 +106,19 @@ const CommunityEventCompetitionSchema = new Schema(
           userId: { type: Types.ObjectId, ref: 'User' },
           rank: { type: Number },
           metric: { type: Number, default: 0 },
+          viewPoints: { type: Number, default: 0 },
+          likePoints: { type: Number, default: 0 },
+          creativePoints: { type: Number, default: 0 },
+          customColumnPoints: { type: Number, default: 0 },
+          totalPoints: { type: Number, default: 0 },
+          customBreakdown: [
+            {
+              columnId: { type: String },
+              label: { type: String },
+              score: { type: Number, default: null },
+              points: { type: Number, default: 0 },
+            },
+          ],
         },
       ],
     },

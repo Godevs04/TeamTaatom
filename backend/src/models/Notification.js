@@ -36,6 +36,9 @@ const notificationSchema = new mongoose.Schema({
       'community_competition_closing',
       'community_event_waitlist_promoted',
       'community_event_showcase_published',
+      // SuperAdmin moderation — community / event removed with reason
+      'community_admin_removed',
+      'community_event_admin_cancelled',
     ],
     required: true
   },

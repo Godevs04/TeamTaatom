@@ -591,7 +591,11 @@
  * /api/v1/connect/events/{eventId}/competition:
  *   post:
  *     summary: Create or enable event competition
- *     description: Host/community staff configure ranking by likes or views and allowed media.
+ *     description: |
+ *       Host/community staff configure ranking. Choose `scoringSystem`:
+ *       - **legacy** — `rankBy` (likes|views) + `rankMode` (engagement|judges|hybrid)
+ *       - **points_table** — host place-points table across views / likes / creative axes
+ *       Ties: higher engagement raw, then submission id (stable).
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -612,9 +616,78 @@
  *               rankBy:
  *                 type: string
  *                 enum: [likes, views]
- *               allowedMedia:
+ *               rankMode:
  *                 type: string
- *                 enum: [post, short, both]
+ *                 enum: [engagement, judges, hybrid]
+ *               judgeWeight:
+ *                 type: number
+ *                 minimum: 0
+ *                 maximum: 100
+ *               scoringSystem:
+ *                 type: string
+ *                 enum: [legacy, points_table]
+ *                 default: legacy
+ *               pointsConfig:
+ *                 type: object
+ *                 description: Required axes when scoringSystem=points_table (at least one enabled)
+ *                 properties:
+ *                   places:
+ *                     type: integer
+ *                     minimum: 3
+ *                     maximum: 20
+ *                     default: 3
+ *                   placePoints:
+ *                     type: array
+ *                     items:
+ *                       type: number
+ *                     example: [30, 20, 10]
+ *                   views:
+ *                     type: object
+ *                     properties:
+ *                       enabled:
+ *                         type: boolean
+ *                       method:
+ *                         type: string
+ *                         enum: [absolute, ratio]
+ *                   likes:
+ *                     type: object
+ *                     properties:
+ *                       enabled:
+ *                         type: boolean
+ *                       method:
+ *                         type: string
+ *                         enum: [absolute, ratio]
+ *                   creative:
+ *                     type: object
+ *                     properties:
+ *                       enabled:
+ *                         type: boolean
+ *                   customColumns:
+ *                     type: array
+ *                     description: Host-defined columns (max 8). Ranked by host-entered absolute score into placePoints.
+ *                     maxItems: 8
+ *                     items:
+ *                       type: object
+ *                       required: [label]
+ *                       properties:
+ *                         id:
+ *                           type: string
+ *                           description: Stable id (server generates if omitted)
+ *                         label:
+ *                           type: string
+ *                           maxLength: 40
+ *                           example: Wins
+ *                         enabled:
+ *                           type: boolean
+ *                           default: true
+ *               allowedMedia:
+ *                 oneOf:
+ *                   - type: string
+ *                     enum: [post, short, long_video, both, all]
+ *                   - type: array
+ *                     items:
+ *                       type: string
+ *                       enum: [post, short, long_video]
  *               rulesText:
  *                 type: string
  *               submissionsOpen:
@@ -634,6 +707,7 @@
  *         description: Competition upserted
  *   patch:
  *     summary: Update event competition settings
+ *     description: Same body as POST — includes scoringSystem and pointsConfig.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -643,34 +717,6 @@
  *         required: true
  *         schema:
  *           type: string
- *     requestBody:
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               enabled:
- *                 type: boolean
- *               rankBy:
- *                 type: string
- *                 enum: [likes, views]
- *               allowedMedia:
- *                 type: string
- *                 enum: [post, short, both]
- *               rulesText:
- *                 type: string
- *               submissionsOpen:
- *                 type: boolean
- *               startsAt:
- *                 type: string
- *                 format: date-time
- *                 nullable: true
- *               endsAt:
- *                 type: string
- *                 format: date-time
- *                 nullable: true
- *               frozen:
- *                 type: boolean
  *     responses:
  *       200:
  *         description: Competition updated
@@ -746,13 +792,14 @@
 
 /**
  * @swagger
- * /api/v1/connect/events/{eventId}/competition/leaderboard:
+ * /api/v1/connect/events/{eventId}/competition/entries:
  *   get:
- *     summary: Competition leaderboard
+ *     summary: Consolidated event entries gallery
  *     description: |
- *       Sorts by host rankBy (likes or views) combined with rankMode (engagement|judges|hybrid).
- *       Team events aggregate as **sum** of members' active submission metrics.
- *       Auto-freezes when competition endsAt has passed.
+ *       Lists all active competition submissions (posts / shorts / long videos) with signed
+ *       media previews for this event. Visible to event hosts, community staff, active
+ *       registrants, and forming/active team members. Newest first. Use for the shared
+ *       “Event entries” gallery so joined users and hosts can browse everyone’s media.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -764,7 +811,39 @@
  *           type: string
  *     responses:
  *       200:
- *         description: competition, leaderboard[], rankBy, rankMode, judgeWeight, frozen
+ *         description: |
+ *           entries[] with submissionId, mode, post preview, user/team, isMine, createdAt;
+ *           plus competition summary and total count
+ *       403:
+ *         description: Caller has not joined the event (and is not host/staff)
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/competition/leaderboard:
+ *   get:
+ *     summary: Competition leaderboard
+ *     description: |
+ *       **legacy** — sorts by rankBy (likes|views) + rankMode (engagement|judges|hybrid).
+ *       **points_table** — awards place points per enabled axis (views/likes absolute|ratio,
+ *       creative by host score), then ranks by totalPoints sum.
+ *       Team events aggregate as **sum** of members' metrics/points.
+ *       Auto-freezes when competition endsAt has passed. Ties: higher engagement, then id.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: |
+ *           competition, leaderboard[] (metric, likes, views, judgeScore, viewPoints,
+ *           likePoints, creativePoints, totalPoints, creativeScore), scoringSystem,
+ *           pointsConfig, rankBy, rankMode, judgeWeight, frozen
  */
 
 /**
@@ -785,6 +864,89 @@
  *     responses:
  *       200:
  *         description: Left event; may have promoted waitlist
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/competition/submissions/{submissionId}/creative-score:
+ *   put:
+ *     summary: Host sets creative score for points table
+ *     description: |
+ *       Event hosts / community managers set a 0–100 creative score on an active submission.
+ *       Used when `scoringSystem=points_table` and `pointsConfig.creative.enabled`.
+ *       Allowed after freeze; republish showcase to refresh winners.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: submissionId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [score]
+ *             properties:
+ *               score:
+ *                 type: number
+ *                 minimum: 0
+ *                 maximum: 100
+ *     responses:
+ *       200:
+ *         description: Creative score saved
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/competition/submissions/{submissionId}/custom-score:
+ *   put:
+ *     summary: Host sets a custom column score for points table
+ *     description: |
+ *       Event hosts / community managers set an absolute score (0–99999) for a custom column
+ *       on an active submission. Used when `scoringSystem=points_table` and the column is
+ *       enabled in `pointsConfig.customColumns`. Allowed after freeze; republish showcase
+ *       to refresh winners. Ties use engagement then submission id.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: submissionId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [columnId, score]
+ *             properties:
+ *               columnId:
+ *                 type: string
+ *               score:
+ *                 type: number
+ *                 minimum: 0
+ *                 maximum: 99999
+ *     responses:
+ *       200:
+ *         description: Custom column score saved
  */
 
 /**
@@ -840,10 +1002,14 @@
  *           type: string
  *     responses:
  *       200:
- *         description: showcase with ranked entries (post + user populated)
+ *         description: |
+ *           showcase with ranked entries (post + user populated). Points-table entries
+ *           include viewPoints, likePoints, creativePoints, totalPoints.
  *   post:
  *     summary: Publish winner showcase from current leaderboard
- *     description: Freezes competition if needed and stores top N entries. Notifies active registrants.
+ *     description: |
+ *       Freezes competition if needed and stores top N entries (metric + optional
+ *       points breakdown). Notifies active registrants.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []

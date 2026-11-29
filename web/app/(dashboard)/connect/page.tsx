@@ -17,18 +17,17 @@ import {
   Trophy,
   MapPin,
   ChevronRight,
-  Sparkles,
 } from "lucide-react";
-import { connectGetCommunities, connectGetConnectPages } from "@/lib/connect-api";
+import { connectGetCommunities, connectGetMyPages, MAX_COMMUNITIES_PER_USER } from "@/lib/connect-api";
 import { listEventsFeed, type CommunityEvent } from "@/lib/community-api";
 import { FindUsersPanel } from "@/components/connect/find-users-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import type { ConnectPage } from "@/types/connect";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 type TabType = "community" | "event" | "find";
-type CommunitySubTab = "pages" | "communities";
 
 function memberCount(p: ConnectPage) {
   const normal = Math.max(0, Math.floor((p.followerCount ?? 0) + 1));
@@ -235,22 +234,23 @@ function PageGrid({
 
 export default function ConnectHubPage() {
   const [activeTab, setActiveTab] = React.useState<TabType>("community");
-  const [communitySubTab, setCommunitySubTab] = React.useState<CommunitySubTab>("communities");
-  const [pagesPage, setPagesPage] = React.useState(1);
   const [communitiesPage, setCommunitiesPage] = React.useState(1);
   const [eventPage, setEventPage] = React.useState(1);
-
-  const pagesQuery = useQuery({
-    queryKey: ["connect-pages", pagesPage],
-    queryFn: () => connectGetConnectPages(pagesPage, 12),
-    enabled: activeTab === "community" && communitySubTab === "pages",
-  });
 
   const communitiesQuery = useQuery({
     queryKey: ["connect-communities", communitiesPage],
     queryFn: () => connectGetCommunities(communitiesPage, 12),
-    enabled: activeTab === "community" && communitySubTab === "communities",
+    enabled: activeTab === "community",
   });
+
+  const myPagesQuery = useQuery({
+    queryKey: ["connect-my-pages"],
+    queryFn: () => connectGetMyPages(),
+    enabled: activeTab === "community",
+  });
+
+  const canCreateCommunity = myPagesQuery.data?.canCreate !== false;
+  const ownedCommunityCount = myPagesQuery.data?.ownedCount ?? 0;
 
   const eventsQuery = useQuery({
     queryKey: ["connect-events-feed", eventPage],
@@ -280,7 +280,7 @@ export default function ConnectHubPage() {
             Connect
           </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-            Browse communities and pages, public events, and people to meet.
+            Browse communities, public events, and people to meet.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -290,12 +290,29 @@ export default function ConnectHubPage() {
               Search
             </Link>
           </Button>
-          <Button asChild size="sm">
-            <Link href="/connect/create">
+          {canCreateCommunity ? (
+            <Button asChild size="sm">
+              <Link href="/connect/create">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Create community
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              disabled
+              title={`Limit ${ownedCommunityCount}/${MAX_COMMUNITIES_PER_USER}`}
+              onClick={() =>
+                toast.error(
+                  `You can create up to ${MAX_COMMUNITIES_PER_USER} communities. Delete one to create another.`
+                )
+              }
+            >
               <PlusCircle className="mr-2 h-4 w-4" />
-              Create page
-            </Link>
-          </Button>
+              Limit {ownedCommunityCount}/{MAX_COMMUNITIES_PER_USER}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -353,56 +370,15 @@ export default function ConnectHubPage() {
 
       <div>
         {activeTab === "community" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {(
-                [
-                  { key: "communities" as const, label: "Communities", icon: <Users className="h-3.5 w-3.5" /> },
-                  { key: "pages" as const, label: "Pages", icon: <Sparkles className="h-3.5 w-3.5" /> },
-                ] as const
-              ).map((chip) => {
-                const active = communitySubTab === chip.key;
-                return (
-                  <button
-                    key={chip.key}
-                    type="button"
-                    onClick={() => setCommunitySubTab(chip.key)}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-semibold transition-colors",
-                      active
-                        ? "border-primary/40 bg-primary/10 text-primary"
-                        : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    )}
-                  >
-                    {chip.icon}
-                    {chip.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {communitySubTab === "pages" ? (
-              <PageGrid
-                pages={pagesQuery.data?.pages ?? []}
-                isLoading={pagesQuery.isLoading}
-                isError={pagesQuery.isError}
-                emptyLabel="No pages yet. Create one to get started."
-                pagination={pagesQuery.data?.pagination}
-                page={pagesPage}
-                setPage={setPagesPage}
-              />
-            ) : (
-              <PageGrid
-                pages={communitiesQuery.data?.pages ?? []}
-                isLoading={communitiesQuery.isLoading}
-                isError={communitiesQuery.isError}
-                emptyLabel="No communities yet."
-                pagination={communitiesQuery.data?.pagination}
-                page={communitiesPage}
-                setPage={setCommunitiesPage}
-              />
-            )}
-          </div>
+          <PageGrid
+            pages={communitiesQuery.data?.pages ?? []}
+            isLoading={communitiesQuery.isLoading}
+            isError={communitiesQuery.isError}
+            emptyLabel="No communities yet. Create one to get started."
+            pagination={communitiesQuery.data?.pagination}
+            page={communitiesPage}
+            setPage={setCommunitiesPage}
+          />
         )}
 
         {activeTab === "event" && (

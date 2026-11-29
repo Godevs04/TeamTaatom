@@ -555,7 +555,9 @@ export default function NotificationsScreen() {
       case 'follow_request_rejected':
       case 'route_access_rejected':
       case 'community_competition_removed':
-        return '#8E8E93'; // Grey for rejected
+      case 'community_admin_removed':
+      case 'community_event_admin_cancelled':
+        return '#8E8E93'; // Grey for rejected / admin removals
       case 'subscription_active':
         return '#34C759'; // Green for paid activations — distinct from social events
       default:
@@ -589,6 +591,8 @@ export default function NotificationsScreen() {
       case 'follow_request_rejected':
       case 'route_access_rejected':
       case 'community_competition_removed':
+      case 'community_admin_removed':
+      case 'community_event_admin_cancelled':
         return 'close-circle';
       case 'route_access_request':
         return 'map-outline';
@@ -683,7 +687,7 @@ export default function NotificationsScreen() {
         const eventTitle = (metadata?.eventTitle as string) || 'the event';
         return metadata?.message
           ? `${userName} ${metadata.message}`
-          : `${userName} removed your competition entry for ${eventTitle}. You may upload a new post or short with fresh counts.`;
+          : `${userName} removed your competition entry for ${eventTitle}. Upload a new post, short, or video for this event — counts start fresh.`;
       }
       case 'community_event_reminder': {
         const eventTitle = (metadata?.eventTitle as string) || 'an event';
@@ -708,6 +712,20 @@ export default function NotificationsScreen() {
         return metadata?.message
           ? `${userName} ${metadata.message}`
           : `Winners are up for ${eventTitle}`;
+      }
+      case 'community_admin_removed': {
+        const removedName = (metadata?.pageName as string) || 'your community';
+        const reason = (metadata?.reason as string) || '';
+        return metadata?.message
+          ? `${userName} ${metadata.message}`
+          : `Taatom Admin removed "${removedName}"${reason ? `. Reason: ${reason}` : ''}`;
+      }
+      case 'community_event_admin_cancelled': {
+        const eventTitle = (metadata?.eventTitle as string) || 'your event';
+        const reason = (metadata?.reason as string) || '';
+        return metadata?.message
+          ? `${userName} ${metadata.message}`
+          : `Taatom Admin cancelled "${eventTitle}"${reason ? `. Reason: ${reason}` : ''}`;
       }
       default:
         return 'You have a new notification';

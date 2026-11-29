@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Share2, Trash2 } from "lucide-react";
+import { ArrowLeft, Share2, Trash2, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { deleteLongVideo, getLongVideoById } from "../../lib/api";
 import { invalidatePostListQueries } from "../../lib/post-list-queries";
@@ -252,6 +252,21 @@ export function WatchDetailClient({ id }: { id: string }) {
           {formatViewCount(post.viewsCount)} {post.viewsCount === 1 ? "view" : "views"}
         </p>
 
+        {(post.isCommunityEventEntry || post.communityEventId) &&
+        (post.communityEventTitle || post.communityPageName) ? (
+          <div className="mt-3 flex items-center gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 dark:border-amber-500/30 dark:bg-amber-950/30">
+            <Trophy className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />
+            <div className="min-w-0">
+              <p className="truncate text-xs font-extrabold text-amber-900 dark:text-amber-200">
+                {post.communityEventTitle || "Community event"}
+              </p>
+              <p className="truncate text-[11px] font-semibold text-amber-800/80 dark:text-amber-300/80">
+                {[post.communityPageName, "Event entry"].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+          </div>
+        ) : null}
+
         <div className="mt-4 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 dark:border-zinc-800 dark:bg-zinc-950/50">
           <Link
             href={`/profile/${post.user?._id}`}
@@ -278,7 +293,9 @@ export function WatchDetailClient({ id }: { id: string }) {
               {creatorName}
             </Link>
             <p className="truncate text-xs font-medium text-slate-500 dark:text-zinc-400">
-              Long-form on Videos
+              {post.isCommunityEventEntry || post.communityEventId
+                ? "Event entry on Videos"
+                : "Long-form on Videos"}
               {durationLabel ? ` · ${durationLabel}` : ""}
             </p>
           </div>

@@ -2453,8 +2453,21 @@ export default function ChatThreadScreen() {
       setActiveMessages(messages);
       setSelectedUser(syntheticUser);
     } catch (e: any) {
-      logger.error('Error opening chat by chatId:', e);
-      setError(`Failed to load chat: ${e.response?.data?.message || e.message || 'Unknown error'}`);
+      logger.error('Error opening chat by chatId:', e?.response?.data || e?.message || e);
+      const apiMsg =
+        e?.response?.data?.error?.message ||
+        e?.response?.data?.message ||
+        e?.userMessage ||
+        null;
+      const status = e?.response?.status;
+      const friendly =
+        apiMsg ||
+        (status === 403
+          ? 'You don’t have access to this chat. Join the event (or ask a host to add you), then try again.'
+          : status === 404
+            ? 'This chat could not be found.'
+            : e?.message || 'Unknown error');
+      setError(`Failed to load chat: ${friendly}`);
       setShowErrorAlert(true);
     } finally {
       setLoading(false);

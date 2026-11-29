@@ -72,8 +72,10 @@ function normalizeDuration(raw?: number | null): number | undefined {
   return raw > 1000 ? Math.round(raw / 1000) : Math.round(raw);
 }
 
-export function useLongVideoUpload() {
+export function useLongVideoUpload(options?: { eventId?: string | null }) {
   const router = useRouter();
+  const eventId = options?.eventId ? String(options.eventId) : '';
+  const eventScoped = !!eventId;
   const [caption, setCaption] = useState('');
   const [video, setVideo] = useState<PickedLongVideo | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -92,11 +94,21 @@ export function useLongVideoUpload() {
     return 'select';
   }, [uploading, video]);
 
-  const canPublish = !!video && !!creator?.canUpload && !uploading;
+  const canPublish =
+    !!video && !uploading && (eventScoped || !!creator?.canUpload);
 
   const refreshAccess = useCallback(async () => {
     setCheckingAccess(true);
     try {
+      // Event uploads: one long video per event without global creator approval
+      if (eventScoped) {
+        setCreator({
+          status: 'approved',
+          canUpload: true,
+          canRequest: false,
+        } as CreatorStatusResponse);
+        return;
+      }
       const status = await getVideoCreatorStatus();
       setCreator(status);
       if (!status.canUpload) {
@@ -125,7 +137,7 @@ export function useLongVideoUpload() {
     } finally {
       setCheckingAccess(false);
     }
-  }, [router]);
+  }, [router, eventScoped]);
 
   useFocusEffect(
     useCallback(() => {
@@ -232,7 +244,7 @@ export function useLongVideoUpload() {
   }, [uploading, selectFrame, openLibrary]);
 
   const pickVideo = useCallback(async () => {
-    if (!creator?.canUpload || uploading) return;
+    if ((!eventScoped && !creator?.canUpload) || uploading) return;
 
     const asset = await openLibrary(['videos'], 'Allow photo library access to pick a video.');
     if (!asset) return;
@@ -261,10 +273,10 @@ export function useLongVideoUpload() {
     setVideo(picked);
     resetThumbnail();
     generateFrames(picked);
-  }, [creator?.canUpload, uploading, resetThumbnail, generateFrames, openLibrary]);
+  }, [creator?.canUpload, eventScoped, uploading, resetThumbnail, generateFrames, openLibrary]);
 
   const publish = useCallback(async () => {
-    if (!video || uploading || !creator?.canUpload) return;
+    if (!video || uploading || (!eventScoped && !creator?.canUpload)) return;
     setUploading(true);
     setProgress(0);
     try {
@@ -280,7 +292,7 @@ export function useLongVideoUpload() {
           logger.warn('Thumbnail crop failed; uploading without a custom thumbnail', e);
         }
       }
-      const { post } = await uploadLongVideo(
+      const { post, eventEntry } = await uploadLongVideo(
         {
           videoUri: video.uri,
           videoName: video.name,
@@ -289,13 +301,23 @@ export function useLongVideoUpload() {
           durationSeconds: video.duration,
           thumbnailUri,
           thumbnailAspectRatio,
+          eventId: eventId || undefined,
         },
         setProgress
       );
-      Alert.alert('Uploaded', 'Your video is processing and will appear in Videos.', [
-        { text: 'Open', onPress: () => router.replace(`/watch/${post._id}` as any) },
-        { text: 'Done', onPress: () => router.back() },
-      ]);
+      Alert.alert(
+        eventEntry ? 'Entered in event' : 'Uploaded',
+        eventEntry
+          ? 'Your video is processing and is now your event entry. Open Event entries to see it in the gallery.'
+          : 'Your video is processing and will appear in Videos.',
+        [
+          {
+            text: eventEntry ? 'View video' : 'Open',
+            onPress: () => router.replace(`/watch/${post._id}` as any),
+          },
+          { text: 'Done', onPress: () => router.back() },
+        ]
+      );
     } catch (e: unknown) {
       logger.error('Upload failed', e);
       const message =
@@ -304,7 +326,7 @@ export function useLongVideoUpload() {
     } finally {
       setUploading(false);
     }
-  }, [video, caption, thumbnail, uploading, creator?.canUpload, router]);
+  }, [video, caption, thumbnail, uploading, creator?.canUpload, eventScoped, eventId, router]);
 
   return {
     platformOS: Platform.OS,
@@ -317,6 +339,7 @@ export function useLongVideoUpload() {
     checkingAccess,
     stage,
     canPublish,
+    eventScoped,
     pickVideo,
     clearVideo,
     publish,

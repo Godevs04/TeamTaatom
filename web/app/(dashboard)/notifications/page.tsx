@@ -86,7 +86,7 @@ function actionCopy(n: Notification): string {
       const eventTitle = (n.metadata?.eventTitle as string) || "the event";
       return (
         n.metadata?.message ||
-        `removed your competition entry for ${eventTitle}. You may upload a new post or short with fresh counts.`
+        `removed your competition entry for ${eventTitle}. Upload a new post, short, or video for this event — counts start fresh.`
       );
     }
     case "community_event_reminder": {
@@ -104,6 +104,22 @@ function actionCopy(n: Notification): string {
     case "community_event_showcase_published": {
       const eventTitle = (n.metadata?.eventTitle as string) || "the event";
       return n.metadata?.message || `published winners for ${eventTitle}`;
+    }
+    case "community_admin_removed": {
+      const pageName = (n.metadata?.pageName as string) || "your community";
+      const reason = (n.metadata?.reason as string) || "";
+      return (
+        n.metadata?.message ||
+        `removed "${pageName}"${reason ? `. Reason: ${reason}` : ""}`
+      );
+    }
+    case "community_event_admin_cancelled": {
+      const eventTitle = (n.metadata?.eventTitle as string) || "your event";
+      const reason = (n.metadata?.reason as string) || "";
+      return (
+        n.metadata?.message ||
+        `cancelled event "${eventTitle}"${reason ? `. Reason: ${reason}` : ""}`
+      );
     }
     case "creator_program":
       return n.metadata?.message || "updated Creator Monetization";

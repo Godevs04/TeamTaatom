@@ -26,12 +26,13 @@ import EmptyState from '../../components/EmptyState';
 import {
   getMyPages,
   getCommunities,
-  getConnectPages,
   followConnectPage,
   unfollowConnectPage,
   findUsers,
   getCountries,
   getLanguages,
+  isConnectPageOwnedByViewer,
+  MAX_COMMUNITIES_PER_USER,
   ConnectPageType,
   GeoItem,
 } from '../../services/connect';
@@ -62,7 +63,6 @@ const getFontFamily = (weight: '400' | '500' | '600' | '700' = '400') => {
 };
 
 type TabType = 'community' | 'event' | 'find';
-type CommunitySubTab = 'pages' | 'communities';
 
 function formatFeedEventCountdown(startsAt: string | Date): string | null {
   const start = new Date(startsAt).getTime();
@@ -239,7 +239,7 @@ export default function ConnectHubScreen() {
   const insets = useSafeAreaInsets();
   const topBarHeight = isWeb ? 56 : (56 + (insets.top || 0));
   const [activeTab, setActiveTab] = useState<TabType>('community');
-  const [communitySubTab, setCommunitySubTab] = useState<CommunitySubTab>('communities');
+  const [viewerUserId, setViewerUserId] = useState<string | null>(null);
 
   // Event tab list state
   const [loading, setLoading] = useState(false);
@@ -249,22 +249,16 @@ export default function ConnectHubScreen() {
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Community → Pages: user-created (non-admin) pages. Backend ranks followed first.
-  const [myPages, setMyPages] = useState<ConnectPageType[]>([]);
-  const [myPagesLoading, setMyPagesLoading] = useState(false);
+  // Community tab: unified list (platform + user) — same community options for all
+  const [communities, setCommunities] = useState<ConnectPageType[]>([]);
+  const [communitiesLoading, setCommunitiesLoading] = useState(false);
   const [ownedPageIds, setOwnedPageIds] = useState<Set<string>>(new Set());
-  const [connectPageNum, setConnectPageNum] = useState(1);
-  const [connectHasMore, setConnectHasMore] = useState(true);
-  const [connectLoadingMore, setConnectLoadingMore] = useState(false);
-  const [connectRefreshing, setConnectRefreshing] = useState(false);
-
-  // Community → Communities: admin-created community pages (former Community tab).
-  const [adminCommunities, setAdminCommunities] = useState<ConnectPageType[]>([]);
-  const [adminCommunityPageNum, setAdminCommunityPageNum] = useState(1);
-  const [adminCommunityHasMore, setAdminCommunityHasMore] = useState(true);
-  const [adminCommunityLoading, setAdminCommunityLoading] = useState(false);
-  const [adminCommunityLoadingMore, setAdminCommunityLoadingMore] = useState(false);
-  const [adminCommunityRefreshing, setAdminCommunityRefreshing] = useState(false);
+  const [ownedCommunityCount, setOwnedCommunityCount] = useState(0);
+  const [canCreateCommunity, setCanCreateCommunity] = useState(true);
+  const [communityPageNum, setCommunityPageNum] = useState(1);
+  const [communityHasMore, setCommunityHasMore] = useState(true);
+  const [communityLoadingMore, setCommunityLoadingMore] = useState(false);
+  const [communityRefreshing, setCommunityRefreshing] = useState(false);
 
   // Bottom sheet state (Find tab user popup)
   const [selectedUser, setSelectedUser] = useState<FoundUser | null>(null);
@@ -378,6 +372,20 @@ export default function ConnectHubScreen() {
     };
   }, [activeTab, formatDetectedLocation, userLocationInput]);
 
+  // Resolve viewer id early so Community follow buttons can hide owned pages
+  // even before Find-tab geo data loads.
+  useEffect(() => {
+    let cancelled = false;
+    getUserFromStorage()
+      .then((u) => {
+        if (!cancelled && u?._id) setViewerUserId(String(u._id));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Load countries/languages for Find tab and pre-populate from profile
   useEffect(() => {
     if (!geoLoaded) {
@@ -386,6 +394,7 @@ export default function ConnectHubScreen() {
           setCountries(c.countries);
           setLanguages(l.languages);
           setGeoLoaded(true);
+          if (u?._id) setViewerUserId(String(u._id));
 
           if (u) {
             let initialLang = '';
@@ -466,69 +475,55 @@ export default function ConnectHubScreen() {
   // collection, so pagination just appends successive batches. `/my-pages`
   // is fetched alongside the first batch only, purely to mark which entries
   // belong to the current user (so we can hide the Follow button on them).
-  const fetchMyPages = useCallback(async (pNum = 1, isRefresh = false) => {
+  const fetchCommunities = useCallback(async (pNum = 1, isRefresh = false) => {
     try {
       if (pNum === 1) {
-        if (isRefresh) setConnectRefreshing(true);
-        else if (myPages.length === 0) setMyPagesLoading(true);
+        if (isRefresh) setCommunityRefreshing(true);
+        else if (communities.length === 0) setCommunitiesLoading(true);
       } else {
-        setConnectLoadingMore(true);
+        setCommunityLoadingMore(true);
       }
 
       if (pNum === 1) {
         const [allRes, mineRes] = await Promise.all([
-          getConnectPages(1, 20),
+          getCommunities(1, 20),
           getMyPages().catch((e) => { logger.error('getMyPages failed:', e); return { pages: [] }; }),
         ]);
-        setMyPages(allRes.pages || []);
-        setOwnedPageIds(new Set((mineRes.pages || []).map((p) => p._id)));
-        setConnectHasMore(allRes.pagination.page < allRes.pagination.totalPages);
-        setConnectPageNum(1);
+        setCommunities(allRes.pages || []);
+        const mine = mineRes.pages || [];
+        setOwnedPageIds(new Set(mine.map((p) => p._id)));
+        const owned =
+          typeof mineRes.ownedCount === 'number' ? mineRes.ownedCount : mine.length;
+        const max =
+          typeof mineRes.maxCommunities === 'number'
+            ? mineRes.maxCommunities
+            : MAX_COMMUNITIES_PER_USER;
+        setOwnedCommunityCount(owned);
+        setCanCreateCommunity(
+          typeof mineRes.canCreate === 'boolean' ? mineRes.canCreate : owned < max
+        );
+        setCommunityHasMore(allRes.pagination.page < allRes.pagination.totalPages);
+        setCommunityPageNum(1);
       } else {
-        const allRes = await getConnectPages(pNum, 20);
-        setMyPages((prev) => [...prev, ...(allRes.pages || [])]);
-        setConnectHasMore(allRes.pagination.page < allRes.pagination.totalPages);
-        setConnectPageNum(pNum);
-      }
-    } catch (error) {
-      logger.error('Error fetching connect tab pages:', error);
-    } finally {
-      setMyPagesLoading(false);
-      setConnectRefreshing(false);
-      setConnectLoadingMore(false);
-    }
-  }, [myPages]);
-
-  const handleLoadMoreConnect = useCallback(() => {
-    if (!connectLoadingMore && connectHasMore && !myPagesLoading) {
-      fetchMyPages(connectPageNum + 1);
-    }
-  }, [connectLoadingMore, connectHasMore, myPagesLoading, connectPageNum, fetchMyPages]);
-
-  // Admin community pages (former Community tab features)
-  const fetchAdminCommunities = useCallback(async (pNum = 1, isRefresh = false) => {
-    try {
-      if (pNum === 1) {
-        if (isRefresh) setAdminCommunityRefreshing(true);
-        else if (adminCommunities.length === 0) setAdminCommunityLoading(true);
-      } else {
-        setAdminCommunityLoadingMore(true);
-      }
-      const response = await getCommunities(pNum, 20);
-      if (response) {
-        if (pNum === 1) setAdminCommunities(response.pages || []);
-        else setAdminCommunities((prev) => [...prev, ...(response.pages || [])]);
-        setAdminCommunityHasMore(response.pagination.page < response.pagination.totalPages);
-        setAdminCommunityPageNum(pNum);
+        const allRes = await getCommunities(pNum, 20);
+        setCommunities((prev) => [...prev, ...(allRes.pages || [])]);
+        setCommunityHasMore(allRes.pagination.page < allRes.pagination.totalPages);
+        setCommunityPageNum(pNum);
       }
     } catch (error) {
       logger.error('Error fetching communities:', error);
     } finally {
-      setAdminCommunityLoading(false);
-      setAdminCommunityRefreshing(false);
-      setAdminCommunityLoadingMore(false);
+      setCommunitiesLoading(false);
+      setCommunityRefreshing(false);
+      setCommunityLoadingMore(false);
     }
-  }, [adminCommunities.length]);
+  }, [communities.length]);
+
+  const handleLoadMoreCommunities = useCallback(() => {
+    if (!communityLoadingMore && communityHasMore && !communitiesLoading) {
+      void fetchCommunities(communityPageNum + 1);
+    }
+  }, [communityLoadingMore, communityHasMore, communitiesLoading, communityPageNum, fetchCommunities]);
 
   // Fetch public + joined events for Event tab
   const fetchFeedEvents = useCallback(async (pNum = 1, isRefresh = false) => {
@@ -557,10 +552,9 @@ export default function ConnectHubScreen() {
   useFocusEffect(
     useCallback(() => {
       if (activeTab === 'community') {
-        if (communitySubTab === 'pages') fetchMyPages();
-        else fetchAdminCommunities(1);
+        void fetchCommunities(1);
       } else if (activeTab === 'event') fetchFeedEvents(1);
-    }, [fetchMyPages, fetchAdminCommunities, fetchFeedEvents, activeTab, communitySubTab])
+    }, [fetchCommunities, fetchFeedEvents, activeTab])
   );
 
   const handleTabChange = (tab: TabType) => {
@@ -572,22 +566,8 @@ export default function ConnectHubScreen() {
       setHasMore(true);
       setLoading(true);
     }
-    if (tab === 'community') {
-      if (communitySubTab === 'pages' && myPages.length === 0) {
-        setMyPagesLoading(true);
-      }
-      if (communitySubTab === 'communities' && adminCommunities.length === 0) {
-        setAdminCommunityLoading(true);
-      }
-    }
-  };
-
-  const handleCommunitySubTabChange = (sub: CommunitySubTab) => {
-    if (sub === communitySubTab) return;
-    setCommunitySubTab(sub);
-    if (sub === 'pages' && myPages.length === 0) setMyPagesLoading(true);
-    if (sub === 'communities' && adminCommunities.length === 0) {
-      setAdminCommunityLoading(true);
+    if (tab === 'community' && communities.length === 0) {
+      setCommunitiesLoading(true);
     }
   };
 
@@ -798,11 +778,13 @@ export default function ConnectHubScreen() {
 
   // Page follow toggle (Community → Pages & Communities cards)
   const handlePageFollowToggle = async (pageItem: ConnectPageType) => {
-    // Defensive: never POST follow/unfollow against the user's own page.
-    // Backend rejects it with "Cannot follow your own page", which surfaced
-    // as a confusing toggle error when isOwn / ownedPageIds momentarily
-    // weren't in sync with the rendered card.
-    if (pageItem.isOwn || ownedPageIds.has(pageItem._id)) return;
+    // Never follow your own page — hide should cover this; guard for races.
+    if (
+      isConnectPageOwnedByViewer(pageItem, viewerUserId) ||
+      ownedPageIds.has(pageItem._id)
+    ) {
+      return;
+    }
     const wasFollowing = pageItem.isFollowing;
     const applyOptimistic = (list: ConnectPageType[]) =>
       list.map((p) =>
@@ -816,27 +798,35 @@ export default function ConnectHubScreen() {
           ? { ...p, isFollowing: pageItem.isFollowing, followerCount: pageItem.followerCount }
           : p
       );
-    setMyPages(applyOptimistic);
-    setAdminCommunities(applyOptimistic);
+    setCommunities(applyOptimistic);
     try {
-      if (wasFollowing) await unfollowConnectPage(pageItem._id);
-      else await followConnectPage(pageItem._id);
-    } catch (error) {
-      setMyPages(rollback);
-      setAdminCommunities(rollback);
-      logger.error('Error toggling follow:', error);
-    }
-  };
-
-  const handleLoadMoreAdminCommunities = () => {
-    if (
-      !adminCommunityLoadingMore &&
-      adminCommunityHasMore &&
-      !adminCommunityLoading &&
-      activeTab === 'community' &&
-      communitySubTab === 'communities'
-    ) {
-      void fetchAdminCommunities(adminCommunityPageNum + 1);
+      if (wasFollowing) {
+        await unfollowConnectPage(pageItem._id);
+      } else {
+        const result = await followConnectPage(pageItem._id);
+        // Own-page / already-following no-ops from API — keep UI truthful
+        if (result?.isOwn) {
+          setCommunities(rollback);
+          return;
+        }
+        if (result?.isFollowing === false && result?.status === 'pending') {
+          setCommunities((prev) =>
+            prev.map((p) =>
+              p._id === pageItem._id
+                ? { ...p, isFollowing: false, followerCount: pageItem.followerCount }
+                : p
+            )
+          );
+        }
+      }
+    } catch (error: any) {
+      setCommunities(rollback);
+      const msg =
+        typeof error?.message === 'string' && error.message.trim()
+          ? error.message
+          : 'Could not update follow. Please try again.';
+      logger.warn('Follow toggle failed:', msg);
+      Alert.alert('Follow', msg);
     }
   };
 
@@ -1080,68 +1070,8 @@ export default function ConnectHubScreen() {
     );
   };
 
-  const renderCommunitySubTabs = () => {
-    const accent = isDark ? '#38BDF8' : '#1C73B4';
-    const muted = theme.colors.textSecondary;
-    const chips: { key: CommunitySubTab; label: string }[] = [
-      { key: 'communities', label: 'Communities' },
-      { key: 'pages', label: 'Pages' },
-    ];
-    return (
-      <View
-        style={{
-          flexDirection: 'row',
-          gap: 8,
-          paddingHorizontal: isTablet ? themeConstants.spacing.md : 12,
-          paddingTop: 4,
-          paddingBottom: 8,
-        }}
-      >
-        {chips.map((chip) => {
-          const active = communitySubTab === chip.key;
-          return (
-            <TouchableOpacity
-              key={chip.key}
-              onPress={() => handleCommunitySubTabChange(chip.key)}
-              activeOpacity={0.85}
-              style={{
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 999,
-                backgroundColor: active
-                  ? isDark
-                    ? 'rgba(56,189,248,0.18)'
-                    : 'rgba(28,115,180,0.12)'
-                  : isDark
-                    ? 'rgba(255,255,255,0.06)'
-                    : 'rgba(15,23,42,0.05)',
-                borderWidth: StyleSheet.hairlineWidth,
-                borderColor: active
-                  ? accent
-                  : isDark
-                    ? 'rgba(255,255,255,0.08)'
-                    : 'rgba(15,23,42,0.08)',
-              }}
-            >
-              <Text
-                style={{
-                  color: active ? accent : muted,
-                  fontWeight: '700',
-                  fontSize: 13,
-                }}
-              >
-                {chip.label}
-              </Text>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-    );
-  };
-
-  // Community → Pages (former Connect tab) — user-created pages + follow + create FAB
-  const renderCommunityPagesList = () => {
-    if (myPagesLoading && myPages.length === 0) {
+  const renderCommunityList = () => {
+    if (communitiesLoading && communities.length === 0) {
       return (
         <View style={styles.loadingContainer}>
           <LoadingGlobe size="large" color={theme.colors.primary} />
@@ -1149,21 +1079,22 @@ export default function ConnectHubScreen() {
       );
     }
 
-    if (myPages.length === 0) {
+    if (communities.length === 0) {
       return (
         <EmptyState
-          icon="add-circle-outline"
-          title="No pages yet"
-          description="Create your first page to share with the community."
+          icon="people-outline"
+          title="No communities yet"
+          description="Create a community to share spaces, events, and chat with members."
         />
       );
     }
 
     return (
       <FlashList
-        data={myPages}
+        data={communities}
         renderItem={({ item }: { item: ConnectPageType }) => {
-          const isOwned = !!item.isOwn || ownedPageIds.has(item._id);
+          const isOwned =
+            isConnectPageOwnedByViewer(item, viewerUserId) || ownedPageIds.has(item._id);
           return (
             <ConnectCard
               page={item}
@@ -1176,10 +1107,10 @@ export default function ConnectHubScreen() {
         }}
         keyExtractor={(item: ConnectPageType) => item._id}
         contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 8 } as any}
-        onEndReached={handleLoadMoreConnect}
+        onEndReached={handleLoadMoreCommunities}
         onEndReachedThreshold={0.4}
         ListFooterComponent={
-          connectLoadingMore ? (
+          communityLoadingMore ? (
             <View style={{ paddingVertical: 16, alignItems: 'center' }}>
               <LoadingGlobe color={theme.colors.primary} />
             </View>
@@ -1187,63 +1118,8 @@ export default function ConnectHubScreen() {
         }
         refreshControl={
           <RefreshControl
-            refreshing={connectRefreshing}
-            onRefresh={() => fetchMyPages(1, true)}
-            tintColor={theme.colors.primary}
-            colors={[theme.colors.primary]}
-          />
-        }
-      />
-    );
-  };
-
-  // Community → Communities (former Community tab) — admin communities + follow
-  const renderAdminCommunitiesList = () => {
-    if (adminCommunityLoading && adminCommunities.length === 0) {
-      return (
-        <View style={styles.loadingContainer}>
-          <LoadingGlobe size="large" color={theme.colors.primary} />
-        </View>
-      );
-    }
-
-    if (adminCommunities.length === 0) {
-      return (
-        <EmptyState
-          icon="globe-outline"
-          title="No communities yet"
-          description="Community pages created by admins will appear here."
-        />
-      );
-    }
-
-    return (
-      <FlashList
-        data={adminCommunities}
-        renderItem={({ item }: { item: ConnectPageType }) => (
-          <ConnectCard
-            page={item}
-            onPress={() => router.push(`/connect/page/${item._id}`)}
-            onFollowPress={() => handlePageFollowToggle(item)}
-            isFollowing={!!item.isFollowing}
-            showFollowButton
-          />
-        )}
-        keyExtractor={(item: ConnectPageType) => item._id}
-        contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 8 } as any}
-        onEndReached={handleLoadMoreAdminCommunities}
-        onEndReachedThreshold={0.5}
-        ListFooterComponent={
-          adminCommunityLoadingMore ? (
-            <View style={styles.footerLoader}>
-              <LoadingGlobe size="small" color={theme.colors.primary} />
-            </View>
-          ) : null
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={adminCommunityRefreshing}
-            onRefresh={() => fetchAdminCommunities(1, true)}
+            refreshing={communityRefreshing}
+            onRefresh={() => void fetchCommunities(1, true)}
             tintColor={theme.colors.primary}
             colors={[theme.colors.primary]}
           />
@@ -1254,10 +1130,7 @@ export default function ConnectHubScreen() {
 
   const renderCommunityTab = () => (
     <View style={{ flex: 1 }}>
-      {renderCommunitySubTabs()}
-      <View style={{ flex: 1 }}>
-        {communitySubTab === 'pages' ? renderCommunityPagesList() : renderAdminCommunitiesList()}
-      </View>
+      {renderCommunityList()}
     </View>
   );
 
@@ -1766,8 +1639,8 @@ export default function ConnectHubScreen() {
         </View>
       </View>
 
-      {/* FAB — Create page (Community → Pages only) */}
-      {activeTab === 'community' && communitySubTab === 'pages' && (
+      {/* FAB — Create community (disabled at max 3 owned; re-enabled after host/admin delete) */}
+      {activeTab === 'community' && (
         <TouchableOpacity
           style={{
             position: 'absolute',
@@ -1777,15 +1650,32 @@ export default function ConnectHubScreen() {
             height: isTablet ? 60 : 56,
             shadowColor: theme.colors.glowBlue || '#32A8FF',
             shadowOffset: { width: 0, height: 12 },
-            shadowOpacity: 0.35,
+            shadowOpacity: canCreateCommunity ? 0.35 : 0.12,
             shadowRadius: 18,
-            elevation: 8,
+            elevation: canCreateCommunity ? 8 : 2,
+            opacity: canCreateCommunity ? 1 : 0.45,
           }}
-          onPress={() => router.push('/connect/create')}
-          activeOpacity={0.8}
+          disabled={!canCreateCommunity}
+          onPress={() => {
+            if (!canCreateCommunity) {
+              Alert.alert(
+                'Limit reached',
+                `You can create up to ${MAX_COMMUNITIES_PER_USER} communities (${ownedCommunityCount}/${MAX_COMMUNITIES_PER_USER}). Delete one to create another.`
+              );
+              return;
+            }
+            router.push('/connect/create');
+          }}
+          activeOpacity={canCreateCommunity ? 0.8 : 1}
+          accessibilityState={{ disabled: !canCreateCommunity }}
+          accessibilityLabel={
+            canCreateCommunity
+              ? 'Create community'
+              : `Community limit reached, ${ownedCommunityCount} of ${MAX_COMMUNITIES_PER_USER}`
+          }
         >
           <LinearGradient
-            colors={['#50C878', '#1C73B4']}
+            colors={canCreateCommunity ? ['#50C878', '#1C73B4'] : ['#94A3B8', '#64748B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={{

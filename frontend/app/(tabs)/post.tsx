@@ -389,6 +389,12 @@ export default function PostScreen() {
   const params = useLocalSearchParams();
   const initialPostType = params.postType === 'short' ? 'short' : 'photo';
   const isJourneyCapture = params.journeyCapture === 'true';
+  const eventIdParam = Array.isArray(params.eventId)
+    ? String(params.eventId[0] || '')
+    : typeof params.eventId === 'string'
+      ? params.eventId
+      : '';
+  const eventScopedUpload = !!eventIdParam;
 
   const [permission, requestPermission] = useCameraPermissions();
   const journeyContext = useJourney();
@@ -2923,6 +2929,7 @@ export default function PostScreen() {
           placeId: detectedPlaceData.placeId,
           formattedAddress: detectedPlaceData.formattedAddress,
         } : undefined,
+        eventId: eventIdParam || undefined,
       }, (progress) => {
         // Update last progress time for watchdog
         uploadSessionRef.current.lastProgressTime = Date.now();
@@ -2999,7 +3006,15 @@ export default function PostScreen() {
         resetFormState();
         setHasExistingPosts(true);
 
-        if (requiresVerification) {
+        if ((response as any)?.eventEntry || eventScopedUpload) {
+          showSuccess(
+            'Your post is now your event entry. Likes and views start fresh — open Event entries to see it in the gallery.',
+            'Entered in event',
+            () => {
+              router.back();
+            }
+          );
+        } else if (requiresVerification) {
           showSuccess(
             'Your post has been shared.\n\nThis post is under verification. We\'ll notify you shortly.',
             'Success!',
@@ -3270,6 +3285,7 @@ export default function PostScreen() {
           source: source,
           fromCamera: isFromCameraFlow,
           audioSource: audioSource,
+          eventId: eventIdParam || undefined,
         });
         setShowCopyrightModal(true);
         isSubmittingRef.current = false;
@@ -3327,6 +3343,7 @@ export default function PostScreen() {
         audioSource: audioSource,
         copyrightAccepted: true, // Auto-accepted for taatom_library
         copyrightAcceptedAt: new Date().toISOString(),
+        eventId: eventIdParam || undefined,
       };
       
       // Log data being sent for debugging
@@ -3463,7 +3480,15 @@ export default function PostScreen() {
       setVideoDuration(null);
       setHasExistingShorts(true);
 
-      if (requiresVerification) {
+      if ((response as any)?.eventEntry || eventScopedUpload) {
+        showSuccess(
+          'Your short is now your event entry. Views start fresh — open Event entries to see it in the gallery.',
+          'Entered in event',
+          () => {
+            router.back();
+          }
+        );
+      } else if (requiresVerification) {
         showSuccess(
           'Your short has been uploaded.\n\nThis post is under verification. We\'ll notify you shortly.',
           'Success!',
@@ -3595,6 +3620,7 @@ export default function PostScreen() {
         audioSource: 'user_original',
         copyrightAccepted: true,
         copyrightAcceptedAt: new Date().toISOString(),
+        eventId: eventIdParam || undefined,
       }, (progress) => {
         // Update last progress time for watchdog
         if (uploadSessionRef.current) {
@@ -3672,7 +3698,15 @@ export default function PostScreen() {
       setVideoDuration(null);
       setHasExistingShorts(true);
 
-      if (requiresVerification) {
+      if ((response as any)?.eventEntry || eventScopedUpload) {
+        showSuccess(
+          'Your short is now your event entry. Views start fresh — open Event entries to see it in the gallery.',
+          'Entered in event',
+          () => {
+            router.back();
+          }
+        );
+      } else if (requiresVerification) {
         showSuccess(
           'Your short has been uploaded.\n\nThis post is under verification. We\'ll notify you shortly.',
           'Success!',

@@ -218,10 +218,33 @@ export const createConnectPage = async (data: {
   }
 };
 
-export const getMyPages = async (): Promise<{ pages: ConnectPageType[] }> => {
+export const MAX_COMMUNITIES_PER_USER = 3;
+
+export const getMyPages = async (): Promise<{
+  pages: ConnectPageType[];
+  ownedCount?: number;
+  maxCommunities?: number;
+  canCreate?: boolean;
+}> => {
   try {
     const response = await api.get('/api/v1/connect/my-pages');
-    return response.data;
+    const data = response.data || {};
+    const pages = data.pages || [];
+    const ownedCount =
+      typeof data.ownedCount === 'number' ? data.ownedCount : pages.length;
+    const maxCommunities =
+      typeof data.maxCommunities === 'number'
+        ? data.maxCommunities
+        : MAX_COMMUNITIES_PER_USER;
+    return {
+      pages,
+      ownedCount,
+      maxCommunities,
+      canCreate:
+        typeof data.canCreate === 'boolean'
+          ? data.canCreate
+          : ownedCount < maxCommunities,
+    };
   } catch (error: any) {
     const parsedError = parseError(error);
     throw new Error(parsedError.userMessage);
@@ -371,17 +394,41 @@ export const findUsers = async (params: {
 // Follow System (ConnectFollow)
 // ─────────────────────────────────────────────
 
+/** Resolve page owner user id whether userId is populated or a raw id. */
+export const getConnectPageOwnerId = (page: {
+  userId?: string | { _id?: string } | null;
+  isOwn?: boolean;
+}): string => {
+  const raw = page?.userId;
+  if (!raw) return '';
+  if (typeof raw === 'string') return raw;
+  return String(raw._id || '');
+};
+
+export const isConnectPageOwnedByViewer = (
+  page: { userId?: string | { _id?: string } | null; isOwn?: boolean },
+  viewerUserId?: string | null
+): boolean => {
+  if (page?.isOwn) return true;
+  if (!viewerUserId) return false;
+  const ownerId = getConnectPageOwnerId(page);
+  return !!(ownerId && ownerId === String(viewerUserId));
+};
+
 export const followConnectPage = async (connectPageId: string): Promise<{
-  status?: 'active' | 'pending';
+  status?: 'active' | 'pending' | 'owner';
   followRequestPending?: boolean;
   isFollowing?: boolean;
+  isOwn?: boolean;
 }> => {
   try {
     const response = await api.post('/api/v1/connect/follow', { connectPageId });
-    return response.data || {};
+    // Prefer unwrapped `data` when present (sendSuccess envelope).
+    const payload = response.data?.data ?? response.data ?? {};
+    return payload;
   } catch (error: any) {
     const parsedError = parseError(error);
-    throw new Error(parsedError.userMessage);
+    throw new Error(parsedError.userMessage || 'Could not follow this page');
   }
 };
 

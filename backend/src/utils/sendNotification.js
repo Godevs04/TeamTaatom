@@ -137,6 +137,8 @@ const getScreenForType = (type, notificationData = {}) => {
     type === 'community_competition_closing' ||
     type === 'community_event_waitlist_promoted' ||
     type === 'community_event_showcase_published' ||
+    type === 'community_admin_removed' ||
+    type === 'community_event_admin_cancelled' ||
     (isConnectPageFollowKind(notificationData) && connectPageId)
   ) {
     if (connectPageId) return `/connect/page/${connectPageId}`;

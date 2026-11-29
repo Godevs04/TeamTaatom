@@ -48,10 +48,16 @@ export type CommunityEvent = {
   location?: { address?: string; coordinates?: { latitude?: number; longitude?: number } };
   coverImage?: string;
   maxParticipants?: number | null;
+  /** Required roster size for team / both events. */
+  teamSize?: number | null;
   visibility?: string;
   participationMode: 'individual' | 'group' | 'both';
   /** Multi-select: post | short | long_video. Legacy string 'all'|'both'|single kind still accepted on read. */
   allowedEntryMedia?: AllowedEntryMedia[] | AllowedEntryMedia | 'all' | 'both';
+  /** total = shared cap; per_type = cap for each allowed media kind. */
+  entryQuotaMode?: 'total' | 'per_type';
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   templateKey?: EventTemplateKey | null;
   hostIds?: string[];
   registrationOpen?: boolean;
@@ -65,7 +71,16 @@ export type CommunityEvent = {
   isFull?: boolean;
   registrationStatus?: 'active' | 'waitlisted' | 'cancelled' | null;
   canManage?: boolean;
-  myTeam?: { _id?: string; chatId?: string; name?: string; isComplete?: boolean } | null;
+  myTeam?: {
+    _id?: string;
+    chatId?: string;
+    name?: string;
+    isComplete?: boolean;
+    expectedSize?: number;
+    memberCount?: number;
+    pendingCount?: number;
+    status?: string;
+  } | null;
   competition?: CommunityCompetition | null;
   /** Present on global events feed */
   page?: {
@@ -76,6 +91,30 @@ export type CommunityEvent = {
   } | null;
 };
 
+export type PointsAxisMethod = 'absolute' | 'ratio';
+
+export type CompetitionCustomColumn = {
+  id: string;
+  label: string;
+  enabled: boolean;
+};
+
+export type CompetitionCustomBreakdown = {
+  columnId: string;
+  label: string;
+  score?: number | null;
+  points: number;
+};
+
+export type CompetitionPointsConfig = {
+  places: number;
+  placePoints: number[];
+  views: { enabled: boolean; method: PointsAxisMethod };
+  likes: { enabled: boolean; method: PointsAxisMethod };
+  creative: { enabled: boolean };
+  customColumns?: CompetitionCustomColumn[];
+};
+
 export type CommunityCompetition = {
   _id: string;
   eventId: string;
@@ -83,8 +122,13 @@ export type CommunityCompetition = {
   rankBy: 'likes' | 'views';
   rankMode?: 'engagement' | 'judges' | 'hybrid';
   judgeWeight?: number;
+  scoringSystem?: 'legacy' | 'points_table';
+  pointsConfig?: CompetitionPointsConfig;
   judgeIds?: string[];
   allowedMedia?: AllowedEntryMedia[] | AllowedEntryMedia | 'all' | 'both';
+  entryQuotaMode?: 'total' | 'per_type';
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   rulesText?: string;
   submissionsOpen?: boolean;
   startsAt?: string | null;
@@ -98,10 +142,34 @@ export type CommunityCompetition = {
       userId?: string;
       rank?: number;
       metric?: number;
+      viewPoints?: number;
+      likePoints?: number;
+      creativePoints?: number;
+      customColumnPoints?: number;
+      customBreakdown?: CompetitionCustomBreakdown[];
+      totalPoints?: number;
       post?: any;
       user?: any;
     }>;
   };
+};
+
+export type LeaderboardEntryThumb = {
+  submissionId?: string;
+  postId?: string;
+  likes?: number;
+  views?: number;
+  metric?: number;
+  totalPoints?: number;
+  creativeScore?: number | null;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+  } | null;
 };
 
 export type LeaderboardRow = {
@@ -113,11 +181,26 @@ export type LeaderboardRow = {
   engagement?: number;
   judgeScore?: number | null;
   judgeCount?: number;
+  creativeScore?: number | null;
+  customScores?: Record<string, number | null | undefined>;
+  viewPoints?: number;
+  likePoints?: number;
+  creativePoints?: number;
+  customColumnPoints?: number;
+  customBreakdown?: CompetitionCustomBreakdown[];
+  totalPoints?: number;
   user?: any;
+  userId?: string | null;
   team?: any;
   post?: any;
   submissions?: any[];
+  /** Up to 5 entry media thumbs for the standings strip */
+  entries?: LeaderboardEntryThumb[];
   submissionId?: string;
+  postId?: string;
+  /** True when competitor is on the board from registration but has no entry yet */
+  awaitingEntry?: boolean;
+  onBoard?: boolean;
 };
 
 export const searchCommunityMembers = (pageId: string, q = '', limit = 20) =>
@@ -221,6 +304,45 @@ export const removeCompetitionSubmission = (eventId: string, submissionId: strin
     })
   );
 
+export type CompetitionEntry = {
+  submissionId: string;
+  mode: 'individual' | 'team' | string;
+  createdAt?: string;
+  postId?: string;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+    communityEventId?: string;
+    communityEventTitle?: string;
+    communityPageName?: string;
+    isCommunityEventEntry?: boolean;
+  } | null;
+  user?: {
+    _id?: string;
+    fullName?: string;
+    username?: string;
+    profilePic?: string;
+  } | null;
+  team?: { _id?: string; name?: string } | null;
+  eventTitle?: string;
+  pageName?: string;
+  isCommunityEventEntry?: boolean;
+  isMine?: boolean;
+};
+
+export const getCompetitionEntries = (eventId: string) =>
+  unwrap<{
+    competition: CommunityCompetition;
+    event?: { _id?: string; title?: string };
+    page?: { _id?: string; name?: string };
+    entries: CompetitionEntry[];
+    total: number;
+  }>(api.get(`/api/v1/connect/events/${eventId}/competition/entries`));
+
 export const getCompetitionLeaderboard = (eventId: string) =>
   unwrap<{
     competition: CommunityCompetition;
@@ -228,6 +350,8 @@ export const getCompetitionLeaderboard = (eventId: string) =>
     rankBy: 'likes' | 'views';
     rankMode?: 'engagement' | 'judges' | 'hybrid';
     judgeWeight?: number;
+    scoringSystem?: 'legacy' | 'points_table';
+    pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
   }>(api.get(`/api/v1/connect/events/${eventId}/competition/leaderboard`));
 
@@ -240,6 +364,37 @@ export const scoreCompetitionSubmission = (
     api.put(`/api/v1/connect/events/${eventId}/competition/submissions/${submissionId}/score`, {
       score,
     })
+  );
+
+export const setCompetitionCreativeScore = (
+  eventId: string,
+  submissionId: string,
+  score: number
+) =>
+  unwrap<{ submissionId: string; creativeScore: number }>(
+    api.put(
+      `/api/v1/connect/events/${eventId}/competition/submissions/${submissionId}/creative-score`,
+      { score }
+    )
+  );
+
+export const setCompetitionCustomScore = (
+  eventId: string,
+  submissionId: string,
+  columnId: string,
+  score: number
+) =>
+  unwrap<{
+    submissionId: string;
+    columnId: string;
+    label: string;
+    score: number;
+    customScores: Record<string, number>;
+  }>(
+    api.put(
+      `/api/v1/connect/events/${eventId}/competition/submissions/${submissionId}/custom-score`,
+      { columnId, score }
+    )
   );
 
 export const publishCompetitionShowcase = (eventId: string, limit = 5) =>

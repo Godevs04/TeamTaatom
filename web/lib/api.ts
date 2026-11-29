@@ -395,6 +395,8 @@ export async function uploadLongVideo(
     durationSeconds?: number;
     thumbnail?: File | null;
     thumbnailAspectRatio?: number | null;
+    /** When set, bypasses global creator approval and enters this event’s competition. */
+    eventId?: string;
   },
   onUploadProgress?: (pct: number) => void
 ) {
@@ -402,6 +404,7 @@ export async function uploadLongVideo(
   form.append("video", params.video, params.video.name || "long-video.mp4");
   if (params.caption) form.append("caption", params.caption);
   if (params.durationSeconds != null) form.append("durationSeconds", String(params.durationSeconds));
+  if (params.eventId) form.append("eventId", params.eventId);
   if (params.thumbnail) {
     form.append("image", params.thumbnail, params.thumbnail.name || "thumb.jpg");
     if (params.thumbnailAspectRatio) form.append("thumbnailAspectRatio", String(params.thumbnailAspectRatio));
@@ -414,8 +417,17 @@ export async function uploadLongVideo(
       onUploadProgress(Math.round((e.loaded / e.total) * 100));
     },
   });
-  const data = res.data as { video?: Post; post?: Post };
-  return (data.video || data.post) as Post | undefined;
+  const data = res.data as {
+    video?: Post;
+    post?: Post;
+    eventEntry?: boolean;
+    submission?: { _id?: string } | null;
+  };
+  return {
+    post: (data.video || data.post) as Post | undefined,
+    eventEntry: !!data.eventEntry,
+    submission: data.submission || null,
+  };
 }
 
 export async function getUserPosts(userId: string, page = 1, limit = 20) {
@@ -494,7 +506,12 @@ export async function createPost(form: FormData, onUploadProgress?: (pct: number
       onUploadProgress(Math.round((e.loaded / e.total) * 100));
     },
   });
-  return res.data as { message?: string; post?: Post };
+  return res.data as {
+    message?: string;
+    post?: Post;
+    eventEntry?: boolean;
+    submission?: { _id?: string } | null;
+  };
 }
 
 export async function createShort(form: FormData, onUploadProgress?: (pct: number) => void) {
@@ -507,7 +524,12 @@ export async function createShort(form: FormData, onUploadProgress?: (pct: numbe
       onUploadProgress(Math.round((e.loaded / e.total) * 100));
     },
   });
-  return res.data as { message?: string; short?: Post };
+  return res.data as {
+    message?: string;
+    short?: Post;
+    eventEntry?: boolean;
+    submission?: { _id?: string } | null;
+  };
 }
 
 export async function searchPosts(q: string, page = 1, limit = 20) {

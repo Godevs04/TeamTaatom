@@ -52,6 +52,30 @@ export type EventTemplateKey =
   | "open_media"
   | "team_challenge";
 
+export type PointsAxisMethod = "absolute" | "ratio";
+
+export type CompetitionCustomColumn = {
+  id: string;
+  label: string;
+  enabled: boolean;
+};
+
+export type CompetitionCustomBreakdown = {
+  columnId: string;
+  label: string;
+  score?: number | null;
+  points: number;
+};
+
+export type CompetitionPointsConfig = {
+  places: number;
+  placePoints: number[];
+  views: { enabled: boolean; method: PointsAxisMethod };
+  likes: { enabled: boolean; method: PointsAxisMethod };
+  creative: { enabled: boolean };
+  customColumns?: CompetitionCustomColumn[];
+};
+
 export type CommunityCompetition = {
   _id?: string;
   enabled?: boolean;
@@ -59,9 +83,14 @@ export type CommunityCompetition = {
   rankBy?: "likes" | "views" | string;
   rankMode?: "engagement" | "judges" | "hybrid";
   judgeWeight?: number;
+  scoringSystem?: "legacy" | "points_table";
+  pointsConfig?: CompetitionPointsConfig;
   judgeIds?: string[];
   frozen?: boolean;
   allowedMedia?: AllowedEntryMedia[] | AllowedEntryMedia | "all" | "both" | string;
+  entryQuotaMode?: "total" | "per_type";
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   showcase?: {
     publishedAt?: string | null;
     entries?: Array<{
@@ -70,20 +99,56 @@ export type CommunityCompetition = {
       userId?: string;
       rank?: number;
       metric?: number;
+      viewPoints?: number;
+      likePoints?: number;
+      creativePoints?: number;
+      customColumnPoints?: number;
+      customBreakdown?: CompetitionCustomBreakdown[];
+      totalPoints?: number;
       post?: { _id?: string; type?: string; caption?: string; thumbnailUrl?: string; imageUrl?: string };
       user?: { _id?: string; fullName?: string; username?: string; profilePic?: string };
     }>;
   };
 };
 
+export type LeaderboardEntryThumb = {
+  submissionId?: string;
+  postId?: string;
+  likes?: number;
+  views?: number;
+  metric?: number;
+  totalPoints?: number;
+  creativeScore?: number | null;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+  } | null;
+};
+
 export type LeaderboardRow = {
   rank: number;
   metric?: number | string;
   submissionId?: string;
+  postId?: string;
   mode?: "individual" | "team" | string;
+  likes?: number;
+  views?: number;
   judgeScore?: number | null;
   judgeCount?: number;
-  user?: { _id?: string; fullName?: string; username?: string } | null;
+  creativeScore?: number | null;
+  customScores?: Record<string, number | null | undefined>;
+  viewPoints?: number;
+  likePoints?: number;
+  creativePoints?: number;
+  customColumnPoints?: number;
+  customBreakdown?: CompetitionCustomBreakdown[];
+  totalPoints?: number;
+  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
+  userId?: string | null;
   team?: { _id?: string; name?: string } | null;
   post?: {
     _id?: string;
@@ -93,6 +158,11 @@ export type LeaderboardRow = {
     imageUrl?: string;
     images?: string[];
   } | null;
+  entries?: LeaderboardEntryThumb[];
+  submissions?: LeaderboardEntryThumb[];
+  /** True when competitor is on the board from registration but has no entry yet */
+  awaitingEntry?: boolean;
+  onBoard?: boolean;
 };
 
 export type CommunityGroupChat = {
@@ -118,6 +188,10 @@ export type CommunityEvent = {
   participationMode: "individual" | "group" | "both";
   /** Multi-select array; legacy string still accepted on read. */
   allowedEntryMedia?: AllowedEntryMedia[] | AllowedEntryMedia | "all" | "both";
+  /** total = shared cap; per_type = cap for each allowed media kind. */
+  entryQuotaMode?: "total" | "per_type";
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   templateKey?: EventTemplateKey | null;
   waitlistCount?: number;
   isRegistered?: boolean;
@@ -132,10 +206,21 @@ export type CommunityEvent = {
   participantCount?: number;
   description?: string;
   maxParticipants?: number | null;
+  /** Required roster size for team / both events. */
+  teamSize?: number | null;
   visibility?: string;
   status?: string;
   location?: { address?: string };
-  myTeam?: { _id?: string; chatId?: string; name?: string; isComplete?: boolean } | null;
+  myTeam?: {
+    _id?: string;
+    chatId?: string;
+    name?: string;
+    isComplete?: boolean;
+    expectedSize?: number;
+    memberCount?: number;
+    pendingCount?: number;
+    status?: string;
+  } | null;
   competition?: CommunityCompetition | null;
   page?: {
     _id?: string;
@@ -293,6 +378,42 @@ export async function removeCompetitionSubmission(
   return unwrap<Record<string, unknown>>(res);
 }
 
+export type CompetitionEntry = {
+  submissionId: string;
+  mode?: "individual" | "team" | string;
+  createdAt?: string;
+  postId?: string;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+    communityEventId?: string;
+    communityEventTitle?: string;
+    communityPageName?: string;
+    isCommunityEventEntry?: boolean;
+  } | null;
+  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
+  team?: { _id?: string; name?: string } | null;
+  eventTitle?: string;
+  pageName?: string;
+  isCommunityEventEntry?: boolean;
+  isMine?: boolean;
+};
+
+export async function getCompetitionEntries(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/competition/entries`);
+  return unwrap<{
+    competition: CommunityCompetition;
+    event?: { _id?: string; title?: string };
+    page?: { _id?: string; name?: string };
+    entries: CompetitionEntry[];
+    total: number;
+  }>(res);
+}
+
 export async function getCompetitionLeaderboard(eventId: string) {
   const res = await api.get(`/connect/events/${eventId}/competition/leaderboard`);
   return unwrap<{
@@ -301,6 +422,8 @@ export async function getCompetitionLeaderboard(eventId: string) {
     rankBy: "likes" | "views";
     rankMode?: "engagement" | "judges" | "hybrid";
     judgeWeight?: number;
+    scoringSystem?: "legacy" | "points_table";
+    pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
   }>(res);
 }
@@ -315,6 +438,37 @@ export async function scoreCompetitionSubmission(
     { score }
   );
   return unwrap<Record<string, unknown>>(res);
+}
+
+export async function setCompetitionCreativeScore(
+  eventId: string,
+  submissionId: string,
+  score: number
+) {
+  const res = await api.put(
+    `/connect/events/${eventId}/competition/submissions/${submissionId}/creative-score`,
+    { score }
+  );
+  return unwrap<{ submissionId: string; creativeScore: number }>(res);
+}
+
+export async function setCompetitionCustomScore(
+  eventId: string,
+  submissionId: string,
+  columnId: string,
+  score: number
+) {
+  const res = await api.put(
+    `/connect/events/${eventId}/competition/submissions/${submissionId}/custom-score`,
+    { columnId, score }
+  );
+  return unwrap<{
+    submissionId: string;
+    columnId: string;
+    label: string;
+    score: number;
+    customScores: Record<string, number>;
+  }>(res);
 }
 
 export async function publishCompetitionShowcase(eventId: string, limit = 5) {

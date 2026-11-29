@@ -26,6 +26,7 @@ const {
 } = require('../utils/communityRoles');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
+const { normalizeEntryQuota } = require('../utils/communityEventUpload');
 
 async function loadPage(pageId) {
   if (!mongoose.Types.ObjectId.isValid(pageId)) return null;
@@ -216,6 +217,30 @@ const EVENT_TEMPLATE_KEYS = [
   'team_challenge',
 ];
 
+/** Team events: teamSize required; maxParticipants (if set) must be a multiple of teamSize. */
+function validateTeamCapacity({ participationMode, maxParticipants, teamSize }) {
+  const needsTeam = participationMode === 'group' || participationMode === 'both';
+  if (!needsTeam) return null;
+
+  const size = Number(teamSize);
+  if (!Number.isFinite(size) || size < 2 || size > 50) {
+    return 'Members per team must be between 2 and 50 for team events';
+  }
+
+  if (maxParticipants == null || maxParticipants === '') return null;
+  const max = Number(maxParticipants);
+  if (!Number.isFinite(max) || max < 1) {
+    return 'Max participants must be a positive number';
+  }
+  if (max < size) {
+    return `Max participants must be at least ${size} (one full team)`;
+  }
+  if (max % size !== 0) {
+    return `Max participants (${max}) must be a multiple of members per team (${size}) so teams fill evenly`;
+  }
+  return null;
+}
+
 function serializeEvent(doc, extras = {}) {
   const o = doc.toObject ? doc.toObject() : { ...doc };
   return {
@@ -228,9 +253,25 @@ function serializeEvent(doc, extras = {}) {
     location: o.location || { address: '', coordinates: { latitude: 0, longitude: 0 } },
     coverImage: o.coverImage || '',
     maxParticipants: o.maxParticipants,
+    teamSize: o.teamSize || null,
     visibility: o.visibility,
     participationMode: o.participationMode,
     allowedEntryMedia: normalizeAllowedMedia(o.allowedEntryMedia),
+    ...(() => {
+      const quota = normalizeEntryQuota(
+        {
+          entryQuotaMode: o.entryQuotaMode,
+          maxEntriesTotal: o.maxEntriesTotal,
+          maxEntriesByType: o.maxEntriesByType,
+        },
+        o.allowedEntryMedia
+      );
+      return {
+        entryQuotaMode: quota.entryQuotaMode,
+        maxEntriesTotal: quota.maxEntriesTotal,
+        maxEntriesByType: quota.maxEntriesByType,
+      };
+    })(),
     templateKey: o.templateKey || null,
     hostIds: o.hostIds || [],
     createdBy: o.createdBy,
@@ -248,6 +289,33 @@ function serializeEvent(doc, extras = {}) {
 
 function isEventFull(event) {
   return !!(event.maxParticipants && (event.participantCount || 0) >= event.maxParticipants);
+}
+
+/** Team is competition-eligible only when the full roster has accepted. */
+function computeTeamComplete(team) {
+  if (!team) return false;
+  const expected = Math.max(2, Number(team.expectedSize) || 2);
+  const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
+  const pending = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
+  return members >= expected && pending === 0;
+}
+
+function serializeMyTeam(team) {
+  if (!team) return null;
+  const expectedSize = Math.max(2, Number(team.expectedSize) || 2);
+  const memberCount = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
+  const pendingCount = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
+  const isComplete = !!(team.isComplete || computeTeamComplete(team));
+  return {
+    _id: team._id,
+    chatId: team.teamChatId || team.chatId || null,
+    name: team.name || 'Team',
+    isComplete,
+    expectedSize,
+    memberCount,
+    pendingCount,
+    status: team.status || (isComplete ? 'active' : 'forming'),
+  };
 }
 
 async function addUserToEventChats(event, userId) {
@@ -322,6 +390,522 @@ function canJudgeCompetition(event, competition, userId, page = null) {
   return (competition.judgeIds || []).some((id) => id && id.toString() === uid);
 }
 
+const DEFAULT_PLACE_POINTS = [30, 20, 10];
+const MAX_CUSTOM_COLUMNS = 8;
+const RESERVED_COLUMN_IDS = new Set(['views', 'likes', 'creative', 'total', 'metric']);
+
+function newCustomColumnId() {
+  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function defaultPointsConfig() {
+  return {
+    places: 3,
+    placePoints: [...DEFAULT_PLACE_POINTS],
+    views: { enabled: true, method: 'absolute' },
+    likes: { enabled: true, method: 'absolute' },
+    creative: { enabled: false },
+    customColumns: [],
+  };
+}
+
+function readCustomScoresMap(raw) {
+  if (!raw) return {};
+  if (raw instanceof Map) {
+    return Object.fromEntries(raw.entries());
+  }
+  if (typeof raw === 'object') return { ...raw };
+  return {};
+}
+
+/** Sanitize host points-table config; returns { ok, value, error }. */
+function sanitizePointsConfigInput(raw) {
+  const base = defaultPointsConfig();
+  if (raw == null || typeof raw !== 'object') {
+    return { ok: true, value: base };
+  }
+  let places = Math.round(Number(raw.places != null ? raw.places : base.places));
+  if (!Number.isFinite(places)) places = 3;
+  places = Math.max(3, Math.min(20, places));
+
+  let placePoints = Array.isArray(raw.placePoints)
+    ? raw.placePoints.map((n) => Math.max(0, Number(n) || 0))
+    : [...base.placePoints];
+  while (placePoints.length < places) {
+    const last = placePoints.length ? placePoints[placePoints.length - 1] : 0;
+    placePoints.push(Math.max(0, Math.round(last / 2)));
+  }
+  placePoints = placePoints.slice(0, places);
+
+  const viewsMethod =
+    raw.views?.method === 'ratio' || raw.views?.method === 'absolute'
+      ? raw.views.method
+      : 'absolute';
+  const likesMethod =
+    raw.likes?.method === 'ratio' || raw.likes?.method === 'absolute'
+      ? raw.likes.method
+      : 'absolute';
+
+  const seenIds = new Set();
+  const customColumns = [];
+  const rawCols = Array.isArray(raw.customColumns) ? raw.customColumns : [];
+  for (const col of rawCols) {
+    if (!col || typeof col !== 'object') continue;
+    if (customColumns.length >= MAX_CUSTOM_COLUMNS) break;
+    let label = String(col.label || '').trim().slice(0, 40);
+    if (!label) continue;
+    let id = String(col.id || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .slice(0, 40);
+    if (!id || RESERVED_COLUMN_IDS.has(id) || seenIds.has(id)) {
+      id = newCustomColumnId();
+    }
+    seenIds.add(id);
+    customColumns.push({
+      id,
+      label,
+      enabled: col.enabled !== undefined ? !!col.enabled : true,
+    });
+  }
+
+  const value = {
+    places,
+    placePoints,
+    views: {
+      enabled: raw.views?.enabled !== undefined ? !!raw.views.enabled : true,
+      method: viewsMethod,
+    },
+    likes: {
+      enabled: raw.likes?.enabled !== undefined ? !!raw.likes.enabled : true,
+      method: likesMethod,
+    },
+    creative: {
+      enabled: raw.creative?.enabled !== undefined ? !!raw.creative.enabled : false,
+    },
+    customColumns,
+  };
+
+  const anyCustomOn = customColumns.some((c) => c.enabled);
+  if (!value.views.enabled && !value.likes.enabled && !value.creative.enabled && !anyCustomOn) {
+    return {
+      ok: false,
+      error: 'Enable at least one points axis (views, likes, creative, or a custom column)',
+    };
+  }
+  return { ok: true, value };
+}
+
+/** Award place points for a sorted list of { id, value }; ties broken by secondary then id. */
+function awardAxisPlacePoints(entries, placePoints) {
+  const sorted = [...entries].sort((a, b) => {
+    if (b.value !== a.value) return b.value - a.value;
+    if ((b.secondary || 0) !== (a.secondary || 0)) return (b.secondary || 0) - (a.secondary || 0);
+    return String(a.id).localeCompare(String(b.id));
+  });
+  const ptsById = {};
+  sorted.forEach((entry, idx) => {
+    ptsById[entry.id] = idx < placePoints.length ? placePoints[idx] : 0;
+  });
+  return ptsById;
+}
+
+/**
+ * Build individual leaderboard rows (before team aggregation).
+ * Used by leaderboard + showcase so scoring stays in sync.
+ */
+function buildCompetitionRows({
+  competition,
+  submissions,
+  postById,
+  likeCounts,
+  scoresBySub,
+  includePostPreview = true,
+}) {
+  const scoringSystem = competition.scoringSystem === 'points_table' ? 'points_table' : 'legacy';
+  const rankMode = competition.rankMode || 'engagement';
+  const judgeWeight = Math.max(0, Math.min(100, Number(competition.judgeWeight) || 50));
+  const frozen = !!competition.frozen;
+  const pointsCfg = sanitizePointsConfigInput(competition.pointsConfig).value;
+
+  const rows = [];
+  for (const sub of submissions) {
+    const post = postById[sub.postId.toString()];
+    if (!post && includePostPreview) continue;
+    const likes = frozen
+      ? sub.snapshotLikes ?? 0
+      : likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
+    const views = frozen
+      ? sub.snapshotViews ?? 0
+      : post?.viewsCount || post?.views || 0;
+    const engagement = competition.rankBy === 'views' ? views : likes;
+    const judgeList = scoresBySub[sub._id.toString()] || [];
+    const judgeScore =
+      judgeList.length > 0
+        ? judgeList.reduce((a, b) => a + b, 0) / judgeList.length
+        : null;
+    const creativeScore =
+      sub.creativeScore != null && Number.isFinite(Number(sub.creativeScore))
+        ? Number(sub.creativeScore)
+        : null;
+    const customScores = readCustomScoresMap(sub.customScores);
+
+    const preview = post?.preview || {};
+    const row = {
+      submissionId: sub._id,
+      postId: sub.postId,
+      mode: sub.mode,
+      user: sub.userId,
+      userId: sub.userId?._id || sub.userId || null,
+      team: sub.teamId,
+      likes,
+      views,
+      engagement,
+      judgeScore,
+      judgeCount: judgeList.length,
+      creativeScore,
+      customScores,
+      metric: engagement,
+      viewPoints: 0,
+      likePoints: 0,
+      creativePoints: 0,
+      customColumnPoints: 0,
+      customBreakdown: [],
+      totalPoints: 0,
+    };
+    if (includePostPreview && post) {
+      row.post = {
+        _id: post._id,
+        type: post.type,
+        caption: post.caption,
+        thumbnailUrl: preview.thumbnailUrl || post.thumbnailUrl || post.imageUrl || '',
+        imageUrl: preview.imageUrl || post.imageUrl || '',
+        images: preview.images || post.images || [],
+      };
+    }
+    rows.push(row);
+  }
+
+  if (scoringSystem === 'points_table') {
+    const placePoints = pointsCfg.placePoints;
+    const sid = (r) => r.submissionId.toString();
+
+    if (pointsCfg.views.enabled) {
+      const viewEntries = rows.map((r) => ({
+        id: sid(r),
+        value:
+          pointsCfg.views.method === 'ratio'
+            ? r.views / Math.max(r.likes, 1)
+            : r.views,
+        secondary: r.views,
+      }));
+      const pts = awardAxisPlacePoints(viewEntries, placePoints);
+      rows.forEach((r) => {
+        r.viewPoints = pts[sid(r)] || 0;
+      });
+    }
+
+    if (pointsCfg.likes.enabled) {
+      const likeEntries = rows.map((r) => ({
+        id: sid(r),
+        value:
+          pointsCfg.likes.method === 'ratio'
+            ? r.likes / Math.max(r.views, 1)
+            : r.likes,
+        secondary: r.likes,
+      }));
+      const pts = awardAxisPlacePoints(likeEntries, placePoints);
+      rows.forEach((r) => {
+        r.likePoints = pts[sid(r)] || 0;
+      });
+    }
+
+    if (pointsCfg.creative.enabled) {
+      const creativeEntries = rows.map((r) => ({
+        id: sid(r),
+        value: r.creativeScore != null ? r.creativeScore : -1,
+        secondary: r.likes,
+      }));
+      const pts = awardAxisPlacePoints(creativeEntries, placePoints);
+      rows.forEach((r) => {
+        // Unscored creative entries get 0 (value -1 sorts last)
+        r.creativePoints = r.creativeScore != null ? pts[sid(r)] || 0 : 0;
+      });
+    }
+
+    const enabledCustom = (pointsCfg.customColumns || []).filter((c) => c && c.enabled && c.id);
+    for (const col of enabledCustom) {
+      const colEntries = rows.map((r) => {
+        const raw = r.customScores?.[col.id];
+        const score = raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
+        return {
+          id: sid(r),
+          value: score != null ? score : -1,
+          secondary: r.likes,
+          score,
+        };
+      });
+      const pts = awardAxisPlacePoints(colEntries, placePoints);
+      rows.forEach((r, idx) => {
+        const score = colEntries[idx].score;
+        const points = score != null ? pts[sid(r)] || 0 : 0;
+        r.customBreakdown.push({
+          columnId: col.id,
+          label: col.label,
+          score,
+          points,
+        });
+        r.customColumnPoints += points;
+      });
+    }
+
+    rows.forEach((r) => {
+      r.totalPoints =
+        r.viewPoints + r.likePoints + r.creativePoints + (r.customColumnPoints || 0);
+      r.metric = r.totalPoints;
+    });
+  } else {
+    const maxEngagement = Math.max(...rows.map((r) => r.engagement), 1);
+    rows.forEach((row) => {
+      const engNorm = (row.engagement / maxEngagement) * 10;
+      const judgeNorm = row.judgeScore == null ? 0 : row.judgeScore;
+      if (rankMode === 'judges') {
+        row.metric = judgeNorm;
+      } else if (rankMode === 'hybrid') {
+        const w = judgeWeight / 100;
+        row.metric = engNorm * (1 - w) + judgeNorm * w;
+      } else {
+        row.metric = row.engagement;
+      }
+    });
+  }
+
+  return { rows, scoringSystem, rankMode, judgeWeight, pointsConfig: pointsCfg };
+}
+
+function emptyLeaderboardBucket(seed) {
+  return {
+    mode: seed.mode || 'individual',
+    team: seed.team || null,
+    user: seed.user || null,
+    userId: seed.userId || null,
+    submissions: [],
+    likes: 0,
+    views: 0,
+    engagement: 0,
+    judgeScore: null,
+    judgeCount: 0,
+    metric: 0,
+    viewPoints: 0,
+    likePoints: 0,
+    creativePoints: 0,
+    customColumnPoints: 0,
+    customBreakdown: [],
+    totalPoints: 0,
+    creativeScore: null,
+    customScores: {},
+    submissionId: null,
+    postId: null,
+    post: null,
+    _judgeSum: 0,
+    _judgeN: 0,
+  };
+}
+
+function absorbLeaderboardRow(bucket, row) {
+  bucket.submissions.push(row);
+  bucket.likes += row.likes || 0;
+  bucket.views += row.views || 0;
+  bucket.engagement += row.engagement || 0;
+  bucket.metric += row.metric || 0;
+  bucket.viewPoints += row.viewPoints || 0;
+  bucket.likePoints += row.likePoints || 0;
+  bucket.creativePoints += row.creativePoints || 0;
+  bucket.customColumnPoints += row.customColumnPoints || 0;
+  bucket.totalPoints += row.totalPoints || 0;
+  if (Array.isArray(row.customBreakdown) && row.customBreakdown.length) {
+    for (const part of row.customBreakdown) {
+      const existing = bucket.customBreakdown.find((p) => p.columnId === part.columnId);
+      if (existing) {
+        existing.points += part.points || 0;
+        if (part.score != null) {
+          existing.score =
+            existing.score == null ? part.score : Number(existing.score) + Number(part.score);
+        }
+      } else {
+        bucket.customBreakdown.push({ ...part });
+      }
+    }
+  }
+  if (row.judgeScore != null) {
+    bucket._judgeSum += row.judgeScore;
+    bucket._judgeN += 1;
+  }
+  bucket.judgeCount += row.judgeCount || 0;
+  if (!bucket.user && row.user) bucket.user = row.user;
+  if (!bucket.userId && row.userId) bucket.userId = row.userId;
+  if (!bucket.team && row.team) bucket.team = row.team;
+}
+
+function finalizeLeaderboardBucket(bucket, scoringSystem) {
+  bucket.judgeScore = bucket._judgeN > 0 ? bucket._judgeSum / bucket._judgeN : null;
+  if (scoringSystem === 'points_table') {
+    bucket.metric = bucket.totalPoints;
+  }
+  // Prefer strongest submission as the primary card for scoring / deep-links
+  const rankedSubs = [...bucket.submissions].sort((a, b) => {
+    const am = Number(a.totalPoints ?? a.metric) || 0;
+    const bm = Number(b.totalPoints ?? b.metric) || 0;
+    if (bm !== am) return bm - am;
+    return (b.engagement || 0) - (a.engagement || 0);
+  });
+  const primary = rankedSubs[0] || null;
+  bucket.submissionId = primary?.submissionId || null;
+  bucket.postId = primary?.postId || null;
+  bucket.post = primary?.post || null;
+  bucket.creativeScore = primary?.creativeScore ?? null;
+  bucket.customScores = primary?.customScores || {};
+  // Keep up to 5 recent/strong entries for the standings “entries” strip
+  bucket.entries = rankedSubs.slice(0, 5).map((s) => ({
+    submissionId: s.submissionId,
+    postId: s.postId,
+    likes: s.likes,
+    views: s.views,
+    metric: s.metric,
+    totalPoints: s.totalPoints,
+    creativeScore: s.creativeScore,
+    post: s.post || null,
+  }));
+  delete bucket._judgeSum;
+  delete bucket._judgeN;
+  return bucket;
+}
+
+function aggregateCompetitionLeaderboard(rows, scoringSystem) {
+  const teamBuckets = new Map();
+  const individualBuckets = new Map();
+  for (const row of rows) {
+    if (row.mode === 'team' && row.team?._id) {
+      const key = row.team._id.toString();
+      const bucket =
+        teamBuckets.get(key) ||
+        emptyLeaderboardBucket({ mode: 'team', team: row.team, user: row.user, userId: row.userId });
+      absorbLeaderboardRow(bucket, row);
+      teamBuckets.set(key, bucket);
+    } else {
+      const uid = (row.userId?._id || row.userId || row.user?._id || row.user || row.submissionId || '')
+        .toString();
+      const key = uid || `sub_${row.submissionId}`;
+      const bucket =
+        individualBuckets.get(key) ||
+        emptyLeaderboardBucket({
+          mode: 'individual',
+          user: row.user,
+          userId: row.userId || row.user?._id || row.user || null,
+        });
+      absorbLeaderboardRow(bucket, row);
+      individualBuckets.set(key, bucket);
+    }
+  }
+
+  const leaderboard = [
+    ...[...teamBuckets.values()].map((b) => finalizeLeaderboardBucket(b, scoringSystem)),
+    ...[...individualBuckets.values()].map((b) => finalizeLeaderboardBucket(b, scoringSystem)),
+  ].sort((a, b) => {
+    if (b.metric !== a.metric) return b.metric - a.metric;
+    if ((b.engagement || 0) !== (a.engagement || 0)) {
+      return (b.engagement || 0) - (a.engagement || 0);
+    }
+    return String(a.submissionId || a.team?._id || a.userId || '').localeCompare(
+      String(b.submissionId || b.team?._id || b.userId || '')
+    );
+  });
+  leaderboard.forEach((row, idx) => {
+    row.rank = idx + 1;
+  });
+  return leaderboard;
+}
+
+/**
+ * Put registered individuals + completed teams on the standings table even before
+ * they upload an entry — so names appear as soon as they join / the team fills.
+ */
+function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] }, scoringSystem) {
+  const rows = Array.isArray(leaderboard) ? [...leaderboard] : [];
+  const byTeam = new Set();
+  const byUser = new Set();
+  for (const row of rows) {
+    if (row.mode === 'team' && row.team?._id) {
+      byTeam.add(String(row.team._id));
+    } else {
+      const uid = String(row.userId?._id || row.userId || row.user?._id || row.user || '');
+      if (uid) byUser.add(uid);
+    }
+  }
+
+  const teamMemberIds = new Set();
+  for (const team of teams) {
+    if (!team?._id) continue;
+    for (const mid of team.memberIds || []) {
+      if (mid) teamMemberIds.add(String(mid._id || mid));
+    }
+    if (team.captainId) teamMemberIds.add(String(team.captainId._id || team.captainId));
+    const tid = String(team._id);
+    if (byTeam.has(tid)) continue;
+    const bucket = emptyLeaderboardBucket({
+      mode: 'team',
+      team: {
+        _id: team._id,
+        name: team.name,
+        memberIds: team.memberIds,
+        captainId: team.captainId,
+        isComplete: true,
+      },
+    });
+    rows.push(finalizeLeaderboardBucket(bucket, scoringSystem));
+    byTeam.add(tid);
+  }
+
+  for (const user of individuals) {
+    if (!user) continue;
+    const uid = String(user._id || user);
+    if (!uid || byUser.has(uid) || teamMemberIds.has(uid)) continue;
+    const bucket = emptyLeaderboardBucket({
+      mode: 'individual',
+      user,
+      userId: user._id || user,
+    });
+    rows.push(finalizeLeaderboardBucket(bucket, scoringSystem));
+    byUser.add(uid);
+  }
+
+  rows.sort((a, b) => {
+    const aHas = (a.entries && a.entries.length) || a.submissionId ? 1 : 0;
+    const bHas = (b.entries && b.entries.length) || b.submissionId ? 1 : 0;
+    if (b.metric !== a.metric) return b.metric - a.metric;
+    if (bHas !== aHas) return bHas - aHas;
+    if ((b.engagement || 0) !== (a.engagement || 0)) {
+      return (b.engagement || 0) - (a.engagement || 0);
+    }
+    const aName =
+      a.mode === 'team'
+        ? a.team?.name || ''
+        : a.user?.fullName || a.user?.username || '';
+    const bName =
+      b.mode === 'team'
+        ? b.team?.name || ''
+        : b.user?.fullName || b.user?.username || '';
+    return String(aName).localeCompare(String(bName));
+  });
+  rows.forEach((row, idx) => {
+    row.rank = idx + 1;
+    row.onBoard = true;
+    row.awaitingEntry = !((row.entries && row.entries.length) || row.submissionId);
+  });
+  return rows;
+}
+
 /** Coerce legacy string allowedMedia ('both'|'all'|'post'|…) before mongoose array enum validation. */
 function sanitizeCompetitionDoc(competition) {
   if (!competition) return competition;
@@ -334,6 +918,14 @@ function sanitizeCompetitionDoc(competition) {
   }
   if (competition.judgeWeight == null || Number.isNaN(Number(competition.judgeWeight))) {
     competition.judgeWeight = 50;
+  }
+  if (!['legacy', 'points_table'].includes(competition.scoringSystem)) {
+    competition.scoringSystem = 'legacy';
+  }
+  const pts = sanitizePointsConfigInput(competition.pointsConfig);
+  competition.pointsConfig = pts.value;
+  if (typeof competition.markModified === 'function') {
+    competition.markModified('pointsConfig');
   }
   return competition;
 }
@@ -948,7 +1540,9 @@ const listEventsFeed = async (req, res) => {
         $or: [{ captainId: uid }, { memberIds: uid }],
         status: { $ne: 'withdrawn' },
       })
-        .select('_id eventId chatId name isComplete')
+        .select(
+          '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+        )
         .lean(),
     ]);
 
@@ -1017,9 +1611,13 @@ const listEventsFeed = async (req, res) => {
         regStatusByEvent[eid] = 'active';
       }
     });
+    // Incomplete teams are forming — not yet registered / competition-eligible
     Object.keys(teamByEvent).forEach((eid) => {
-      registeredEventIds.add(eid);
-      if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      const team = teamByEvent[eid];
+      if (computeTeamComplete(team)) {
+        registeredEventIds.add(eid);
+        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      }
     });
 
     return sendSuccess(res, 200, 'Events feed', {
@@ -1028,12 +1626,26 @@ const listEventsFeed = async (req, res) => {
         const pageDoc = pageById[e.connectPageId.toString()] || null;
         const competition = competitionByEvent[eid] || null;
         const competitionOut = competition
-          ? {
-              ...competition,
-              allowedMedia: normalizeAllowedMedia(
+          ? (() => {
+              const allowedMedia = normalizeAllowedMedia(
                 competition.allowedMedia || e.allowedEntryMedia
-              ),
-            }
+              );
+              const quota = normalizeEntryQuota(
+                {
+                  entryQuotaMode: competition.entryQuotaMode || e.entryQuotaMode,
+                  maxEntriesTotal: competition.maxEntriesTotal ?? e.maxEntriesTotal,
+                  maxEntriesByType: competition.maxEntriesByType || e.maxEntriesByType,
+                },
+                allowedMedia
+              );
+              return {
+                ...competition,
+                allowedMedia,
+                entryQuotaMode: quota.entryQuotaMode,
+                maxEntriesTotal: quota.maxEntriesTotal,
+                maxEntriesByType: quota.maxEntriesByType,
+              };
+            })()
           : null;
         return serializeEvent(e, {
           isRegistered: registeredEventIds.has(eid),
@@ -1043,7 +1655,7 @@ const listEventsFeed = async (req, res) => {
           canManage: pageDoc
             ? canManageCommunity(pageDoc, uid) || isEventHost(e, uid)
             : isEventHost(e, uid),
-          myTeam: teamByEvent[eid] || null,
+          myTeam: serializeMyTeam(teamByEvent[eid]),
           competition: competitionOut,
           page: pageDoc
             ? {
@@ -1092,7 +1704,9 @@ const listEvents = async (req, res) => {
       $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
       status: { $ne: 'withdrawn' },
     })
-      .select('_id eventId chatId name isComplete')
+      .select(
+        '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+      )
       .lean();
     const teamByEvent = Object.fromEntries(myTeams.map((t) => [t.eventId.toString(), t]));
 
@@ -1114,15 +1728,24 @@ const listEvents = async (req, res) => {
         if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
       }
       const myTeam = teamByEvent[eid];
-      if (r.teamId && myTeam && myTeam._id.toString() === r.teamId.toString() && r.status === 'active') {
+      if (
+        r.teamId &&
+        myTeam &&
+        myTeam._id.toString() === r.teamId.toString() &&
+        r.status === 'active' &&
+        computeTeamComplete(myTeam)
+      ) {
         registeredEventIds.add(eid);
         regStatusByEvent[eid] = 'active';
       }
     });
-    // Team membership alone counts as registered for group/both modes
+    // Only completed teams count as registered / competition-eligible
     Object.keys(teamByEvent).forEach((eid) => {
-      registeredEventIds.add(eid);
-      if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      const team = teamByEvent[eid];
+      if (computeTeamComplete(team)) {
+        registeredEventIds.add(eid);
+        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      }
     });
 
     return sendSuccess(res, 200, 'Events', {
@@ -1130,12 +1753,26 @@ const listEvents = async (req, res) => {
         const eid = e._id.toString();
         const competition = competitionByEvent[eid] || null;
         const competitionOut = competition
-          ? {
-              ...competition,
-              allowedMedia: normalizeAllowedMedia(
+          ? (() => {
+              const allowedMedia = normalizeAllowedMedia(
                 competition.allowedMedia || e.allowedEntryMedia
-              ),
-            }
+              );
+              const quota = normalizeEntryQuota(
+                {
+                  entryQuotaMode: competition.entryQuotaMode || e.entryQuotaMode,
+                  maxEntriesTotal: competition.maxEntriesTotal ?? e.maxEntriesTotal,
+                  maxEntriesByType: competition.maxEntriesByType || e.maxEntriesByType,
+                },
+                allowedMedia
+              );
+              return {
+                ...competition,
+                allowedMedia,
+                entryQuotaMode: quota.entryQuotaMode,
+                maxEntriesTotal: quota.maxEntriesTotal,
+                maxEntriesByType: quota.maxEntriesByType,
+              };
+            })()
           : null;
         return serializeEvent(e, {
           isRegistered: registeredEventIds.has(eid),
@@ -1144,7 +1781,7 @@ const listEvents = async (req, res) => {
           isFull: isEventFull(e),
           canManage:
             canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id),
-          myTeam: teamByEvent[eid] || null,
+          myTeam: serializeMyTeam(teamByEvent[eid]),
           competition: competitionOut,
         });
       }),
@@ -1172,9 +1809,13 @@ const createEvent = async (req, res) => {
       location = {},
       coverImage = '',
       maxParticipants = null,
+      teamSize = null,
       visibility = 'members',
       participationMode = 'individual',
       allowedEntryMedia = 'all',
+      entryQuotaMode = 'total',
+      maxEntriesTotal = 1,
+      maxEntriesByType = undefined,
       templateKey = null,
       hostIds = [],
       registrationOpen = true,
@@ -1188,6 +1829,19 @@ const createEvent = async (req, res) => {
     }
     if (!['public', 'members', 'private'].includes(visibility)) {
       return sendError(res, 'VALIDATION_FAILED', 'Invalid visibility');
+    }
+    const teamCapacityError = validateTeamCapacity({
+      participationMode,
+      maxParticipants,
+      teamSize:
+        participationMode === 'individual'
+          ? null
+          : teamSize != null && teamSize !== ''
+            ? teamSize
+            : 2,
+    });
+    if (teamCapacityError) {
+      return sendError(res, 'VALIDATION_FAILED', teamCapacityError);
     }
     if (templateKey && !EVENT_TEMPLATE_KEYS.includes(templateKey)) {
       return sendError(res, 'VALIDATION_FAILED', 'Invalid templateKey');
@@ -1203,6 +1857,10 @@ const createEvent = async (req, res) => {
     if (resolvedEntryMedia.length === 0) {
       return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
     }
+    const resolvedQuota = normalizeEntryQuota(
+      { entryQuotaMode, maxEntriesTotal, maxEntriesByType },
+      resolvedEntryMedia
+    );
 
     const ownerId = ownerIdOf(page);
     const hosts = [
@@ -1246,9 +1904,16 @@ const createEvent = async (req, res) => {
       },
       coverImage: coverImage || '',
       maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+      teamSize:
+        participationMode === 'individual'
+          ? null
+          : Math.max(2, Math.min(50, Number(teamSize) || 2)),
       visibility,
       participationMode,
       allowedEntryMedia: resolvedEntryMedia,
+      entryQuotaMode: resolvedQuota.entryQuotaMode,
+      maxEntriesTotal: resolvedQuota.maxEntriesTotal,
+      maxEntriesByType: resolvedQuota.maxEntriesByType,
       templateKey: templateKey || undefined,
       hostIds: hosts,
       createdBy: req.user._id,
@@ -1401,9 +2066,13 @@ const updateEvent = async (req, res) => {
       'endsAt',
       'coverImage',
       'maxParticipants',
+      'teamSize',
       'visibility',
       'participationMode',
       'allowedEntryMedia',
+      'entryQuotaMode',
+      'maxEntriesTotal',
+      'maxEntriesByType',
       'templateKey',
       'registrationOpen',
       'status',
@@ -1430,19 +2099,87 @@ const updateEvent = async (req, res) => {
             return sendError(res, 'VALIDATION_FAILED', 'Invalid templateKey');
           }
           event[key] = req.body[key] || undefined;
+        } else if (key === 'maxParticipants') {
+          event.maxParticipants = req.body.maxParticipants
+            ? Number(req.body.maxParticipants)
+            : null;
+        } else if (key === 'teamSize') {
+          event.teamSize = req.body.teamSize ? Number(req.body.teamSize) : null;
+        } else if (
+          key === 'entryQuotaMode' ||
+          key === 'maxEntriesTotal' ||
+          key === 'maxEntriesByType'
+        ) {
+          // Applied together after the loop via normalizeEntryQuota
         } else {
           event[key] = req.body[key];
         }
       }
     }
     if (req.body.location) event.location = req.body.location;
+
+    if (event.participationMode === 'individual') {
+      event.teamSize = null;
+    } else if (!event.teamSize) {
+      event.teamSize = 2;
+    }
+
+    const teamCapacityError = validateTeamCapacity({
+      participationMode: event.participationMode,
+      maxParticipants: event.maxParticipants,
+      teamSize: event.teamSize,
+    });
+    if (teamCapacityError) {
+      return sendError(res, 'VALIDATION_FAILED', teamCapacityError);
+    }
+
+    if (
+      req.body.entryQuotaMode !== undefined ||
+      req.body.maxEntriesTotal !== undefined ||
+      req.body.maxEntriesByType !== undefined ||
+      req.body.allowedEntryMedia !== undefined
+    ) {
+      const quota = normalizeEntryQuota(
+        {
+          entryQuotaMode:
+            req.body.entryQuotaMode !== undefined
+              ? req.body.entryQuotaMode
+              : event.entryQuotaMode,
+          maxEntriesTotal:
+            req.body.maxEntriesTotal !== undefined
+              ? req.body.maxEntriesTotal
+              : event.maxEntriesTotal,
+          maxEntriesByType:
+            req.body.maxEntriesByType !== undefined
+              ? req.body.maxEntriesByType
+              : event.maxEntriesByType,
+        },
+        event.allowedEntryMedia
+      );
+      event.entryQuotaMode = quota.entryQuotaMode;
+      event.maxEntriesTotal = quota.maxEntriesTotal;
+      event.maxEntriesByType = quota.maxEntriesByType;
+    }
+
     await event.save();
 
-    // Keep competition media rules in sync when host changes event settings
-    if (req.body.allowedEntryMedia !== undefined) {
+    // Keep competition media + quota rules in sync when host changes event settings
+    if (
+      req.body.allowedEntryMedia !== undefined ||
+      req.body.entryQuotaMode !== undefined ||
+      req.body.maxEntriesTotal !== undefined ||
+      req.body.maxEntriesByType !== undefined
+    ) {
       await CommunityEventCompetition.updateOne(
         { eventId: event._id },
-        { $set: { allowedMedia: normalizeAllowedMedia(event.allowedEntryMedia) } }
+        {
+          $set: {
+            allowedMedia: normalizeAllowedMedia(event.allowedEntryMedia),
+            entryQuotaMode: event.entryQuotaMode,
+            maxEntriesTotal: event.maxEntriesTotal,
+            maxEntriesByType: event.maxEntriesByType,
+          },
+        }
       );
     }
 
@@ -1471,12 +2208,31 @@ const registerForEvent = async (req, res) => {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event requires team registration');
     }
 
+    const formingTeam = await CommunityEventTeam.findOne({
+      eventId,
+      status: { $ne: 'withdrawn' },
+      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+    }).select('isComplete expectedSize memberIds pendingInviteIds name');
+    if (formingTeam && !computeTeamComplete(formingTeam)) {
+      const expected = Math.max(2, Number(formingTeam.expectedSize) || 2);
+      const members = Array.isArray(formingTeam.memberIds) ? formingTeam.memberIds.length : 0;
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `You’re on team “${formingTeam.name || 'Team'}” (${members}/${expected}). Wait until everyone accepts — then the team can enter the competition.`
+      );
+    }
+
     const existing = await CommunityEventRegistration.findOne({
       eventId,
       userId: req.user._id,
       status: { $in: ['active', 'waitlisted'] },
     });
     if (existing) {
+      // Self-heal: ensure active registrants are on event chats even if a prior join missed it
+      if (existing.status === 'active') {
+        await addUserToEventChats(event, req.user._id);
+      }
       return sendSuccess(res, 200, existing.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered', {
         registration: existing,
         isWaitlisted: existing.status === 'waitlisted',
@@ -1589,10 +2345,50 @@ const createEventTeam = async (req, res) => {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
     }
 
-    const size = Math.max(2, Math.min(50, Number(expectedSize) || memberIds.length + 1 || 2));
+    const requiredSize =
+      event.teamSize != null
+        ? Math.max(2, Math.min(50, Number(event.teamSize)))
+        : Math.max(2, Math.min(50, Number(expectedSize) || memberIds.length + 1 || 2));
+    const size = requiredSize;
+    if (
+      event.teamSize != null &&
+      expectedSize != null &&
+      expectedSize !== '' &&
+      Number(expectedSize) !== size
+    ) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `This event requires exactly ${size} members per team`
+      );
+    }
+
     const inviteIds = [...new Set((memberIds || []).map((id) => id.toString()))].filter(
       (id) => id !== req.user._id.toString()
     );
+
+    if (inviteIds.length !== size - 1) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `Invite exactly ${size - 1} teammate${size - 1 === 1 ? '' : 's'} so the full team of ${size} can form. The team is eligible for the competition only after everyone accepts.`
+      );
+    }
+
+    if (event.maxParticipants) {
+      const activeTeams = await CommunityEventTeam.countDocuments({
+        eventId,
+        status: { $in: ['forming', 'active'] },
+      });
+      const maxTeams = Math.floor(Number(event.maxParticipants) / size);
+      if (maxTeams > 0 && activeTeams >= maxTeams) {
+        return sendError(
+          res,
+          'BUSINESS_LIMIT_EXCEEDED',
+          `All team slots are full (${maxTeams} teams × ${size} members)`
+        );
+      }
+    }
 
     for (const mid of inviteIds) {
       const mAccess = await assertCommunityMember(event.connectPageId, mid);
@@ -1622,30 +2418,13 @@ const createEventTeam = async (req, res) => {
       memberIds: [req.user._id],
       expectedSize: size,
       pendingInviteIds: inviteIds.map((id) => new mongoose.Types.ObjectId(id)),
-      isComplete: 1 >= size,
+      isComplete: false,
       teamChatId: teamChat._id,
-      status: 1 >= size ? 'active' : 'forming',
+      status: 'forming',
     });
 
     teamChat.relatedEntity = { type: 'community_event_team', refId: team._id };
     await teamChat.save();
-
-    if (team.isComplete) {
-      await CommunityEventRegistration.create({
-        eventId,
-        connectPageId: event.connectPageId,
-        mode: 'team',
-        teamId: team._id,
-        status: 'active',
-      });
-      event.participantCount = (event.participantCount || 0) + 1;
-      await event.save();
-      if (event.chatId) {
-        await Chat.findByIdAndUpdate(event.chatId, {
-          $addToSet: { participants: { $each: team.memberIds } },
-        });
-      }
-    }
 
     try {
       const actorName = req.user.fullName || req.user.username || 'Someone';
@@ -1721,8 +2500,10 @@ const acceptTeamInvite = async (req, res) => {
     if (!(team.memberIds || []).some((id) => id.toString() === req.user._id.toString())) {
       team.memberIds.push(req.user._id);
     }
-    team.isComplete = team.memberIds.length >= team.expectedSize && team.pendingInviteIds.length === 0;
+    // Full roster must accept before the team is competition-eligible
+    team.isComplete = computeTeamComplete(team);
     if (team.isComplete) team.status = 'active';
+    else team.status = 'forming';
     await team.save();
 
     if (team.teamChatId) {
@@ -1842,11 +2623,16 @@ const upsertCompetition = async (req, res) => {
       judgeWeight = 50,
       judgeIds,
       allowedMedia,
+      entryQuotaMode,
+      maxEntriesTotal,
+      maxEntriesByType,
       rulesText = '',
       submissionsOpen = true,
       startsAt = null,
       endsAt = null,
       frozen = false,
+      scoringSystem = 'legacy',
+      pointsConfig,
     } = req.body;
 
     if (!['likes', 'views'].includes(rankBy)) {
@@ -1855,7 +2641,16 @@ const upsertCompetition = async (req, res) => {
     if (!['engagement', 'judges', 'hybrid'].includes(rankMode)) {
       return sendError(res, 'VALIDATION_FAILED', 'rankMode must be engagement, judges, or hybrid');
     }
+    if (!['legacy', 'points_table'].includes(scoringSystem)) {
+      return sendError(res, 'VALIDATION_FAILED', 'scoringSystem must be legacy or points_table');
+    }
     const resolvedJudgeWeight = Math.max(0, Math.min(100, Number(judgeWeight) || 50));
+    const pointsSanitized = sanitizePointsConfigInput(
+      pointsConfig !== undefined ? pointsConfig : defaultPointsConfig()
+    );
+    if (!pointsSanitized.ok) {
+      return sendError(res, 'VALIDATION_FAILED', pointsSanitized.error);
+    }
     const mediaInput =
       allowedMedia !== undefined ? allowedMedia : event.allowedEntryMedia || ALL_ENTRY_MEDIA;
     if (!isValidAllowedMediaInput(mediaInput)) {
@@ -1875,6 +2670,23 @@ const upsertCompetition = async (req, res) => {
       : undefined;
 
     let competition = await CommunityEventCompetition.findOne({ eventId });
+    const resolvedQuota = normalizeEntryQuota(
+      {
+        entryQuotaMode:
+          entryQuotaMode !== undefined
+            ? entryQuotaMode
+            : event.entryQuotaMode || competition?.entryQuotaMode,
+        maxEntriesTotal:
+          maxEntriesTotal !== undefined
+            ? maxEntriesTotal
+            : event.maxEntriesTotal ?? competition?.maxEntriesTotal,
+        maxEntriesByType:
+          maxEntriesByType !== undefined
+            ? maxEntriesByType
+            : event.maxEntriesByType || competition?.maxEntriesByType,
+      },
+      resolvedMedia
+    );
     if (!competition) {
       competition = await CommunityEventCompetition.create({
         eventId,
@@ -1883,8 +2695,13 @@ const upsertCompetition = async (req, res) => {
         rankBy,
         rankMode,
         judgeWeight: resolvedJudgeWeight,
+        scoringSystem,
+        pointsConfig: pointsSanitized.value,
         judgeIds: resolvedJudgeIds || [],
         allowedMedia: resolvedMedia,
+        entryQuotaMode: resolvedQuota.entryQuotaMode,
+        maxEntriesTotal: resolvedQuota.maxEntriesTotal,
+        maxEntriesByType: resolvedQuota.maxEntriesByType,
         rulesText: String(rulesText || '').slice(0, 4000),
         submissionsOpen: submissionsOpen !== false,
         startsAt: startsAt ? new Date(startsAt) : null,
@@ -1897,8 +2714,15 @@ const upsertCompetition = async (req, res) => {
       competition.rankBy = rankBy;
       competition.rankMode = rankMode;
       competition.judgeWeight = resolvedJudgeWeight;
+      competition.scoringSystem = scoringSystem;
+      if (pointsConfig !== undefined || scoringSystem === 'points_table') {
+        competition.pointsConfig = pointsSanitized.value;
+      }
       if (resolvedJudgeIds !== undefined) competition.judgeIds = resolvedJudgeIds;
       competition.allowedMedia = resolvedMedia;
+      competition.entryQuotaMode = resolvedQuota.entryQuotaMode;
+      competition.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
+      competition.maxEntriesByType = resolvedQuota.maxEntriesByType;
       if (rulesText !== undefined) competition.rulesText = String(rulesText).slice(0, 4000);
       if (submissionsOpen !== undefined) competition.submissionsOpen = !!submissionsOpen;
       if (startsAt !== undefined) competition.startsAt = startsAt ? new Date(startsAt) : null;
@@ -1907,6 +2731,13 @@ const upsertCompetition = async (req, res) => {
       sanitizeCompetitionDoc(competition);
       await competition.save();
     }
+
+    // Keep event quota fields aligned with competition
+    event.allowedEntryMedia = resolvedMedia;
+    event.entryQuotaMode = resolvedQuota.entryQuotaMode;
+    event.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
+    event.maxEntriesByType = resolvedQuota.maxEntriesByType;
+    await event.save();
 
     if (competition.frozen) {
       const active = await CommunityEventSubmission.find({
@@ -1934,152 +2765,16 @@ const upsertCompetition = async (req, res) => {
   }
 };
 
+/**
+ * Attaching an existing post/short/video is no longer allowed.
+ * Entries must be freshly uploaded with eventId so likes/views start at zero.
+ */
 const submitCompetitionEntry = async (req, res) => {
-  try {
-    const { eventId } = req.params;
-    const { postId } = req.body;
-    if (!mongoose.Types.ObjectId.isValid(postId)) {
-      return sendError(res, 'VALIDATION_FAILED', 'Invalid post ID');
-    }
-
-    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
-    if (!competition) {
-      return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not enabled');
-    }
-    if (!competition.submissionsOpen || competition.frozen) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Submissions are closed');
-    }
-    if (competition.startsAt && competition.startsAt > new Date()) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Competition has not started');
-    }
-    if (competition.endsAt && competition.endsAt < new Date()) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Competition has ended');
-    }
-
-    const event = await CommunityEvent.findById(eventId);
-    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
-
-    const post = await Post.findById(postId);
-    if (!post || !post.isActive) {
-      return sendError(res, 'RESOURCE_NOT_FOUND', 'Post not found');
-    }
-    const postOwnerId = (post.user?._id || post.user)?.toString();
-    if (!postOwnerId || postOwnerId !== req.user._id.toString()) {
-      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'You can only submit your own content');
-    }
-
-    if (!isEntryMediaAllowed(competition.allowedMedia, post.type)) {
-      return sendError(
-        res,
-        'BUSINESS_INVALID_OPERATION',
-        'This media type is not allowed for this event. Pick a post, short, or long video that matches the host rules.'
-      );
-    }
-
-    const team = await CommunityEventTeam.findOne({
-      eventId,
-      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
-      status: { $ne: 'withdrawn' },
-    });
-
-    let mode = 'individual';
-    let teamId = null;
-    if (team) {
-      if (!team.isComplete) {
-        return sendError(
-          res,
-          'BUSINESS_INVALID_OPERATION',
-          'All teammates must join before the team can compete'
-        );
-      }
-      mode = 'team';
-      teamId = team._id;
-    } else {
-      if (event.participationMode === 'group') {
-        return sendError(
-          res,
-          'BUSINESS_INVALID_OPERATION',
-          'This event is team-only — create or join a team first'
-        );
-      }
-
-      let individual = await CommunityEventRegistration.findOne({
-        eventId,
-        userId: req.user._id,
-        status: 'active',
-      });
-
-      // Entering a competition counts as joining: auto-register community members
-      // (hosts often close registration after enabling the board).
-      if (!individual) {
-        const access = await assertCommunityMember(event.connectPageId, req.user._id);
-        if (!access.isMember) {
-          return sendError(
-            res,
-            'BUSINESS_INSUFFICIENT_PERMISSIONS',
-            'Join the community before entering the competition'
-          );
-        }
-        if (event.status === 'cancelled') {
-          return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event was cancelled');
-        }
-        if (event.maxParticipants && event.participantCount >= event.maxParticipants) {
-          return sendError(res, 'BUSINESS_LIMIT_EXCEEDED', 'Event is full');
-        }
-
-        individual = await CommunityEventRegistration.create({
-          eventId,
-          connectPageId: event.connectPageId,
-          mode: 'individual',
-          userId: req.user._id,
-          status: 'active',
-        });
-        event.participantCount = (event.participantCount || 0) + 1;
-        await event.save();
-
-        if (event.chatId) {
-          await Chat.findByIdAndUpdate(event.chatId, {
-            $addToSet: { participants: req.user._id },
-          });
-        }
-        if (event.announcementChatId) {
-          await Chat.findByIdAndUpdate(event.announcementChatId, {
-            $addToSet: { participants: req.user._id },
-          });
-        }
-      }
-    }
-
-    // One active submission per user (or per user within a team). Host remove allows a new postId.
-    const existingActive = await CommunityEventSubmission.findOne({
-      competitionId: competition._id,
-      userId: req.user._id,
-      status: 'active',
-    });
-    if (existingActive) {
-      return sendError(
-        res,
-        'RESOURCE_ALREADY_EXISTS',
-        'You already have an active submission. Ask the host to remove it before uploading a new entry.'
-      );
-    }
-
-    const submission = await CommunityEventSubmission.create({
-      competitionId: competition._id,
-      eventId,
-      connectPageId: event.connectPageId,
-      mode,
-      userId: req.user._id,
-      teamId,
-      postId: post._id,
-      status: 'active',
-    });
-
-    return sendSuccess(res, 201, 'Submission entered', { submission });
-  } catch (error) {
-    logger.error('submitCompetitionEntry error:', error);
-    return sendError(res, 'SERVER_ERROR', 'Failed to submit entry');
-  }
+  return sendError(
+    res,
+    'BUSINESS_INVALID_OPERATION',
+    'Event entries must be a new upload for this event — posts, shorts, and videos cannot reuse existing media. Upload from Event entries so counts start fresh.'
+  );
 };
 
 const removeCompetitionSubmission = async (req, res) => {
@@ -2108,9 +2803,27 @@ const removeCompetitionSubmission = async (req, res) => {
     await submission.save();
 
     try {
+      if (submission.postId) {
+        await Post.updateOne(
+          { _id: submission.postId, communityEventId: event._id },
+          {
+            $unset: {
+              communityEventId: 1,
+              connectPageId: 1,
+              communityEventTitle: 1,
+              communityPageName: 1,
+            },
+          }
+        );
+      }
+    } catch (e) {
+      logger.warn('Failed to clear community entry tags on post:', e?.message);
+    }
+
+    try {
       if (submission.userId) {
         const actorName = req.user.fullName || req.user.username || 'Someone';
-        const body = `${actorName} removed your competition entry for ${event.title}. You may upload a new post or short with fresh counts.`;
+        const body = `${actorName} removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`;
         await Notification.createNotification({
           type: 'community_competition_removed',
           fromUser: req.user._id,
@@ -2121,7 +2834,7 @@ const removeCompetitionSubmission = async (req, res) => {
             eventId: event._id.toString(),
             submissionId: submission._id.toString(),
             eventTitle: event.title,
-            message: `removed your competition entry for ${event.title}. You may upload a new post or short with fresh counts.`,
+            message: `removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`,
           },
         });
         await sendNotificationToUser({
@@ -2145,11 +2858,136 @@ const removeCompetitionSubmission = async (req, res) => {
 
     return sendSuccess(res, 200, 'Submission removed', {
       submission,
-      note: 'Participant may submit a new post/short; previous like/view counts do not carry over.',
+      note: 'Participant must upload a new post, short, or video for this event; previous like/view counts do not carry over.',
     });
   } catch (error) {
     logger.error('removeCompetitionSubmission error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to remove submission');
+  }
+};
+
+/** Hosts, community staff, active registrants, or active/forming team members may browse entries. */
+async function canBrowseEventCompetitionEntries(event, page, userId) {
+  if (!userId) return false;
+  if (page && (canManageCommunity(page, userId) || canModerateCommunity(page, userId))) {
+    return true;
+  }
+  if (isEventHost(event, userId)) return true;
+  const registered = await CommunityEventRegistration.exists({
+    eventId: event._id,
+    userId,
+    status: 'active',
+  });
+  if (registered) return true;
+  const onTeam = await CommunityEventTeam.exists({
+    eventId: event._id,
+    status: { $in: ['forming', 'active'] },
+    $or: [{ captainId: userId }, { memberIds: userId }],
+  });
+  return !!onTeam;
+}
+
+/**
+ * Consolidated gallery of all active competition submissions (posts/shorts/videos)
+ * for an event — visible to hosts and joined participants.
+ */
+const getCompetitionEntries = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+
+    const allowed = await canBrowseEventCompetitionEntries(event, page, req.user._id);
+    if (!allowed) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Join this event to see participants’ entries'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true }).lean();
+    if (!competition) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+    }
+
+    const submissions = await CommunityEventSubmission.find({
+      competitionId: competition._id,
+      status: 'active',
+    })
+      .populate('userId', 'fullName username profilePic')
+      .populate('teamId', 'name memberIds captainId isComplete')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const postIds = submissions.map((s) => s.postId).filter(Boolean);
+    const posts = await Post.find({ _id: { $in: postIds } })
+      .select(
+        'type caption thumbnailUrl imageUrl images videoUrl storageKey storageKeys likesCount viewsCount views user createdAt'
+      )
+      .lean();
+    const previewList = await Promise.all(posts.map((p) => resolveCompetitionPostPreview(p)));
+    const postById = Object.fromEntries(
+      posts.map((p, i) => [p._id.toString(), previewList[i] || p])
+    );
+
+    const eventTitle = event.title || 'Event';
+    const pageName = page.name || 'Community';
+    const entries = submissions
+      .map((sub) => {
+        const post = postById[sub.postId?.toString()] || null;
+        if (!post) return null;
+        const user =
+          sub.userId && typeof sub.userId === 'object'
+            ? sub.userId
+            : null;
+        const team =
+          sub.teamId && typeof sub.teamId === 'object'
+            ? sub.teamId
+            : null;
+        return {
+          submissionId: sub._id,
+          mode: sub.mode,
+          createdAt: sub.createdAt,
+          postId: sub.postId,
+          post: {
+            ...post,
+            communityEventId: event._id,
+            connectPageId: event.connectPageId,
+            communityEventTitle: eventTitle,
+            communityPageName: pageName,
+            isCommunityEventEntry: true,
+          },
+          user,
+          team,
+          eventTitle,
+          pageName,
+          isCommunityEventEntry: true,
+          isMine:
+            !!(sub.userId && (sub.userId._id || sub.userId).toString() === req.user._id.toString()),
+        };
+      })
+      .filter(Boolean);
+
+    return sendSuccess(res, 200, 'Competition entries', {
+      competition: {
+        _id: competition._id,
+        enabled: competition.enabled,
+        submissionsOpen: competition.submissionsOpen,
+        allowedMedia: competition.allowedMedia,
+        scoringSystem: competition.scoringSystem || 'legacy',
+        frozen: !!competition.frozen,
+      },
+      event: { _id: event._id, title: eventTitle },
+      page: { _id: page._id, name: pageName },
+      entries,
+      total: entries.length,
+    });
+  } catch (error) {
+    logger.error('getCompetitionEntries error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load event entries');
   }
 };
 
@@ -2201,8 +3039,6 @@ const getCompetitionLeaderboard = async (req, res) => {
     }
 
     const competitionLean = competition.toObject ? competition.toObject() : competition;
-    const rankMode = competitionLean.rankMode || 'engagement';
-    const judgeWeight = Math.max(0, Math.min(100, Number(competitionLean.judgeWeight) || 50));
 
     const submissions = await CommunityEventSubmission.find({
       competitionId: competition._id,
@@ -2246,113 +3082,68 @@ const getCompetitionLeaderboard = async (req, res) => {
       scoresBySub[key].push(s.score);
     });
 
-    const rows = [];
-    for (const sub of submissions) {
-      const post = postById[sub.postId.toString()];
-      if (!post) continue;
-      const likes = competitionLean.frozen
-        ? sub.snapshotLikes ?? 0
-        : likeCounts[post._id.toString()] ?? post.likesCount ?? 0;
-      const views = competitionLean.frozen
-        ? sub.snapshotViews ?? 0
-        : post.viewsCount || post.views || 0;
-      const engagement = competitionLean.rankBy === 'views' ? views : likes;
-      const judgeList = scoresBySub[sub._id.toString()] || [];
-      const judgeScore =
-        judgeList.length > 0
-          ? judgeList.reduce((a, b) => a + b, 0) / judgeList.length
-          : null;
-      const preview = post.preview || {};
-      rows.push({
-        submissionId: sub._id,
-        mode: sub.mode,
-        user: sub.userId,
-        team: sub.teamId,
-        post: {
-          _id: post._id,
-          type: post.type,
-          caption: post.caption,
-          thumbnailUrl: preview.thumbnailUrl || post.thumbnailUrl || post.imageUrl || '',
-          imageUrl: preview.imageUrl || post.imageUrl || '',
-          images: preview.images || post.images || [],
-        },
-        likes,
-        views,
-        engagement,
-        judgeScore,
-        judgeCount: judgeList.length,
-        metric: engagement,
-      });
-    }
-
-    // Normalize for hybrid/judges ranking
-    const maxEngagement = Math.max(...rows.map((r) => r.engagement), 1);
-    rows.forEach((row) => {
-      const engNorm = (row.engagement / maxEngagement) * 10;
-      const judgeNorm = row.judgeScore == null ? 0 : row.judgeScore;
-      if (rankMode === 'judges') {
-        row.metric = judgeNorm;
-      } else if (rankMode === 'hybrid') {
-        const w = judgeWeight / 100;
-        row.metric = engNorm * (1 - w) + judgeNorm * w;
-      } else {
-        row.metric = row.engagement;
-      }
+    const { rows, scoringSystem, rankMode, judgeWeight, pointsConfig } = buildCompetitionRows({
+      competition: competitionLean,
+      submissions,
+      postById,
+      likeCounts,
+      scoresBySub,
+      includePostPreview: true,
     });
+    let leaderboard = aggregateCompetitionLeaderboard(rows, scoringSystem);
 
-    // Team aggregation: sum member metrics under the same teamId
-    const teamBuckets = new Map();
-    const individualRows = [];
-    for (const row of rows) {
-      if (row.mode === 'team' && row.team?._id) {
-        const key = row.team._id.toString();
-        const bucket = teamBuckets.get(key) || {
-          mode: 'team',
-          team: row.team,
-          submissions: [],
-          likes: 0,
-          views: 0,
-          engagement: 0,
-          judgeScore: null,
-          judgeCount: 0,
-          metric: 0,
-          _judgeSum: 0,
-          _judgeN: 0,
-        };
-        bucket.submissions.push(row);
-        bucket.likes += row.likes;
-        bucket.views += row.views;
-        bucket.engagement += row.engagement;
-        bucket.metric += row.metric;
-        if (row.judgeScore != null) {
-          bucket._judgeSum += row.judgeScore;
-          bucket._judgeN += 1;
-        }
-        bucket.judgeCount += row.judgeCount;
-        teamBuckets.set(key, bucket);
-      } else {
-        individualRows.push(row);
-      }
+    // Roster: show names as soon as individuals register or a team fills completely
+    const [activeRegs, eventTeams] = await Promise.all([
+      CommunityEventRegistration.find({ eventId, status: 'active' })
+        .populate('userId', 'fullName username profilePic')
+        .lean(),
+      CommunityEventTeam.find({
+        eventId,
+        status: { $in: ['forming', 'active'] },
+      })
+        .select('name memberIds captainId isComplete expectedSize pendingInviteIds status')
+        .lean(),
+    ]);
+    const completeTeams = eventTeams.filter((t) => computeTeamComplete(t));
+    const individualUsers = [];
+    for (const reg of activeRegs) {
+      if (reg.mode === 'team' && reg.teamId) continue;
+      if (!reg.userId) continue;
+      individualUsers.push(
+        typeof reg.userId === 'object' ? reg.userId : { _id: reg.userId }
+      );
     }
-    for (const bucket of teamBuckets.values()) {
-      bucket.judgeScore = bucket._judgeN > 0 ? bucket._judgeSum / bucket._judgeN : null;
-      delete bucket._judgeSum;
-      delete bucket._judgeN;
-    }
-
-    const leaderboard = [...individualRows, ...teamBuckets.values()].sort(
-      (a, b) => b.metric - a.metric
+    // Also surface complete teams that registered via teamId-only docs
+    const teamIdsFromRegs = new Set(
+      activeRegs
+        .filter((r) => r.teamId)
+        .map((r) => String(r.teamId._id || r.teamId))
     );
-    leaderboard.forEach((row, idx) => {
-      row.rank = idx + 1;
-    });
+    for (const team of completeTeams) {
+      teamIdsFromRegs.add(String(team._id));
+    }
+    const teamsForBoard = completeTeams.filter((t) => teamIdsFromRegs.has(String(t._id)));
+    // Prefer all complete teams (registration is created on complete; keep both paths)
+    const rosterTeams = teamsForBoard.length ? teamsForBoard : completeTeams;
+
+    leaderboard = mergeRosterIntoLeaderboard(
+      leaderboard,
+      { individuals: individualUsers, teams: rosterTeams },
+      scoringSystem
+    );
 
     return sendSuccess(res, 200, 'Leaderboard', {
-      competition: competitionLean,
+      competition: {
+        ...competitionLean,
+        scoringSystem,
+        pointsConfig,
+      },
       leaderboard,
       rankBy: competitionLean.rankBy,
       rankMode,
       judgeWeight,
+      scoringSystem,
+      pointsConfig,
       frozen: !!competitionLean.frozen,
     });
   } catch (error) {
@@ -2420,6 +3211,123 @@ const scoreCompetitionSubmission = async (req, res) => {
   }
 };
 
+/** Host sets creative score (0–100) for points_table creative axis. */
+const setCompetitionCreativeScore = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const score = Number(req.body.score);
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      return sendError(res, 'VALIDATION_FAILED', 'creative score must be between 0 and 100');
+    }
+
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only event hosts or community managers can set creative scores'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+      status: 'active',
+    });
+    if (!submission) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'That entry is no longer on the leaderboard');
+    }
+
+    submission.creativeScore = Math.round(score * 10) / 10;
+    await submission.save();
+
+    return sendSuccess(res, 200, 'Creative score saved', {
+      submissionId: submission._id,
+      creativeScore: submission.creativeScore,
+    });
+  } catch (error) {
+    logger.error('setCompetitionCreativeScore error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save creative score');
+  }
+};
+
+/**
+ * Host sets a score for a custom points-table column (absolute value, then ranked into placePoints).
+ * Allowed after freeze; republish showcase to refresh winners.
+ */
+const setCompetitionCustomScore = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const columnId = String(req.body.columnId || '').trim();
+    const score = Number(req.body.score);
+    if (!columnId) {
+      return sendError(res, 'VALIDATION_FAILED', 'columnId is required');
+    }
+    if (!Number.isFinite(score) || score < 0 || score > 99999) {
+      return sendError(res, 'VALIDATION_FAILED', 'score must be between 0 and 99999');
+    }
+
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only event hosts or community managers can set custom column scores'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const ptsCfg = sanitizePointsConfigInput(competition.pointsConfig).value;
+    const col = (ptsCfg.customColumns || []).find((c) => c.id === columnId && c.enabled);
+    if (!col) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'That custom column is not enabled on this competition'
+      );
+    }
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+      status: 'active',
+    });
+    if (!submission) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'That entry is no longer on the leaderboard');
+    }
+
+    const nextScores = {
+      ...readCustomScoresMap(submission.customScores),
+      [columnId]: Math.round(score * 100) / 100,
+    };
+    submission.customScores = nextScores;
+    if (typeof submission.markModified === 'function') {
+      submission.markModified('customScores');
+    }
+    await submission.save();
+
+    return sendSuccess(res, 200, 'Custom column score saved', {
+      submissionId: submission._id,
+      columnId,
+      label: col.label,
+      score: nextScores[columnId],
+      customScores: nextScores,
+    });
+  } catch (error) {
+    logger.error('setCompetitionCustomScore error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save custom column score');
+  }
+};
+
 const publishCompetitionShowcase = async (req, res) => {
   try {
     const { eventId } = req.params;
@@ -2467,47 +3375,28 @@ const publishCompetitionShowcase = async (req, res) => {
       scoresBySub[key].push(s.score);
     });
 
-    const rankMode = competition.rankMode || 'engagement';
-    const judgeWeight = Math.max(0, Math.min(100, Number(competition.judgeWeight) || 50));
-    const rows = submissions.map((sub) => {
-      const post = postById[sub.postId.toString()];
-      const likes = competition.frozen
-        ? sub.snapshotLikes ?? 0
-        : likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
-      const views = competition.frozen
-        ? sub.snapshotViews ?? 0
-        : post?.viewsCount || post?.views || 0;
-      const engagement = competition.rankBy === 'views' ? views : likes;
-      const judgeList = scoresBySub[sub._id.toString()] || [];
-      const judgeScore =
-        judgeList.length > 0
-          ? judgeList.reduce((a, b) => a + b, 0) / judgeList.length
-          : null;
-      return {
-        submissionId: sub._id,
-        postId: sub.postId,
-        userId: sub.userId,
-        engagement,
-        judgeScore,
-      };
+    const competitionLean = competition.toObject ? competition.toObject() : competition;
+    const { rows, scoringSystem } = buildCompetitionRows({
+      competition: competitionLean,
+      submissions,
+      postById,
+      likeCounts,
+      scoresBySub,
+      includePostPreview: false,
     });
-    const maxEngagement = Math.max(...rows.map((r) => r.engagement), 1);
-    rows.forEach((row) => {
-      const engNorm = (row.engagement / maxEngagement) * 10;
-      const judgeNorm = row.judgeScore == null ? 0 : row.judgeScore;
-      if (rankMode === 'judges') row.metric = judgeNorm;
-      else if (rankMode === 'hybrid') {
-        const w = judgeWeight / 100;
-        row.metric = engNorm * (1 - w) + judgeNorm * w;
-      } else row.metric = row.engagement;
-    });
-    rows.sort((a, b) => b.metric - a.metric);
-    const top = rows.slice(0, limit).map((r, idx) => ({
+    const ranked = aggregateCompetitionLeaderboard(rows, scoringSystem);
+    const top = ranked.slice(0, limit).map((r, idx) => ({
       submissionId: r.submissionId,
       postId: r.postId,
-      userId: r.userId,
+      userId: r.userId || r.user?._id || r.user || null,
       rank: idx + 1,
       metric: r.metric,
+      viewPoints: r.viewPoints || 0,
+      likePoints: r.likePoints || 0,
+      creativePoints: r.creativePoints || 0,
+      customColumnPoints: r.customColumnPoints || 0,
+      customBreakdown: Array.isArray(r.customBreakdown) ? r.customBreakdown : [],
+      totalPoints: r.totalPoints || 0,
     }));
 
     competition.showcase = {
@@ -2644,8 +3533,11 @@ module.exports = {
   upsertCompetition,
   submitCompetitionEntry,
   removeCompetitionSubmission,
+  getCompetitionEntries,
   getCompetitionLeaderboard,
   scoreCompetitionSubmission,
+  setCompetitionCreativeScore,
+  setCompetitionCustomScore,
   publishCompetitionShowcase,
   getCompetitionShowcase,
 };

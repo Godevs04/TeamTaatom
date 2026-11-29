@@ -248,7 +248,9 @@ export const handleNotificationClick = async (notification: any): Promise<{
       case 'community_event_reminder':
       case 'community_competition_closing':
       case 'community_event_waitlist_promoted':
-      case 'community_event_showcase_published': {
+      case 'community_event_showcase_published':
+      case 'community_admin_removed':
+      case 'community_event_admin_cancelled': {
         const connectPageId =
           notification.metadata?.connectPageId ||
           notification.connectPageId ||

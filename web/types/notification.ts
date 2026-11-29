@@ -25,7 +25,9 @@ export type NotificationType =
   | "community_event_reminder"
   | "community_competition_closing"
   | "community_event_waitlist_promoted"
-  | "community_event_showcase_published";
+  | "community_event_showcase_published"
+  | "community_admin_removed"
+  | "community_event_admin_cancelled";
 
 export type Notification = {
   _id: string;

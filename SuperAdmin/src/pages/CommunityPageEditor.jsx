@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Globe, Star, Save, Loader2, Calendar } from 'lucide-react'
+import { ArrowLeft, Globe, Star, Save, Loader2, Calendar, AlertTriangle, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ContentBuilder from '../components/ContentBuilder'
 import {
@@ -9,7 +9,6 @@ import {
   uploadContentImage,
   getCommunityPageEvents,
   updateCommunityPageEvent,
-  createCommunityPageEvent,
 } from '../services/communityService'
 import logger from '../utils/logger'
 
@@ -37,17 +36,8 @@ export default function CommunityPageEditor() {
   const [events, setEvents] = useState([])
   const [eventsLoading, setEventsLoading] = useState(false)
   const [eventBusyId, setEventBusyId] = useState(null)
-  const [newEventTitle, setNewEventTitle] = useState('')
-  const [newEventStarts, setNewEventStarts] = useState('')
-  const [newEventEnds, setNewEventEnds] = useState('')
-  const [newEventLocation, setNewEventLocation] = useState('')
-  const [newEventMax, setNewEventMax] = useState('')
-  const [newEventMode, setNewEventMode] = useState('individual')
-  const [newEventVisibility, setNewEventVisibility] = useState('members')
-  const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video']
-  const [newEventAllowedMedia, setNewEventAllowedMedia] = useState(() => [...ALL_ENTRY_MEDIA])
-  const [newEventRegistrationOpen, setNewEventRegistrationOpen] = useState(true)
-  const [creatingEvent, setCreatingEvent] = useState(false)
+  const [cancelEvent, setCancelEvent] = useState(null)
+  const [cancelReason, setCancelReason] = useState('')
 
   // ── Load existing content ──────────────────────
   useEffect(() => {
@@ -146,10 +136,26 @@ export default function CommunityPageEditor() {
       await loadEvents()
     } catch (err) {
       logger.error('Event moderation failed:', err)
-      toast.error('Failed to update event')
+      toast.error(err?.response?.data?.message || 'Failed to update event')
     } finally {
       setEventBusyId(null)
     }
+  }
+
+  const confirmCancelEvent = async () => {
+    if (!cancelEvent) return
+    const reason = String(cancelReason || '').trim()
+    if (reason.length < 3) {
+      toast.error('Enter a cancellation reason (at least 3 characters)')
+      return
+    }
+    await moderateEvent(
+      cancelEvent._id,
+      { status: 'cancelled', reason },
+      'Event cancelled — hosts & co-admins notified'
+    )
+    setCancelEvent(null)
+    setCancelReason('')
   }
 
   // ── Save ───────────────────────────────────────
@@ -253,7 +259,7 @@ export default function CommunityPageEditor() {
             <div>
               <h2 className="text-sm font-semibold text-gray-700">Community events</h2>
               <p className="text-xs text-gray-400 mt-1">
-                Create events here, or assign a Taatom host on Community Pages (Edit → pick a joined member) so they can create from the app Spaces → Events.
+                Admin can only cancel events (with a reason). Hosts and co-admins are notified in-app and in chat. Events are created from the Taatom app.
               </p>
             </div>
             <button
@@ -263,180 +269,6 @@ export default function CommunityPageEditor() {
             >
               Refresh
             </button>
-          </div>
-
-          <div className="mb-5 rounded-xl border border-dashed border-amber-200 bg-amber-50/50 p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-700">Create event</p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Title</span>
-                <input
-                  value={newEventTitle}
-                  onChange={(e) => setNewEventTitle(e.target.value)}
-                  placeholder="Event title"
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Starts</span>
-                <input
-                  type="datetime-local"
-                  value={newEventStarts}
-                  onChange={(e) => setNewEventStarts(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Ends (optional)</span>
-                <input
-                  type="datetime-local"
-                  value={newEventEnds}
-                  onChange={(e) => setNewEventEnds(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Location</span>
-                <input
-                  value={newEventLocation}
-                  onChange={(e) => setNewEventLocation(e.target.value)}
-                  placeholder="Venue or address (optional)"
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Max participants</span>
-                <input
-                  type="number"
-                  min="1"
-                  value={newEventMax}
-                  onChange={(e) => setNewEventMax(e.target.value)}
-                  placeholder="Unlimited if empty"
-                  className="h-10 w-full rounded-lg border border-gray-200 px-3 text-sm"
-                />
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Visibility</span>
-                <select
-                  value={newEventVisibility}
-                  onChange={(e) => setNewEventVisibility(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm"
-                >
-                  <option value="members">Members only</option>
-                  <option value="public">Public</option>
-                  <option value="private">Request</option>
-                </select>
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Who can join</span>
-                <select
-                  value={newEventMode}
-                  onChange={(e) => setNewEventMode(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm"
-                >
-                  <option value="individual">Individual</option>
-                  <option value="group">Team</option>
-                  <option value="both">Both</option>
-                </select>
-              </label>
-              <div className="sm:col-span-2">
-                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-gray-500">Allowed entries</span>
-                <p className="mb-2 text-xs text-gray-500">Choose any mix — posts, shorts, and/or long videos</p>
-                <div className="flex flex-wrap gap-4">
-                  {[
-                    { key: 'post', label: 'Posts' },
-                    { key: 'short', label: 'Shorts' },
-                    { key: 'long_video', label: 'Videos' },
-                  ].map((opt) => (
-                    <label key={opt.key} className="flex items-center gap-2 text-sm text-gray-700">
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-gray-300"
-                        checked={newEventAllowedMedia.includes(opt.key)}
-                        onChange={() => {
-                          setNewEventAllowedMedia((prev) => {
-                            if (prev.includes(opt.key)) {
-                              return prev.filter((k) => k !== opt.key)
-                            }
-                            return ALL_ENTRY_MEDIA.filter((k) => k === opt.key || prev.includes(k))
-                          })
-                        }}
-                      />
-                      {opt.label}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <label className="flex items-center gap-2 sm:col-span-2 text-sm text-gray-700">
-                <input
-                  type="checkbox"
-                  checked={newEventRegistrationOpen}
-                  onChange={(e) => setNewEventRegistrationOpen(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-300"
-                />
-                Registration open
-              </label>
-              <button
-                type="button"
-                disabled={creatingEvent}
-                onClick={async () => {
-                  if (!newEventTitle.trim() || !newEventStarts.trim()) {
-                    toast.error('Title and start date & time are required')
-                    return
-                  }
-                  if (!newEventAllowedMedia.length) {
-                    toast.error('Select at least one allowed entry type')
-                    return
-                  }
-                  setCreatingEvent(true)
-                  try {
-                    const startsAt = new Date(newEventStarts)
-                    if (Number.isNaN(startsAt.getTime())) throw new Error('Invalid start time')
-                    const endsAt = newEventEnds.trim() ? new Date(newEventEnds) : null
-                    if (newEventEnds.trim() && (!endsAt || Number.isNaN(endsAt.getTime()))) {
-                      throw new Error('Invalid end time')
-                    }
-                    if (endsAt && endsAt.getTime() < startsAt.getTime()) {
-                      throw new Error('End time must be after the start time')
-                    }
-                    await createCommunityPageEvent(pageId, {
-                      title: newEventTitle.trim(),
-                      startsAt: startsAt.toISOString(),
-                      endsAt: endsAt ? endsAt.toISOString() : null,
-                      location: { address: newEventLocation.trim() },
-                      maxParticipants: newEventMax.trim() ? Number(newEventMax.trim()) : null,
-                      participationMode: newEventMode,
-                      visibility: newEventVisibility,
-                      allowedEntryMedia: newEventAllowedMedia,
-                      registrationOpen: newEventRegistrationOpen,
-                    })
-                    toast.success('Event created')
-                    setNewEventTitle('')
-                    setNewEventStarts('')
-                    setNewEventEnds('')
-                    setNewEventLocation('')
-                    setNewEventMax('')
-                    setNewEventMode('individual')
-                    setNewEventVisibility('members')
-                    setNewEventAllowedMedia([...ALL_ENTRY_MEDIA])
-                    setNewEventRegistrationOpen(true)
-                    await loadEvents()
-                  } catch (err) {
-                    logger.error('Create event failed:', err)
-                    const msg =
-                      err?.response?.data?.message ||
-                      err?.message ||
-                      'Failed to create event — assign a valid Host on the page first'
-                    toast.error(msg)
-                  } finally {
-                    setCreatingEvent(false)
-                  }
-                }}
-                className="h-10 rounded-lg bg-amber-600 px-4 text-sm font-medium text-white hover:bg-amber-700 disabled:opacity-60 sm:col-span-2"
-              >
-                {creatingEvent ? 'Creating…' : 'Create event'}
-              </button>
-            </div>
           </div>
 
           {eventsLoading ? (
@@ -464,6 +296,9 @@ export default function CommunityPageEditor() {
                       {' · '}
                       {ev.participantCount || 0} joined
                     </p>
+                    {ev.adminCancelReason ? (
+                      <p className="mt-1 text-xs text-red-600">Admin reason: {ev.adminCancelReason}</p>
+                    ) : null}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {ev.registrationOpen !== false && ev.status !== 'cancelled' ? (
@@ -482,9 +317,10 @@ export default function CommunityPageEditor() {
                       <button
                         type="button"
                         disabled={eventBusyId === ev._id}
-                        onClick={() =>
-                          void moderateEvent(ev._id, { status: 'cancelled' }, 'Event cancelled')
-                        }
+                        onClick={() => {
+                          setCancelEvent(ev)
+                          setCancelReason('')
+                        }}
                         className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
                       >
                         Cancel
@@ -506,6 +342,51 @@ export default function CommunityPageEditor() {
               ))}
             </div>
           )}
+
+          {cancelEvent ? (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+              <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+                <div className="mb-3 flex items-center gap-2 text-lg font-semibold text-gray-900">
+                  <AlertTriangle className="h-5 w-5 text-red-500" />
+                  Cancel event
+                </div>
+                <p className="mb-3 text-sm text-gray-600">
+                  Cancel <strong>{cancelEvent.title}</strong>? Hosts and community co-admins will receive a notification and chat message with your reason.
+                </p>
+                <label className="mb-4 block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Reason (required)
+                  </span>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    rows={4}
+                    maxLength={1000}
+                    placeholder="Explain why this event is being cancelled…"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setCancelEvent(null); setCancelReason('') }}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={eventBusyId === cancelEvent._id || String(cancelReason).trim().length < 3}
+                    onClick={() => void confirmCancelEvent()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Cancel event
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : (
       <div className="bg-white rounded-xl border border-gray-200 p-6">

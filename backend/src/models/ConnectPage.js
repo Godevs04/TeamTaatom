@@ -315,7 +315,10 @@ const ConnectPageSchema = new Schema({
     type: String,
     enum: ['active', 'archived', 'suspended'],
     default: 'active'
-  }
+  },
+  /** Set when SuperAdmin soft-deletes the community with a reason */
+  adminDeleteReason: { type: String, default: '', maxlength: 1000 },
+  adminDeletedAt: { type: Date, default: null },
 }, {
   timestamps: true
 });

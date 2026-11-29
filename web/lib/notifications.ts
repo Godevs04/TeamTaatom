@@ -119,7 +119,9 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "community_event_reminder":
     case "community_competition_closing":
     case "community_event_waitlist_promoted":
-    case "community_event_showcase_published": {
+    case "community_event_showcase_published":
+    case "community_admin_removed":
+    case "community_event_admin_cancelled": {
       return connectPageId ? { href: `/connect/page/${connectPageId}`, label: "Open community" } : null;
     }
     default:

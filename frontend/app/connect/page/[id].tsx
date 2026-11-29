@@ -646,10 +646,15 @@ export default function ConnectPageDetailScreen() {
           );
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       // Reload authoritative state
       await loadPageDetail();
-      logger.error('Error toggling follow:', error);
+      const msg =
+        typeof error?.message === 'string' && error.message.trim()
+          ? error.message
+          : 'Could not update follow. Please try again.';
+      logger.warn('Follow toggle failed:', msg);
+      Alert.alert('Follow', msg);
     } finally {
       setFollowLoading(false);
     }

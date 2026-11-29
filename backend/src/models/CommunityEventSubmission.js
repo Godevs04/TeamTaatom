@@ -33,6 +33,13 @@ const CommunityEventSubmissionSchema = new Schema(
       required: true,
       index: true,
     },
+    /** Denormalized entry media kind for quota checks (post | short | long_video). */
+    entryMediaKind: {
+      type: String,
+      enum: ['post', 'short', 'long_video'],
+      default: null,
+      index: true,
+    },
     status: {
       type: String,
       enum: ['active', 'removed_by_host'],
@@ -45,6 +52,13 @@ const CommunityEventSubmissionSchema = new Schema(
     /** Frozen metrics after competition ends (or host freeze). */
     snapshotLikes: { type: Number, default: null },
     snapshotViews: { type: Number, default: null },
+    /** Host-set creative score (0–100) for points_table creative axis. */
+    creativeScore: { type: Number, default: null, min: 0, max: 100 },
+    /**
+     * Host-set scores for custom points-table columns: { [columnId]: number }.
+     * Values are absolute ranks into the shared placePoints table.
+     */
+    customScores: { type: Schema.Types.Mixed, default: () => ({}) },
   },
   { timestamps: true }
 );

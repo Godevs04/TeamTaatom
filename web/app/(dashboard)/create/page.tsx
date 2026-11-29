@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
@@ -111,6 +111,9 @@ function appendDetectedPlace(fd: FormData, place: SearchPlaceResult) {
 
 export default function CreateTripPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const eventId = (searchParams.get("eventId") || "").trim();
+  const eventScoped = !!eventId;
   const { user, isLoading: authLoading } = useAuth();
   const [mode, setMode] = React.useState<CreateMode>("post");
   const [caption, setCaption] = React.useState("");
@@ -263,6 +266,11 @@ export default function CreateTripPage() {
       // ?mode=short|post (e.g. Photo / Video buttons on an active journey) wins over the draft.
       const requestedMode = new URLSearchParams(window.location.search).get("mode");
       if (requestedMode === "post" || requestedMode === "short") setMode(requestedMode);
+      // Event entry uploads stay locked to the requested mode.
+      const eventMode = new URLSearchParams(window.location.search).get("eventId");
+      if (eventMode && (requestedMode === "post" || requestedMode === "short")) {
+        setMode(requestedMode);
+      }
     }
   }, []);
 
@@ -337,12 +345,22 @@ export default function CreateTripPage() {
       fd.append("fromCamera", "false");
       fd.append("hasExifGps", usingExifGps ? "true" : "false");
       files.forEach((f) => fd.append("images", f));
+      if (eventId) fd.append("eventId", eventId);
 
       const res = await createPost(fd, setProgress);
-      toast.success(res?.message || "Your post has been shared.");
+      const entered = !!res?.eventEntry || eventScoped;
+      toast.success(
+        entered
+          ? "Entered — your post is now your event entry. Likes start fresh."
+          : res?.message || "Your post has been shared."
+      );
       localStorage.removeItem(CREATE_DRAFT_STORAGE_KEY);
       const id = res?.post?._id;
-      router.replace(id ? `/trip/${id}` : "/feed");
+      if (entered) {
+        router.back();
+      } else {
+        router.replace(id ? `/trip/${id}` : "/feed");
+      }
     } catch (e: unknown) {
       toast.error(getFriendlyErrorMessage(e));
     } finally {
@@ -404,12 +422,22 @@ export default function CreateTripPage() {
       fd.append("source", usingExifGps ? "exif_only" : "manual_only");
       fd.append("fromCamera", "false");
       fd.append("hasExifGps", usingExifGps ? "true" : "false");
+      if (eventId) fd.append("eventId", eventId);
 
       const res = await createShort(fd, setProgress);
-      toast.success(res?.message || "Your short has been uploaded.");
+      const entered = !!res?.eventEntry || eventScoped;
+      toast.success(
+        entered
+          ? "Entered — your short is now your event entry. Views start fresh."
+          : res?.message || "Your short has been uploaded."
+      );
       localStorage.removeItem(CREATE_DRAFT_STORAGE_KEY);
       const id = res?.short?._id;
-      router.replace(id ? `/trip/${id}` : "/shorts");
+      if (entered) {
+        router.back();
+      } else {
+        router.replace(id ? `/trip/${id}` : "/shorts");
+      }
     } catch (e: unknown) {
       toast.error(getFriendlyErrorMessage(e));
     } finally {
@@ -571,11 +599,13 @@ export default function CreateTripPage() {
             className="font-display text-[1.85rem] font-semibold leading-tight tracking-[-0.02em] sm:text-[2.125rem] dark:text-zinc-50"
           >
             <span className="bg-gradient-to-br from-slate-900 via-slate-800 to-slate-600 bg-clip-text text-transparent dark:from-zinc-100 dark:via-zinc-200 dark:to-zinc-400">
-              Create
+              {eventScoped ? "Event entry" : "Create"}
             </span>
           </motion.h1>
           <motion.p variants={createHeroItem} className="max-w-xl text-sm leading-[1.65] text-slate-600 dark:text-zinc-400 sm:text-[15px]">
-            Compose a photo trip with framing and crop, or upload a short. Add a place and details when you&apos;re ready.
+            {eventScoped
+              ? "Upload a brand-new post or short for this event. Existing media can’t be reused — likes and views start at zero."
+              : "Compose a photo trip with framing and crop, or upload a short. Add a place and details when you&apos;re ready."}
           </motion.p>
         </motion.div>
       </motion.header>
@@ -589,10 +619,11 @@ export default function CreateTripPage() {
       >
         <button
           type="button"
-          onClick={() => setMode("post")}
+          onClick={() => !eventScoped && setMode("post")}
+          disabled={eventScoped && mode !== "post"}
           className={`relative flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors duration-300 ${
             mode === "post" ? "text-slate-900 dark:text-zinc-50" : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-          }`}
+          } ${eventScoped && mode !== "post" ? "opacity-40" : ""}`}
         >
           {mode === "post" && (
             <motion.span
@@ -606,10 +637,11 @@ export default function CreateTripPage() {
         </button>
         <button
           type="button"
-          onClick={() => setMode("short")}
+          onClick={() => !eventScoped && setMode("short")}
+          disabled={eventScoped && mode !== "short"}
           className={`relative flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors duration-300 ${
             mode === "short" ? "text-slate-900 dark:text-zinc-50" : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-          }`}
+          } ${eventScoped && mode !== "short" ? "opacity-40" : ""}`}
         >
           {mode === "short" && (
             <motion.span

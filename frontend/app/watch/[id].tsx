@@ -1117,6 +1117,50 @@ export default function WatchDetailScreen() {
             {formatViewCount(post.viewsCount)} {post.viewsCount === 1 ? 'view' : 'views'}
           </Text>
 
+          {(post.isCommunityEventEntry || post.communityEventId) &&
+          (post.communityEventTitle || post.communityPageName) ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                marginTop: 10,
+                marginBottom: 2,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 14,
+                backgroundColor: isDark ? 'rgba(251,191,36,0.14)' : 'rgba(254,243,199,0.95)',
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: isDark ? 'rgba(251,191,36,0.35)' : 'rgba(217,119,6,0.35)',
+              }}
+            >
+              <Ionicons name="trophy" size={16} color={isDark ? '#FBBF24' : '#B45309'} />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: isDark ? '#FDE68A' : '#92400E',
+                    fontWeight: '800',
+                    fontSize: 12,
+                  }}
+                  numberOfLines={1}
+                >
+                  {post.communityEventTitle || 'Community event'}
+                </Text>
+                <Text
+                  style={{
+                    color: isDark ? 'rgba(253,230,138,0.75)' : '#B45309',
+                    fontSize: 11,
+                    marginTop: 1,
+                    fontWeight: '600',
+                  }}
+                  numberOfLines={1}
+                >
+                  {[post.communityPageName, 'Event entry'].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
           <View style={[styles.creatorRow, { backgroundColor: colors.field, borderColor: colors.border }]}>
             {post.user?.profilePic ? (
               <Image source={{ uri: post.user.profilePic }} style={styles.avatar} />
@@ -1130,7 +1174,9 @@ export default function WatchDetailScreen() {
                 {post.user?.fullName || 'Creator'}
               </Text>
               <Text style={[styles.creatorSub, { color: colors.meta }]} numberOfLines={1}>
-                Long-form on Videos
+                {(post.isCommunityEventEntry || post.communityEventId)
+                  ? 'Event entry on Videos'
+                  : 'Long-form on Videos'}
                 {formatDuration(post.durationSeconds)
                   ? ` · ${formatDuration(post.durationSeconds)}`
                   : ''}

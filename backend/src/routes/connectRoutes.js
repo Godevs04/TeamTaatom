@@ -267,6 +267,12 @@ router.delete(
   communityController.removeCompetitionSubmission
 );
 router.get(
+  '/events/:eventId/competition/entries',
+  validateEventId,
+  authMiddleware,
+  communityController.getCompetitionEntries
+);
+router.get(
   '/events/:eventId/competition/leaderboard',
   validateEventId,
   authMiddleware,
@@ -278,6 +284,20 @@ router.put(
   validateSubmissionId,
   authMiddleware,
   communityController.scoreCompetitionSubmission
+);
+router.put(
+  '/events/:eventId/competition/submissions/:submissionId/creative-score',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.setCompetitionCreativeScore
+);
+router.put(
+  '/events/:eventId/competition/submissions/:submissionId/custom-score',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.setCompetitionCustomScore
 );
 router.post(
   '/events/:eventId/competition/showcase',

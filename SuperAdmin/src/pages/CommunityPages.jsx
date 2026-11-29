@@ -8,7 +8,6 @@ import logger from '../utils/logger'
 import { handleError } from '../utils/errorCodes'
 import {
   Users,
-  Plus,
   Search,
   Edit2,
   Trash2,
@@ -28,7 +27,6 @@ import {
 import toast from 'react-hot-toast'
 import {
   getCommunityPages,
-  createCommunityPage,
   updateCommunityPage,
   deleteCommunityPage,
   getCommunityPageMembers,
@@ -270,7 +268,7 @@ function CommunityFormModal({ isOpen, onClose, onSave, editPage }) {
     <Modal isOpen={isOpen} onClose={onClose}>
       <ModalHeader>
         <h3 className="text-lg font-semibold text-gray-900">
-          {editPage ? 'Edit Community Page' : 'Create Community Page'}
+          Edit Community
         </h3>
       </ModalHeader>
       <ModalContent>
@@ -672,7 +670,7 @@ function CommunityFormModal({ isOpen, onClose, onSave, editPage }) {
               Saving...
             </>
           ) : (
-            editPage ? 'Update Page' : 'Create Page'
+            Update Community
           )}
         </button>
       </ModalFooter>
@@ -683,20 +681,34 @@ function CommunityFormModal({ isOpen, onClose, onSave, editPage }) {
 // ─────────────────────────────────────────────
 // Delete Confirmation Modal
 // ─────────────────────────────────────────────
-function DeleteModal({ isOpen, onClose, onConfirm, pageName, deleting }) {
+function DeleteModal({ isOpen, onClose, onConfirm, pageName, deleting, reason, setReason }) {
   if (!isOpen) return null
+  const canSubmit = String(reason || '').trim().length >= 3
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <ModalHeader>
         <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
           <AlertTriangle className="w-5 h-5 text-red-500" />
-          Archive Community Page
+          Delete Community
         </h3>
       </ModalHeader>
       <ModalContent>
-        <p className="text-sm text-gray-600">
-          Are you sure you want to archive <strong>{pageName}</strong>? The page will be hidden from the community tab but can be restored later.
+        <p className="text-sm text-gray-600 mb-3">
+          Delete <strong>{pageName}</strong>? Host and co-admins will get a notification and chat message with your reason. Open events on this community will also be cancelled.
         </p>
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+            Reason (required)
+          </span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={4}
+            maxLength={1000}
+            placeholder="Explain why this community is being removed…"
+            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+          />
+        </label>
       </ModalContent>
       <ModalFooter>
         <button
@@ -707,11 +719,11 @@ function DeleteModal({ isOpen, onClose, onConfirm, pageName, deleting }) {
         </button>
         <button
           onClick={onConfirm}
-          disabled={deleting}
+          disabled={deleting || !canSubmit}
           className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 disabled:opacity-50 flex items-center gap-2"
         >
           {deleting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-          Archive
+          Delete
         </button>
       </ModalFooter>
     </Modal>
@@ -740,6 +752,10 @@ const PageRow = memo(({ page, onEdit, onDelete, onEditContent }) => {
   if (page.features?.website) featureBadges.push({ label: 'Website', color: 'bg-blue-100 text-blue-700' })
   if (page.features?.groupChat) featureBadges.push({ label: 'Chat', color: 'bg-amber-100 text-amber-700' })
   if (page.features?.subscription) featureBadges.push({ label: 'Buy', color: 'bg-purple-100 text-purple-700' })
+  const originLabel = page.isAdminPage ? 'Platform' : 'User'
+  const originClass = page.isAdminPage
+    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+    : 'bg-slate-50 text-slate-700 border-slate-200'
 
   return (
     <TableRow>
@@ -752,8 +768,18 @@ const PageRow = memo(({ page, onEdit, onDelete, onEditContent }) => {
               {(page.name || '?').charAt(0).toUpperCase()}
             </div>
           )}
-          <span className="truncate max-w-[160px]">{page.name}</span>
+          <div className="min-w-0">
+            <span className="truncate max-w-[160px] block">{page.name}</span>
+            {page.userId?.username ? (
+              <span className="text-[11px] text-gray-400 truncate block">@{page.userId.username}</span>
+            ) : null}
+          </div>
         </div>
+      </TableCell>
+      <TableCell>
+        <span className={`inline-flex items-center px-2 py-0.5 text-xs font-medium border rounded-full ${originClass}`}>
+          {originLabel}
+        </span>
       </TableCell>
       <TableCell>
         <span className="inline-flex items-center gap-1 text-xs text-gray-500">
@@ -806,7 +832,7 @@ const PageRow = memo(({ page, onEdit, onDelete, onEditContent }) => {
           <button
             onClick={() => onDelete(page)}
             className="p-1.5 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 border border-gray-200 transition-colors"
-            title="Archive"
+            title="Delete"
           >
             <Trash2 className="w-4 h-4" />
           </button>
@@ -827,61 +853,79 @@ export default function CommunityPages() {
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 })
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
+  const [originFilter, setOriginFilter] = useState('all')
 
   // Modals
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [editPage, setEditPage] = useState(null)
   const [deletePage, setDeletePage] = useState(null)
+  const [deleteReason, setDeleteReason] = useState('')
   const [deleting, setDeleting] = useState(false)
 
   const fetchPages = useCallback(async (page = 1) => {
     try {
       setLoading(true)
-      const data = await getCommunityPages({ page, limit: 20, status: statusFilter })
+      const data = await getCommunityPages({
+        page,
+        limit: 20,
+        status: statusFilter,
+        origin: originFilter,
+      })
       setPages(data.pages || [])
       setPagination(data.pagination || { page, limit: 20, total: 0, totalPages: 0 })
     } catch (error) {
       logger.error('Error loading community pages:', error)
-      toast.error('Failed to load community pages')
+      toast.error('Failed to load communities')
     } finally {
       setLoading(false)
     }
-  }, [statusFilter])
+  }, [statusFilter, originFilter])
 
   useEffect(() => {
     fetchPages()
   }, [fetchPages])
 
   const handleSave = async (formData, pageId) => {
-    if (pageId) {
-      await updateCommunityPage(pageId, formData)
-      toast.success('Community page updated')
-    } else {
-      await createCommunityPage(formData)
-      toast.success('Community page created')
+    if (!pageId) {
+      toast.error('Admin cannot create communities')
+      return
     }
-    // Re-fetch in background — errors handled inside fetchPages
+    await updateCommunityPage(pageId, formData)
+    toast.success('Community updated')
     fetchPages(pagination.page).catch(() => {})
   }
 
   const handleDelete = async () => {
     if (!deletePage) return
+    const reason = String(deleteReason || '').trim()
+    if (reason.length < 3) {
+      toast.error('Enter a deletion reason (at least 3 characters)')
+      return
+    }
     setDeleting(true)
     try {
-      await deleteCommunityPage(deletePage._id)
-      toast.success('Community page archived')
+      await deleteCommunityPage(deletePage._id, reason)
+      toast.success('Community deleted — host & co-admins notified')
       setDeletePage(null)
+      setDeleteReason('')
       fetchPages(pagination.page)
     } catch (error) {
-      logger.error('Error archiving community page:', error)
-      toast.error('Failed to archive community page')
+      logger.error('Error deleting community:', error)
+      toast.error(error?.response?.data?.message || 'Failed to delete community')
     } finally {
       setDeleting(false)
     }
   }
 
   const filteredPages = search
-    ? pages.filter(p => p.name?.toLowerCase().includes(search.toLowerCase()) || p.bio?.toLowerCase().includes(search.toLowerCase()))
+    ? pages.filter((p) => {
+        const q = search.toLowerCase()
+        return (
+          p.name?.toLowerCase().includes(q) ||
+          p.bio?.toLowerCase().includes(q) ||
+          p.userId?.username?.toLowerCase().includes(q)
+        )
+      })
     : pages
 
   return (
@@ -891,9 +935,11 @@ export default function CommunityPages() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
             <Layers className="w-6 h-6 text-purple-600" />
-            Community Pages
+            Community
           </h1>
-          <p className="text-sm text-gray-500 mt-1">Admin community pages visible in the Community tab</p>
+          <p className="text-sm text-gray-500 mt-1">
+            Platform and user communities — delete only (with reason). Creation happens in the app.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <button
@@ -903,13 +949,6 @@ export default function CommunityPages() {
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             Refresh
-          </button>
-          <button
-            onClick={() => { setEditPage(null); setShowCreateModal(true) }}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-sm font-medium transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            Create Page
           </button>
         </div>
       </div>
@@ -921,18 +960,35 @@ export default function CommunityPages() {
       <Card>
         <CardHeader>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <CardTitle>All Community Pages</CardTitle>
-            <div className="flex items-center gap-2">
+            <CardTitle>All Communities</CardTitle>
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search pages..."
+                  placeholder="Search communities..."
                   className="w-48 pl-8 pr-3 py-1.5 border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
               </div>
+              {[
+                { key: 'all', label: 'All origins' },
+                { key: 'platform', label: 'Platform' },
+                { key: 'user', label: 'User' },
+              ].map((o) => (
+                <button
+                  key={o.key}
+                  onClick={() => setOriginFilter(o.key)}
+                  className={`px-3 py-1 text-xs font-medium rounded-full border transition-colors ${
+                    originFilter === o.key
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'
+                  }`}
+                >
+                  {o.label}
+                </button>
+              ))}
               {['all', 'active', 'archived', 'suspended'].map((s) => (
                 <button
                   key={s}
@@ -953,7 +1009,8 @@ export default function CommunityPages() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Page</TableHead>
+                <TableHead>Community</TableHead>
+                <TableHead>Origin</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Features</TableHead>
                 <TableHead className="text-right">Buy Price</TableHead>
@@ -966,14 +1023,14 @@ export default function CommunityPages() {
             <TableBody>
               {loading && filteredPages.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
+                  <TableCell colSpan={9} className="text-center py-8 text-gray-500">
                     Loading...
                   </TableCell>
                 </TableRow>
               ) : filteredPages.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-gray-500">
-                    No community pages found
+                  <TableCell colSpan={9} className="text-center py-8 text-gray-500">
+                    No communities found
                   </TableCell>
                 </TableRow>
               ) : (
@@ -983,7 +1040,7 @@ export default function CommunityPages() {
                     page={page}
                     onEditContent={(p) => navigate(`/community-pages/${p._id}/edit`)}
                     onEdit={(p) => { setEditPage(p); setShowCreateModal(true) }}
-                    onDelete={(p) => setDeletePage(p)}
+                    onDelete={(p) => { setDeletePage(p); setDeleteReason('') }}
                   />
                 ))
               )}
@@ -1030,10 +1087,12 @@ export default function CommunityPages() {
       {/* Delete Modal */}
       <DeleteModal
         isOpen={!!deletePage}
-        onClose={() => setDeletePage(null)}
+        onClose={() => { setDeletePage(null); setDeleteReason('') }}
         onConfirm={handleDelete}
         pageName={deletePage?.name}
         deleting={deleting}
+        reason={deleteReason}
+        setReason={setDeleteReason}
       />
     </div>
   )
