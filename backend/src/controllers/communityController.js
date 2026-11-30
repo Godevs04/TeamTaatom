@@ -204,29 +204,7 @@ const EVENT_TEMPLATE_KEYS = [
   'team_challenge',
 ];
 
-/** Team events: teamSize required; maxParticipants (if set) must be a multiple of teamSize. */
-function validateTeamCapacity({ participationMode, maxParticipants, teamSize }) {
-  const needsTeam = participationMode === 'group' || participationMode === 'both';
-  if (!needsTeam) return null;
-
-  const size = Number(teamSize);
-  if (!Number.isFinite(size) || size < 2 || size > 50) {
-    return 'Members per team must be between 2 and 50 for team events';
-  }
-
-  if (maxParticipants == null || maxParticipants === '') return null;
-  const max = Number(maxParticipants);
-  if (!Number.isFinite(max) || max < 1) {
-    return 'Max participants must be a positive number';
-  }
-  if (max < size) {
-    return `Max participants must be at least ${size} (one full team)`;
-  }
-  if (max % size !== 0) {
-    return `Max participants (${max}) must be a multiple of members per team (${size}) so teams fill evenly`;
-  }
-  return null;
-}
+const { validateTeamCapacity } = require('../utils/communityLimits');
 
 function serializeEvent(doc, extras = {}) {
   const o = doc.toObject ? doc.toObject() : { ...doc };

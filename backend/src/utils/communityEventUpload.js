@@ -3,6 +3,10 @@
  * Fresh media only — created with eventId and auto-entered; counts start at zero.
  */
 const mongoose = require('mongoose');
+const {
+  isTeamRosterComplete,
+  evaluateEntryQuotaGate,
+} = require('./communityLimits');
 
 const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video'];
 const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video'];
@@ -172,9 +176,7 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   if (team) {
     const expected = Math.max(2, Number(team.expectedSize) || 2);
     const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
-    const pending = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
-    const teamComplete = !!(team.isComplete || (members >= expected && pending === 0));
-    if (!teamComplete) {
+    if (!isTeamRosterComplete(team)) {
       return {
         ok: false,
         error: [
@@ -230,51 +232,29 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
     .select('_id postId entryMediaKind')
     .lean();
 
-  if (quota.entryQuotaMode === 'total') {
-    if (existingActive.length >= quota.maxEntriesTotal) {
-      return {
-        ok: false,
-        error: [
-          'RES_3002',
-          `You already have ${quota.maxEntriesTotal} active entr${
-            quota.maxEntriesTotal === 1 ? 'y' : 'ies'
-          } for this event (max). Ask the host to remove one before uploading again.`,
-        ],
-      };
-    }
-  } else {
-    const postIdsNeedingKind = existingActive
-      .filter((s) => !s.entryMediaKind)
-      .map((s) => s.postId)
-      .filter(Boolean);
-    let kindByPostId = {};
-    if (postIdsNeedingKind.length) {
-      const posts = await Post.find({ _id: { $in: postIdsNeedingKind } })
-        .select('type')
-        .lean();
-      kindByPostId = Object.fromEntries(
-        posts.map((p) => [p._id.toString(), postTypeToEntryKind(p.type)])
-      );
-    }
-    const ofKind = existingActive.filter((s) => {
-      const kind =
-        s.entryMediaKind ||
-        kindByPostId[s.postId?.toString?.() || String(s.postId)] ||
-        null;
-      return kind === mediaKind;
-    }).length;
-    const cap = quota.maxEntriesByType[mediaKind] || 1;
-    if (ofKind >= cap) {
-      const label =
-        mediaKind === 'long_video' ? 'videos' : mediaKind === 'short' ? 'shorts' : 'posts';
-      return {
-        ok: false,
-        error: [
-          'RES_3002',
-          `You already have ${cap} active ${label} for this event (max for this type). Ask the host to remove one before uploading again.`,
-        ],
-      };
-    }
+  const postIdsNeedingKind = existingActive
+    .filter((s) => !s.entryMediaKind)
+    .map((s) => s.postId)
+    .filter(Boolean);
+  let kindByPostId = {};
+  if (postIdsNeedingKind.length) {
+    const posts = await Post.find({ _id: { $in: postIdsNeedingKind } })
+      .select('type')
+      .lean();
+    kindByPostId = Object.fromEntries(
+      posts.map((p) => [p._id.toString(), postTypeToEntryKind(p.type)])
+    );
+  }
+  const existingKinds = existingActive.map((s) => {
+    return (
+      s.entryMediaKind ||
+      kindByPostId[s.postId?.toString?.() || String(s.postId)] ||
+      'post'
+    );
+  });
+  const quotaGate = evaluateEntryQuotaGate(quota, existingKinds, mediaKind);
+  if (!quotaGate.ok) {
+    return { ok: false, error: ['RES_3002', quotaGate.reason] };
   }
 
   return {

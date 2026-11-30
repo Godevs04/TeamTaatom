@@ -199,8 +199,7 @@ const resolvePageImages = async (page) => {
 // CRUD — Connect Pages
 // ─────────────────────────────────────────────
 
-/** Max active (non-archived) communities a user may host. Deleted/archived free a slot. */
-const MAX_COMMUNITIES_PER_USER = 3;
+const { evaluateCommunityCreateQuota } = require('../utils/communityLimits');
 
 /**
  * Create a new community (Connect page)
@@ -218,12 +217,9 @@ const createPage = async (req, res) => {
       userId,
       status: { $ne: 'archived' },
     });
-    if (ownedActiveCount >= MAX_COMMUNITIES_PER_USER) {
-      return sendError(
-        res,
-        'BUSINESS_LIMIT_EXCEEDED',
-        `You can create up to ${MAX_COMMUNITIES_PER_USER} communities. Delete one to create another.`
-      );
+    const createQuota = evaluateCommunityCreateQuota(ownedActiveCount);
+    if (!createQuota.canCreate) {
+      return sendError(res, 'BUSINESS_LIMIT_EXCEEDED', createQuota.blockedMessage);
     }
 
     const targetCategory = category === 'community' ? 'community' : 'connect';
@@ -357,11 +353,12 @@ const createPage = async (req, res) => {
 
     await page.save();
 
+    const afterCreate = evaluateCommunityCreateQuota(ownedActiveCount + 1);
     return sendSuccess(res, 201, 'Community created successfully', {
       page,
-      ownedCount: ownedActiveCount + 1,
-      maxCommunities: MAX_COMMUNITIES_PER_USER,
-      canCreate: ownedActiveCount + 1 < MAX_COMMUNITIES_PER_USER,
+      ownedCount: afterCreate.ownedCount,
+      maxCommunities: afterCreate.maxCommunities,
+      canCreate: afterCreate.canCreate,
     });
   } catch (error) {
     logger.error('Error creating connect page:', error);
@@ -385,12 +382,12 @@ const getMyPages = async (req, res) => {
       await resolvePageImages(p);
     }
 
-    const ownedCount = pages.length;
+    const quota = evaluateCommunityCreateQuota(pages.length);
     return sendSuccess(res, 200, 'My pages fetched', {
       pages,
-      ownedCount,
-      maxCommunities: MAX_COMMUNITIES_PER_USER,
-      canCreate: ownedCount < MAX_COMMUNITIES_PER_USER,
+      ownedCount: quota.ownedCount,
+      maxCommunities: quota.maxCommunities,
+      canCreate: quota.canCreate,
     });
   } catch (error) {
     logger.error('Error fetching my pages:', error);

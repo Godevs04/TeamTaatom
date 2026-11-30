@@ -433,7 +433,7 @@ export default function UploadLongVideoScreen() {
                   />
                 </View>
                 <Text style={[styles.progressHint, { color: colors.meta }]}>
-                  Keep the app open — processing starts after upload
+                  Keep the app open until the upload finishes
                 </Text>
               </View>
             ) : null}

@@ -16,7 +16,6 @@ const {
   extractStorageKeyFromUrl,
   resolveProfilePic,
 } = require('../services/mediaService');
-const { triggerTranscode } = require('../services/videoTranscode');
 const { buildLongVideoAdSchedule } = require('../services/longVideoAdSchedule');
 const { findRecentView, LONG_VIDEO_VIEW_WINDOW_MS } = require('../services/viewWindow');
 const { deleteCache, deleteCacheByPattern, CacheKeys } = require('../utils/cache');
@@ -95,8 +94,9 @@ function serializeLongVideo(doc, { liked = false, includeComments = false } = {}
     storageKey: o.storageKey || null,
     storageKeys: o.storageKeys || [],
     source: o.source || 'upload',
-    // Overridden in hydrateLongVideoUrls once we know if a transcode job is in flight.
-    playbackReady: isHlsStorageKey(o.storageKey),
+    // Raw uploads are playable immediately; hydrate may flip false only for
+    // legacy TranscodeJobs still in flight.
+    playbackReady: true,
     isActive: o.isActive !== false,
     displayOrder: o.displayOrder || 0,
     likesCount: o.likesCount || 0,
@@ -174,10 +174,10 @@ function getLongVideoHlsProxyUrl(postId, req) {
 
 /**
  * Fresh playback URLs for long videos.
- * - HLS (post-transcode): use the shorts HLS proxy so .ts segments are reachable.
- * - Progressive MP4: fresh-sign the object (stored upload URLs expire).
- * - playbackReady: false while a TranscodeJob is pending/processing (raw may fail on iOS);
- *   true once HLS exists or the job finished (including compliant progressive passthrough).
+ * - Progressive MP4 (default): fresh-sign the raw upload (no re-encode / color shift).
+ * - HLS (legacy post-transcode only): use the shorts HLS proxy so .ts segments are reachable.
+ * - playbackReady: false only while a legacy TranscodeJob is still pending/processing;
+ *   new uploads stay raw and are ready immediately.
  */
 async function hydrateLongVideoUrls(
   doc,
@@ -472,17 +472,8 @@ async function createLongVideoUpload(req, res) {
       submission = await createEventCompetitionSubmission(eventCtx, req.user._id, post._id);
     }
 
-    try {
-      const TranscodeJob = mongoose.model('TranscodeJob');
-      await TranscodeJob.create({
-        post: post._id,
-        rawStorageKey: videoStorageKey,
-        status: 'pending',
-      });
-      if (typeof triggerTranscode === 'function') triggerTranscode();
-    } catch (e) {
-      logger.warn('Failed to enqueue long video transcode:', e.message);
-    }
+    // Keep long videos as the raw upload. HLS re-encode (scale / yuv420p / CRF)
+    // was shifting colors vs the source file; shorts still use that pipeline.
 
     try {
       deleteCacheByPattern('posts:*');

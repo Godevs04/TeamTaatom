@@ -308,8 +308,8 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
       Alert.alert(
         eventEntry ? 'Entered in event' : 'Uploaded',
         eventEntry
-          ? 'Your video is processing and is now your event entry. Open Event entries to see it in the gallery.'
-          : 'Your video is processing and will appear in Videos.',
+          ? 'Your video is now your event entry. Open Event entries to see it in the gallery.'
+          : 'Your video is uploaded and will appear in Videos.',
         [
           {
             text: eventEntry ? 'View video' : 'Open',

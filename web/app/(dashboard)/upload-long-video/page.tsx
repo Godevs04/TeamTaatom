@@ -185,8 +185,8 @@ export default function UploadLongVideoPage() {
       setWasEventEntry(!!eventEntry);
       toast.success(
         eventEntry
-          ? "Entered — your video is processing and is now your event entry."
-          : "Uploaded — your video is processing and will appear in Videos."
+          ? "Entered — your video is now your event entry."
+          : "Uploaded — your video will appear in Videos."
       );
     } catch (error) {
       toast.error(getFriendlyErrorMessage(error));
@@ -256,8 +256,8 @@ export default function UploadLongVideoPage() {
           </p>
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
             {wasEventEntry
-              ? "Your video is processing and is now your event entry. Open Event entries to see it in the gallery."
-              : "Your video is processing and will appear in Videos."}
+              ? "Your video is now your event entry. Open Event entries to see it in the gallery."
+              : "Your video is uploaded and will appear in Videos."}
           </p>
           <div className="mt-4 flex justify-center gap-2">
             {uploadedId ? (

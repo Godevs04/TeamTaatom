@@ -474,6 +474,7 @@ export function CommunityHub({
   const [eventLegacyRankBy, setEventLegacyRankBy] = React.useState<"likes" | "views">("likes");
   const [eventSubmissionsOpen, setEventSubmissionsOpen] = React.useState(true);
   const [showCreateEvent, setShowCreateEvent] = React.useState(false);
+  const [createEventStep, setCreateEventStep] = React.useState<0 | 1 | 2>(0);
   const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
   const [showcaseByEvent, setShowcaseByEvent] = React.useState<
     Record<string, NonNullable<NonNullable<CommunityEvent["competition"]>["showcase"]>>
@@ -561,6 +562,8 @@ export function CommunityHub({
 
   if (!enabled) return null;
 
+  const manageEvent = manageEventId ? events.find((e) => e._id === manageEventId) : undefined;
+
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
     { key: "chats", label: "Chats", icon: <MessageCircle className="h-3.5 w-3.5" /> },
     { key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> },
@@ -596,6 +599,7 @@ export function CommunityHub({
             onClick={() => {
               setShowCreateEvent((v) => {
                 const next = !v;
+                setCreateEventStep(0);
                 if (next) {
                   setEditingEventId(null);
                   setEventQuotaMode("total");
@@ -914,11 +918,45 @@ export function CommunityHub({
         {!loading && tab === "events" ? (
           <div className="space-y-3">
             {showCreateEvent && canManageStaff ? (
-              <div className="rounded-2xl border border-dashed border-amber-200/80 bg-gradient-to-br from-amber-50/80 to-orange-50/40 p-4 dark:border-amber-900/40 dark:from-amber-950/20 dark:to-zinc-900/40">
-                <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+              <div className="rounded-3xl border border-amber-100/80 bg-gradient-to-br from-amber-50/80 to-orange-50/40 p-4 shadow-[0_8px_30px_rgba(245,158,11,0.08)] dark:border-amber-900/40 dark:from-amber-950/20 dark:to-zinc-900/40 dark:shadow-none sm:p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
                   {editingEventId ? "Edit event" : "Schedule an event"}
                 </p>
+                <p className="mb-3 mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                  Step {createEventStep + 1} of 3
+                </p>
+                <div className="mb-4 flex gap-2">
+                  {(["Basics", "Join", "Compete"] as const).map((label, idx) => {
+                    const active = createEventStep === idx;
+                    const done = createEventStep > idx;
+                    return (
+                      <button
+                        key={`event-step-${label}`}
+                        type="button"
+                        onClick={() => {
+                          if (idx > 0 && createEventStep === 0 && !eventTitle.trim()) {
+                            toast.error("Add an event title to continue");
+                            return;
+                          }
+                          setCreateEventStep(idx as 0 | 1 | 2);
+                        }}
+                        className={cn(
+                          "flex-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                          active
+                            ? "border-amber-500 bg-amber-500 text-white shadow-sm"
+                            : done
+                              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                              : "border-slate-200 bg-white/70 text-slate-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-400"
+                        )}
+                      >
+                        {idx + 1}. {label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
+                  {createEventStep === 0 ? (
+                  <>
                   <label className="block sm:col-span-2">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Title
@@ -1009,7 +1047,12 @@ export function CommunityHub({
                       Joining still requires being a community member with registration open.
                     </p>
                   </label>
-                  <label className="block">
+                  </>
+                  ) : null}
+
+                  {createEventStep === 1 ? (
+                  <>
+                  <label className="block sm:col-span-2">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Who can join
                     </span>
@@ -1194,8 +1237,11 @@ export function CommunityHub({
                     />
                     Registration open
                   </label>
+                  </>
+                  ) : null}
 
-                  <div className="space-y-3 rounded-xl border border-slate-200 bg-white/70 p-3 sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-900/50">
+                  {createEventStep === 2 ? (
+                  <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-white/80 p-4 shadow-sm sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-900/50">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                         Competition
@@ -1544,11 +1590,40 @@ export function CommunityHub({
                       </div>
                     ) : null}
                   </div>
+                  ) : null}
 
-                  <div className="flex flex-wrap gap-2 sm:col-span-2">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-amber-100/80 pt-4 dark:border-amber-900/30 sm:col-span-2">
+                    {createEventStep > 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-10 rounded-full px-4"
+                        onClick={() => setCreateEventStep((s) => (s === 2 ? 1 : 0))}
+                      >
+                        Back
+                      </Button>
+                    ) : null}
+                    {createEventStep < 2 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
+                        onClick={() => {
+                          if (createEventStep === 0 && !eventTitle.trim()) {
+                            toast.error("Add an event title to continue");
+                            return;
+                          }
+                          setCreateEventStep((s) => (s === 0 ? 1 : 2));
+                        }}
+                      >
+                        Next
+                      </Button>
+                    ) : null}
+                    {createEventStep === 2 ? (
                     <Button
                       size="sm"
-                      className="h-10"
+                      className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
                       onClick={async () => {
                         try {
                           if (!eventStarts.trim()) throw new Error("Pick a start date and time");
@@ -1711,6 +1786,7 @@ export function CommunityHub({
                           setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
                           setNewColumnLabel("");
                           setEditingEventId(null);
+                          setCreateEventStep(0);
                           setShowCreateEvent(false);
                           await load();
                         } catch (e) {
@@ -1720,13 +1796,15 @@ export function CommunityHub({
                     >
                       {editingEventId ? "Save changes" : "Create event"}
                     </Button>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-10"
+                      className="ml-auto h-10 rounded-full text-slate-500"
                       onClick={() => {
                         setShowCreateEvent(false);
                         setEditingEventId(null);
+                        setCreateEventStep(0);
                         setEventQuotaMode("total");
                         setEventMaxEntriesTotal("1");
                         setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1" });
@@ -1830,7 +1908,7 @@ export function CommunityHub({
                   return (
                     <li
                       key={ev._id}
-                      className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.05)] dark:border-zinc-700/80 dark:bg-zinc-900/70 dark:shadow-none sm:p-4"
+                      className="overflow-hidden rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_6px_28px_rgba(15,23,42,0.06)] dark:border-zinc-800 dark:bg-zinc-900/70 dark:shadow-none sm:p-5"
                     >
                       <div className="flex gap-3">
                         <div className="flex h-[3.6rem] w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-amber-100 to-amber-50 dark:from-amber-500/25 dark:to-orange-500/10">
@@ -1849,7 +1927,7 @@ export function CommunityHub({
                             {ev.canManage ? (
                               <button
                                 type="button"
-                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 transition hover:bg-slate-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:bg-zinc-800/70 dark:text-zinc-400 dark:hover:bg-zinc-700"
                                 onClick={() =>
                                   setManageEventId((id) => (id === ev._id ? null : ev._id))
                                 }
@@ -1872,16 +1950,16 @@ export function CommunityHub({
                               ? `  ·  ${ev.waitlistCount} waitlisted`
                               : ""}
                           </p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">
-                            Who can join: community members
+                          <p className="mt-0.5 text-[11px] text-slate-400 dark:text-zinc-500">
+                            Members can join
                             {ev.visibility === "public"
-                              ? " · event is public to view"
+                              ? " · public"
                               : ev.visibility === "private"
-                                ? " · invite / request to see"
-                                : " · members-only visibility"}
+                                ? " · invite only"
+                                : ""}
                           </p>
                           {ev.location?.address ? (
-                            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-zinc-400">
                               <MapPin className="h-3 w-3 shrink-0" />
                               <span className="truncate">{ev.location.address}</span>
                             </p>
@@ -2041,7 +2119,7 @@ export function CommunityHub({
                       )}
 
                       {showcase?.entries && showcase.entries.length > 0 ? (
-                        <div className="mt-3 rounded-xl border border-amber-200/70 bg-amber-50/50 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/20">
+                        <div className="mt-3 rounded-2xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
                           <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                             Winners
                           </p>
@@ -2058,18 +2136,25 @@ export function CommunityHub({
                                   key={entry.submissionId || entry.postId || `${idx}`}
                                   className="flex w-20 shrink-0 flex-col items-center gap-1"
                                 >
-                                  {thumb ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                      src={thumb}
-                                      alt=""
-                                      className="h-14 w-14 rounded-lg object-cover"
-                                    />
-                                  ) : (
-                                    <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-amber-500/15 text-xs font-bold text-amber-800 dark:text-amber-300">
-                                      #{entry.rank ?? idx + 1}
-                                    </div>
-                                  )}
+                                  <div className="relative">
+                                    {thumb ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={thumb}
+                                        alt=""
+                                        className="h-14 w-14 rounded-2xl object-cover"
+                                      />
+                                    ) : (
+                                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-xs font-bold text-amber-800 dark:text-amber-300">
+                                        #{entry.rank ?? idx + 1}
+                                      </div>
+                                    )}
+                                    {thumb ? (
+                                      <span className="absolute -left-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white shadow">
+                                        {entry.rank ?? idx + 1}
+                                      </span>
+                                    ) : null}
+                                  </div>
                                   <span className="w-full truncate text-center text-[10px] font-medium text-slate-600 dark:text-zinc-300">
                                     {name}
                                   </span>
@@ -2092,30 +2177,30 @@ export function CommunityHub({
                       (ev.isRegistered || teamReady || ev.canManage || isWaitlisted) ? (
                         <Button
                           size="sm"
-                          className="mt-3 w-full rounded-xl bg-amber-600 text-sm font-bold text-white hover:bg-amber-700"
+                          className="mt-3 h-11 w-full rounded-2xl bg-amber-500 text-sm font-bold text-white shadow-sm hover:bg-amber-600"
                           onClick={() => void openCompetition()}
                         >
                           <Trophy className="mr-1.5 h-4 w-4" />
-                          {competitionOn ? "Open event entries" : "Set up competition"}
+                          {competitionOn ? "Open entries" : "Set up competition"}
                         </Button>
                       ) : null}
 
-                      <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-100 bg-slate-50/70 p-1 dark:border-zinc-800 dark:bg-zinc-800/40 sm:grid-cols-4">
+                      <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-slate-50/80 p-1 dark:bg-zinc-800/40 sm:grid-cols-4">
                         {ev.chatId && (ev.isRegistered || teamReady || ev.canManage) ? (
                           <Link
                             href={`/chat/room/${ev.chatId}`}
-                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
                           >
-                            <MessageCircle className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                            <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
                             Chat
                           </Link>
                         ) : null}
                         {ev.myTeam?.chatId ? (
                           <Link
                             href={`/chat/room/${ev.myTeam.chatId}`}
-                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
                           >
-                            <Users className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                            <Users className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
                             Team
                           </Link>
                         ) : null}
@@ -2123,24 +2208,24 @@ export function CommunityHub({
                         (ev.isRegistered || teamReady || ev.canManage) ? (
                           <Link
                             href={`/chat/room/${ev.announcementChatId}`}
-                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
                           >
-                            <Megaphone className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                            <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
                             Announce
                           </Link>
                         ) : null}
                         <button
                           type="button"
                           onClick={() => void openCompetition()}
-                          className="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                          className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
                         >
-                          <Trophy className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                          <Trophy className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
                           {competitionOn ? "Entries" : "Compete"}
                         </button>
                         {ev.isRegistered && Array.isArray(ev.hostIds) && ev.hostIds.length > 0 ? (
                           <button
                             type="button"
-                            className="flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-slate-600 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
                             onClick={async () => {
                               try {
                                 const res = await openEventHostDm(ev._id, String(ev.hostIds![0]));
@@ -2152,7 +2237,7 @@ export function CommunityHub({
                               }
                             }}
                           >
-                            <MessageCircle className="h-4 w-4 text-slate-500" />
+                            <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
                             Host DM
                           </button>
                         ) : null}
@@ -2296,22 +2381,35 @@ export function CommunityHub({
             ) : null}
 
             {manageEventId ? (
-              <div className="max-h-[min(80vh,720px)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <div className="sticky top-0 z-10 mb-3 flex items-center justify-between gap-2 bg-white/95 pb-1 backdrop-blur dark:bg-zinc-900/95">
-                  <p className="text-sm font-semibold">Manage event</p>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setManageEventId(null)}>
+              <div className="max-h-[min(80vh,720px)] overflow-y-auto rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.08)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+                <div className="sticky top-0 z-10 mb-3 flex items-start justify-between gap-2 bg-white/95 pb-2 backdrop-blur dark:bg-zinc-900/95">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-amber-600 dark:text-amber-400">
+                      Host console
+                    </p>
+                    <p className="text-base font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                      Manage event
+                    </p>
+                    {manageEvent?.title ? (
+                      <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
+                        {manageEvent.title}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button size="sm" variant="ghost" className="h-8 rounded-full text-xs" onClick={() => setManageEventId(null)}>
                     Close
                   </Button>
                 </div>
-                <div className="space-y-3">
-                  <div className="flex flex-wrap gap-2">
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2">
                     <Button
                       size="sm"
                       variant="outline"
-                      className="rounded-full text-xs"
+                      className="h-11 rounded-2xl border-slate-200 text-xs font-semibold dark:border-zinc-700"
                       onClick={() => {
                         const ev = events.find((e) => e._id === manageEventId);
                         if (!ev) return;
+                        setCreateEventStep(0);
                         setEditingEventId(ev._id);
                         setEventTitle(ev.title || "");
                         setEventDescription(ev.description || "");
@@ -2394,68 +2492,32 @@ export function CommunityHub({
                     >
                       Edit details
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full text-xs"
-                      onClick={async () => {
-                        try {
-                          const res = await publishCompetitionShowcase(manageEventId, 5);
-                          if (res?.showcase) {
-                            setShowcaseByEvent((prev) => ({
-                              ...prev,
-                              [manageEventId]: res.showcase!,
-                            }));
-                          }
-                          toast.success("Winners published");
-                          await load();
-                        } catch (e) {
-                          toast.error(getFriendlyErrorMessage(e));
-                        }
-                      }}
-                    >
-                      Publish winners
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-full text-xs"
-                      onClick={async () => {
-                        try {
-                          await updateCommunityEvent(manageEventId, { registrationOpen: false });
-                          toast.success("Registration closed");
-                          await load();
-                        } catch (e) {
-                          toast.error(getFriendlyErrorMessage(e));
-                        }
-                      }}
-                    >
-                      Close registration
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="rounded-full text-xs text-red-600"
-                      onClick={async () => {
-                        try {
-                          await updateCommunityEvent(manageEventId, { status: "cancelled" });
-                          toast.success("Event cancelled");
-                          setManageEventId(null);
-                          await load();
-                        } catch (e) {
-                          toast.error(getFriendlyErrorMessage(e));
-                        }
-                      }}
-                    >
-                      Cancel event
-                    </Button>
+                    {manageEvent?.announcementChatId ? (
+                      <Link
+                        href={`/chat/room/${manageEvent.announcementChatId}`}
+                        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                        Announcement chat
+                      </Link>
+                    ) : (
+                      <span className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-200 px-3 text-xs font-medium text-slate-400 dark:border-zinc-700 dark:text-zinc-500">
+                        <Megaphone className="h-4 w-4" />
+                        No announcement chat
+                      </span>
+                    )}
                   </div>
 
-                  <div>
-                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                      Scoring mode
-                    </p>
-                    <div className="mb-2 flex gap-2">
+                  <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-800/30">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        Scoring
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                        Choose how entries are ranked on this event.
+                      </p>
+                    </div>
+                    <div className="flex rounded-full bg-slate-200/60 p-1 dark:bg-zinc-800">
                       {(
                         [
                           { key: "legacy" as const, label: "Classic" },
@@ -2467,10 +2529,10 @@ export function CommunityHub({
                           type="button"
                           onClick={() => setScoringSystemDraft(opt.key)}
                           className={cn(
-                            "flex-1 rounded-full border px-3 py-1.5 text-xs font-semibold",
+                            "flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition",
                             scoringSystemDraft === opt.key
-                              ? "border-sky-500 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                              : "border-slate-200 text-slate-600 dark:border-zinc-700 dark:text-zinc-300"
+                              ? "bg-white text-slate-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50"
+                              : "text-slate-500 hover:text-slate-700 dark:text-zinc-400"
                           )}
                         >
                           {opt.label}
@@ -2890,6 +2952,95 @@ export function CommunityHub({
                       </div>
                     )}
                   </div>
+
+                  {manageEvent?.competition?.enabled ? (
+                    <Button
+                      size="sm"
+                      className="h-12 w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                      onClick={async () => {
+                        try {
+                          const res = await publishCompetitionShowcase(manageEventId, 5);
+                          if (res?.showcase) {
+                            setShowcaseByEvent((prev) => ({
+                              ...prev,
+                              [manageEventId]: res.showcase!,
+                            }));
+                          }
+                          toast.success("Winners published");
+                          await load();
+                        } catch (e) {
+                          toast.error(getFriendlyErrorMessage(e));
+                        }
+                      }}
+                    >
+                      <Trophy className="mr-2 h-4 w-4" />
+                      Publish winner showcase
+                    </Button>
+                  ) : null}
+
+                  <div className="space-y-2 rounded-2xl border border-red-200/70 bg-red-50/40 p-3.5 dark:border-red-900/40 dark:bg-red-950/10">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+                      Danger zone
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {manageEvent?.registrationOpen !== false ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
+                          onClick={async () => {
+                            try {
+                              await updateCommunityEvent(manageEventId, { registrationOpen: false });
+                              toast.success("Registration closed");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Close registration
+                        </Button>
+                      ) : null}
+                      {manageEvent?.competition?.enabled &&
+                      manageEvent?.competition?.submissionsOpen !== false ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
+                          onClick={async () => {
+                            try {
+                              await upsertEventCompetition(manageEventId, { submissionsOpen: false });
+                              toast.success("Competition entries closed");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Close entries
+                        </Button>
+                      ) : null}
+                      {manageEvent?.status !== "cancelled" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-100/60 dark:text-red-400"
+                          onClick={async () => {
+                            try {
+                              await updateCommunityEvent(manageEventId, { status: "cancelled" });
+                              toast.success("Event cancelled");
+                              setManageEventId(null);
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Cancel event
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
                 </div>
                 {(() => {
                   const manageEv = events.find((e) => e._id === manageEventId);
@@ -2899,7 +3050,7 @@ export function CommunityHub({
                     null;
                   if (!showcase?.entries?.length) return null;
                   return (
-                    <div className="mt-3 rounded-xl border border-amber-200/70 bg-amber-50/50 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/20">
+                    <div className="mt-3 rounded-2xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
                       <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                         Showcase
                       </p>
@@ -2942,9 +3093,9 @@ export function CommunityHub({
             ) : null}
 
             {activeEventId ? (
-              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">Event entries</p>
+              <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.07)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-base font-extrabold tracking-tight">Event entries</p>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -2981,22 +3132,42 @@ export function CommunityHub({
                   const atQuota = !showPost && !showShort && !showLong && myEntries.length > 0;
                   return (
                     <>
-                      <p className="mb-3 text-xs text-slate-500">
-                        Allowed: {formatAllowedMediaLabel(allowed)}. Limit:{" "}
-                        {formatEventQuotaLabel(activeEv)}. Ranking:{" "}
-                        {boardScoringSystem === "points_table" ||
-                        activeEv?.competition?.scoringSystem === "points_table"
-                          ? "points table"
-                          : activeEv?.competition?.rankMode || "engagement"}
-                        . Only a <span className="font-semibold text-slate-700 dark:text-zinc-200">new upload</span>{" "}
-                        for this event counts — existing media can’t be reused, so likes/views start
-                        fresh.
+                      <div className="mb-3 flex flex-wrap gap-1.5">
+                        {[
+                          { label: "Allowed", value: formatAllowedMediaLabel(allowed) },
+                          { label: "Limit", value: formatEventQuotaLabel(activeEv) },
+                          {
+                            label: "Ranking",
+                            value:
+                              boardScoringSystem === "points_table" ||
+                              activeEv?.competition?.scoringSystem === "points_table"
+                                ? "Points table"
+                                : String(activeEv?.competition?.rankMode || "engagement"),
+                          },
+                        ].map((chip) => (
+                          <span
+                            key={chip.label}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                          >
+                            <span className="font-bold text-slate-500 dark:text-zinc-400">
+                              {chip.label}
+                            </span>
+                            <span className="capitalize">{chip.value}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mb-3 text-[11px] text-slate-500 dark:text-zinc-400">
+                        Only a{" "}
+                        <span className="font-semibold text-slate-700 dark:text-zinc-200">
+                          new upload
+                        </span>{" "}
+                        for this event counts — likes/views start fresh.
                       </p>
                       {atQuota ? (
-                        <p className="mb-3 text-xs text-slate-500">
+                        <div className="mb-3 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
                           You’ve hit the entry limit ({formatEventQuotaLabel(activeEv)}). Ask the
                           host to remove one before uploading again.
-                        </p>
+                        </div>
                       ) : activeEventId ? (
                         <div className="mb-3 space-y-2">
                           {showPost ? (
@@ -3047,7 +3218,7 @@ export function CommunityHub({
                         </div>
                       ) : null}
                       {showcase?.entries && showcase.entries.length > 0 ? (
-                        <div className="mb-3 rounded-xl border border-amber-200/70 bg-amber-50/50 p-2.5 dark:border-amber-900/40 dark:bg-amber-950/20">
+                        <div className="mb-3 rounded-3xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
                           <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                             Winners
                           </p>
@@ -3067,9 +3238,12 @@ export function CommunityHub({
                               return (
                                 <div
                                   key={entry.submissionId || entry.postId || `${idx}`}
-                                  className="w-36 shrink-0 overflow-hidden rounded-2xl border border-amber-200/60 bg-white shadow-sm dark:border-amber-500/20 dark:bg-zinc-900"
+                                  className="w-36 shrink-0 overflow-hidden rounded-2xl bg-white shadow-[0_4px_16px_rgba(15,23,42,0.07)] dark:bg-zinc-900 dark:shadow-none"
                                 >
                                   <div className="relative h-40 bg-slate-100 dark:bg-zinc-800">
+                                    <span className="absolute left-2 top-2 z-10 flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white shadow">
+                                      {entry.rank ?? idx + 1}
+                                    </span>
                                     {thumb ? (
                                       // eslint-disable-next-line @next/next/no-img-element
                                       <img
@@ -3178,10 +3352,10 @@ export function CommunityHub({
                         const card = (
                           <div
                             className={cn(
-                              "overflow-hidden rounded-2xl border bg-amber-50/80 shadow-sm transition dark:bg-amber-950/20",
+                              "overflow-hidden rounded-2xl border bg-white shadow-sm transition dark:bg-zinc-900/70",
                               entry.isMine
-                                ? "border-sky-400 ring-1 ring-sky-400/30 dark:border-sky-500"
-                                : "border-amber-300/80 dark:border-amber-500/40"
+                                ? "border-sky-300 ring-1 ring-sky-300/30 dark:border-sky-500/70"
+                                : "border-slate-200/80 dark:border-zinc-700/80"
                             )}
                           >
                             <div className="relative h-36 bg-slate-100 dark:bg-zinc-800">
@@ -3193,12 +3367,12 @@ export function CommunityHub({
                                   {kind === "Short" ? "▶" : kind === "Video" ? "🎬" : "▣"}
                                 </div>
                               )}
-                              <span className="absolute left-2 top-2 rounded-full bg-amber-800/90 px-2 py-0.5 text-[10px] font-bold text-white">
+                              <span className="absolute left-2 top-2 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-bold text-white">
                                 {kind}
                                 {entry.isMine ? " · You" : ""}
                               </span>
-                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-amber-950/75 to-transparent px-2 pb-1.5 pt-6">
-                                <p className="truncate text-[9px] font-extrabold text-amber-200">
+                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/70 to-transparent px-2 pb-1.5 pt-6">
+                                <p className="truncate text-[9px] font-extrabold text-white/90">
                                   {eventLabel}
                                 </p>
                               </div>
@@ -3207,7 +3381,7 @@ export function CommunityHub({
                               <p className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-50">
                                 {name}
                               </p>
-                              <p className="truncate text-[10px] font-bold text-amber-800 dark:text-amber-300">
+                              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-zinc-400">
                                 {pageLabel} · Event entry
                               </p>
                               {entry.post?.caption ? (
@@ -3230,9 +3404,14 @@ export function CommunityHub({
                   )}
                 </div>
 
-                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Table
-                </p>
+                <div className="mb-2">
+                  <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                    Standings
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Live rank, points, and entries for every competitor
+                  </p>
+                </div>
                 {leaderboard.length === 0 ? (
                   <p className="text-sm text-slate-500">
                     No competitors on the table yet — register or complete a team to appear here
@@ -3271,10 +3450,10 @@ export function CommunityHub({
                       );
                     };
                     return (
-                      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-zinc-700">
+                      <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-zinc-800">
                         <table className="min-w-full border-collapse text-sm">
                           <thead>
-                            <tr className="border-b border-slate-200 bg-slate-50/80 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-400">
+                            <tr className="border-b border-slate-100 bg-slate-50 text-left text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300">
                               <th className="px-3 py-2.5">#</th>
                               <th className="px-3 py-2.5">Competitors</th>
                               {columns.map((col) => (
@@ -3316,9 +3495,41 @@ export function CommunityHub({
                                         >
                                           {crest.emoji}
                                         </span>
-                                        <span className="min-w-0">
-                                          <span className="block truncate font-semibold text-slate-900 dark:text-zinc-50">
-                                            {name}
+                                        <span className="min-w-0 flex-1">
+                                          <span className="flex items-center gap-2">
+                                            <span className="min-w-0 truncate font-semibold text-slate-900 dark:text-zinc-50">
+                                              {name}
+                                            </span>
+                                            {canScore && canModerate && row.submissionId && activeEventId ? (
+                                              <button
+                                                type="button"
+                                                className="shrink-0 text-[11px] font-semibold text-red-600 hover:underline dark:text-red-400"
+                                                onClick={async () => {
+                                                  try {
+                                                    await removeCompetitionSubmission(
+                                                      activeEventId,
+                                                      row.submissionId!,
+                                                      "Removed by host"
+                                                    );
+                                                    await refreshBoard();
+                                                    try {
+                                                      const entriesRes =
+                                                        await getCompetitionEntries(activeEventId);
+                                                      setEventEntries(entriesRes.entries || []);
+                                                    } catch {
+                                                      /* keep prior gallery */
+                                                    }
+                                                    toast.success(
+                                                      "Submission removed — entrant may resubmit"
+                                                    );
+                                                  } catch (e) {
+                                                    toast.error(getFriendlyErrorMessage(e));
+                                                  }
+                                                }}
+                                              >
+                                                Remove
+                                              </button>
+                                            ) : null}
                                           </span>
                                           <span className="block text-[10px] text-slate-500">
                                             {row.mode === "team" ? "Team" : "Individual"}
@@ -3528,37 +3739,6 @@ export function CommunityHub({
                                                 )
                                               )}
                                             </select>
-                                          ) : null}
-                                          {canModerate && row.submissionId && activeEventId ? (
-                                            <Button
-                                              size="sm"
-                                              variant="ghost"
-                                              className="h-7 text-xs text-red-600"
-                                              onClick={async () => {
-                                                try {
-                                                  await removeCompetitionSubmission(
-                                                    activeEventId,
-                                                    row.submissionId!,
-                                                    "Removed by host"
-                                                  );
-                                                  await refreshBoard();
-                                                  try {
-                                                    const entriesRes =
-                                                      await getCompetitionEntries(activeEventId);
-                                                    setEventEntries(entriesRes.entries || []);
-                                                  } catch {
-                                                    /* keep prior gallery */
-                                                  }
-                                                  toast.success(
-                                                    "Submission removed — entrant may resubmit"
-                                                  );
-                                                } catch (e) {
-                                                  toast.error(getFriendlyErrorMessage(e));
-                                                }
-                                              }}
-                                            >
-                                              Remove
-                                            </Button>
                                           ) : null}
                                         </div>
                                       </td>
