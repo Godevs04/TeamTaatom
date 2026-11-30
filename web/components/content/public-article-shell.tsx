@@ -56,8 +56,16 @@ export function PublicArticleShell({
           aria-label="Related pages"
           className="flex flex-wrap gap-3 rounded-3xl border border-slate-200/80 bg-white/95 p-5 text-sm dark:border-zinc-800/80 dark:bg-zinc-900/95"
         >
+          <Link href="/features" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            Features
+          </Link>
+          <span className="text-slate-300 dark:text-zinc-600">·</span>
           <Link href="/guides" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
             Travel guides
+          </Link>
+          <span className="text-slate-300 dark:text-zinc-600">·</span>
+          <Link href="/blog" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+            Blog
           </Link>
           <span className="text-slate-300 dark:text-zinc-600">·</span>
           <Link href="/about" className="font-medium text-sky-700 hover:underline dark:text-sky-300">

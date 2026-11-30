@@ -488,6 +488,11 @@ export function CommunityHub({
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardRow[]>([]);
   const [eventEntries, setEventEntries] = React.useState<CompetitionEntry[]>([]);
   const [eventEntriesLoading, setEventEntriesLoading] = React.useState(false);
+  const [eventEntriesHasMore, setEventEntriesHasMore] = React.useState(false);
+  const [eventEntriesPage, setEventEntriesPage] = React.useState(1);
+  const [boardLoading, setBoardLoading] = React.useState(false);
+  const [registeringEventId, setRegisteringEventId] = React.useState<string | null>(null);
+  const competitionLoadGen = React.useRef(0);
   const [boardScoringSystem, setBoardScoringSystem] = React.useState<"legacy" | "points_table">(
     "legacy"
   );
@@ -1872,14 +1877,22 @@ export function CommunityHub({
                     ev.participationMode !== "individual";
 
                   const openCompetition = async () => {
+                    const gen = ++competitionLoadGen.current;
+                    const isCurrent = () => gen === competitionLoadGen.current;
                     try {
                       setActiveEventId(ev._id);
                       setManageEventId(null);
+                      setBoardLoading(true);
                       setEventEntries([]);
+                      setLeaderboard([]);
+                      setEventEntriesPage(1);
+                      setEventEntriesHasMore(false);
+                      setEventEntriesLoading(true);
                       const [res, entriesRes] = await Promise.all([
                         getCompetitionLeaderboard(ev._id),
-                        getCompetitionEntries(ev._id).catch(() => null),
+                        getCompetitionEntries(ev._id, 1, 40).catch(() => null),
                       ]);
+                      if (!isCurrent()) return;
                       setLeaderboard(res.leaderboard || []);
                       setBoardScoringSystem(
                         res.scoringSystem === "points_table" ? "points_table" : "legacy"
@@ -1888,10 +1901,16 @@ export function CommunityHub({
                         res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
                       );
                       setEventEntries(entriesRes?.entries || []);
+                      setEventEntriesPage(entriesRes?.pageNumber ?? 1);
+                      setEventEntriesHasMore(
+                        !!(entriesRes?.hasMore ?? entriesRes?.pagination?.hasMore)
+                      );
+                      setEventEntriesLoading(false);
+                      setBoardLoading(false);
                       if (!showcaseByEvent[ev._id] && !ev.competition?.showcase?.entries?.length) {
                         try {
                           const sc = await getCompetitionShowcase(ev._id);
-                          if (sc?.showcase) {
+                          if (isCurrent() && sc?.showcase) {
                             setShowcaseByEvent((prev) => ({ ...prev, [ev._id]: sc.showcase }));
                           }
                         } catch {
@@ -1899,9 +1918,16 @@ export function CommunityHub({
                         }
                       }
                     } catch (e) {
+                      if (!isCurrent()) return;
                       toast.error(getFriendlyErrorMessage(e));
                       setLeaderboard([]);
                       setEventEntries([]);
+                      setEventEntriesHasMore(false);
+                    } finally {
+                      if (isCurrent()) {
+                        setBoardLoading(false);
+                        setEventEntriesLoading(false);
+                      }
                     }
                   };
 
@@ -2020,7 +2046,10 @@ export function CommunityHub({
                             <Button
                               size="sm"
                               className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
+                              disabled={registeringEventId === ev._id}
                               onClick={async () => {
+                                if (registeringEventId === ev._id) return;
+                                setRegisteringEventId(ev._id);
                                 try {
                                   const res = await registerForCommunityEvent(ev._id);
                                   toast.success(
@@ -2031,11 +2060,22 @@ export function CommunityHub({
                                   await load();
                                 } catch (e) {
                                   toast.error(getFriendlyErrorMessage(e));
+                                } finally {
+                                  setRegisteringEventId((id) => (id === ev._id ? null : id));
                                 }
                               }}
                             >
-                              <Ticket className="mr-1.5 h-4 w-4" />
-                              {ev.isFull ? "Join waitlist" : "Register"}
+                              {registeringEventId === ev._id ? (
+                                <>
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                  Please wait…
+                                </>
+                              ) : (
+                                <>
+                                  <Ticket className="mr-1.5 h-4 w-4" />
+                                  {ev.isFull ? "Join waitlist" : "Register"}
+                                </>
+                              )}
                             </Button>
                           ) : null}
                           {canCreateTeam ? (
@@ -3292,13 +3332,18 @@ export function CommunityHub({
                     {activeEventId ? (
                       <button
                         type="button"
-                        className="text-xs font-semibold text-sky-700 dark:text-sky-300"
+                        className="text-xs font-semibold text-sky-700 disabled:opacity-50 dark:text-sky-300"
+                        disabled={eventEntriesLoading}
                         onClick={async () => {
-                          if (!activeEventId) return;
+                          if (!activeEventId || eventEntriesLoading) return;
                           setEventEntriesLoading(true);
                           try {
-                            const res = await getCompetitionEntries(activeEventId);
+                            const res = await getCompetitionEntries(activeEventId, 1, 40);
                             setEventEntries(res.entries || []);
+                            setEventEntriesPage(res.pageNumber ?? 1);
+                            setEventEntriesHasMore(
+                              !!(res.hasMore ?? res.pagination?.hasMore)
+                            );
                           } catch (e) {
                             toast.error(getFriendlyErrorMessage(e));
                           } finally {
@@ -3402,6 +3447,53 @@ export function CommunityHub({
                       })}
                     </div>
                   )}
+                  {eventEntriesHasMore && eventEntries.length > 0 ? (
+                    <div className="mt-3 flex justify-center">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 rounded-full px-4 text-xs font-semibold dark:border-zinc-700 dark:text-zinc-200"
+                        disabled={eventEntriesLoading || !activeEventId}
+                        onClick={async () => {
+                          if (!activeEventId || eventEntriesLoading) return;
+                          const evId = activeEventId;
+                          const gen = competitionLoadGen.current;
+                          setEventEntriesLoading(true);
+                          try {
+                            const nextPage = eventEntriesPage + 1;
+                            const res = await getCompetitionEntries(evId, nextPage, 40);
+                            if (gen !== competitionLoadGen.current) return;
+                            const incoming = res.entries || [];
+                            setEventEntries((prev) => {
+                              const seen = new Set(prev.map((e) => e.submissionId));
+                              return [...prev, ...incoming.filter((e) => !seen.has(e.submissionId))];
+                            });
+                            setEventEntriesPage(res.pageNumber ?? nextPage);
+                            setEventEntriesHasMore(
+                              !!(res.hasMore ?? res.pagination?.hasMore)
+                            );
+                          } catch (e) {
+                            if (gen === competitionLoadGen.current) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          } finally {
+                            if (gen === competitionLoadGen.current) {
+                              setEventEntriesLoading(false);
+                            }
+                          }
+                        }}
+                      >
+                        {eventEntriesLoading ? (
+                          <>
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            Loading…
+                          </>
+                        ) : (
+                          "Load more"
+                        )}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
 
                 <div className="mb-2">
@@ -3412,9 +3504,15 @@ export function CommunityHub({
                     Live rank, points, and entries for every competitor
                   </p>
                 </div>
-                {leaderboard.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No competitors on the table yet — register or complete a team to appear here
+                {boardLoading && leaderboard.length === 0 ? (
+                  <div className="flex items-center gap-2 py-3 text-sm text-slate-500 dark:text-zinc-400">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading standings…
+                  </div>
+                ) : leaderboard.length === 0 ? (
+                  <p className="text-sm text-slate-500 dark:text-zinc-400">
+                    No competitors in the standings yet — register or complete a team to appear
+                    here
                   </p>
                 ) : (
                   (() => {
@@ -3514,8 +3612,21 @@ export function CommunityHub({
                                                     await refreshBoard();
                                                     try {
                                                       const entriesRes =
-                                                        await getCompetitionEntries(activeEventId);
+                                                        await getCompetitionEntries(
+                                                          activeEventId,
+                                                          1,
+                                                          40
+                                                        );
                                                       setEventEntries(entriesRes.entries || []);
+                                                      setEventEntriesPage(
+                                                        entriesRes.pageNumber ?? 1
+                                                      );
+                                                      setEventEntriesHasMore(
+                                                        !!(
+                                                          entriesRes.hasMore ??
+                                                          entriesRes.pagination?.hasMore
+                                                        )
+                                                      );
                                                     } catch {
                                                       /* keep prior gallery */
                                                     }

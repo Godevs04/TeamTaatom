@@ -47,10 +47,11 @@ export function LandingStoryFeed() {
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <RevealItem className="mb-10 flex flex-col gap-4 sm:mb-12 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <p className="landing-eyebrow text-[var(--landing-accent)]">Trip journals</p>
+            <p className="landing-eyebrow text-[var(--landing-accent)]">Sample journey layouts</p>
             <h2 className="landing-h2 font-display mt-3 text-[var(--landing-ink)]">Open a trip. Stay awhile.</h2>
             <p className="landing-body mt-3 max-w-md">
               Each trip reads like a little book — day by day, place by place, with the songs that played along the way.
+              The journeys below are sample layouts, not posts from real members.
             </p>
           </div>
           <div className="flex items-center gap-2 md:hidden">
@@ -132,6 +133,9 @@ function JourneyCard({ story }: { story: (typeof STORIES)[number] }) {
               <ArrowUpRight className="h-4 w-4" aria-hidden />
             </span>
             <div className="absolute inset-x-0 bottom-0 p-6">
+              <p className="mb-2 inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-white backdrop-blur-sm">
+                Sample layout
+              </p>
               <h3 className="font-display text-xl font-medium leading-snug text-white sm:text-2xl">{story.title}</h3>
               <p className="mt-2 text-[13px] font-medium text-white/80">{story.meta}</p>
             </div>

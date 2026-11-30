@@ -249,8 +249,11 @@ export const listGroupJoinRequests = (groupChatId: string) =>
 export const reviewGroupJoinRequest = (requestId: string, action: 'accept' | 'reject') =>
   unwrap(api.post(`/api/v1/connect/group-join-requests/${requestId}/review`, { action }));
 
-export const listCommunityEvents = (pageId: string) =>
-  unwrap<{ events: CommunityEvent[] }>(api.get(`/api/v1/connect/page/${pageId}/events`));
+export const listCommunityEvents = (pageId: string, page = 1, limit = 30) =>
+  unwrap<{
+    events: CommunityEvent[];
+    pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore?: boolean };
+  }>(api.get(`/api/v1/connect/page/${pageId}/events`, { params: { page, limit } }));
 
 /** Public events + events the current user has joined. */
 export const listEventsFeed = (page = 1, limit = 20) =>
@@ -334,16 +337,24 @@ export type CompetitionEntry = {
   isMine?: boolean;
 };
 
-export const getCompetitionEntries = (eventId: string) =>
+export const getCompetitionEntries = (eventId: string, page = 1, limit = 40) =>
   unwrap<{
     competition: CommunityCompetition;
     event?: { _id?: string; title?: string };
     page?: { _id?: string; name?: string };
     entries: CompetitionEntry[];
     total: number;
-  }>(api.get(`/api/v1/connect/events/${eventId}/competition/entries`));
+    pageNumber?: number;
+    limit?: number;
+    hasMore?: boolean;
+    pagination?: { page: number; limit: number; total: number; hasMore?: boolean };
+  }>(
+    api.get(`/api/v1/connect/events/${eventId}/competition/entries`, {
+      params: { page, limit },
+    })
+  );
 
-export const getCompetitionLeaderboard = (eventId: string) =>
+export const getCompetitionLeaderboard = (eventId: string, limit = 100) =>
   unwrap<{
     competition: CommunityCompetition;
     leaderboard: LeaderboardRow[];
@@ -353,7 +364,13 @@ export const getCompetitionLeaderboard = (eventId: string) =>
     scoringSystem?: 'legacy' | 'points_table';
     pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
-  }>(api.get(`/api/v1/connect/events/${eventId}/competition/leaderboard`));
+    totalCompetitors?: number;
+    truncated?: boolean;
+  }>(
+    api.get(`/api/v1/connect/events/${eventId}/competition/leaderboard`, {
+      params: { limit },
+    })
+  );
 
 export const scoreCompetitionSubmission = (
   eventId: string,

@@ -43,4 +43,6 @@ const CommunityEventTeamSchema = new Schema(
 
 CommunityEventTeamSchema.index({ eventId: 1, captainId: 1 });
 
+CommunityEventTeamSchema.index({ eventId: 1, status: 1 });
+
 module.exports = mongoose.model('CommunityEventTeam', CommunityEventTeamSchema);

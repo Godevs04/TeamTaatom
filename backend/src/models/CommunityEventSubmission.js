@@ -65,4 +65,12 @@ const CommunityEventSubmissionSchema = new Schema(
 
 CommunityEventSubmissionSchema.index({ competitionId: 1, status: 1, createdAt: -1 });
 
+CommunityEventSubmissionSchema.index({ competitionId: 1, userId: 1, status: 1 });
+CommunityEventSubmissionSchema.index({ competitionId: 1, teamId: 1, status: 1 });
+// One active entry per post per competition (partial so removed entries don't block re-entry)
+CommunityEventSubmissionSchema.index(
+  { competitionId: 1, postId: 1 },
+  { unique: true, partialFilterExpression: { status: 'active' } }
+);
+
 module.exports = mongoose.model('CommunityEventSubmission', CommunityEventSubmissionSchema);

@@ -34,14 +34,14 @@ function FeedMock() {
   return (
     <div className="mx-auto max-w-sm space-y-3">
       {[
-        { user: "Maya S.", place: "Marrakech", preview: "Spice market at blue hour" },
-        { user: "Jon L.", place: "Iceland", preview: "Ring road · Day 3" },
+        { label: "Sample market day", place: "Marrakech layout", preview: "Spice market at blue hour" },
+        { label: "Sample road trip", place: "Iceland layout", preview: "Ring road · Day 3" },
       ].map((post) => (
-        <div key={post.user} className="rounded-2xl border border-[var(--landing-border)] bg-white p-3 shadow-sm">
+        <div key={post.label} className="rounded-2xl border border-[var(--landing-border)] bg-white p-3 shadow-sm">
           <div className="flex items-center gap-2">
             <div className="h-9 w-9 rounded-full bg-slate-200" />
             <div>
-              <p className="text-sm font-semibold text-[var(--landing-ink)]">{post.user}</p>
+              <p className="text-sm font-semibold text-[var(--landing-ink)]">{post.label}</p>
               <p className="text-xs text-[var(--landing-subtle)]">{post.place}</p>
             </div>
           </div>

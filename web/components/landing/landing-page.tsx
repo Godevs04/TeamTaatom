@@ -13,6 +13,7 @@ import { LandingWorldMap } from "./landing-world-map";
 import { LandingReels } from "./landing-reels";
 import { LandingSocialProof } from "./landing-social-proof";
 import { LandingFinalCta } from "./landing-final-cta";
+import { HomeEditorial } from "@/components/content/home-editorial";
 
 export function LandingPage() {
   return (
@@ -37,6 +38,7 @@ export function LandingPage() {
         <LandingWorldMap />
         <LandingReels />
         <LandingSocialProof />
+        <HomeEditorial />
         <LandingFinalCta />
       </div>
     </div>

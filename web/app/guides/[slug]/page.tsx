@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { notFound } from "next/navigation";
 import { createMetadata } from "@/lib/seo";
 import { getAllGuideSlugs, getGuide } from "@/lib/guides";
@@ -5,6 +6,7 @@ import {
   ArticleSection,
   PublicArticleShell,
 } from "@/components/content/public-article-shell";
+import { ArticleAd } from "@/components/ads/article-ad";
 
 type PageProps = { params: { slug: string } };
 
@@ -57,8 +59,10 @@ export default function GuideArticlePage({ params }: PageProps) {
         backHref="/guides"
         backLabel="All guides"
       >
-        {guide.sections.map((section) => (
-          <ArticleSection key={section.heading} heading={section.heading}>
+        {guide.sections.map((section, index) => (
+          <Fragment key={section.heading}>
+            {guide.sections.length > 2 && index === Math.ceil(guide.sections.length / 2) ? <ArticleAd /> : null}
+          <ArticleSection heading={section.heading}>
             {section.paragraphs.map((p) => (
               <p key={p.slice(0, 48)}>{p}</p>
             ))}
@@ -70,6 +74,7 @@ export default function GuideArticlePage({ params }: PageProps) {
               </ul>
             ) : null}
           </ArticleSection>
+          </Fragment>
         ))}
       </PublicArticleShell>
     </>

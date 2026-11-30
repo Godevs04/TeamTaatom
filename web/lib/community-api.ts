@@ -311,9 +311,12 @@ export async function reviewGroupJoinRequest(requestId: string, action: "accept"
   return unwrap<Record<string, unknown>>(res);
 }
 
-export async function listCommunityEvents(pageId: string) {
-  const res = await api.get(`/connect/page/${pageId}/events`);
-  return unwrap<{ events: CommunityEvent[] }>(res);
+export async function listCommunityEvents(pageId: string, page = 1, limit = 30) {
+  const res = await api.get(`/connect/page/${pageId}/events`, { params: { page, limit } });
+  return unwrap<{
+    events: CommunityEvent[];
+    pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore?: boolean };
+  }>(res);
 }
 
 /** Public events + events the current user has joined. */
@@ -403,19 +406,27 @@ export type CompetitionEntry = {
   isMine?: boolean;
 };
 
-export async function getCompetitionEntries(eventId: string) {
-  const res = await api.get(`/connect/events/${eventId}/competition/entries`);
+export async function getCompetitionEntries(eventId: string, page = 1, limit = 40) {
+  const res = await api.get(`/connect/events/${eventId}/competition/entries`, {
+    params: { page, limit },
+  });
   return unwrap<{
     competition: CommunityCompetition;
     event?: { _id?: string; title?: string };
     page?: { _id?: string; name?: string };
     entries: CompetitionEntry[];
     total: number;
+    pageNumber?: number;
+    limit?: number;
+    hasMore?: boolean;
+    pagination?: { page: number; limit: number; total: number; hasMore?: boolean };
   }>(res);
 }
 
-export async function getCompetitionLeaderboard(eventId: string) {
-  const res = await api.get(`/connect/events/${eventId}/competition/leaderboard`);
+export async function getCompetitionLeaderboard(eventId: string, limit = 100) {
+  const res = await api.get(`/connect/events/${eventId}/competition/leaderboard`, {
+    params: { limit },
+  });
   return unwrap<{
     competition: CommunityCompetition;
     leaderboard: LeaderboardRow[];
@@ -425,6 +436,8 @@ export async function getCompetitionLeaderboard(eventId: string) {
     scoringSystem?: "legacy" | "points_table";
     pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
+    totalCompetitors?: number;
+    truncated?: boolean;
   }>(res);
 }
 

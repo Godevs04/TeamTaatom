@@ -21,7 +21,9 @@ const FOOTER_COLUMNS = [
     title: "Product",
     links: [
       { href: "/locale", label: "Explore places" },
+      { href: "/features", label: "Features" },
       { href: "/guides", label: "Travel guides" },
+      { href: "/blog", label: "Blog" },
       { href: "/download", label: "Download the app" },
       { href: "/auth/register", label: "Create an account" },
       { href: "/auth/login", label: "Log in" },

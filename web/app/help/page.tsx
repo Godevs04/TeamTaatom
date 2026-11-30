@@ -14,6 +14,10 @@ export const metadata = createMetadata({
 
 const FAQS: { q: string; a: string }[] = [
   {
+    q: "What is Taatom?",
+    a: "Taatom is a travel storytelling platform. You journal trips with photos, Shorts, long videos, place tags, optional music, and Journeys that keep days in order. TripScore maps where you have documented travel. Connect hosts communities and events. Privacy controls let you choose public, followers-only, or private for each post.",
+  },
+  {
     q: "How do I share a trip?",
     a: "Open Create, add photos or a short video, set a place if you like, write a caption with at least one concrete detail, choose visibility, then publish. Your post appears on your profile and can appear in feeds depending on privacy. Group related posts into a Journey so friends can read the route in order.",
   },
@@ -39,7 +43,15 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Where can I learn journaling best practices?",
-    a: "Visit the Guides section for original articles on documenting trips, TripScore, privacy, Connect, Shorts, Navigate, and creator rules. Start at /guides.",
+    a: "Visit Guides for product how-tos (trip journaling, TripScore, privacy, Connect, Shorts, Navigate, creator rules) and the Blog for longer essays on captions, ethical geotagging, solo check-ins, and phone-first kits. Start at /guides and /blog. The Features page summarizes what the product includes.",
+  },
+  {
+    q: "Can I read content without installing the app?",
+    a: "Yes. The website includes About, Features, Guides, Blog, Help, Download, Community Guidelines, and public place, trip, and profile pages when authors publish them publicly. Creating an account is only required for posting, chatting, and private feeds.",
+  },
+  {
+    q: "Does Taatom show ads?",
+    a: "On the web, Google AdSense may appear on pages that contain real publisher content such as guides, blog posts, public place pages, and feeds of posts or videos. Ads are not placed on login, settings, or thin legal utility screens. See the Privacy Policy for cookie and advertising details.",
   },
   {
     q: "How do I delete my account or request data help?",

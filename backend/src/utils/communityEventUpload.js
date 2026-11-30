@@ -77,6 +77,40 @@ function formatEntryQuotaLabel(quota, allowedMedia) {
   return `${q.maxEntriesTotal} entr${q.maxEntriesTotal === 1 ? 'y' : 'ies'} total`;
 }
 
+/**
+ * Atomically claim an active seat (respects maxParticipants). Returns updated event or null if full.
+ */
+async function claimActiveSeat(CommunityEvent, eventId) {
+  return CommunityEvent.findOneAndUpdate(
+    {
+      _id: eventId,
+      $or: [
+        // Unlimited events (null / missing / 0 — matches isEventFull semantics)
+        { maxParticipants: { $in: [null, 0] } },
+        { $expr: { $lt: [{ $ifNull: ['$participantCount', 0] }, '$maxParticipants'] } },
+      ],
+    },
+    { $inc: { participantCount: 1 } },
+    { new: true }
+  );
+}
+
+async function releaseActiveSeat(CommunityEvent, eventId) {
+  return CommunityEvent.findByIdAndUpdate(
+    eventId,
+    [
+      {
+        $set: {
+          participantCount: {
+            $max: [0, { $subtract: [{ $ifNull: ['$participantCount', 0] }, 1] }],
+          },
+        },
+      },
+    ],
+    { new: true }
+  );
+}
+
 function postTypeToEntryKind(postType) {
   if (postType === 'short' || postType === 'reel') return 'short';
   if (postType === 'long_video') return 'long_video';
@@ -193,24 +227,43 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
       error: ['BIZ_7001', 'This event is team-only — create or join a team first'],
     };
   } else {
-    let reg = await CommunityEventRegistration.findOne({
-      eventId,
-      userId,
-      status: 'active',
-    });
-    if (!reg) {
-      if (event.maxParticipants && (event.participantCount || 0) >= event.maxParticipants) {
+    const existingReg = await CommunityEventRegistration.findOne({ eventId, userId });
+    if (!existingReg || existingReg.status !== 'active') {
+      // Atomically claim a seat first; never waitlist from the upload path.
+      const claimed = await claimActiveSeat(CommunityEvent, eventId);
+      if (!claimed) {
         return { ok: false, error: ['BIZ_7003', 'Event is full'] };
       }
-      reg = await CommunityEventRegistration.create({
-        eventId,
-        connectPageId: event.connectPageId,
-        mode: 'individual',
-        userId,
-        status: 'active',
-      });
-      event.participantCount = (event.participantCount || 0) + 1;
-      await event.save();
+      try {
+        if (existingReg) {
+          const wasWaitlisted = existingReg.status === 'waitlisted';
+          existingReg.status = 'active';
+          await existingReg.save();
+          if (wasWaitlisted) {
+            await CommunityEvent.findByIdAndUpdate(eventId, [
+              {
+                $set: {
+                  waitlistCount: {
+                    $max: [0, { $subtract: [{ $ifNull: ['$waitlistCount', 0] }, 1] }],
+                  },
+                },
+              },
+            ]);
+          }
+        } else {
+          await CommunityEventRegistration.create({
+            eventId,
+            connectPageId: event.connectPageId,
+            mode: 'individual',
+            userId,
+            status: 'active',
+          });
+        }
+        event.participantCount = claimed.participantCount;
+      } catch (regErr) {
+        await releaseActiveSeat(CommunityEvent, eventId).catch(() => {});
+        throw regErr;
+      }
     }
   }
 

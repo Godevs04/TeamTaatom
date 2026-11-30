@@ -17,7 +17,7 @@ export function FinalCta() {
               Start sharing journeys that matter.
             </h2>
             <p className="relative mx-auto mt-4 max-w-lg text-[17px] text-[var(--landing-muted)]">
-              Join travelers who document places with care—stories, maps, and memories in one premium home.
+              Built for travelers who document places with care—stories, maps, and memories in one home.
             </p>
             <div className="relative mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <MagneticButton href="/auth/register" variant="primary">

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -541,6 +541,12 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [eventEntries, setEventEntries] = useState<CompetitionEntry[]>([]);
   const [eventEntriesLoading, setEventEntriesLoading] = useState(false);
+  const [eventEntriesHasMore, setEventEntriesHasMore] = useState(false);
+  const [eventEntriesPage, setEventEntriesPage] = useState(1);
+  const [boardLoading, setBoardLoading] = useState(false);
+  const [registeringEventId, setRegisteringEventId] = useState<string | null>(null);
+  const [createEventFeedback, setCreateEventFeedback] = useState<string | null>(null);
+  const competitionLoadGen = useRef(0);
   const [boardScoringSystem, setBoardScoringSystem] = useState<'legacy' | 'points_table'>('legacy');
   const [boardPointsConfig, setBoardPointsConfig] = useState<CompetitionPointsConfig | null>(null);
   const [scoringSystemDraft, setScoringSystemDraft] = useState<'legacy' | 'points_table'>('legacy');
@@ -825,6 +831,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   };
 
   const handleSaveEvent = async () => {
+    setCreateEventFeedback(null);
     if (!eventTitle.trim() || !eventStarts || Number.isNaN(eventStarts.getTime())) {
       setError('Pick a start date and time');
       return;
@@ -883,10 +890,13 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
         await applyEventCompetitionSettings(savedEventId);
       }
       setCreateEventOpen(false);
+      setCreateEventFeedback(null);
       resetEventForm();
       await loadTab();
     } catch (e: any) {
-      setError(e?.message || (editingEventId ? 'Failed to update event' : 'Failed to create event'));
+      const msg = e?.message || (editingEventId ? 'Failed to update event' : 'Failed to create event');
+      setCreateEventFeedback(msg);
+      setError(msg);
     } finally {
       setLoading(false);
     }
@@ -905,29 +915,47 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
     }
   }, []);
 
-  const refreshEventEntries = useCallback(async (eventId: string) => {
+  const refreshEventEntries = useCallback(async (eventId: string, page = 1, append = false) => {
     setEventEntriesLoading(true);
     try {
-      const res = await getCompetitionEntries(eventId);
-      setEventEntries(res.entries || []);
+      const res = await getCompetitionEntries(eventId, page, 40);
+      const next = res.entries || [];
+      setEventEntries((prev) => (append ? [...prev, ...next] : next));
+      setEventEntriesPage(res.pageNumber || res.pagination?.page || page);
+      setEventEntriesHasMore(!!(res.hasMore ?? res.pagination?.hasMore));
     } catch {
-      setEventEntries([]);
+      if (!append) setEventEntries([]);
+      setEventEntriesHasMore(false);
     } finally {
       setEventEntriesLoading(false);
     }
   }, []);
 
   const openEventCompetition = async (eventId: string) => {
+    const gen = ++competitionLoadGen.current;
     setEventDetailId(eventId);
     setCompetitionFeedback(null);
     setManageEventId(null);
     setEventEntries([]);
-    await Promise.all([refreshCompetitionBoard(eventId), refreshEventEntries(eventId)]);
+    setEventEntriesHasMore(false);
+    setEventEntriesPage(1);
+    setBoardLoading(true);
+    setLeaderboard([]);
     try {
-      const res = await getCompetitionShowcase(eventId);
-      setShowcaseByEvent((prev) => ({ ...prev, [eventId]: res.showcase }));
-    } catch {
-      /* no showcase yet */
+      await Promise.all([
+        refreshCompetitionBoard(eventId),
+        refreshEventEntries(eventId, 1, false),
+      ]);
+      if (competitionLoadGen.current !== gen) return;
+      try {
+        const res = await getCompetitionShowcase(eventId);
+        if (competitionLoadGen.current !== gen) return;
+        setShowcaseByEvent((prev) => ({ ...prev, [eventId]: res.showcase }));
+      } catch {
+        /* no showcase yet */
+      }
+    } finally {
+      if (competitionLoadGen.current === gen) setBoardLoading(false);
     }
   };
 
@@ -1686,9 +1714,15 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                       <View style={styles.eventCtaRow}>
                         {canRegisterSolo ? (
                           <TouchableOpacity
-                            style={styles.eventPrimaryCta}
+                            style={[
+                              styles.eventPrimaryCta,
+                              registeringEventId === ev._id ? { opacity: 0.7 } : null,
+                            ]}
                             activeOpacity={0.88}
+                            disabled={registeringEventId === ev._id}
                             onPress={async () => {
+                              if (registeringEventId) return;
+                              setRegisteringEventId(ev._id);
                               try {
                                 const res = await registerForCommunityEvent(ev._id);
                                 await loadTab();
@@ -1697,6 +1731,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                                 }
                               } catch (e: any) {
                                 setError(e?.message || 'Register failed');
+                              } finally {
+                                setRegisteringEventId(null);
                               }
                             }}
                           >
@@ -1706,9 +1742,17 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                               end={{ x: 1, y: 0 }}
                               style={styles.eventPrimaryCtaInner}
                             >
-                              <Ionicons name="ticket-outline" size={16} color="#fff" />
+                              {registeringEventId === ev._id ? (
+                                <ActivityIndicator color="#fff" size="small" />
+                              ) : (
+                                <Ionicons name="ticket-outline" size={16} color="#fff" />
+                              )}
                               <Text style={styles.eventPrimaryCtaText}>
-                                {ev.isFull ? 'Join waitlist' : 'Register'}
+                                {registeringEventId === ev._id
+                                  ? 'Please wait…'
+                                  : ev.isFull
+                                    ? 'Join waitlist'
+                                    : 'Register'}
                               </Text>
                             </LinearGradient>
                           </TouchableOpacity>
@@ -3381,6 +3425,24 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               </>
               ) : null}
 
+              {createEventFeedback ? (
+                <View
+                  style={[
+                    styles.softAlert,
+                    {
+                      backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(254,226,226,0.9)',
+                      borderColor: isDark ? 'rgba(248,113,113,0.3)' : 'rgba(239,68,68,0.25)',
+                      marginBottom: 10,
+                    },
+                  ]}
+                >
+                  <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
+                  <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                    {createEventFeedback}
+                  </Text>
+                </View>
+              ) : null}
+
               <View style={[styles.wizardFooter, { borderTopColor: hairline }]}>
                 {createEventStep > 0 ? (
                   <TouchableOpacity
@@ -4812,7 +4874,9 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   {eventEntries.length > 0 ? ` · ${eventEntries.length}` : ''}
                 </Text>
                 {eventDetailId ? (
-                  <TouchableOpacity onPress={() => void refreshEventEntries(eventDetailId)}>
+                  <TouchableOpacity
+                    onPress={() => void refreshEventEntries(eventDetailId, 1, false)}
+                  >
                     <Text style={{ color: accent, fontWeight: '600', fontSize: 12 }}>Refresh</Text>
                   </TouchableOpacity>
                 ) : null}
@@ -4977,6 +5041,32 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   })}
                 </View>
               )}
+              {eventEntriesHasMore && eventDetailId ? (
+                <TouchableOpacity
+                  onPress={() =>
+                    void refreshEventEntries(eventDetailId, eventEntriesPage + 1, true)
+                  }
+                  disabled={eventEntriesLoading}
+                  style={[
+                    styles.manageRow,
+                    {
+                      borderColor: hairline,
+                      marginTop: 10,
+                      marginBottom: 4,
+                      justifyContent: 'center',
+                      opacity: eventEntriesLoading ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  {eventEntriesLoading ? (
+                    <ActivityIndicator color={accent} size="small" />
+                  ) : (
+                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>
+                      Load more entries
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
 
 {competitionFeedback ? (
                 <View
@@ -5044,11 +5134,13 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               ) : null}
 
               <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginTop: 16, marginBottom: 8 }]}>
-                Table
+                Standings
               </Text>
-              {leaderboard.length === 0 ? (
+              {boardLoading && leaderboard.length === 0 ? (
+                <ActivityIndicator color={accent} style={{ marginVertical: 12 }} />
+              ) : leaderboard.length === 0 ? (
                 <Text style={{ color: muted, textAlign: 'center', paddingVertical: 12 }}>
-                  No competitors on the table yet — register or complete a team to appear here
+                  No competitors in the standings yet — register or complete a team to appear here
                 </Text>
               ) : (
                 (() => {

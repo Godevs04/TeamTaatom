@@ -25,15 +25,31 @@ async function notifyRegistrants({
   body,
   kind,
 }) {
-  const regs = await CommunityEventRegistration.find({
+  const cursor = CommunityEventRegistration.find({
     eventId: event._id,
     status: 'active',
     userId: { $ne: null },
   })
     .select('userId')
-    .limit(MAX_RECIPIENTS)
-    .lean();
+    .sort({ _id: 1 })
+    .lean()
+    .cursor();
 
+  // Process ALL recipients in chunks of MAX_RECIPIENTS (never silently drop)
+  let chunk = [];
+  for await (const reg of cursor) {
+    chunk.push(reg);
+    if (chunk.length >= MAX_RECIPIENTS) {
+      await notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs: chunk });
+      chunk = [];
+    }
+  }
+  if (chunk.length) {
+    await notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs: chunk });
+  }
+}
+
+async function notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs }) {
   await Promise.all(
     regs.map(async (reg) => {
       if (!reg.userId) return;

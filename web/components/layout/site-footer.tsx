@@ -4,7 +4,9 @@ import { cn } from "@/lib/utils";
 const FOOTER_LINKS = [
   { href: "/", label: "Home" },
   { href: "/about", label: "About" },
+  { href: "/features", label: "Features" },
   { href: "/guides", label: "Guides" },
+  { href: "/blog", label: "Blog" },
   { href: "/help", label: "Help" },
   { href: "/download", label: "Download" },
   { href: "/community-guidelines", label: "Guidelines" },

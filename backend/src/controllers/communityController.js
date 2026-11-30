@@ -256,6 +256,84 @@ function isEventFull(event) {
   return !!(event.maxParticipants && (event.participantCount || 0) >= event.maxParticipants);
 }
 
+/**
+ * Atomically claim an active seat. Unlimited events (null/missing/0 maxParticipants)
+ * always succeed. Returns the updated event, or null when the event is full.
+ */
+async function claimActiveSeat(eventId) {
+  return CommunityEvent.findOneAndUpdate(
+    {
+      _id: eventId,
+      $or: [
+        { maxParticipants: { $in: [null, 0] } },
+        { $expr: { $lt: [{ $ifNull: ['$participantCount', 0] }, '$maxParticipants'] } },
+      ],
+    },
+    { $inc: { participantCount: 1 } },
+    { new: true }
+  );
+}
+
+async function claimWaitlistSlot(eventId) {
+  return CommunityEvent.findByIdAndUpdate(eventId, { $inc: { waitlistCount: 1 } }, { new: true });
+}
+
+/** Decrement participantCount (clamped at 0) in a single atomic pipeline update. */
+async function releaseActiveSeat(eventId) {
+  return CommunityEvent.findByIdAndUpdate(
+    eventId,
+    [
+      {
+        $set: {
+          participantCount: {
+            $max: [0, { $subtract: [{ $ifNull: ['$participantCount', 0] }, 1] }],
+          },
+        },
+      },
+    ],
+    { new: true }
+  );
+}
+
+/** Decrement waitlistCount (clamped at 0) in a single atomic pipeline update. */
+async function releaseWaitlistSlot(eventId) {
+  return CommunityEvent.findByIdAndUpdate(
+    eventId,
+    [
+      {
+        $set: {
+          waitlistCount: {
+            $max: [0, { $subtract: [{ $ifNull: ['$waitlistCount', 0] }, 1] }],
+          },
+        },
+      },
+    ],
+    { new: true }
+  );
+}
+
+const NOTIFY_CHUNK_SIZE = 200;
+
+/** Drain an async iterable (e.g. mongoose cursor) in fixed-size chunks; nothing is dropped. */
+async function forEachInChunks(iterable, size, handler) {
+  let chunk = [];
+  for await (const item of iterable) {
+    chunk.push(item);
+    if (chunk.length >= size) {
+      await handler(chunk);
+      chunk = [];
+    }
+  }
+  if (chunk.length) await handler(chunk);
+}
+
+/** Copy fresh counters from an updated event doc onto an in-memory event. */
+function syncEventCounts(target, fresh) {
+  if (!target || !fresh) return;
+  target.participantCount = fresh.participantCount || 0;
+  target.waitlistCount = fresh.waitlistCount || 0;
+}
+
 /** Team is competition-eligible only when the full roster has accepted. */
 function computeTeamComplete(team) {
   if (!team) return false;
@@ -296,19 +374,34 @@ async function addUserToEventChats(event, userId) {
 
 /** Promote oldest waitlisted individual registration into an open seat. */
 async function promoteNextWaitlisted(event) {
-  if (!event || isEventFull(event)) return null;
-  const next = await CommunityEventRegistration.findOne({
-    eventId: event._id,
-    status: 'waitlisted',
-    userId: { $ne: null },
-  }).sort({ createdAt: 1 });
-  if (!next) return null;
+  if (!event) return null;
+  // 1) Reserve a seat atomically (fails if the event is already full)
+  const claimed = await claimActiveSeat(event._id);
+  if (!claimed) return null;
 
-  next.status = 'active';
-  await next.save();
-  event.participantCount = (event.participantCount || 0) + 1;
-  event.waitlistCount = Math.max(0, (event.waitlistCount || 0) - 1);
-  await event.save();
+  // 2) Atomically move the oldest waitlisted registration to active
+  let next = null;
+  try {
+    next = await CommunityEventRegistration.findOneAndUpdate(
+      { eventId: event._id, status: 'waitlisted', userId: { $ne: null } },
+      { $set: { status: 'active' } },
+      { sort: { createdAt: 1 }, new: true }
+    );
+  } catch (e) {
+    await releaseActiveSeat(event._id).catch(() => null);
+    throw e;
+  }
+
+  // 3) Nobody waiting — give the seat back
+  if (!next) {
+    const released = await releaseActiveSeat(event._id);
+    syncEventCounts(event, released);
+    return null;
+  }
+
+  // 4) Waitlist bookkeeping + chats
+  const afterWaitlist = await releaseWaitlistSlot(event._id);
+  syncEventCounts(event, afterWaitlist || claimed);
   await addUserToEventChats(event, next.userId);
 
   try {
@@ -910,31 +1003,70 @@ const searchCommunityMembers = async (req, res) => {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join this community to find members');
     }
 
-    const follows = await ConnectFollow.find({
-      connectPageId: pageId,
-      status: 'active',
-    })
-      .select('followerId')
-      .lean();
-    const memberIds = new Set(follows.map((f) => f.followerId.toString()));
+    // Owner + role holders: a small, bounded set that is always eligible
     const ownerId = ownerIdOf(access.page);
-    if (ownerId) memberIds.add(ownerId);
+    const staffIds = new Set();
+    if (ownerId) staffIds.add(ownerId);
     (access.page.communityRoles || []).forEach((r) => {
       const id = (r.userId?._id || r.userId)?.toString?.();
-      if (id) memberIds.add(id);
+      if (id) staffIds.add(id);
     });
+    const staffObjectIds = [...staffIds].map((id) => new mongoose.Types.ObjectId(id));
 
-    const ids = [...memberIds].map((id) => new mongoose.Types.ObjectId(id));
-    const filter = { _id: { $in: ids } };
-    if (q) {
+    // Never materialize the full member set — resolve only `limit` ids per request
+    const resolvedIds = [];
+    const seen = new Set();
+    const pushId = (id) => {
+      const key = id?.toString?.();
+      if (key && !seen.has(key) && resolvedIds.length < limit) {
+        seen.add(key);
+        resolvedIds.push(key);
+      }
+    };
+
+    if (!q) {
+      const recent = await ConnectFollow.find({ connectPageId: pageId, status: 'active' })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .select('followerId')
+        .lean();
+      staffObjectIds.forEach(pushId);
+      recent.forEach((f) => pushId(f.followerId?._id || f.followerId));
+    } else {
       const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ username: rx }, { fullName: rx }];
+      const textFilter = { $or: [{ username: rx }, { fullName: rx }] };
+
+      const [staffMatches, candidates] = await Promise.all([
+        staffObjectIds.length
+          ? User.find({ _id: { $in: staffObjectIds }, ...textFilter })
+              .select('_id')
+              .lean()
+          : Promise.resolve([]),
+        User.find(textFilter).select('_id').limit(100).lean(),
+      ]);
+      staffMatches.forEach((u) => pushId(u._id));
+
+      if (candidates.length && resolvedIds.length < limit) {
+        const memberFollows = await ConnectFollow.find({
+          connectPageId: pageId,
+          status: 'active',
+          followerId: { $in: candidates.map((u) => u._id) },
+        })
+          .limit(limit)
+          .select('followerId')
+          .lean();
+        memberFollows.forEach((f) => pushId(f.followerId?._id || f.followerId));
+      }
     }
 
-    const users = await User.find(filter)
-      .select('fullName username profilePic profilePicStorageKey')
-      .limit(limit)
-      .lean();
+    const users = resolvedIds.length
+      ? await User.find({ _id: { $in: resolvedIds } })
+          .select('fullName username profilePic profilePicStorageKey')
+          .lean()
+      : [];
+    // Keep resolution order (staff first, then recent / matched members)
+    const orderIdx = new Map(resolvedIds.map((id, i) => [id, i]));
+    users.sort((a, b) => (orderIdx.get(a._id.toString()) ?? 0) - (orderIdx.get(b._id.toString()) ?? 0));
 
     const roleByUser = {};
     if (ownerId) roleByUser[ownerId] = 'owner';
@@ -1656,13 +1788,20 @@ const listEvents = async (req, res) => {
       filter.visibility = 'public';
     }
 
-    const events = await CommunityEvent.find(filter).sort({ startsAt: 1 }).lean();
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
+
+    const [total, events] = await Promise.all([
+      CommunityEvent.countDocuments(filter),
+      CommunityEvent.find(filter)
+        .sort({ startsAt: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const pagination = { page, limit, total, totalPages, hasMore: page * limit < total };
     const eventIds = events.map((e) => e._id);
-    const myRegs = await CommunityEventRegistration.find({
-      eventId: { $in: eventIds },
-      status: { $in: ['active', 'waitlisted'] },
-      $or: [{ userId: req.user._id }, { teamId: { $exists: true } }],
-    }).lean();
 
     const myTeams = await CommunityEventTeam.find({
       eventId: { $in: eventIds },
@@ -1673,6 +1812,11 @@ const listEvents = async (req, res) => {
         '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
       )
       .lean();
+    const myRegs = await CommunityEventRegistration.find({
+      eventId: { $in: eventIds },
+      status: { $in: ['active', 'waitlisted'] },
+      $or: [{ userId: req.user._id }, { teamId: { $in: myTeams.map((t) => t._id) } }],
+    }).lean();
     const teamByEvent = Object.fromEntries(myTeams.map((t) => [t.eventId.toString(), t]));
 
     const competitions = eventIds.length
@@ -1750,6 +1894,7 @@ const listEvents = async (req, res) => {
           competition: competitionOut,
         });
       }),
+      pagination,
     });
   } catch (error) {
     logger.error('listEvents error:', error);
@@ -1913,52 +2058,56 @@ const createEvent = async (req, res) => {
 
     // Notify active community members (best-effort)
     try {
-      const followers = await ConnectFollow.find({
+      const followerCursor = ConnectFollow.find({
         connectPageId: pageId,
         status: 'active',
       })
         .select('followerId')
-        .lean();
-      const recipientIds = [
-        ...new Set(
-          followers
-            .map((f) => (f.followerId?._id || f.followerId)?.toString())
-            .filter((id) => id && id !== req.user._id.toString())
-        ),
-      ].slice(0, 200);
+        .sort({ _id: 1 })
+        .lean()
+        .cursor();
       const actorName = req.user.fullName || req.user.username || 'A host';
       const body = `${actorName} published ${event.title}`;
-      await Promise.all(
-        recipientIds.map(async (toUser) => {
-          await Notification.createNotification({
-            type: 'community_event_published',
-            fromUser: req.user._id,
-            toUser,
-            metadata: {
-              kind: 'community_event_published',
-              connectPageId: pageId.toString(),
-              eventId: event._id.toString(),
-              pageName: page.name,
-              eventTitle: event.title,
-              message: `published ${event.title}`,
-            },
-          }).catch(() => null);
-          await sendNotificationToUser({
-            userId: toUser,
-            title: 'New community event',
-            body,
-            data: {
+      await forEachInChunks(followerCursor, NOTIFY_CHUNK_SIZE, async (followers) => {
+        const recipientIds = [
+          ...new Set(
+            followers
+              .map((f) => (f.followerId?._id || f.followerId)?.toString())
+              .filter((id) => id && id !== req.user._id.toString())
+          ),
+        ];
+        await Promise.all(
+          recipientIds.map(async (toUser) => {
+            await Notification.createNotification({
               type: 'community_event_published',
-              connectPageId: pageId.toString(),
-              eventId: event._id.toString(),
-              fromUserId: req.user._id.toString(),
-              pageName: page.name,
-              eventTitle: event.title,
-              kind: 'community_event_published',
-            },
-          }).catch(() => null);
-        })
-      );
+              fromUser: req.user._id,
+              toUser,
+              metadata: {
+                kind: 'community_event_published',
+                connectPageId: pageId.toString(),
+                eventId: event._id.toString(),
+                pageName: page.name,
+                eventTitle: event.title,
+                message: `published ${event.title}`,
+              },
+            }).catch(() => null);
+            await sendNotificationToUser({
+              userId: toUser,
+              title: 'New community event',
+              body,
+              data: {
+                type: 'community_event_published',
+                connectPageId: pageId.toString(),
+                eventId: event._id.toString(),
+                fromUserId: req.user._id.toString(),
+                pageName: page.name,
+                eventTitle: event.title,
+                kind: 'community_event_published',
+              },
+            }).catch(() => null);
+          })
+        );
+      });
     } catch (e) {
       logger.warn('createEvent notify failed:', e?.message);
     }
@@ -2212,28 +2361,61 @@ const registerForEvent = async (req, res) => {
       status: 'cancelled',
     });
 
-    const full = isEventFull(event);
-    const nextStatus = full ? 'waitlisted' : 'active';
+    // Atomically claim a seat; if the event is full, claim a waitlist slot instead
+    let nextStatus = 'active';
+    let claimedEvent = await claimActiveSeat(event._id);
+    if (!claimedEvent) {
+      nextStatus = 'waitlisted';
+      claimedEvent = await claimWaitlistSlot(event._id);
+    }
+    const releaseClaim = () =>
+      (nextStatus === 'active' ? releaseActiveSeat(event._id) : releaseWaitlistSlot(event._id)).catch(
+        () => null
+      );
 
     let registration;
-    if (prior) {
-      prior.status = nextStatus;
-      prior.mode = 'individual';
-      await prior.save();
-      registration = prior;
-    } else {
-      registration = await CommunityEventRegistration.create({
-        eventId,
-        connectPageId: event.connectPageId,
-        mode: 'individual',
-        userId: req.user._id,
-        status: nextStatus,
-      });
+    try {
+      if (prior) {
+        prior.status = nextStatus;
+        prior.mode = 'individual';
+        await prior.save();
+        registration = prior;
+      } else {
+        registration = await CommunityEventRegistration.create({
+          eventId,
+          connectPageId: event.connectPageId,
+          mode: 'individual',
+          userId: req.user._id,
+          status: nextStatus,
+        });
+      }
+    } catch (regErr) {
+      await releaseClaim();
+      if (regErr && regErr.code === 11000) {
+        // Concurrent duplicate request — report the registration that won the race
+        const raced = await CommunityEventRegistration.findOne({
+          eventId,
+          userId: req.user._id,
+          status: { $in: ['active', 'waitlisted'] },
+        });
+        if (raced) {
+          return sendSuccess(
+            res,
+            200,
+            raced.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered',
+            {
+              registration: raced,
+              isWaitlisted: raced.status === 'waitlisted',
+              isRegistered: raced.status === 'active',
+            }
+          );
+        }
+      }
+      throw regErr;
     }
+    syncEventCounts(event, claimedEvent);
 
     if (nextStatus === 'active') {
-      event.participantCount = (event.participantCount || 0) + 1;
-      await event.save();
       await addUserToEventChats(event, req.user._id);
       return sendSuccess(res, 201, 'Registered', {
         registration,
@@ -2242,8 +2424,6 @@ const registerForEvent = async (req, res) => {
       });
     }
 
-    event.waitlistCount = (event.waitlistCount || 0) + 1;
-    await event.save();
     return sendSuccess(res, 201, 'Added to waitlist', {
       registration,
       isRegistered: false,
@@ -2261,27 +2441,26 @@ const leaveEvent = async (req, res) => {
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
 
-    const registration = await CommunityEventRegistration.findOne({
-      eventId,
-      userId: req.user._id,
-      status: { $in: ['active', 'waitlisted'] },
-    });
+    // Atomically cancel (returns the pre-update doc) so a double-leave can't double-decrement
+    const registration = await CommunityEventRegistration.findOneAndUpdate(
+      { eventId, userId: req.user._id, status: { $in: ['active', 'waitlisted'] } },
+      { $set: { status: 'cancelled' } },
+      { new: false }
+    );
     if (!registration) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'You are not registered for this event');
     }
 
     const wasActive = registration.status === 'active';
     const wasWaitlisted = registration.status === 'waitlisted';
-    registration.status = 'cancelled';
-    await registration.save();
 
     if (wasActive) {
-      event.participantCount = Math.max(0, (event.participantCount || 0) - 1);
-      await event.save();
+      const released = await releaseActiveSeat(event._id);
+      syncEventCounts(event, released);
       await promoteNextWaitlisted(event);
     } else if (wasWaitlisted) {
-      event.waitlistCount = Math.max(0, (event.waitlistCount || 0) - 1);
-      await event.save();
+      const released = await releaseWaitlistSlot(event._id);
+      syncEventCounts(event, released);
     }
 
     return sendSuccess(res, 200, 'Left event', {
@@ -2878,14 +3057,20 @@ const getCompetitionEntries = async (req, res) => {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
     }
 
-    const submissions = await CommunityEventSubmission.find({
-      competitionId: competition._id,
-      status: 'active',
-    })
-      .populate('userId', 'fullName username profilePic')
-      .populate('teamId', 'name memberIds captainId isComplete')
-      .sort({ createdAt: -1 })
-      .lean();
+    const entriesPage = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const entriesLimit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 40));
+    const submissionFilter = { competitionId: competition._id, status: 'active' };
+
+    const [totalEntries, submissions] = await Promise.all([
+      CommunityEventSubmission.countDocuments(submissionFilter),
+      CommunityEventSubmission.find(submissionFilter)
+        .populate('userId', 'fullName username profilePic')
+        .populate('teamId', 'name memberIds captainId isComplete')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((entriesPage - 1) * entriesLimit)
+        .limit(entriesLimit)
+        .lean(),
+    ]);
 
     const postIds = submissions.map((s) => s.postId).filter(Boolean);
     const posts = await Post.find({ _id: { $in: postIds } })
@@ -2948,7 +3133,19 @@ const getCompetitionEntries = async (req, res) => {
       event: { _id: event._id, title: eventTitle },
       page: { _id: page._id, name: pageName },
       entries,
-      total: entries.length,
+      total: totalEntries,
+      // `page` is already the community meta object above, so the page number lives in
+      // `pageNumber` / `pagination.page` to keep the existing response shape intact.
+      pageNumber: entriesPage,
+      limit: entriesLimit,
+      hasMore: entriesPage * entriesLimit < totalEntries,
+      pagination: {
+        page: entriesPage,
+        limit: entriesLimit,
+        total: totalEntries,
+        totalPages: Math.max(1, Math.ceil(totalEntries / entriesLimit)),
+        hasMore: entriesPage * entriesLimit < totalEntries,
+      },
     });
   } catch (error) {
     logger.error('getCompetitionEntries error:', error);
@@ -2970,37 +3167,60 @@ const getCompetitionLeaderboard = async (req, res) => {
       competition.endsAt &&
       new Date(competition.endsAt).getTime() <= Date.now()
     ) {
-      const activeSubs = await CommunityEventSubmission.find({
-        competitionId: competition._id,
-        status: 'active',
-      });
-      const freezePostIds = activeSubs.map((s) => s.postId);
-      const freezePosts = await Post.find({ _id: { $in: freezePostIds } })
-        .select('likesCount viewsCount views')
-        .lean();
-      const freezePostById = Object.fromEntries(
-        freezePosts.map((p) => [p._id.toString(), p])
+      // Atomic freeze: only the request that flips frozen false → true writes snapshots
+      const won = await CommunityEventCompetition.findOneAndUpdate(
+        { _id: competition._id, frozen: false, endsAt: { $lte: new Date() } },
+        { $set: { frozen: true, submissionsOpen: false } },
+        { new: true }
       );
-      const freezeLikes = {};
-      const counts = await Like.aggregate([
-        { $match: { post: { $in: freezePostIds } } },
-        { $group: { _id: '$post', count: { $sum: 1 } } },
-      ]);
-      counts.forEach((c) => {
-        freezeLikes[c._id.toString()] = c.count;
-      });
-      await Promise.all(
-        activeSubs.map(async (sub) => {
-          const post = freezePostById[sub.postId.toString()];
-          sub.snapshotLikes = freezeLikes[sub.postId.toString()] ?? post?.likesCount ?? 0;
-          sub.snapshotViews = post?.viewsCount || post?.views || 0;
-          await sub.save();
-        })
-      );
-      competition.frozen = true;
-      competition.submissionsOpen = false;
-      sanitizeCompetitionDoc(competition);
-      await competition.save();
+      if (won) {
+        try {
+          const activeSubs = await CommunityEventSubmission.find({
+            competitionId: competition._id,
+            status: 'active',
+          })
+            .select('_id postId')
+            .lean();
+          const freezePostIds = activeSubs.map((s) => s.postId);
+          const freezePosts = await Post.find({ _id: { $in: freezePostIds } })
+            .select('likesCount viewsCount views')
+            .lean();
+          const freezePostById = Object.fromEntries(
+            freezePosts.map((p) => [p._id.toString(), p])
+          );
+          const freezeLikes = {};
+          const counts = await Like.aggregate([
+            { $match: { post: { $in: freezePostIds } } },
+            { $group: { _id: '$post', count: { $sum: 1 } } },
+          ]);
+          counts.forEach((c) => {
+            freezeLikes[c._id.toString()] = c.count;
+          });
+          const snapshotOps = activeSubs.map((sub) => {
+            const post = freezePostById[sub.postId.toString()];
+            return {
+              updateOne: {
+                filter: { _id: sub._id },
+                update: {
+                  $set: {
+                    snapshotLikes: freezeLikes[sub.postId.toString()] ?? post?.likesCount ?? 0,
+                    snapshotViews: post?.viewsCount || post?.views || 0,
+                  },
+                },
+              },
+            };
+          });
+          for (let i = 0; i < snapshotOps.length; i += 500) {
+            await CommunityEventSubmission.bulkWrite(snapshotOps.slice(i, i + 500), {
+              ordered: false,
+            });
+          }
+        } catch (freezeErr) {
+          logger.error('getCompetitionLeaderboard freeze snapshot failed:', freezeErr);
+        }
+      }
+      // Reload so every caller (winner or not) sees the frozen competition
+      competition = (await CommunityEventCompetition.findOne({ eventId })) || competition;
     }
 
     const competitionLean = competition.toObject ? competition.toObject() : competition;
@@ -3097,6 +3317,34 @@ const getCompetitionLeaderboard = async (req, res) => {
       scoringSystem
     );
 
+    // Cap the payload to top N, but always keep the requesting user's own row visible
+    const lbLimit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 100));
+    const totalCompetitors = leaderboard.length;
+    const myUid = req.user._id.toString();
+    const isMyRow = (row) => {
+      if (row.mode === 'team') {
+        const t = row.team || {};
+        const memberIds = (t.memberIds || []).map((m) => String(m?._id || m));
+        return memberIds.includes(myUid) || String(t.captainId?._id || t.captainId || '') === myUid;
+      }
+      return String(row.userId?._id || row.userId || row.user?._id || row.user || '') === myUid;
+    };
+    leaderboard.forEach((row) => {
+      if (isMyRow(row)) row.isMine = true;
+    });
+    const truncated = totalCompetitors > lbLimit;
+    if (truncated) {
+      const top = leaderboard.slice(0, lbLimit);
+      if (!top.some((row) => row.isMine)) {
+        const mine = leaderboard.slice(lbLimit).find((row) => row.isMine);
+        if (mine) {
+          mine.outsideTop = true;
+          top.push(mine);
+        }
+      }
+      leaderboard = top;
+    }
+
     return sendSuccess(res, 200, 'Leaderboard', {
       competition: {
         ...competitionLean,
@@ -3104,6 +3352,8 @@ const getCompetitionLeaderboard = async (req, res) => {
         pointsConfig,
       },
       leaderboard,
+      totalCompetitors,
+      truncated,
       rankBy: competitionLean.rankBy,
       rankMode,
       judgeWeight,
@@ -3376,48 +3626,51 @@ const publishCompetitionShowcase = async (req, res) => {
     await competition.save();
 
     try {
-      const registrants = await CommunityEventRegistration.find({
+      const registrantCursor = CommunityEventRegistration.find({
         eventId,
         status: 'active',
         userId: { $ne: null },
       })
         .select('userId')
-        .limit(200)
-        .lean();
+        .sort({ _id: 1 })
+        .lean()
+        .cursor();
       const pageName = page.name || 'community';
       const body = `Winners are up for ${event.title}`;
-      await Promise.all(
-        registrants.map(async (reg) => {
-          if (!reg.userId) return;
-          await Notification.createNotification({
-            type: 'community_event_showcase_published',
-            fromUser: req.user._id,
-            toUser: reg.userId,
-            metadata: {
-              kind: 'community_event_showcase_published',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              pageName,
-              eventTitle: event.title,
-              message: `published winners for ${event.title}`,
-            },
-          }).catch(() => null);
-          await sendNotificationToUser({
-            userId: reg.userId.toString(),
-            title: 'Event winners',
-            body,
-            data: {
+      await forEachInChunks(registrantCursor, NOTIFY_CHUNK_SIZE, async (registrants) => {
+        await Promise.all(
+          registrants.map(async (reg) => {
+            if (!reg.userId) return;
+            await Notification.createNotification({
               type: 'community_event_showcase_published',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              fromUserId: req.user._id.toString(),
-              pageName,
-              eventTitle: event.title,
-              kind: 'community_event_showcase_published',
-            },
-          }).catch(() => null);
-        })
-      );
+              fromUser: req.user._id,
+              toUser: reg.userId,
+              metadata: {
+                kind: 'community_event_showcase_published',
+                connectPageId: event.connectPageId.toString(),
+                eventId: event._id.toString(),
+                pageName,
+                eventTitle: event.title,
+                message: `published winners for ${event.title}`,
+              },
+            }).catch(() => null);
+            await sendNotificationToUser({
+              userId: reg.userId.toString(),
+              title: 'Event winners',
+              body,
+              data: {
+                type: 'community_event_showcase_published',
+                connectPageId: event.connectPageId.toString(),
+                eventId: event._id.toString(),
+                fromUserId: req.user._id.toString(),
+                pageName,
+                eventTitle: event.title,
+                kind: 'community_event_showcase_published',
+              },
+            }).catch(() => null);
+          })
+        );
+      });
     } catch (e) {
       logger.warn('showcase notify failed:', e?.message);
     }
