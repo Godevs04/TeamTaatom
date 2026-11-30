@@ -32,6 +32,7 @@ import {
 import { updateConnectPage } from '../../services/connect';
 import api from '../../services/api';
 import logger from '../../utils/logger';
+import { confirmDestructive } from '../../utils/confirmDestructive';
 import { optimizeCloudinaryUrl } from '../../utils/imageCache';
 import { sanitizeErrorForDisplay } from '../../utils/errorSanitizer';
 import ThreeDotMenu from '../../components/ThreeDotMenu';
@@ -318,7 +319,25 @@ export default function GroupInfoScreen() {
     }
   };
 
-  const handleSendPermissionChange = async (next: GroupSendPermission) => {
+  const handleSendPermissionChange = (next: GroupSendPermission) => {
+    if (!isAdmin || next === sendPermission) return;
+    const rank: Record<GroupSendPermission, number> = { everyone: 0, admins: 1, owner: 2 };
+    // Confirm only when narrowing who can send; widening stays one-tap.
+    if ((rank[next] ?? 0) > (rank[sendPermission] ?? 0)) {
+      confirmDestructive(
+        next === 'owner' ? 'Only the owner can send?' : 'Only admins can send?',
+        next === 'owner'
+          ? 'Admins and members will no longer be able to send messages in this group.'
+          : 'Regular members will no longer be able to send messages in this group.',
+        'Restrict',
+        () => applySendPermission(next)
+      );
+      return;
+    }
+    void applySendPermission(next);
+  };
+
+  const applySendPermission = async (next: GroupSendPermission) => {
     if (!isAdmin || next === sendPermission) return;
     try {
       setBusyId('sendPermission');
@@ -351,7 +370,20 @@ export default function GroupInfoScreen() {
       options.push({ label: 'Make group admin', onPress: () => handlePromote(member._id) });
     }
     if (isOwner && (role === 'admin' || role === 'pending_admin')) {
-      options.push({ label: 'Dismiss as admin', onPress: () => handleDemote(member._id) });
+      options.push({
+        label: 'Dismiss as admin',
+        onPress: () => {
+          const name = member.fullName || member.username || 'This member';
+          confirmDestructive(
+            role === 'pending_admin' ? 'Cancel admin nomination?' : 'Dismiss as admin?',
+            role === 'pending_admin'
+              ? `${name}’s admin nomination will be withdrawn.`
+              : `${name} will no longer be an admin.`,
+            'Dismiss',
+            () => handleDemote(member._id)
+          );
+        },
+      });
     }
     if (isAdmin && role !== 'owner') {
       if (!(myRole === 'admin' && (role === 'admin' || role === 'pending_admin'))) {

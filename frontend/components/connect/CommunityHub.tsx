@@ -488,6 +488,25 @@ function privacyIcon(privacy: string): keyof typeof Ionicons.glyphMap {
   return 'globe-outline';
 }
 
+/** Confirm before irreversible / hard-to-undo community actions. */
+function confirmDestructive(
+  title: string,
+  message: string,
+  confirmLabel: string,
+  onConfirm: () => void | Promise<void>
+) {
+  Alert.alert(title, message, [
+    { text: 'Keep', style: 'cancel' },
+    {
+      text: confirmLabel,
+      style: 'destructive',
+      onPress: () => {
+        void onConfirm();
+      },
+    },
+  ]);
+}
+
 export default function CommunityHub({ pageId, canManage, isMember, isCommunity }: Props) {
   const { theme, isDark } = useTheme();
   const router = useRouter();
@@ -1880,13 +1899,22 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                                     : 'rgba(15,23,42,0.06)',
                                 },
                               ]}
-                              onPress={async () => {
-                                try {
-                                  await leaveCommunityEvent(ev._id);
-                                  await loadTab();
-                                } catch (e: any) {
-                                  setError(e?.message || 'Failed to leave');
-                                }
+                              onPress={() => {
+                                confirmDestructive(
+                                  isWaitlisted ? 'Leave waitlist?' : 'Leave event?',
+                                  isWaitlisted
+                                    ? 'You will lose your place on the waitlist.'
+                                    : 'You will leave this event. You can register again if seats remain.',
+                                  'Leave',
+                                  async () => {
+                                    try {
+                                      await leaveCommunityEvent(ev._id);
+                                      await loadTab();
+                                    } catch (e: any) {
+                                      setError(e?.message || 'Failed to leave');
+                                    }
+                                  }
+                                );
                               }}
                               activeOpacity={0.75}
                               hitSlop={6}
@@ -2040,14 +2068,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                       <Text style={[styles.rowMeta, { color: muted }]}>{s.role}</Text>
                     </View>
                     <TouchableOpacity
-                      onPress={async () => {
-                        try {
-                          await revokeCommunityRole(pageId, s.userId);
-                          await refreshRoles();
-                          await loadTab();
-                        } catch (e: any) {
-                          setError(e?.message || 'Failed to revoke');
-                        }
+                      onPress={() => {
+                        confirmDestructive(
+                          'Revoke staff role?',
+                          `${s.user?.fullName || s.user?.username || 'This member'} will lose ${s.role} access.`,
+                          'Revoke',
+                          async () => {
+                            try {
+                              await revokeCommunityRole(pageId, s.userId);
+                              await refreshRoles();
+                              await loadTab();
+                            } catch (e: any) {
+                              setError(e?.message || 'Failed to revoke');
+                            }
+                          }
+                        );
                       }}
                       style={[styles.ghostChip, { borderColor: hairline }]}
                     >
@@ -2142,14 +2177,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                       </View>
                     ) : canManageStaff && isStaff ? (
                       <TouchableOpacity
-                        onPress={async () => {
-                          try {
-                            await revokeCommunityRole(pageId, item._id);
-                            await refreshRoles();
-                            await loadTab();
-                          } catch (e: any) {
-                            setError(e?.message || 'Failed');
-                          }
+                        onPress={() => {
+                          confirmDestructive(
+                            'Revoke staff role?',
+                            `${item.fullName || item.username || 'This member'} will lose staff access.`,
+                            'Revoke',
+                            async () => {
+                              try {
+                                await revokeCommunityRole(pageId, item._id);
+                                await refreshRoles();
+                                await loadTab();
+                              } catch (e: any) {
+                                setError(e?.message || 'Failed');
+                              }
+                            }
+                          );
                         }}
                         style={[styles.ghostChip, { borderColor: hairline }]}
                       >
@@ -3337,14 +3379,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                               }}
                             />
                             <TouchableOpacity
-                              onPress={() =>
-                                setPointsConfigDraft((prev) => ({
-                                  ...prev,
-                                  customColumns: (prev.customColumns || []).filter(
-                                    (c) => c.id !== col.id
-                                  ),
-                                }))
-                              }
+                              onPress={() => {
+                                confirmDestructive(
+                                  'Remove this column?',
+                                  `"${col.label || 'Custom column'}" will be removed from the draft table.`,
+                                  'Remove',
+                                  () => {
+                                    setPointsConfigDraft((prev) => ({
+                                      ...prev,
+                                      customColumns: (prev.customColumns || []).filter(
+                                        (c) => c.id !== col.id
+                                      ),
+                                    }));
+                                  }
+                                );
+                              }}
                               hitSlop={8}
                             >
                               <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
@@ -3804,9 +3853,16 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
-                    onPress={async () => {
-                      await reviewGroupJoinRequest(r._id, 'reject');
-                      if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                    onPress={() => {
+                      confirmDestructive(
+                        'Reject join request?',
+                        `${r.userId?.fullName || r.userId?.username || 'This member'} will not be added to the chat.`,
+                        'Reject',
+                        async () => {
+                          await reviewGroupJoinRequest(r._id, 'reject');
+                          if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                        }
+                      );
                     }}
                   >
                     <Text style={{ color: theme.colors.error, marginLeft: 14, fontWeight: '600' }}>Reject</Text>
@@ -4377,14 +4433,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                           }}
                         />
                         <TouchableOpacity
-                          onPress={() =>
-                            setPointsConfigDraft((prev) => ({
-                              ...prev,
-                              customColumns: (prev.customColumns || []).filter(
-                                (c) => c.id !== col.id
-                              ),
-                            }))
-                          }
+                          onPress={() => {
+                            confirmDestructive(
+                              'Remove this column?',
+                              `"${col.label || 'Custom column'}" will be removed from the draft table.`,
+                              'Remove',
+                              () => {
+                                setPointsConfigDraft((prev) => ({
+                                  ...prev,
+                                  customColumns: (prev.customColumns || []).filter(
+                                    (c) => c.id !== col.id
+                                  ),
+                                }));
+                              }
+                            );
+                          }}
                           hitSlop={8}
                           accessibilityLabel={`Remove ${col.label}`}
                         >
@@ -4453,28 +4516,42 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 <TouchableOpacity
                   activeOpacity={0.88}
                   style={{ marginTop: 6 }}
-                  onPress={async () => {
+                  onPress={() => {
                     if (!manageEvent) return;
-                    setManageFeedback(null);
-                    try {
-                      const res = await publishCompetitionShowcase(manageEvent._id, 5);
-                      setShowcaseByEvent((prev) => ({
-                        ...prev,
-                        [manageEvent._id]: res.showcase,
-                      }));
-                      setManageFeedback({
-                        type: 'success',
-                        text: 'Winner showcase published. Members can see the top entries on the competition screen.',
-                      });
-                      await loadTab();
-                    } catch (e: any) {
-                      const msg =
-                        e?.userMessage ||
-                        e?.message ||
-                        'Could not publish winners. Add competition entries first, then try again.';
-                      setManageFeedback({ type: 'error', text: msg });
-                      Alert.alert('Couldn’t publish winners', msg);
-                    }
+                    Alert.alert(
+                      'Publish winner showcase?',
+                      'Top entries will be shown publicly on this event for members to see.',
+                      [
+                        { text: 'Go back', style: 'cancel' },
+                        {
+                          text: 'Publish',
+                          onPress: () => {
+                            void (async () => {
+                              setManageFeedback(null);
+                              try {
+                                const res = await publishCompetitionShowcase(manageEvent._id, 5);
+                                setShowcaseByEvent((prev) => ({
+                                  ...prev,
+                                  [manageEvent._id]: res.showcase,
+                                }));
+                                setManageFeedback({
+                                  type: 'success',
+                                  text: 'Winner showcase published. Members can see the top entries on the competition screen.',
+                                });
+                                await loadTab();
+                              } catch (e: any) {
+                                const msg =
+                                  e?.userMessage ||
+                                  e?.message ||
+                                  'Could not publish winners. Add competition entries first, then try again.';
+                                setManageFeedback({ type: 'error', text: msg });
+                                Alert.alert('Couldn’t publish winners', msg);
+                              }
+                            })();
+                          },
+                        },
+                      ]
+                    );
                   }}
                 >
                   <LinearGradient
@@ -4507,15 +4584,22 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               {manageEvent?.registrationOpen !== false ? (
                 <TouchableOpacity
                   style={[styles.manageRow, { borderColor: hairline }]}
-                  onPress={async () => {
+                  onPress={() => {
                     if (!manageEvent) return;
-                    try {
-                      await updateCommunityEvent(manageEvent._id, { registrationOpen: false });
-                      setManageEventId(null);
-                      await loadTab();
-                    } catch (e: any) {
-                      setError(e?.message || 'Failed');
-                    }
+                    confirmDestructive(
+                      'Close registration?',
+                      'No one else will be able to register or join the waitlist for this event.',
+                      'Close registration',
+                      async () => {
+                        try {
+                          await updateCommunityEvent(manageEvent._id, { registrationOpen: false });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
                   }}
                 >
                   <Ionicons name="lock-closed-outline" size={18} color={muted} />
@@ -4525,15 +4609,22 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               {manageEvent?.competition?.enabled && manageEvent?.competition?.submissionsOpen !== false ? (
                 <TouchableOpacity
                   style={[styles.manageRow, { borderColor: hairline }]}
-                  onPress={async () => {
+                  onPress={() => {
                     if (!manageEvent) return;
-                    try {
-                      await upsertEventCompetition(manageEvent._id, { submissionsOpen: false });
-                      setManageEventId(null);
-                      await loadTab();
-                    } catch (e: any) {
-                      setError(e?.message || 'Failed');
-                    }
+                    confirmDestructive(
+                      'Close competition entries?',
+                      'Members will no longer be able to upload new entries for this event.',
+                      'Close entries',
+                      async () => {
+                        try {
+                          await upsertEventCompetition(manageEvent._id, { submissionsOpen: false });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
                   }}
                 >
                   <Ionicons name="pause-circle-outline" size={18} color={muted} />
@@ -4543,15 +4634,22 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               {manageEvent?.status !== 'cancelled' ? (
                 <TouchableOpacity
                   style={[styles.manageRow, { borderColor: hairline }]}
-                  onPress={async () => {
+                  onPress={() => {
                     if (!manageEvent) return;
-                    try {
-                      await updateCommunityEvent(manageEvent._id, { status: 'cancelled' });
-                      setManageEventId(null);
-                      await loadTab();
-                    } catch (e: any) {
-                      setError(e?.message || 'Failed');
-                    }
+                    confirmDestructive(
+                      'Cancel this event?',
+                      `"${manageEvent.title}" will be cancelled for everyone. This cannot be undone from the app.`,
+                      'Cancel event',
+                      async () => {
+                        try {
+                          await updateCommunityEvent(manageEvent._id, { status: 'cancelled' });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
                   }}
                 >
                   <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
@@ -5302,31 +5400,40 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                                     <TouchableOpacity
                                       hitSlop={8}
                                       accessibilityLabel={`Remove entry from ${name}`}
-                                      onPress={async () => {
-                                        try {
-                                          await removeCompetitionSubmission(
-                                            eventDetailId,
-                                            row.submissionId!,
-                                            'Removed by host'
-                                          );
-                                          setCompetitionFeedback({
-                                            type: 'success',
-                                            text: 'Entry removed. They can submit a new post.',
-                                          });
-                                          await Promise.all([
-                                            refreshCompetitionBoard(eventDetailId),
-                                            refreshEventEntries(eventDetailId),
-                                          ]);
-                                        } catch (e: any) {
-                                          setCompetitionFeedback({
-                                            type: 'error',
-                                            text: friendlyCompetitionError(
-                                              e?.message ||
-                                                e?.userMessage ||
-                                                'Could not remove that entry.'
-                                            ),
-                                          });
-                                        }
+                                      onPress={() => {
+                                        const sid = row.submissionId!;
+                                        const eid = eventDetailId;
+                                        confirmDestructive(
+                                          'Remove this entry?',
+                                          `${name}'s submission will be removed from the competition. They can upload a new entry if entries are still open.`,
+                                          'Remove',
+                                          async () => {
+                                            try {
+                                              await removeCompetitionSubmission(
+                                                eid,
+                                                sid,
+                                                'Removed by host'
+                                              );
+                                              setCompetitionFeedback({
+                                                type: 'success',
+                                                text: 'Entry removed. They can submit a new post.',
+                                              });
+                                              await Promise.all([
+                                                refreshCompetitionBoard(eid),
+                                                refreshEventEntries(eid, 1, false),
+                                              ]);
+                                            } catch (e: any) {
+                                              setCompetitionFeedback({
+                                                type: 'error',
+                                                text: friendlyCompetitionError(
+                                                  e?.message ||
+                                                    e?.userMessage ||
+                                                    'Could not remove that entry.'
+                                                ),
+                                              });
+                                            }
+                                          }
+                                        );
                                       }}
                                     >
                                       <Text

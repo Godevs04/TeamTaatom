@@ -57,7 +57,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { useConfirm } from "@/context/confirm-context";
+import { useConfirm, type ConfirmOptions } from "@/context/confirm-context";
 
 type Tab = "website" | "subscription" | "community" | "buy" | "shop";
 
@@ -304,6 +304,39 @@ export default function ConnectPageDetailPage() {
 
   const handleFollow = async () => {
     if (!page) return;
+    if (isFollowing || followRequestPending) {
+      const name = page.name || "this page";
+      const hasChatOrCommunity =
+        isCommunityPage || !!page.chatRoomId || !!page.features?.groupChat;
+      const ok = await confirm(
+        followRequestPending
+          ? {
+              title: "Cancel join request?",
+              description: `Your request to join ${name} will be withdrawn.`,
+              confirmText: "Cancel request",
+              cancelText: "Keep request",
+              variant: "warning",
+            }
+          : hasChatOrCommunity
+            ? {
+                title: `Leave ${name}?`,
+                description: isCommunityPage
+                  ? "You will leave this community and lose access to its group chat and member content."
+                  : "You will unfollow this page and leave its group chat.",
+                confirmText: "Leave",
+                cancelText: "Stay",
+                variant: "destructive",
+              }
+            : {
+                title: `Unfollow ${name}?`,
+                description: "You will stop seeing updates from this page.",
+                confirmText: "Unfollow",
+                cancelText: "Cancel",
+                variant: "destructive",
+              },
+      );
+      if (!ok) return;
+    }
     setFollowBusy(true);
     try {
       if (isFollowing || followRequestPending) {
@@ -707,8 +740,17 @@ export default function ConnectPageDetailPage() {
                       if (role === "pending") return "Pending";
                       return null;
                     };
-                    const runAdminAction = async (memberId: string, action: () => Promise<void>, okMsg: string) => {
+                    const runAdminAction = async (
+                      memberId: string,
+                      action: () => Promise<void>,
+                      okMsg: string,
+                      confirmOptions?: ConfirmOptions,
+                    ) => {
                       if (adminActionBusyId) return;
+                      if (confirmOptions) {
+                        const ok = await confirm({ cancelText: "Cancel", ...confirmOptions });
+                        if (!ok) return;
+                      }
                       setAdminActionBusyId(memberId);
                       try {
                         await action();
@@ -865,6 +907,14 @@ export default function ConnectPageDetailPage() {
                                           f._id,
                                           () => connectRejectFollowRequest(page._id, f._id),
                                           "Request rejected",
+                                          {
+                                            title: `Reject ${f.fullName ?? f.username ?? "this user"}'s request?`,
+                                            description: isCommunityPage
+                                              ? "They will not be able to join this community unless they request again."
+                                              : "They will not be able to follow this page unless they request again.",
+                                            confirmText: "Reject",
+                                            variant: "destructive",
+                                          },
                                         )
                                       }
                                     >
@@ -897,6 +947,12 @@ export default function ConnectPageDetailPage() {
                                           f._id,
                                           () => connectRejectGroupAdmin(chatRoomId!, f._id),
                                           "Nomination rejected",
+                                          {
+                                            title: `Reject admin nomination for ${f.fullName ?? f.username ?? "this member"}?`,
+                                            description: "They will remain a regular member and will not become an admin.",
+                                            confirmText: "Reject nomination",
+                                            variant: "destructive",
+                                          },
                                         )
                                       }
                                     >
@@ -970,6 +1026,14 @@ export default function ConnectPageDetailPage() {
                                           }
                                         },
                                         isCommunityPage ? "Role revoked" : "Admin demoted",
+                                        {
+                                          title: `${isCommunityPage ? "Revoke role for" : "Demote"} ${f.fullName ?? f.username ?? "this member"}?`,
+                                          description: isCommunityPage
+                                            ? "They will lose their admin/moderator permissions and become a regular member."
+                                            : "They will lose admin permissions and become a regular member.",
+                                          confirmText: isCommunityPage ? "Revoke" : "Demote",
+                                          variant: "destructive",
+                                        },
                                       )
                                     }
                                   >
@@ -987,6 +1051,12 @@ export default function ConnectPageDetailPage() {
                                         f._id,
                                         () => connectRemoveGroupMember(chatRoomId!, f._id),
                                         "Member removed",
+                                        {
+                                          title: `Remove ${f.fullName ?? f.username ?? "this member"}?`,
+                                          description: "They will be removed from the group chat and will need to rejoin to participate.",
+                                          confirmText: "Remove",
+                                          variant: "destructive",
+                                        },
                                       )
                                     }
                                   >

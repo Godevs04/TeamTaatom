@@ -40,6 +40,7 @@ import { listEventsFeed, type CommunityEvent } from '../../services/community';
 import { getUserFromStorage } from '../../services/auth';
 import { getPlaceSuggestions, getStateSuggestions } from '../../utils/locationUtils';
 import logger from '../../utils/logger';
+import { confirmConnectUnfollow } from '../../utils/confirmDestructive';
 import FollowButton, { FollowState } from '../../components/ui/FollowButton';
 import PremiumScreen from '../../components/ui/PremiumScreen';
 import CloudGlassSurface from '../../components/cloud/CloudGlassSurface';
@@ -785,7 +786,7 @@ export default function ConnectHubScreen() {
   }, []);
 
   // Page follow toggle (Community → Pages & Communities cards)
-  const handlePageFollowToggle = async (pageItem: ConnectPageType) => {
+  const handlePageFollowToggle = (pageItem: ConnectPageType) => {
     // Never follow your own page — hide should cover this; guard for races.
     if (
       isConnectPageOwnedByViewer(pageItem, viewerUserId) ||
@@ -793,6 +794,14 @@ export default function ConnectHubScreen() {
     ) {
       return;
     }
+    if (pageItem.isFollowing) {
+      confirmConnectUnfollow(pageItem, () => runPageFollowToggle(pageItem));
+      return;
+    }
+    void runPageFollowToggle(pageItem);
+  };
+
+  const runPageFollowToggle = async (pageItem: ConnectPageType) => {
     const wasFollowing = pageItem.isFollowing;
     const applyOptimistic = (list: ConnectPageType[]) =>
       list.map((p) =>

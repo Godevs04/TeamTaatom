@@ -638,6 +638,10 @@ const TripScoreAnalytics = () => {
   // Handle reject TripVisit
   const handleReject = useCallback(async (tripVisitId) => {
     if (reviewActionLoading) return
+
+    if (!window.confirm('Reject this trip verification? The visit will not count toward the user\'s trip score. This action cannot be easily undone.')) {
+      return false
+    }
     
     try {
       setReviewActionLoading(tripVisitId)
@@ -792,7 +796,8 @@ const TripScoreAnalytics = () => {
   
   const handleRejectFromModal = useCallback(async () => {
     if (!selectedReview) return
-    await handleReject(selectedReview._id)
+    const result = await handleReject(selectedReview._id)
+    if (result === false) return // user cancelled confirmation; keep modal open
     handleCloseViewModal()
   }, [selectedReview, handleReject, handleCloseViewModal])
   

@@ -70,6 +70,7 @@ import {
   type LeaderboardRow,
 } from "../../lib/community-api";
 import { contentHref } from "../../lib/content-routes";
+import { useConfirm } from "@/context/confirm-context";
 type Tab = "chats" | "events" | "find";
 
 const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ["post", "short", "long_video"];
@@ -442,6 +443,7 @@ export function CommunityHub({
   isMember: boolean;
   enabled: boolean;
 }) {
+  const confirm = useConfirm();
   const [tab, setTab] = React.useState<Tab>("chats");
   const [loading, setLoading] = React.useState(false);
   const [manageEventId, setManageEventId] = React.useState<string | null>(null);
@@ -846,6 +848,16 @@ export function CommunityHub({
                         size="sm"
                         variant="outline"
                         onClick={async () => {
+                          const requesterName =
+                            r.userId?.fullName || r.userId?.username || "this user";
+                          const ok = await confirm({
+                            title: "Reject join request?",
+                            description: `${requesterName} will not be added to this group chat. They can request to join again later.`,
+                            confirmText: "Reject request",
+                            cancelText: "Go back",
+                            variant: "destructive",
+                          });
+                          if (!ok) return;
                           await reviewGroupJoinRequest(r._id, "reject");
                           setRequests((prev) => prev.filter((x) => x._id !== r._id));
                         }}
@@ -1531,14 +1543,22 @@ export function CommunityHub({
                                     size="sm"
                                     variant="ghost"
                                     className="h-8 px-2 text-xs text-red-600"
-                                    onClick={() =>
+                                    onClick={async () => {
+                                      const ok = await confirm({
+                                        title: "Remove this column?",
+                                        description: `"${col.label || "Untitled"}" will be removed from your draft points table.`,
+                                        confirmText: "Remove column",
+                                        cancelText: "Keep column",
+                                        variant: "destructive",
+                                      });
+                                      if (!ok) return;
                                       setPointsConfigDraft((prev) => ({
                                         ...prev,
                                         customColumns: (prev.customColumns || []).filter(
                                           (c) => c.id !== col.id
                                         ),
-                                      }))
-                                    }
+                                      }));
+                                    }}
                                   >
                                     Remove
                                   </Button>
@@ -2140,6 +2160,16 @@ export function CommunityHub({
                                 type="button"
                                 className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-slate-900/5 px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-900/10 hover:text-slate-900 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15 dark:hover:text-zinc-100"
                                 onClick={async () => {
+                                  const ok = await confirm({
+                                    title: isWaitlisted ? "Leave waitlist?" : "Leave this event?",
+                                    description: isWaitlisted
+                                      ? "You will lose your spot on the waitlist. You can join again later if the event still has room."
+                                      : "Your registration will be cancelled and your spot may be given to someone else.",
+                                    confirmText: isWaitlisted ? "Leave waitlist" : "Leave event",
+                                    cancelText: "Keep my spot",
+                                    variant: "destructive",
+                                  });
+                                  if (!ok) return;
                                   try {
                                     await leaveCommunityEvent(ev._id);
                                     toast.success(
@@ -2870,14 +2900,22 @@ export function CommunityHub({
                                 size="sm"
                                 variant="ghost"
                                 className="h-8 text-xs text-red-600"
-                                onClick={() =>
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: "Remove this column?",
+                                    description: `"${col.label || "Untitled"}" will be removed from your draft points table.`,
+                                    confirmText: "Remove column",
+                                    cancelText: "Keep column",
+                                    variant: "destructive",
+                                  });
+                                  if (!ok) return;
                                   setPointsConfigDraft((prev) => ({
                                     ...prev,
                                     customColumns: (prev.customColumns || []).filter(
                                       (c) => c.id !== col.id
                                     ),
-                                  }))
-                                }
+                                  }));
+                                }}
                               >
                                 Remove
                               </Button>
@@ -2997,9 +3035,18 @@ export function CommunityHub({
                     <Button
                       size="sm"
                       className="h-12 w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-sm font-bold text-white shadow-sm hover:opacity-95"
-                      onClick={async () => {
-                        try {
-                          const res = await publishCompetitionShowcase(manageEventId, 5);
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: "Publish winner showcase?",
+                            description:
+                              "The top entries will be published publicly for everyone to see. Make sure standings are final before publishing.",
+                            confirmText: "Publish winners",
+                            cancelText: "Go back",
+                            variant: "warning",
+                          });
+                          if (!ok) return;
+                          try {
+                            const res = await publishCompetitionShowcase(manageEventId, 5);
                           if (res?.showcase) {
                             setShowcaseByEvent((prev) => ({
                               ...prev,
@@ -3029,6 +3076,15 @@ export function CommunityHub({
                           variant="outline"
                           className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
                           onClick={async () => {
+                            const ok = await confirm({
+                              title: "Close registration?",
+                              description:
+                                "No new people will be able to register or join the waitlist. Existing registrations stay as they are.",
+                              confirmText: "Close registration",
+                              cancelText: "Keep open",
+                              variant: "warning",
+                            });
+                            if (!ok) return;
                             try {
                               await updateCommunityEvent(manageEventId, { registrationOpen: false });
                               toast.success("Registration closed");
@@ -3048,6 +3104,15 @@ export function CommunityHub({
                           variant="outline"
                           className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
                           onClick={async () => {
+                            const ok = await confirm({
+                              title: "Close competition entries?",
+                              description:
+                                "Participants will no longer be able to submit or change entries for this competition.",
+                              confirmText: "Close entries",
+                              cancelText: "Keep open",
+                              variant: "warning",
+                            });
+                            if (!ok) return;
                             try {
                               await upsertEventCompetition(manageEventId, { submissionsOpen: false });
                               toast.success("Competition entries closed");
@@ -3066,6 +3131,15 @@ export function CommunityHub({
                           variant="ghost"
                           className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-100/60 dark:text-red-400"
                           onClick={async () => {
+                            const ok = await confirm({
+                              title: "Cancel this event?",
+                              description:
+                                "The event will be marked as cancelled and registered participants will be notified. This can't be easily undone.",
+                              confirmText: "Cancel event",
+                              cancelText: "Keep event",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
                             try {
                               await updateCommunityEvent(manageEventId, { status: "cancelled" });
                               toast.success("Event cancelled");
@@ -3603,6 +3677,14 @@ export function CommunityHub({
                                                 type="button"
                                                 className="shrink-0 text-[11px] font-semibold text-red-600 hover:underline dark:text-red-400"
                                                 onClick={async () => {
+                                                  const ok = await confirm({
+                                                    title: "Remove this entry?",
+                                                    description: `${name}'s submission will be removed from the competition and standings.`,
+                                                    confirmText: "Remove entry",
+                                                    cancelText: "Keep entry",
+                                                    variant: "destructive",
+                                                  });
+                                                  if (!ok) return;
                                                   try {
                                                     await removeCompetitionSubmission(
                                                       activeEventId,
@@ -3895,6 +3977,14 @@ export function CommunityHub({
                           variant="ghost"
                           className="h-7 text-xs text-red-600"
                           onClick={async () => {
+                            const ok = await confirm({
+                              title: "Revoke staff role?",
+                              description: `${name} will lose their ${s.role} permissions for this community.`,
+                              confirmText: "Revoke role",
+                              cancelText: "Keep role",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
                             try {
                               await revokeCommunityRole(pageId, uid);
                               toast.success("Role revoked");
@@ -4011,6 +4101,14 @@ export function CommunityHub({
                           variant="ghost"
                           className="h-8 shrink-0 rounded-full text-xs text-red-600"
                           onClick={async () => {
+                            const ok = await confirm({
+                              title: "Revoke staff role?",
+                              description: `${m.fullName || m.username || "This member"} will lose their staff permissions for this community.`,
+                              confirmText: "Revoke role",
+                              cancelText: "Keep role",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
                             try {
                               await revokeCommunityRole(pageId, m._id);
                               toast.success("Role revoked");

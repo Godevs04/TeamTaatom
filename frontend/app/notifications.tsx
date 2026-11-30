@@ -26,6 +26,7 @@ import { Notification } from '../types/notification';
 import { triggerRefreshHaptic } from '../utils/hapticFeedback';
 import { theme } from '../constants/theme';
 import logger from '../utils/logger';
+import { confirmDestructive } from '../utils/confirmDestructive';
 import { FILTER_PREVIEW_OVERLAY, ImageFilterType } from '../components/ImageEditModal';
 import { getApiUrl } from '../utils/config';
 import { contentNoun } from '../utils/contentRoutes';
@@ -396,7 +397,24 @@ export default function NotificationsScreen() {
     }
   };
 
-  const handleFollowRequestReject = async () => {
+  const handleFollowRequestReject = () => {
+    const pending = followRequestPopup.notification;
+    if (!pending || followRequestPopup.loading) return;
+    // Connect page join requests: confirm before rejecting (profile follow requests stay one-tap).
+    if (isConnectPageFollowNotification(pending)) {
+      const name = pending.fromUser?.fullName || 'This member';
+      confirmDestructive(
+        'Reject join request?',
+        `${name} will not be added to this page.`,
+        'Reject',
+        () => runFollowRequestReject()
+      );
+      return;
+    }
+    void runFollowRequestReject();
+  };
+
+  const runFollowRequestReject = async () => {
     if (!followRequestPopup.notification || followRequestPopup.loading) return;
 
     setFollowRequestPopup(prev => ({ ...prev, loading: true }));

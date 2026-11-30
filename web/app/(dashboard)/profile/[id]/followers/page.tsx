@@ -17,6 +17,7 @@ import { Card } from "../../../../../components/ui/card";
 import { Skeleton } from "../../../../../components/ui/skeleton";
 import { UserPlus, UserMinus, Loader2, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
+import { useConfirm } from "../../../../../context/confirm-context";
 
 const LIMIT = 20;
 
@@ -26,6 +27,7 @@ export default function ProfileFollowersPage() {
   const id = params.id as string;
   const type = (searchParams.get("type") === "following" ? "following" : "followers") as "followers" | "following";
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
 
   const profileQ = useQuery({
     queryKey: ["profile", id],
@@ -92,6 +94,22 @@ export default function ProfileFollowersPage() {
   });
 
   const displayName = profile?.fullName || profile?.username || "User";
+
+  const handleFollowToggle = async (u: ProfileListUser) => {
+    if (followMutation.isPending) return;
+    if (u.isFollowing) {
+      const name = u.fullName || u.username || "this user";
+      const ok = await confirm({
+        title: `Unfollow ${name}?`,
+        description: "You will stop seeing their posts in your feed.",
+        confirmText: "Unfollow",
+        cancelText: "Cancel",
+        variant: "destructive",
+      });
+      if (!ok) return;
+    }
+    followMutation.mutate(u._id);
+  };
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -175,7 +193,7 @@ export default function ProfileFollowersPage() {
                     variant={u.isFollowing || u.followRequestSent ? "outline" : "default"}
                     size="sm"
                     className="shrink-0 rounded-xl gap-1.5"
-                    onClick={() => followMutation.mutate(u._id)}
+                    onClick={() => void handleFollowToggle(u)}
                     disabled={followMutation.isPending && followMutation.variables === u._id}
                   >
                     {followMutation.isPending && followMutation.variables === u._id ? (

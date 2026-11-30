@@ -87,6 +87,18 @@ export function AccountSecuritySection({ user }: { user: User }) {
     }
   };
 
+  const handleSignOut = async () => {
+    const ok = await confirm({
+      title: "Sign out?",
+      description: "You will need to sign in again to use Taatom.",
+      confirmText: "Sign out",
+      cancelText: "Cancel",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    await signOut();
+  };
+
   return (
     <SettingsSection
       id="security"
@@ -158,7 +170,7 @@ export function AccountSecuritySection({ user }: { user: User }) {
           icon={LogOut}
           title="Sign out"
           description="Sign out on this device"
-          onClick={() => void signOut()}
+          onClick={() => void handleSignOut()}
           trailing={null}
         />
         {!showDelete ? (

@@ -269,6 +269,20 @@ export default function GroupChatRoomPage() {
 
   const handleSendPermission = async (next: GroupSendPermission) => {
     if (!roomId || permBusy || next === sendPermission) return;
+    const rank: Record<GroupSendPermission, number> = { everyone: 0, admins: 1, owner: 2 };
+    if (rank[next] > rank[sendPermission]) {
+      const ok = await confirm({
+        title: next === "owner" ? "Only owner can send?" : "Only admins can send?",
+        description:
+          next === "owner"
+            ? "Admins and members will no longer be able to send messages in this group."
+            : "Regular members will no longer be able to send messages in this group.",
+        confirmText: "Restrict",
+        cancelText: "Cancel",
+        variant: "warning",
+      });
+      if (!ok) return;
+    }
     setPermBusy(true);
     try {
       await connectUpdateGroupSendPermission(roomId, next);

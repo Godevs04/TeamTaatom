@@ -27,6 +27,7 @@ import {
   ConnectPageType,
 } from '../../services/connect';
 import logger from '../../utils/logger';
+import { confirmConnectUnfollow } from '../../utils/confirmDestructive';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -95,8 +96,16 @@ export default function ConnectSearchScreen() {
     }
   };
 
-  const handleFollowToggle = async (pageItem: ConnectPageType) => {
+  const handleFollowToggle = (pageItem: ConnectPageType) => {
     if (pageItem.isOwn) return;
+    if (pageItem.isFollowing) {
+      confirmConnectUnfollow(pageItem, () => runFollowToggle(pageItem));
+      return;
+    }
+    void runFollowToggle(pageItem);
+  };
+
+  const runFollowToggle = async (pageItem: ConnectPageType) => {
     try {
       const isCurrentlyFollowing = pageItem.isFollowing;
       setResults(prev =>

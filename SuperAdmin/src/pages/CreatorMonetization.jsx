@@ -265,6 +265,12 @@ function CreatorsTab() {
   }
 
   const hold = async (enabled) => {
+    const creatorName = detail?.account?.user?.username
+    const who = creatorName ? `@${creatorName}` : 'this creator'
+    const message = enabled
+      ? `Hold all withdrawals for ${who}? They will not be able to withdraw until the hold is removed.`
+      : `Remove the withdrawal hold for ${who}? They will be able to request withdrawals again.`
+    if (!window.confirm(message)) return
     const userId = detail.account.user._id || detail.account.user
     try {
       setDetail(await setMonetizedCreatorHold(userId, { hold: enabled, reason }))
@@ -456,6 +462,13 @@ function VerificationTab() {
 
   const review = async (row, status) => {
     const userId = row.user?._id || row.user
+    if (status === 'rejected') {
+      const who = row.user?.username ? `@${row.user.username}` : 'this creator'
+      const ok = window.confirm(
+        `Reject payout verification for ${who}? This is irreversible from this screen: the creator will be blocked from withdrawing earnings until they resubmit and are re-approved. This directly affects their ability to receive money.`
+      )
+      if (!ok) return
+    }
     try {
       await reviewCreatorVerification(userId, { status, note })
       toast.success('Verification updated')
@@ -512,6 +525,14 @@ function WithdrawalsTab() {
   useEffect(() => { load('') }, [])
 
   const act = async (row, action) => {
+    const who = row.user?.username ? `@${row.user.username}` : 'this creator'
+    const amount = inr(row.amount)
+    const confirmMessages = {
+      hold: `Put the ${amount} withdrawal for ${who} on hold? The payout will be paused until you release it.`,
+      reject: `Reject the ${amount} withdrawal for ${who}? This is irreversible and has money impact: the withdrawal will be cancelled and the request cannot be paid out as-is.`,
+      paid: `Mark the ${amount} withdrawal for ${who} as PAID${reference ? ` (ref: ${reference})` : ''}? Only confirm if the money has actually been transferred. This is irreversible and the creator will be told it was paid.`,
+    }
+    if (confirmMessages[action] && !window.confirm(confirmMessages[action])) return
     try {
       await actOnCreatorWithdrawal(row._id, { action, reason, payoutReference: reference })
       toast.success('Withdrawal updated')

@@ -87,6 +87,7 @@ import {
 } from '../../../utils/cashfreeShim';
 import { resolveCashfreeEnvironment } from '../../../utils/cashfreeCheckout';
 import { SUBSCRIPTION_COMING_SOON } from '../../../constants/featureFlags';
+import { confirmDestructive, confirmConnectUnfollow } from '../../../utils/confirmDestructive';
 
 // The Cashfree SDK ships a Proxy that throws "package not linked" the moment
 // any method is called when the native module is absent (Expo Go, web). Gate
@@ -603,7 +604,17 @@ export default function ConnectPageDetailScreen() {
   };
 
 
-  const handleFollowToggle = async () => {
+  const handleFollowToggle = () => {
+    if (!page || followLoading) return;
+    // Confirm only when leaving; cancelling a pending request and following stay one-tap.
+    if (isFollowing) {
+      confirmConnectUnfollow(page, () => runFollowToggle());
+      return;
+    }
+    void runFollowToggle();
+  };
+
+  const runFollowToggle = async () => {
     if (!page || followLoading) return;
     try {
       setFollowLoading(true);
@@ -2150,6 +2161,37 @@ export default function ConnectPageDetailScreen() {
                     }
                   };
 
+                  const memberDisplayName = item.fullName || item.username || 'This member';
+
+                  const confirmDemote = () => {
+                    if (membersActionBusy) return;
+                    if (isCommunityPage) {
+                      confirmDestructive(
+                        'Revoke staff role?',
+                        `${memberDisplayName} will lose staff access.`,
+                        'Revoke',
+                        doDemote
+                      );
+                      return;
+                    }
+                    confirmDestructive(
+                      'Demote admin?',
+                      `${memberDisplayName} will no longer be an admin.`,
+                      'Demote',
+                      doDemote
+                    );
+                  };
+
+                  const confirmRemove = () => {
+                    if (membersActionBusy) return;
+                    confirmDestructive(
+                      'Remove from group?',
+                      `${memberDisplayName} will be removed from the group chat.`,
+                      'Remove',
+                      doRemove
+                    );
+                  };
+
                   const badgeBg =
                     communityRole === 'admin' || communityRole === 'moderator' || item.role === 'admin'
                       ? theme.colors.primary + '18'
@@ -2227,20 +2269,27 @@ export default function ConnectPageDetailScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             disabled={membersActionBusy}
-                            onPress={async () => {
+                            onPress={() => {
                               if (membersActionBusy) return;
-                              setMembersActionBusy(true);
-                              try {
-                                await rejectConnectFollowRequest(page._id, item._id);
-                                setFollowers((prev) => prev.filter((f) => f._id !== item._id));
-                                setMembersFeedback({ type: 'success', text: 'Request rejected' });
-                                await refreshMembersList();
-                              } catch (e: any) {
-                                setMembersFeedback({ type: 'error', text: e?.message || 'Failed to reject' });
-                                await refreshMembersList();
-                              } finally {
-                                setMembersActionBusy(false);
-                              }
+                              confirmDestructive(
+                                'Reject join request?',
+                                `${item.fullName || item.username || 'This member'} will not be added to this page.`,
+                                'Reject',
+                                async () => {
+                                  setMembersActionBusy(true);
+                                  try {
+                                    await rejectConnectFollowRequest(page._id, item._id);
+                                    setFollowers((prev) => prev.filter((f) => f._id !== item._id));
+                                    setMembersFeedback({ type: 'success', text: 'Request rejected' });
+                                    await refreshMembersList();
+                                  } catch (e: any) {
+                                    setMembersFeedback({ type: 'error', text: e?.message || 'Failed to reject' });
+                                    await refreshMembersList();
+                                  } finally {
+                                    setMembersActionBusy(false);
+                                  }
+                                }
+                              );
                             }}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
@@ -2270,17 +2319,26 @@ export default function ConnectPageDetailScreen() {
                           </TouchableOpacity>
                           <TouchableOpacity
                             disabled={membersActionBusy}
-                            onPress={async () => {
-                              setMembersActionBusy(true);
-                              try {
-                                await rejectGroupAdmin(chatId!, item._id);
-                                await refreshMembersList();
-                                setMembersFeedback({ type: 'success', text: 'Nomination rejected' });
-                              } catch (e: any) {
-                                setMembersFeedback({ type: 'error', text: e?.message || 'Failed to reject' });
-                              } finally {
-                                setMembersActionBusy(false);
-                              }
+                            onPress={() => {
+                              if (membersActionBusy) return;
+                              confirmDestructive(
+                                'Reject admin nomination?',
+                                `${item.fullName || item.username || 'This member'} will not become an admin.`,
+                                'Reject',
+                                async () => {
+                                  if (!chatId) return;
+                                  setMembersActionBusy(true);
+                                  try {
+                                    await rejectGroupAdmin(chatId, item._id);
+                                    await refreshMembersList();
+                                    setMembersFeedback({ type: 'success', text: 'Nomination rejected' });
+                                  } catch (e: any) {
+                                    setMembersFeedback({ type: 'error', text: e?.message || 'Failed to reject' });
+                                  } finally {
+                                    setMembersActionBusy(false);
+                                  }
+                                }
+                              );
                             }}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
@@ -2325,7 +2383,7 @@ export default function ConnectPageDetailScreen() {
                       {canDemote && (
                         <TouchableOpacity
                           disabled={membersActionBusy}
-                          onPress={() => { void doDemote(); }}
+                          onPress={() => confirmDemote()}
                           style={[
                             styles.memberActionChip,
                             {
@@ -2342,7 +2400,7 @@ export default function ConnectPageDetailScreen() {
                       {canRemoveMember && (
                         <TouchableOpacity
                           disabled={membersActionBusy}
-                          onPress={() => { void doRemove(); }}
+                          onPress={() => confirmRemove()}
                           style={[
                             styles.memberActionChip,
                             {

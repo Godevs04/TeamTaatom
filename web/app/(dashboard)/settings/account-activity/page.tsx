@@ -10,6 +10,7 @@ import {
 } from "../../../../lib/api";
 import type { AccountActivity as AccountActivityType, ActiveSession } from "../../../../types/user";
 import { toast } from "sonner";
+import { useConfirm } from "../../../../context/confirm-context";
 
 function formatDate(s: string) {
   try {
@@ -30,6 +31,7 @@ export default function AccountActivitySettingsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loggingOutId, setLoggingOutId] = useState<string | null>(null);
+  const confirm = useConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -58,7 +60,16 @@ export default function AccountActivitySettingsPage() {
     load();
   };
 
-  const handleLogoutSession = async (sessionId: string) => {
+  const handleLogoutSession = async (sessionId: string, device?: string) => {
+    if (loggingOutId) return;
+    const ok = await confirm({
+      title: "End this session?",
+      description: `${device ? `${device} will be` : "This device will be"} signed out and will need to sign in again.`,
+      confirmText: "End session",
+      cancelText: "Cancel",
+      variant: "destructive",
+    });
+    if (!ok) return;
     setLoggingOutId(sessionId);
     try {
       await logoutFromSession(sessionId);
@@ -181,7 +192,7 @@ export default function AccountActivitySettingsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleLogoutSession(s.sessionId)}
+                    onClick={() => void handleLogoutSession(s.sessionId, s.device)}
                     disabled={isLoggingOut}
                     className="inline-flex items-center gap-2 rounded-lg border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-900/50 dark:bg-zinc-800 dark:text-red-400 dark:hover:bg-red-950/30 disabled:opacity-60"
                   >
