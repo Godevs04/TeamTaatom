@@ -73,7 +73,7 @@ const CommunityEventCompetitionSchema = new Schema(
     /** Extra judges beyond event hosts (hosts always can score). */
     judgeIds: [{ type: Types.ObjectId, ref: 'User' }],
     allowedMedia: {
-      type: [{ type: String, enum: ['post', 'short', 'long_video'] }],
+      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other'] }],
       default: () => ['post', 'short', 'long_video'],
     },
     entryQuotaMode: {
@@ -86,6 +86,7 @@ const CommunityEventCompetitionSchema = new Schema(
       post: { type: Number, default: 1, min: 1, max: 20 },
       short: { type: Number, default: 1, min: 1, max: 20 },
       long_video: { type: Number, default: 1, min: 1, max: 20 },
+      other: { type: Number, default: 1, min: 1, max: 20 },
     },
     rulesText: { type: String, trim: true, maxlength: 4000, default: '' },
     submissionsOpen: { type: Boolean, default: true },

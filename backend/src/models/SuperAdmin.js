@@ -176,7 +176,8 @@ superAdminSchema.methods.generateAuthToken = function() {
     permissions: this.permissions
   }
   
-  return jwt.sign(payload, process.env.JWT_SECRET || 'superadmin_secret_key', {
+  const { getJwtSecret } = require('../utils/jwtSecret')
+  return jwt.sign(payload, getJwtSecret(), {
     expiresIn: '24h',
     issuer: 'taatom-superadmin',
     audience: 'taatom-founders'
@@ -283,9 +284,10 @@ superAdminSchema.methods.generateTempToken = function() {
     temp: true 
   }
   
+  const { getJwtSecret } = require('../utils/jwtSecret')
   const tempToken = jwt.sign(
-    payload, 
-    process.env.JWT_SECRET || 'superadmin_secret_key', 
+    payload,
+    getJwtSecret(),
     { expiresIn: '10m' }
   )
   

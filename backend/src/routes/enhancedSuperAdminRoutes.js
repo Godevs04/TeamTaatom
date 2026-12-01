@@ -372,7 +372,7 @@ router.patch('/change-password', changePassword)
  *       500:
  *         description: Internal server error
  */
-router.patch('/profile', upload.single('avatar'), updateProfile)
+router.patch('/profile', upload.single('avatar'), require('../middleware/validateUploadMagic').validateImageUploads, updateProfile)
 
 // Notifications endpoint
 /**
@@ -5241,7 +5241,7 @@ async function ensureCommunityOwnerMembership(page, ownerUser) {
  * PUT /api/v1/superadmin/community-pages/:pageId
  * Update a community page (any origin)
  */
-router.put('/community-pages/:pageId', authenticateSuperAdmin, communityUpload, async (req, res) => {
+router.put('/community-pages/:pageId', authenticateSuperAdmin, communityUpload, require('../middleware/validateUploadMagic').validateImageUploads, async (req, res) => {
   try {
     const { pageId } = req.params
     const page = await ConnectPage.findById(pageId)
@@ -5666,7 +5666,7 @@ router.post('/community-pages/:pageId/upload-image', (req, res, next) => {
     }
     next()
   })
-}, async (req, res) => {
+}, require('../middleware/validateUploadMagic').validateImageUploads, async (req, res) => {
   try {
     const { pageId } = req.params
     const page = await ConnectPage.findById(pageId)

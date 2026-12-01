@@ -70,7 +70,7 @@ import {
 } from '../../../services/community';
 import { crashReportingService } from '../../../services/crashReporting';
 import { setPendingChatRoomId } from '../../../utils/connectChatBridge';
-import { optimizeCloudinaryUrl } from '../../../utils/imageCache';
+import { optimizeMediaUrl } from '../../../utils/optimizeMediaUrl';
 import logger from '../../../utils/logger';
 import { WEB_SHARE_URL } from '../../../utils/config';
 import { getConnectShortUrl } from '../../../services/shortUrl';
@@ -1226,7 +1226,7 @@ export default function ConnectPageDetailScreen() {
       {/* Background Depth Layer — never steal touches from header / scroll */}
       {page.bannerImage ? (
         <Image
-          source={{ uri: optimizeCloudinaryUrl(page.bannerImage, { width: 200, height: 200 }) }}
+          source={{ uri: optimizeMediaUrl(page.bannerImage, { width: 200, height: 200 }) }}
           style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.12 : 0.22 }]}
           resizeMode="cover"
           blurRadius={Platform.OS === 'android' ? 25 : 50}
@@ -1234,7 +1234,7 @@ export default function ConnectPageDetailScreen() {
         />
       ) : page.profileImage ? (
         <Image
-          source={{ uri: optimizeCloudinaryUrl(page.profileImage, { width: 200, height: 200 }) }}
+          source={{ uri: optimizeMediaUrl(page.profileImage, { width: 200, height: 200 }) }}
           style={[StyleSheet.absoluteFill, { opacity: isDark ? 0.12 : 0.22 }]}
           resizeMode="cover"
           blurRadius={Platform.OS === 'android' ? 25 : 50}
@@ -1310,7 +1310,7 @@ export default function ConnectPageDetailScreen() {
         {/* Banner */}
         {page.bannerImage ? (
           <Image
-            source={{ uri: optimizeCloudinaryUrl(page.bannerImage, { width: 800, height: 400, quality: 'auto' }) }}
+            source={{ uri: optimizeMediaUrl(page.bannerImage, { width: 800, height: 400, quality: 80 }) }}
             style={styles.bannerImage}
             resizeMode="cover"
           />
@@ -1353,7 +1353,7 @@ export default function ConnectPageDetailScreen() {
         <View style={[styles.profileImageWrapper, { position: 'relative', zIndex: 20, top: 0, marginBottom: -(isTablet ? 44 : 38) }]}>
           {page.profileImage ? (
             <Image
-              source={{ uri: optimizeCloudinaryUrl(page.profileImage, { width: 160, height: 160 }) }}
+              source={{ uri: optimizeMediaUrl(page.profileImage, { width: 160, height: 160 }) }}
               style={[styles.pageProfileImage, { borderColor: isDark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.8)' }]}
             />
           ) : (

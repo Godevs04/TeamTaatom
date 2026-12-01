@@ -2,19 +2,26 @@
 
 ## Authentication & Token Storage
 
-- **Current behavior:** The SuperAdmin stores the session token in `localStorage` under the key `founder_token`.
-- **Risk:** If the site is vulnerable to XSS (Cross-Site Scripting), an attacker could read `localStorage` and steal the token.
-- **Mitigations in place:**
-  - All API requests use the centralized `api` service with Bearer token; 401 responses clear the token and redirect to login.
-  - Session expiry message is shown on 401 ("Session expired. Please sign in again.").
+- **Current behavior:** Session JWT is stored in an **httpOnly** `founder_token` cookie set by the API on successful 2FA. The SPA keeps only a non-secret `founder_session` flag in `sessionStorage`.
+- **Why:** Tokens in `localStorage` are readable by any XSS. httpOnly cookies are not accessible to JavaScript.
+- **Client setup:** Axios uses `withCredentials: true`. Socket.IO uses `withCredentials: true` so the cookie is sent on the handshake.
+- **Legacy:** An old `localStorage.founder_token` still works as Bearer during migration; new logins clear it. Prefer cookie-only.
+- **Also in place:**
+  - 401 responses clear the session flag and redirect to login.
   - Auto-logout after configurable inactivity (from backend settings).
   - Test/debug page (`/test`) is only available in development builds, not in production.
-- **Recommendation for production:** Prefer **httpOnly cookies** for SuperAdmin auth when possible: backend sets an httpOnly cookie on login, and the frontend sends credentials with each request. That way the token is not accessible to JavaScript and is less exposed to XSS. Until then, keep XSS surface minimal: avoid `dangerouslySetInnerHTML`, use CSP headers, and ensure all user-controlled input is sanitized.
+  - CSP meta tag on `index.html` (tighten further per deploy host if needed).
+
+## CSRF
+
+- State-changing requests send `X-CSRF-Token` when a session is present (cookie or legacy Bearer).
 
 ## Environment Variables
 
-- Do not commit `.env` or any file containing `VITE_API_URL` with secrets.
+- Do not commit `.env` or any file containing secrets.
 - `VITE_API_URL` is required for production builds; it is embedded at build time.
+- Backend must set `SUPERADMIN_URL` for CORS + cross-site cookies (`SameSite=None` when admin origin ≠ API host).
+- `JWT_SECRET` is required at boot — there is no hardcoded SuperAdmin JWT fallback.
 
 ## Reporting Issues
 

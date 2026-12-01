@@ -3,6 +3,7 @@ import { api } from '../services/api'
 import { socketService } from '../services/socketService'
 import toast from 'react-hot-toast'
 import logger from '../utils/logger'
+import { hasFounderSession } from '../utils/founderSession'
 
 const RealTimeContext = createContext()
 
@@ -83,8 +84,7 @@ export const RealTimeProvider = ({ children }) => {
       logger.info('📊 Fetching dashboard data...')
       
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         // Log as debug instead of warn - this is expected when user is not logged in
         // Other functions in this file also use debug for missing auth tokens
         logger.debug('No auth token found, setting empty dashboard data')
@@ -211,8 +211,7 @@ export const RealTimeProvider = ({ children }) => {
       fetchingAnalyticsRef.current = true
       
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping analytics data fetch')
         return
       }
@@ -241,8 +240,7 @@ export const RealTimeProvider = ({ children }) => {
   // Fetch users data
   const fetchUsers = useCallback(async (params = {}, signal) => {
     try {
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping users fetch')
         return
       }
@@ -269,8 +267,7 @@ export const RealTimeProvider = ({ children }) => {
   // Fetch posts data
   const fetchPosts = useCallback(async (params = {}, signal) => {
     try {
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping posts fetch')
         return
       }
@@ -296,8 +293,7 @@ export const RealTimeProvider = ({ children }) => {
   // Fetch reports data
   const fetchReports = useCallback(async (params = {}, signal) => {
     try {
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping reports fetch')
         return
       }
@@ -324,8 +320,7 @@ export const RealTimeProvider = ({ children }) => {
   const fetchFeatureFlags = useCallback(async () => {
     try {
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping feature flags fetch')
         return
       }
@@ -341,8 +336,7 @@ export const RealTimeProvider = ({ children }) => {
   const fetchAuditLogs = useCallback(async (params = {}) => {
     try {
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping audit logs fetch')
         return
       }
@@ -359,8 +353,7 @@ export const RealTimeProvider = ({ children }) => {
   const globalSearch = useCallback(async (query, type = 'all') => {
     try {
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping global search')
         return
       }
@@ -377,8 +370,7 @@ export const RealTimeProvider = ({ children }) => {
   const performBulkAction = useCallback(async (action, items, reason = '') => {
     try {
       // Check if user is authenticated before making API calls
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
+      if (!hasFounderSession()) {
         logger.debug('No auth token found, skipping bulk action')
         return
       }

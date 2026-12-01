@@ -41,6 +41,7 @@ import { getUserFromStorage } from '../../services/auth';
 import { getPlaceSuggestions, getStateSuggestions } from '../../utils/locationUtils';
 import logger from '../../utils/logger';
 import { confirmConnectUnfollow } from '../../utils/confirmDestructive';
+import { optimizeMediaUrl } from '../../utils/optimizeMediaUrl';
 import FollowButton, { FollowState } from '../../components/ui/FollowButton';
 import PremiumScreen from '../../components/ui/PremiumScreen';
 import CloudGlassSurface from '../../components/cloud/CloudGlassSurface';
@@ -916,7 +917,7 @@ export default function ConnectHubScreen() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
                 {item.page.profileImage ? (
                   <Image
-                    source={{ uri: item.page.profileImage }}
+                    source={{ uri: optimizeMediaUrl(item.page.profileImage, { width: 160, height: 160 }) }}
                     style={{ width: 18, height: 18, borderRadius: 6 }}
                   />
                 ) : (

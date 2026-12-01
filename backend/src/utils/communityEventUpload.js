@@ -1,5 +1,6 @@
 /**
- * Shared helpers for event-scoped competition uploads (post / short / long_video).
+ * Shared helpers for event-scoped competition uploads
+ * (post / short / long_video / other — e.g. score cards).
  * Fresh media only — created with eventId and auto-entered; counts start at zero.
  */
 const mongoose = require('mongoose');
@@ -8,8 +9,8 @@ const {
   evaluateEntryQuotaGate,
 } = require('./communityLimits');
 
-const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video'];
-const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video'];
+const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video', 'other'];
+const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video', 'other'];
 const MAX_ENTRY_QUOTA = 20;
 
 function normalizeAllowedMedia(value) {
@@ -56,6 +57,7 @@ function normalizeEntryQuota(raw = {}, allowedMediaInput) {
     post: clampEntryQuota(src.post, 1),
     short: clampEntryQuota(src.short, 1),
     long_video: clampEntryQuota(src.long_video, 1),
+    other: clampEntryQuota(src.other, 1),
   };
   // Ensure every currently allowed type has a usable cap
   for (const kind of allowed) {
@@ -69,7 +71,14 @@ function formatEntryQuotaLabel(quota, allowedMedia) {
   const q = normalizeEntryQuota(quota, allowed);
   if (q.entryQuotaMode === 'per_type') {
     const parts = allowed.map((k) => {
-      const label = k === 'long_video' ? 'videos' : k === 'short' ? 'shorts' : 'posts';
+      const label =
+        k === 'long_video'
+          ? 'videos'
+          : k === 'short'
+            ? 'shorts'
+            : k === 'other'
+              ? 'other'
+              : 'posts';
       return `${q.maxEntriesByType[k]} ${label}`;
     });
     return parts.join(', ');
@@ -120,7 +129,7 @@ function postTypeToEntryKind(postType) {
 /**
  * @param {string} eventId
  * @param {import('mongoose').Types.ObjectId|string} userId
- * @param {'post'|'short'|'long_video'} mediaKind
+ * @param {'post'|'short'|'long_video'|'other'} mediaKind
  * @returns {Promise<{ok:true,event,competition,page,mode,teamId,pageName}|{ok:false,error:[string,string]}>}
  */
 async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) {
@@ -162,7 +171,13 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   const allowed = normalizeAllowedMedia(competition.allowedMedia);
   if (!allowed.includes(mediaKind)) {
     const label =
-      mediaKind === 'long_video' ? 'long videos' : mediaKind === 'short' ? 'shorts' : 'posts';
+      mediaKind === 'long_video'
+        ? 'long videos'
+        : mediaKind === 'short'
+          ? 'shorts'
+          : mediaKind === 'other'
+            ? 'other entries (score cards, etc.)'
+            : 'posts';
     return {
       ok: false,
       error: ['BIZ_7001', `This event does not allow ${label}`],

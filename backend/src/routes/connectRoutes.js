@@ -4,6 +4,7 @@ const multer = require('multer');
 const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware');
 const { commonValidations, handleValidationErrors } = require('../middleware/validation');
 const { endpointLimiters } = require('../middleware/rateLimit');
+const { validateImageUploads } = require('../middleware/validateUploadMagic');
 const connectController = require('../controllers/connectController');
 const subscriptionController = require('../controllers/subscriptionController');
 const payoutController = require('../controllers/payoutController');
@@ -45,10 +46,10 @@ const connectUpload = upload.fields([
   { name: 'profileImage', maxCount: 1 },
   { name: 'bannerImage', maxCount: 1 },
 ]);
-router.post('/create', authMiddleware, connectUpload, connectController.createPage);
+router.post('/create', authMiddleware, connectUpload, validateImageUploads, connectController.createPage);
 router.get('/my-pages', authMiddleware, connectController.getMyPages);
 router.get('/page/:pageId', validatePageId, optionalAuth, connectController.getPageDetail);
-router.put('/page/:pageId', validatePageId, authMiddleware, connectUpload, connectController.updatePage);
+router.put('/page/:pageId', validatePageId, authMiddleware, connectUpload, validateImageUploads, connectController.updatePage);
 router.delete('/page/:pageId', validatePageId, authMiddleware, connectController.deletePage);
 
 // ─────────────────────────────────────────────
@@ -79,7 +80,7 @@ router.put('/page/:pageId/website', validatePageId, authMiddleware, connectContr
 router.get('/page/:pageId/website', validatePageId, optionalAuth, connectController.getWebsiteContent);
 router.put('/page/:pageId/subscription', validatePageId, authMiddleware, connectController.updateSubscriptionContent);
 router.get('/page/:pageId/subscription', validatePageId, optionalAuth, connectController.getSubscriptionContent);
-router.post('/page/:pageId/content-image', validatePageId, authMiddleware, upload.single('image'), connectController.uploadContentImage);
+router.post('/page/:pageId/content-image', validatePageId, authMiddleware, upload.single('image'), validateImageUploads, connectController.uploadContentImage);
 router.post('/page/:pageId/buy-order', validatePageId, authMiddleware, connectController.createBuyOrder);
 router.post('/page/:pageId/buy-verify', validatePageId, authMiddleware, connectController.verifyBuyOrder);
 router.get('/page/:pageId/orders', validatePageId, authMiddleware, connectController.getPageOrders);

@@ -50,7 +50,7 @@ const CommunityEventSchema = new Schema(
     },
     /** What entrants may submit when competition is on (multi-select) */
     allowedEntryMedia: {
-      type: [{ type: String, enum: ['post', 'short', 'long_video'] }],
+      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other'] }],
       default: () => ['post', 'short', 'long_video'],
     },
     /**
@@ -69,6 +69,7 @@ const CommunityEventSchema = new Schema(
       post: { type: Number, default: 1, min: 1, max: 20 },
       short: { type: Number, default: 1, min: 1, max: 20 },
       long_video: { type: Number, default: 1, min: 1, max: 20 },
+      other: { type: Number, default: 1, min: 1, max: 20 },
     },
     /** Challenge template key applied at create (analytics / UI presets). */
     templateKey: {

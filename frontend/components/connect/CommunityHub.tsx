@@ -14,9 +14,11 @@ import {
   Alert,
   KeyboardAvoidingView,
 } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
+import { confirmDestructive } from '../../utils/confirmDestructive';
 import { useTheme } from '../../context/ThemeContext';
 import DateTimeField from '../ui/DateTimeField';
 import {
@@ -486,25 +488,6 @@ function privacyIcon(privacy: string): keyof typeof Ionicons.glyphMap {
   if (privacy === 'invite') return 'lock-closed-outline';
   if (privacy === 'request') return 'shield-checkmark-outline';
   return 'globe-outline';
-}
-
-/** Confirm before irreversible / hard-to-undo community actions. */
-function confirmDestructive(
-  title: string,
-  message: string,
-  confirmLabel: string,
-  onConfirm: () => void | Promise<void>
-) {
-  Alert.alert(title, message, [
-    { text: 'Keep', style: 'cancel' },
-    {
-      text: confirmLabel,
-      style: 'destructive',
-      onPress: () => {
-        void onConfirm();
-      },
-    },
-  ]);
 }
 
 export default function CommunityHub({ pageId, canManage, isMember, isCommunity }: Props) {
@@ -1343,7 +1326,11 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 }
               />
             ) : (
-              groupChats.map((g, index) => {
+              <FlashList
+                data={groupChats}
+                keyExtractor={(g) => String(g._id)}
+                style={{ maxHeight: 560 }}
+                renderItem={({ item: g, index }) => {
                 const canOpen = !!g.isMember;
                 const onPress = () => {
                   if (canOpen) openChat(g.chatId);
@@ -1436,7 +1423,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     </View>
                   </TouchableOpacity>
                 );
-              })
+              }}
+              />
             )}
           </View>
         ) : null}
@@ -1454,7 +1442,11 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 }
               />
             ) : (
-              events.map((ev) => {
+              <FlashList
+                data={events}
+                keyExtractor={(ev) => String(ev._id)}
+                style={{ maxHeight: 640 }}
+                renderItem={({ item: ev }) => {
                 const starts = new Date(ev.startsAt);
                 const dayNum = starts.toLocaleDateString(undefined, { day: 'numeric' });
                 const monthShort = starts.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
@@ -2042,7 +2034,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     </View>
                   </View>
                 );
-              })
+              }}
+              />
             )}
           </View>
         ) : null}
@@ -2114,7 +2107,11 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 subtitle="Search the community to connect with people here."
               />
             ) : (
-              members.map((item, index) => {
+              <FlashList
+                data={members}
+                keyExtractor={(item) => String(item._id)}
+                style={{ maxHeight: 560 }}
+                renderItem={({ item, index }) => {
                 const role = item.communityRole || 'member';
                 const isStaff = role === 'admin' || role === 'moderator';
                 return (
@@ -2202,7 +2199,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     )}
                   </View>
                 );
-              })
+              }}
+              />
             )}
           </View>
         ) : null}
@@ -4518,39 +4516,32 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   style={{ marginTop: 6 }}
                   onPress={() => {
                     if (!manageEvent) return;
-                    Alert.alert(
+                    confirmDestructive(
                       'Publish winner showcase?',
                       'Top entries will be shown publicly on this event for members to see.',
-                      [
-                        { text: 'Go back', style: 'cancel' },
-                        {
-                          text: 'Publish',
-                          onPress: () => {
-                            void (async () => {
-                              setManageFeedback(null);
-                              try {
-                                const res = await publishCompetitionShowcase(manageEvent._id, 5);
-                                setShowcaseByEvent((prev) => ({
-                                  ...prev,
-                                  [manageEvent._id]: res.showcase,
-                                }));
-                                setManageFeedback({
-                                  type: 'success',
-                                  text: 'Winner showcase published. Members can see the top entries on the competition screen.',
-                                });
-                                await loadTab();
-                              } catch (e: any) {
-                                const msg =
-                                  e?.userMessage ||
-                                  e?.message ||
-                                  'Could not publish winners. Add competition entries first, then try again.';
-                                setManageFeedback({ type: 'error', text: msg });
-                                Alert.alert('Couldn’t publish winners', msg);
-                              }
-                            })();
-                          },
-                        },
-                      ]
+                      'Publish',
+                      async () => {
+                        setManageFeedback(null);
+                        try {
+                          const res = await publishCompetitionShowcase(manageEvent._id, 5);
+                          setShowcaseByEvent((prev) => ({
+                            ...prev,
+                            [manageEvent._id]: res.showcase,
+                          }));
+                          setManageFeedback({
+                            type: 'success',
+                            text: 'Winner showcase published. Members can see the top entries on the competition screen.',
+                          });
+                          await loadTab();
+                        } catch (e: any) {
+                          const msg =
+                            e?.userMessage ||
+                            e?.message ||
+                            'Could not publish winners. Add competition entries first, then try again.';
+                          setManageFeedback({ type: 'error', text: msg });
+                        }
+                      },
+                      'Go back'
                     );
                   }}
                 >

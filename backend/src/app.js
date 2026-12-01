@@ -307,8 +307,14 @@ app.use('/api/v1/journey', journeyRoutes);
 app.use('/api/v1/long-videos', require('./routes/longVideoRoutes'));
 
 // Swagger API Documentation
-// Enable in development or when ENABLE_SWAGGER=true (for production)
-const enableSwagger = process.env.NODE_ENV === 'development' || process.env.ENABLE_SWAGGER === 'true';
+// Dev: on by default. Staging/other: ENABLE_SWAGGER=true.
+// Production: requires BOTH ENABLE_SWAGGER=true AND ALLOW_PROD_SWAGGER=true (never public by accident).
+const enableSwagger =
+  process.env.NODE_ENV === 'development' ||
+  (process.env.NODE_ENV !== 'production' && process.env.ENABLE_SWAGGER === 'true') ||
+  (process.env.NODE_ENV === 'production' &&
+    process.env.ENABLE_SWAGGER === 'true' &&
+    process.env.ALLOW_PROD_SWAGGER === 'true');
 if (enableSwagger) {
   try {
     const swaggerUi = require('swagger-ui-express');

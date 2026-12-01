@@ -3,6 +3,11 @@ import toast from 'react-hot-toast'
 import logger from '../utils/logger'
 import { parseError } from '../utils/errorCodes'
 import rateLimiter from '../utils/rateLimiter'
+import {
+  clearFounderSession,
+  getLegacyFounderToken,
+  hasFounderSession,
+} from '../utils/founderSession'
 
 // PRODUCTION-GRADE: Use environment variable, no hardcoded fallbacks for production
 // In development, Vite proxy will handle /api requests (empty string = relative path)
@@ -50,6 +55,7 @@ if (isProduction && !import.meta.env.VITE_API_URL) {
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15000, // Increased timeout to 15 seconds
+  withCredentials: true, // send httpOnly founder_token cookie
   headers: {
     'Content-Type': 'application/json',
   },
@@ -60,9 +66,7 @@ let csrfToken = null
 
 const getCsrfToken = async () => {
   try {
-    // Only fetch CSRF token if user is authenticated
-    const token = localStorage.getItem('founder_token')
-    if (!token) {
+    if (!hasFounderSession()) {
       return null
     }
 
@@ -75,8 +79,6 @@ const getCsrfToken = async () => {
         return csrfToken
       }
       
-      // If not in cookie, try to fetch from backend endpoint (if exists)
-      // Only if we have an auth token
       try {
         const response = await api.get('/api/v1/superadmin/csrf-token', {
           skipAuthRedirect: true,
@@ -86,8 +88,6 @@ const getCsrfToken = async () => {
           csrfToken = response.data.csrfToken
         }
       } catch (err) {
-        // Silently fail - endpoint might not exist or user not authenticated
-        // Don't log as error to avoid console spam
         if (err.response?.status !== 401) {
           logger.debug('CSRF token endpoint not available, using cookie-based CSRF if configured')
         }
@@ -95,7 +95,6 @@ const getCsrfToken = async () => {
     }
     return csrfToken
   } catch (error) {
-    // Only log non-401 errors
     if (error.response?.status !== 401) {
       logger.warn('Failed to fetch CSRF token:', error)
     }
@@ -138,9 +137,10 @@ api.interceptors.request.use(
     const is2FAEndpoint = config.url?.includes('/verify-2fa') || config.url?.includes('/resend-2fa') || config.url?.includes('/login')
     
     if (!is2FAEndpoint) {
-      const token = localStorage.getItem('founder_token')
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`
+      // Prefer httpOnly cookie; only attach Bearer for legacy localStorage tokens.
+      const legacy = getLegacyFounderToken()
+      if (legacy) {
+        config.headers.Authorization = `Bearer ${legacy}`
       }
     }
 
@@ -160,10 +160,8 @@ api.interceptors.request.use(
     }
     
     // Add CSRF token for state-changing requests (POST, PUT, PATCH, DELETE)
-    // Only if user is authenticated
     if (!config.skipCsrf && ['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase())) {
-      const authToken = localStorage.getItem('founder_token')
-      if (authToken) {
+      if (hasFounderSession()) {
         const token = await getCsrfToken()
         if (token) {
           config.headers['X-CSRF-Token'] = token
@@ -251,17 +249,14 @@ api.interceptors.response.use(
                            error.config?.url?.includes('/login')
       
       if (!is2FAEndpoint) {
-        // Clear token and auth header
-        localStorage.removeItem('founder_token')
+        clearFounderSession()
         delete api.defaults.headers.common['Authorization']
-        csrfToken = null // Clear CSRF token on auth failure
-        // Show session expired message before redirect
+        csrfToken = null
         try {
           toast.error('Session expired. Please sign in again.')
         } catch (_) {
           // Ignore toast failures so auth recovery still proceeds.
         }
-        // Only redirect if not already on login page to prevent infinite loops
         if (window.location.pathname !== '/login') {
           setTimeout(() => {
             window.location.href = '/login'

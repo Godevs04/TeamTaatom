@@ -30,6 +30,7 @@ import {
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { cn } from "../../lib/utils";
+import { optimizeMediaUrl } from "../../lib/optimize-media-url";
 import { getFriendlyErrorMessage } from "../../lib/auth-errors";
 import {
   assignCommunityRole,
@@ -213,7 +214,7 @@ function mediaThumbUri(media: {
       ? media.images[0]
       : media.images[0]?.url || ""
     : "";
-  return String(
+  const raw = String(
     media.thumbnailUrl ||
       media.imageUrl ||
       fromImages ||
@@ -222,6 +223,7 @@ function mediaThumbUri(media: {
       media.post?.imageUrl ||
       ""
   );
+  return raw ? optimizeMediaUrl(raw, { width: 480, quality: 75 }) : "";
 }
 
 function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
@@ -721,11 +723,11 @@ export function CommunityHub({
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
+              <ul className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
                 {groupChats.map((g) => (
                   <li
                     key={g._id}
-                    className="flex flex-wrap items-center gap-3 px-3 py-3.5 transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 sm:px-4"
+                    className="flex flex-wrap items-center gap-3 px-3 py-3.5 transition [content-visibility:auto] [contain-intrinsic-size:72px] hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 sm:px-4"
                   >
                     <div
                       className={cn(
@@ -1861,7 +1863,7 @@ export function CommunityHub({
                 </p>
               </div>
             ) : (
-              <ul className="space-y-3">
+              <ul className="max-h-[640px] space-y-3 overflow-y-auto pr-0.5">
                 {events.map((ev) => {
                   const starts = new Date(ev.startsAt);
                   const dayNum = starts.toLocaleDateString(undefined, { day: "numeric" });
@@ -4033,14 +4035,14 @@ export function CommunityHub({
                 </p>
               </div>
             ) : (
-              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
+              <ul className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
                 {members.map((m) => {
                   const role = m.communityRole || "member";
                   const isStaff = role === "admin" || role === "moderator";
                   return (
                     <li
                       key={m._id}
-                      className="flex items-center justify-between gap-3 px-3 py-3 sm:px-4"
+                      className="flex items-center justify-between gap-3 px-3 py-3 [content-visibility:auto] [contain-intrinsic-size:72px] sm:px-4"
                     >
                       <Link
                         href={`/profile/${m._id}`}

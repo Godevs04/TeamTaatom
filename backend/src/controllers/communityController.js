@@ -26,7 +26,12 @@ const {
 } = require('../utils/communityRoles');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
-const { normalizeEntryQuota } = require('../utils/communityEventUpload');
+const {
+  normalizeEntryQuota,
+  ENTRY_MEDIA_KINDS,
+  ALL_ENTRY_MEDIA,
+  normalizeAllowedMedia: normalizeAllowedMediaShared,
+} = require('../utils/communityEventUpload');
 
 async function loadPage(pageId) {
   if (!mongoose.Types.ObjectId.isValid(pageId)) return null;
@@ -158,32 +163,9 @@ function serializeGroupChat(doc, extras = {}) {
   };
 }
 
-const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video'];
-const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video'];
-
 /** Coerce legacy string or array into a sorted unique media-kind array. */
 function normalizeAllowedMedia(value) {
-  if (value == null || value === '' || value === 'all' || value === 'both') {
-    return [...ALL_ENTRY_MEDIA];
-  }
-  if (Array.isArray(value)) {
-    // Legacy docs sometimes stored ['both'] / ['all'] after schema migration
-    if (
-      value.length === 0 ||
-      value.every((v) => v === 'both' || v === 'all' || v == null || v === '')
-    ) {
-      return [...ALL_ENTRY_MEDIA];
-    }
-    const set = new Set(
-      value.filter((v) => typeof v === 'string' && ENTRY_MEDIA_KINDS.includes(v))
-    );
-    const resolved = ENTRY_MEDIA_KINDS.filter((k) => set.has(k));
-    return resolved.length ? resolved : [...ALL_ENTRY_MEDIA];
-  }
-  if (typeof value === 'string' && ENTRY_MEDIA_KINDS.includes(value)) {
-    return [value];
-  }
-  return [...ALL_ENTRY_MEDIA];
+  return normalizeAllowedMediaShared(value);
 }
 
 function isValidAllowedMediaInput(value) {
@@ -1960,7 +1942,7 @@ const createEvent = async (req, res) => {
       return sendError(
         res,
         'VALIDATION_FAILED',
-        'allowedEntryMedia must be a non-empty list of post, short, and/or long_video'
+        'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
       );
     }
     const resolvedEntryMedia = normalizeAllowedMedia(allowedEntryMedia);
@@ -2200,7 +2182,7 @@ const updateEvent = async (req, res) => {
             return sendError(
               res,
               'VALIDATION_FAILED',
-              'allowedEntryMedia must be a non-empty list of post, short, and/or long_video'
+              'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
             );
           }
           const resolved = normalizeAllowedMedia(req.body[key]);
@@ -2801,7 +2783,7 @@ const upsertCompetition = async (req, res) => {
       return sendError(
         res,
         'VALIDATION_FAILED',
-        'allowedMedia must be a non-empty list of post, short, and/or long_video'
+        'allowedMedia must be a non-empty list of post, short, long_video, and/or other'
       );
     }
     const resolvedMedia = normalizeAllowedMedia(mediaInput);
@@ -3102,6 +3084,7 @@ const getCompetitionEntries = async (req, res) => {
           mode: sub.mode,
           createdAt: sub.createdAt,
           postId: sub.postId,
+          entryMediaKind: sub.entryMediaKind || null,
           post: {
             ...post,
             communityEventId: event._id,

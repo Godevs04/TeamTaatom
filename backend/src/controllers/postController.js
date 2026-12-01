@@ -1135,7 +1135,13 @@ const createPost = async (req, res) => {
     const eventIdRaw = (req.body?.eventId || req.query?.eventId || '').toString().trim();
     let eventCtx = null;
     if (eventIdRaw) {
-      eventCtx = await resolveEventCompetitionUploadContext(eventIdRaw, req.user._id, 'post');
+      // Photo uploads default to 'post'; hosts can allow 'other' (score cards, etc.)
+      // via entryMediaKind on the same image upload path.
+      const rawKind = (req.body?.entryMediaKind || req.query?.entryMediaKind || 'post')
+        .toString()
+        .trim();
+      const mediaKind = rawKind === 'other' ? 'other' : 'post';
+      eventCtx = await resolveEventCompetitionUploadContext(eventIdRaw, req.user._id, mediaKind);
       if (!eventCtx.ok) {
         return sendError(res, eventCtx.error[0], eventCtx.error[1]);
       }

@@ -33,10 +33,10 @@ const CommunityEventSubmissionSchema = new Schema(
       required: true,
       index: true,
     },
-    /** Denormalized entry media kind for quota checks (post | short | long_video). */
+    /** Denormalized entry media kind for quota checks (post | short | long_video | other). */
     entryMediaKind: {
       type: String,
-      enum: ['post', 'short', 'long_video'],
+      enum: ['post', 'short', 'long_video', 'other'],
       default: null,
       index: true,
     },

@@ -1,5 +1,6 @@
 import { io } from 'socket.io-client'
 import logger from '../utils/logger'
+import { getLegacyFounderToken, hasFounderSession } from '../utils/founderSession'
 
 class SocketService {
   constructor() {
@@ -47,10 +48,8 @@ class SocketService {
     }
 
     try {
-      const token = localStorage.getItem('founder_token')
-      if (!token) {
-        // Don't log as warning - this is expected when user is not logged in
-        logger.debug('No authentication token found, skipping socket connection')
+      if (!hasFounderSession()) {
+        logger.debug('No founder session, skipping socket connection')
         return null
       }
 
@@ -63,21 +62,26 @@ class SocketService {
         logger.error('❌ VITE_API_URL is required for production!');
         throw new Error('VITE_API_URL environment variable is required for production builds');
       }
-      
-      // Create socket with autoConnect enabled to avoid race conditions
-      this.socket = io(apiUrl || 'http://localhost:3000', {
+
+      const legacyToken = getLegacyFounderToken()
+      const socketOpts = {
         path: '/socket.io/',
-        transports: ['websocket', 'polling'], // Add polling as fallback
-        autoConnect: true, // Enable autoConnect to prevent premature disconnection
-        auth: { token },
-        query: { auth: token },
+        transports: ['websocket', 'polling'],
+        autoConnect: true,
+        withCredentials: true, // send httpOnly founder_token cookie
         reconnection: true,
         reconnectionAttempts: this.maxReconnectAttempts,
         reconnectionDelay: this.reconnectDelay,
         reconnectionDelayMax: 10000,
-        forceNew: false, // Don't force new connection if one exists
+        forceNew: false,
         timeout: 20000,
-      })
+      }
+      if (legacyToken) {
+        socketOpts.auth = { token: legacyToken }
+        socketOpts.query = { auth: legacyToken }
+      }
+      
+      this.socket = io(apiUrl || 'http://localhost:3000', socketOpts)
 
       this.setupEventHandlers()
 

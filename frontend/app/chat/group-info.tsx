@@ -259,51 +259,42 @@ export default function GroupInfoScreen() {
 
   const handleRemove = (member: Participant) => {
     const name = member.fullName || member.username || 'this member';
-    Alert.alert(
-      'Remove member',
+    confirmDestructive(
+      'Remove member?',
       `Remove ${name} from the group? They will also unfollow this community.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setBusyId(member._id);
-              await removeGroupMember(chatId, member._id);
-              await load();
-            } catch (e: any) {
-              Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.removeMember'));
-            } finally {
-              setBusyId(null);
-            }
-          },
-        },
-      ]
+      'Remove',
+      async () => {
+        try {
+          setBusyId(member._id);
+          await removeGroupMember(chatId, member._id);
+          await load();
+        } catch (e: any) {
+          // Avoid nested Alert over this screen (iOS touch lock).
+          logger.warn('removeGroupMember failed', sanitizeErrorForDisplay(e, 'chat.removeMember'));
+        } finally {
+          setBusyId(null);
+        }
+      },
+      'Cancel'
     );
   };
 
   const handleLeave = () => {
-    Alert.alert(
-      'Leave group',
+    confirmDestructive(
+      'Leave group?',
       'You will leave this chat and unfollow the community. Continue?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Leave',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              setBusyId('leave');
-              await leaveGroupChat(chatId);
-              router.replace('/chat');
-            } catch (e: any) {
-              Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.leaveGroup'));
-              setBusyId(null);
-            }
-          },
-        },
-      ]
+      'Leave',
+      async () => {
+        try {
+          setBusyId('leave');
+          await leaveGroupChat(chatId);
+          router.replace('/chat');
+        } catch (e: any) {
+          logger.warn('leaveGroupChat failed', sanitizeErrorForDisplay(e, 'chat.leaveGroup'));
+          setBusyId(null);
+        }
+      },
+      'Cancel'
     );
   };
 

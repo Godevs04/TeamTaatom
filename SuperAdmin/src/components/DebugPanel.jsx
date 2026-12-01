@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../services/api';
-import { checkAuthToken, setAuthToken, TEST_TOKEN } from '../utils/setAuthToken';
+import { checkAuthToken, setAuthToken, clearAuthToken } from '../utils/setAuthToken';
 
 const DebugPanel = () => {
   const [debugInfo, setDebugInfo] = useState({});
@@ -8,7 +8,6 @@ const DebugPanel = () => {
 
   useEffect(() => {
     const checkStatus = async () => {
-      const token = localStorage.getItem('founder_token');
       const hasToken = checkAuthToken();
       
       let apiStatus = 'Not tested';
@@ -20,7 +19,7 @@ const DebugPanel = () => {
       }
 
       setDebugInfo({
-        token: token ? 'Present' : 'Missing',
+        token: hasToken ? 'Session flag present' : 'Missing',
         hasToken,
         apiStatus,
         timestamp: new Date().toLocaleTimeString()
@@ -31,12 +30,13 @@ const DebugPanel = () => {
   }, []);
 
   const handleSetToken = () => {
-    setAuthToken(TEST_TOKEN);
+    // Marks session only — JWT must come from a real login (httpOnly cookie).
+    setAuthToken(true);
     window.location.reload();
   };
 
   const handleClearToken = () => {
-    localStorage.removeItem('founder_token');
+    clearAuthToken();
     window.location.reload();
   };
 
@@ -97,7 +97,7 @@ const DebugPanel = () => {
       </div>
       
       <div style={{ marginBottom: '8px' }}>
-        <strong>Token Status:</strong> {debugInfo.token}
+        <strong>Session:</strong> {debugInfo.token}
       </div>
       <div style={{ marginBottom: '8px' }}>
         <strong>API Status:</strong> {debugInfo.apiStatus}
@@ -119,7 +119,7 @@ const DebugPanel = () => {
             fontSize: '12px'
           }}
         >
-          Set Token
+          Mark Session
         </button>
         <button
           onClick={handleClearToken}
@@ -133,7 +133,7 @@ const DebugPanel = () => {
             fontSize: '12px'
           }}
         >
-          Clear Token
+          Clear Session
         </button>
         <button
           onClick={() => window.location.reload()}
