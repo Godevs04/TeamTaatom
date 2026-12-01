@@ -1,0 +1,6349 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  TextInput,
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Platform,
+  Image,
+  Alert,
+  KeyboardAvoidingView,
+} from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
+import { confirmDestructive } from '../../utils/confirmDestructive';
+import { useTheme } from '../../context/ThemeContext';
+import DateTimeField from '../ui/DateTimeField';
+import {
+  AllowedEntryMedia,
+  CommunityEvent,
+  CommunityGroupChat,
+  CommunityRole,
+  createCommunityEvent,
+  createEventTeam,
+  createGroupChat,
+  getCompetitionEntries,
+  getCompetitionLeaderboard,
+  inviteToGroupChat,
+  joinGroupChat,
+  listCommunityEvents,
+  listGroupChats,
+  listGroupJoinRequests,
+  openEventHostDm,
+  registerForCommunityEvent,
+  leaveCommunityEvent,
+  reviewGroupJoinRequest,
+  revokeCommunityRole,
+  searchCommunityMembers,
+  upsertEventCompetition,
+  updateCommunityEvent,
+  assignCommunityRole,
+  listCommunityRoles,
+  removeCompetitionSubmission,
+  scoreCompetitionSubmission,
+  setCompetitionCreativeScore,
+  setCompetitionCustomScore,
+  publishCompetitionShowcase,
+  getCompetitionShowcase,
+  CompetitionCustomColumn,
+  CompetitionEntry,
+  CompetitionPointsConfig,
+  LeaderboardRow,
+} from '../../services/community';
+import { contentRoute } from '../../utils/contentRoutes';
+
+const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ['post', 'short', 'long_video', 'other'];
+const MAX_CUSTOM_COLUMNS = 8;
+
+const DEFAULT_POINTS_CONFIG: CompetitionPointsConfig = {
+  places: 3,
+  placePoints: [30, 20, 10],
+  views: { enabled: true, method: 'absolute' },
+  likes: { enabled: true, method: 'absolute' },
+  creative: { enabled: false },
+  customColumns: [],
+};
+
+function makeLocalColumnId() {
+  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const POINTS_PRESETS: Array<{
+  label: string;
+  places: number;
+  placePoints: number[];
+  viewsMethod?: 'absolute' | 'ratio';
+  likesMethod?: 'absolute' | 'ratio';
+}> = [
+  { label: 'Top 3 · 30/20/10', places: 3, placePoints: [30, 20, 10] },
+  { label: 'Top 5 · 50/30/20/10/5', places: 5, placePoints: [50, 30, 20, 10, 5] },
+  {
+    label: 'Example · views abs + likes ratio',
+    places: 3,
+    placePoints: [30, 20, 10],
+    viewsMethod: 'absolute',
+    likesMethod: 'ratio',
+  },
+];
+
+function padPlacePoints(places: number, pts: number[]): number[] {
+  const next = pts.map((n) => Math.max(0, Number(n) || 0));
+  while (next.length < places) {
+    const last = next.length ? next[next.length - 1] : 0;
+    next.push(Math.max(0, Math.round(last / 2)));
+  }
+  return next.slice(0, places);
+}
+
+function normalizePointsConfig(
+  raw?: Partial<CompetitionPointsConfig> | null
+): CompetitionPointsConfig {
+  const places = Math.max(3, Math.min(20, Math.round(Number(raw?.places) || 3)));
+  const customColumns: CompetitionCustomColumn[] = [];
+  const seen = new Set<string>();
+  for (const col of raw?.customColumns || []) {
+    if (!col) continue;
+    const label = String(col.label || '').trim().slice(0, 40);
+    if (!label) continue;
+    let id = String(col.id || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .slice(0, 40);
+    if (!id || seen.has(id)) id = makeLocalColumnId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    customColumns.push({
+      id,
+      label,
+      enabled: col.enabled !== undefined ? !!col.enabled : true,
+    });
+    if (customColumns.length >= MAX_CUSTOM_COLUMNS) break;
+  }
+  return {
+    places,
+    placePoints: padPlacePoints(places, raw?.placePoints || DEFAULT_POINTS_CONFIG.placePoints),
+    views: {
+      enabled: raw?.views?.enabled !== undefined ? !!raw.views.enabled : true,
+      method: raw?.views?.method === 'ratio' ? 'ratio' : 'absolute',
+    },
+    likes: {
+      enabled: raw?.likes?.enabled !== undefined ? !!raw.likes.enabled : true,
+      method: raw?.likes?.method === 'ratio' ? 'ratio' : 'absolute',
+    },
+    creative: {
+      enabled: raw?.creative?.enabled !== undefined ? !!raw.creative.enabled : false,
+    },
+    customColumns,
+  };
+}
+
+function formatEventCountdown(startsAt: string | Date): string | null {
+  const start = new Date(startsAt).getTime();
+  if (!Number.isFinite(start)) return null;
+  const diff = start - Date.now();
+  if (diff <= 0) return 'Started';
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return `Starts in ${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `Starts in ${hours}h`;
+  const days = Math.round(hours / 24);
+  return `Starts in ${days}d`;
+}
+
+function normalizeAllowedMedia(
+  value?: string | string[] | null
+): AllowedEntryMedia[] {
+  if (value == null || value === '' || value === 'all' || value === 'both') {
+    return [...ALL_ENTRY_MEDIA];
+  }
+  if (Array.isArray(value)) {
+    if (
+      value.length === 0 ||
+      value.every((v) => v === 'both' || v === 'all' || v == null || v === '')
+    ) {
+      return [...ALL_ENTRY_MEDIA];
+    }
+    const set = new Set(
+      value.filter((v): v is AllowedEntryMedia =>
+        v === 'post' || v === 'short' || v === 'long_video' || v === 'other'
+      )
+    );
+    const resolved = ALL_ENTRY_MEDIA.filter((k) => set.has(k));
+    return resolved.length ? resolved : [...ALL_ENTRY_MEDIA];
+  }
+  if (value === 'post' || value === 'short' || value === 'long_video' || value === 'other') {
+    return [value];
+  }
+  return [...ALL_ENTRY_MEDIA];
+}
+
+function mediaThumbUri(media: {
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  mediaUrl?: string;
+  images?: Array<{ url?: string } | string>;
+  post?: {
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: Array<{ url?: string } | string>;
+  } | null;
+} | null | undefined): string {
+  if (!media) return '';
+  const nested = media.post;
+  const pickImages = (images?: Array<{ url?: string } | string>) =>
+    Array.isArray(images)
+      ? typeof images[0] === 'string'
+        ? images[0]
+        : images[0]?.url || ''
+      : '';
+  return String(
+    media.thumbnailUrl ||
+      media.imageUrl ||
+      pickImages(media.images) ||
+      media.mediaUrl ||
+      nested?.thumbnailUrl ||
+      nested?.imageUrl ||
+      pickImages(nested?.images) ||
+      ''
+  );
+}
+
+function friendlyCompetitionError(raw?: string): string {
+  const msg = (raw || '').trim();
+  const lower = msg.toLowerCase();
+  if (!msg || lower === 'this action is not allowed' || lower === 'invalid operation') {
+    return 'This competition is locked for new scores or entries. Open Manage event → turn submissions back on, or score before publishing winners.';
+  }
+  if (lower.includes('frozen') || lower.includes('showcase')) {
+    return 'Winners were already published. You can still update judge scores — then publish the showcase again if ranks change.';
+  }
+  if (lower.includes('submissions are closed')) {
+    return 'Submissions are closed. Hosts can reopen them under Manage event → Competition.';
+  }
+  if (lower.includes('not allowed for this event') || lower.includes('media type')) {
+    return 'That content type isn’t allowed for this challenge. Pick a matching post, short, or video — or ask the host to update allowed media.';
+  }
+  if (lower.includes('already') && (lower.includes('submit') || lower.includes('entr') || lower.includes('active'))) {
+    return 'You’ve hit the entry limit for this event. Ask a host to remove one before uploading again.';
+  }
+  if (lower.includes('permission') || lower.includes("don't have permission")) {
+    return 'Only event hosts or assigned judges can score entries.';
+  }
+  return msg;
+}
+
+const MEDIA_KIND_LABEL: Record<AllowedEntryMedia, string> = {
+  post: 'Posts',
+  short: 'Shorts',
+  long_video: 'Videos',
+  other: 'Others',
+};
+
+function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
+  if (allowed.length === ALL_ENTRY_MEDIA.length) return 'All';
+  if (!allowed.length) return 'None';
+  return allowed.map((k) => MEDIA_KIND_LABEL[k]).join(' · ');
+}
+
+/** Stable “crest” for individuals / teams without a logo. */
+const COMPETITOR_CRESTS: Array<{
+  icon: keyof typeof Ionicons.glyphMap;
+  bg: string;
+  fg: string;
+}> = [
+  { icon: 'football-outline', bg: '#9A3412', fg: '#FFF7ED' },
+  { icon: 'basketball-outline', bg: '#C2410C', fg: '#FFF7ED' },
+  { icon: 'trophy-outline', bg: '#A16207', fg: '#FEFCE8' },
+  { icon: 'flash-outline', bg: '#1D4ED8', fg: '#EFF6FF' },
+  { icon: 'flame-outline', bg: '#B91C1C', fg: '#FEF2F2' },
+  { icon: 'rocket-outline', bg: '#6D28D9', fg: '#F5F3FF' },
+  { icon: 'diamond-outline', bg: '#0F766E', fg: '#F0FDFA' },
+  { icon: 'star-outline', bg: '#BE185D', fg: '#FDF2F8' },
+  { icon: 'shield-outline', bg: '#1E3A8A', fg: '#EFF6FF' },
+  { icon: 'planet-outline', bg: '#365314', fg: '#F7FEE7' },
+  { icon: 'leaf-outline', bg: '#166534', fg: '#F0FDF4' },
+  { icon: 'musical-notes-outline', bg: '#7C2D12', fg: '#FFF7ED' },
+];
+
+function hashIdToIndex(id: string, mod: number): number {
+  let h = 0;
+  const s = String(id || 'x');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return mod ? h % mod : 0;
+}
+
+function competitorCrestFor(row: {
+  mode?: string;
+  team?: { _id?: string; name?: string } | null;
+  user?: { _id?: string } | null;
+  userId?: string | null;
+  submissionId?: string;
+}) {
+  if (row.mode === 'team') {
+    const id = String(row.team?._id || row.team?.name || 'team');
+    const crest = COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
+    return { ...crest, icon: 'shield-outline' as keyof typeof Ionicons.glyphMap };
+  }
+  const id = String(row.user?._id || row.userId || row.submissionId || 'user');
+  return COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
+}
+
+type StandingsColumn = {
+  key: string;
+  label: string;
+  width: number;
+  value: (row: LeaderboardRow) => string | number;
+};
+
+function buildStandingsColumns(opts: {
+  isPoints: boolean;
+  pointsConfig?: CompetitionPointsConfig | null;
+  rankBy?: string | null;
+  rankMode?: string | null;
+}): StandingsColumn[] {
+  const cols: StandingsColumn[] = [];
+  if (opts.isPoints) {
+    const cfg = opts.pointsConfig;
+    if (cfg?.views?.enabled) {
+      cols.push({
+        key: 'views',
+        label: 'Views',
+        width: 52,
+        value: (row) => Math.round(Number(row.viewPoints) || 0),
+      });
+    }
+    if (cfg?.likes?.enabled) {
+      cols.push({
+        key: 'likes',
+        label: 'Likes',
+        width: 52,
+        value: (row) => Math.round(Number(row.likePoints) || 0),
+      });
+    }
+    if (cfg?.creative?.enabled) {
+      cols.push({
+        key: 'creative',
+        label: 'Creat.',
+        width: 52,
+        value: (row) => Math.round(Number(row.creativePoints) || 0),
+      });
+    }
+    for (const col of (cfg?.customColumns || []).filter((c) => c.enabled)) {
+      cols.push({
+        key: `custom_${col.id}`,
+        label: col.label.slice(0, 6),
+        width: 56,
+        value: (row) => {
+          const hit = (row.customBreakdown || []).find((b) => b.columnId === col.id);
+          return Math.round(Number(hit?.points) || 0);
+        },
+      });
+    }
+  } else {
+    cols.push({
+      key: 'likes',
+      label: 'Likes',
+      width: 52,
+      value: (row) => Math.round(Number(row.likes) || 0),
+    });
+    cols.push({
+      key: 'views',
+      label: 'Views',
+      width: 52,
+      value: (row) => Math.round(Number(row.views) || 0),
+    });
+    cols.push({
+      key: 'judge',
+      label: 'Judge',
+      width: 52,
+      value: (row) =>
+        row.judgeScore != null && Number.isFinite(Number(row.judgeScore))
+          ? Math.round(Number(row.judgeScore) * 10) / 10
+          : '—',
+    });
+  }
+  cols.push({
+    key: 'pts',
+    label: 'Pts',
+    width: 44,
+    value: (row) => {
+      if (opts.isPoints) {
+        return Math.round(Number(row.totalPoints ?? row.metric) || 0);
+      }
+      // Prefer judge score for Classic when ranking by judges (or score exists and metric is still engagement-zero).
+      if (
+        (opts.rankMode === 'judges' || opts.rankMode === 'hybrid') &&
+        row.judgeScore != null &&
+        Number.isFinite(Number(row.judgeScore))
+      ) {
+        const metric = typeof row.metric === 'number' ? row.metric : Number(row.metric);
+        if (opts.rankMode === 'judges' || !Number.isFinite(metric)) {
+          return Math.round(Number(row.judgeScore) * 10) / 10;
+        }
+      }
+      return typeof row.metric === 'number'
+        ? Math.round(row.metric * 10) / 10
+        : Number(row.metric) || 0;
+    },
+  });
+  return cols;
+}
+
+function standingsEntryThumbs(row: LeaderboardRow) {
+  if (Array.isArray(row.entries) && row.entries.length) return row.entries;
+  if (Array.isArray(row.submissions) && row.submissions.length) return row.submissions;
+  if (row.post || row.postId || row.submissionId) {
+    return [
+      {
+        submissionId: row.submissionId,
+        postId: row.postId || row.post?._id,
+        post: row.post || null,
+      },
+    ];
+  }
+  return [];
+}
+
+function entryKindFromPostType(type?: string | null): AllowedEntryMedia {
+  if (type === 'short' || type === 'reel') return 'short';
+  if (type === 'long_video') return 'long_video';
+  return 'post';
+}
+
+function entryKindOf(entry: Pick<CompetitionEntry, 'entryMediaKind' | 'post'>): AllowedEntryMedia {
+  const k = entry.entryMediaKind;
+  if (k === 'post' || k === 'short' || k === 'long_video' || k === 'other') return k;
+  return entryKindFromPostType(entry.post?.type);
+}
+
+function formatEventQuotaLabel(
+  ev?: Pick<
+    CommunityEvent,
+    'entryQuotaMode' | 'maxEntriesTotal' | 'maxEntriesByType' | 'allowedEntryMedia' | 'competition'
+  > | null
+): string {
+  const mode =
+    ev?.competition?.entryQuotaMode === 'per_type' || ev?.entryQuotaMode === 'per_type'
+      ? 'per_type'
+      : 'total';
+  const allowed = normalizeAllowedMedia(
+    ev?.competition?.allowedMedia || ev?.allowedEntryMedia
+  );
+  if (mode === 'per_type') {
+    const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
+    return allowed
+      .map((k) => {
+        const n = Math.max(1, Math.min(20, Number(byType[k]) || 1));
+        const label =
+          k === 'long_video'
+            ? 'videos'
+            : k === 'short'
+              ? 'shorts'
+              : k === 'other'
+                ? 'other'
+                : 'posts';
+        return `${n} ${label}`;
+      })
+      .join(', ');
+  }
+  const n = Math.max(
+    1,
+    Math.min(20, Number(ev?.competition?.maxEntriesTotal ?? ev?.maxEntriesTotal) || 1)
+  );
+  return `${n} entr${n === 1 ? 'y' : 'ies'} total`;
+}
+
+function canUploadEntryKind(
+  ev: CommunityEvent | null | undefined,
+  myEntries: CompetitionEntry[],
+  kind: AllowedEntryMedia
+): boolean {
+  const mode =
+    ev?.competition?.entryQuotaMode === 'per_type' || ev?.entryQuotaMode === 'per_type'
+      ? 'per_type'
+      : 'total';
+  if (mode === 'total') {
+    const maxTotal = Math.max(
+      1,
+      Math.min(20, Number(ev?.competition?.maxEntriesTotal ?? ev?.maxEntriesTotal) || 1)
+    );
+    return myEntries.length < maxTotal;
+  }
+  const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
+  const cap = Math.max(1, Math.min(20, Number(byType[kind]) || 1));
+  const used = myEntries.filter((e) => entryKindOf(e) === kind).length;
+  return used < cap;
+}
+
+function defaultEventStart(): Date {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  d.setHours(18, 0, 0, 0);
+  d.setSeconds(0, 0);
+  return d;
+}
+
+type TabKey = 'chats' | 'events' | 'find';
+
+type Props = {
+  pageId: string;
+  canManage: boolean;
+  isMember: boolean;
+  isCommunity: boolean;
+};
+
+type StaffRow = {
+  userId: string;
+  role: 'admin' | 'moderator';
+  user?: { _id?: string; fullName?: string; username?: string } | null;
+};
+
+const PRIVACY_LABEL: Record<string, string> = {
+  public: 'Open to members',
+  request: 'Request to join',
+  invite: 'Invite only',
+};
+
+const MODE_LABEL: Record<string, string> = {
+  individual: 'Individual',
+  group: 'Team',
+  both: 'Individual or team',
+};
+
+function privacyIcon(privacy: string): keyof typeof Ionicons.glyphMap {
+  if (privacy === 'invite') return 'lock-closed-outline';
+  if (privacy === 'request') return 'shield-checkmark-outline';
+  return 'globe-outline';
+}
+
+export default function CommunityHub({ pageId, canManage, isMember, isCommunity }: Props) {
+  const { theme, isDark } = useTheme();
+  const router = useRouter();
+  const [tab, setTab] = useState<TabKey>('chats');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [myRole, setMyRole] = useState<CommunityRole>(canManage ? 'owner' : null);
+  const canManageStaff = canManage || myRole === 'owner' || myRole === 'admin';
+  const canModerate = canManageStaff || myRole === 'moderator';
+
+  const [groupChats, setGroupChats] = useState<CommunityGroupChat[]>([]);
+  const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const [members, setMembers] = useState<any[]>([]);
+  const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [findQuery, setFindQuery] = useState('');
+
+  const [createChatOpen, setCreateChatOpen] = useState(false);
+  const [chatName, setChatName] = useState('');
+  const [chatPrivacy, setChatPrivacy] = useState<'public' | 'request' | 'invite'>('public');
+  const [chatProof, setChatProof] = useState(false);
+  const [chatProofPrompt, setChatProofPrompt] = useState('');
+
+  const [createEventOpen, setCreateEventOpen] = useState(false);
+  const [createEventStep, setCreateEventStep] = useState<0 | 1 | 2>(0);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDescription, setEventDescription] = useState('');
+  const [eventStarts, setEventStarts] = useState<Date>(defaultEventStart());
+  const [eventEnds, setEventEnds] = useState<Date | null>(null);
+  const [eventLocation, setEventLocation] = useState('');
+  const [eventMaxParticipants, setEventMaxParticipants] = useState('');
+  const [eventTeamSize, setEventTeamSize] = useState('2');
+  const [eventVisibility, setEventVisibility] = useState<'public' | 'members' | 'private'>('members');
+  const [eventMode, setEventMode] = useState<'individual' | 'group' | 'both'>('individual');
+  const [eventAllowedMedia, setEventAllowedMedia] = useState<AllowedEntryMedia[]>([...ALL_ENTRY_MEDIA]);
+  const [eventQuotaMode, setEventQuotaMode] = useState<'total' | 'per_type'>('total');
+  const [eventMaxEntriesTotal, setEventMaxEntriesTotal] = useState('1');
+  const [eventMaxEntriesByType, setEventMaxEntriesByType] = useState<
+    Record<AllowedEntryMedia, string>
+  >({ post: '1', short: '1', long_video: '1', other: '1' });
+  const [eventRegistrationOpen, setEventRegistrationOpen] = useState(true);
+  const [eventCompetitionEnabled, setEventCompetitionEnabled] = useState(true);
+  const [eventLegacyRankBy, setEventLegacyRankBy] = useState<'likes' | 'views' | 'judges'>('judges');
+  const [eventSubmissionsOpen, setEventSubmissionsOpen] = useState(true);
+  const [showcaseByEvent, setShowcaseByEvent] = useState<
+    Record<string, NonNullable<CommunityEvent['competition']>['showcase']>
+  >({});
+
+  const [eventDetailId, setEventDetailId] = useState<string | null>(null);
+  const [manageEventId, setManageEventId] = useState<string | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
+  const [eventEntries, setEventEntries] = useState<CompetitionEntry[]>([]);
+  const [eventEntriesLoading, setEventEntriesLoading] = useState(false);
+  const [eventEntriesHasMore, setEventEntriesHasMore] = useState(false);
+  const [eventEntriesPage, setEventEntriesPage] = useState(1);
+  const [boardLoading, setBoardLoading] = useState(false);
+  const [registeringEventId, setRegisteringEventId] = useState<string | null>(null);
+  const [createEventFeedback, setCreateEventFeedback] = useState<string | null>(null);
+  const competitionLoadGen = useRef(0);
+  const [boardScoringSystem, setBoardScoringSystem] = useState<'legacy' | 'points_table'>('legacy');
+  const [boardRankMode, setBoardRankMode] = useState<'engagement' | 'judges' | 'hybrid'>('engagement');
+  const [boardPointsConfig, setBoardPointsConfig] = useState<CompetitionPointsConfig | null>(null);
+  const [scoringSystemDraft, setScoringSystemDraft] = useState<'legacy' | 'points_table'>('legacy');
+  const [pointsConfigDraft, setPointsConfigDraft] =
+    useState<CompetitionPointsConfig>(DEFAULT_POINTS_CONFIG);
+  const [pointsSaving, setPointsSaving] = useState(false);
+  const [newColumnLabel, setNewColumnLabel] = useState('');
+  const [competitionFeedback, setCompetitionFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [manageFeedback, setManageFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [joinRequests, setJoinRequests] = useState<any[]>([]);
+  const [requestsGroupId, setRequestsGroupId] = useState<string | null>(null);
+  const [inviteGroupId, setInviteGroupId] = useState<string | null>(null);
+  const [inviteQuery, setInviteQuery] = useState('');
+  const [inviteCandidates, setInviteCandidates] = useState<any[]>([]);
+  const [teamEventId, setTeamEventId] = useState<string | null>(null);
+  const [teamName, setTeamName] = useState('My Team');
+  const [teamSize, setTeamSize] = useState('2');
+  const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
+  const [teamSearch, setTeamSearch] = useState('');
+  const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
+
+  const surface = isDark ? 'rgba(22, 28, 38, 0.92)' : 'rgba(255, 255, 255, 0.92)';
+  const hairline = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15, 23, 42, 0.08)';
+  const muted = theme.colors.textSecondary;
+  const ink = theme.colors.text;
+  const accent = theme.colors.primary;
+
+  const loadTab = useCallback(async () => {
+    if (!isCommunity) return;
+    setLoading(true);
+    setError(null);
+    try {
+      if (tab === 'chats') {
+        const res = await listGroupChats(pageId);
+        setGroupChats(res.groupChats || []);
+      } else if (tab === 'events') {
+        const res = await listCommunityEvents(pageId);
+        setEvents(res.events || []);
+      } else {
+        const res = await searchCommunityMembers(pageId, findQuery.trim());
+        setMembers(res.members || []);
+      }
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load');
+    } finally {
+      setLoading(false);
+    }
+  }, [isCommunity, pageId, tab, findQuery]);
+
+  useEffect(() => {
+    loadTab();
+  }, [loadTab]);
+
+  const refreshRoles = useCallback(async () => {
+    if (!isCommunity) return;
+    try {
+      const res = await listCommunityRoles(pageId);
+      setMyRole((res.myRole as CommunityRole) || (canManage ? 'owner' : null));
+      setStaff(
+        (res.staff || []).map((s: any) => ({
+          userId: String(s.userId?._id || s.userId),
+          role: s.role,
+          user: s.user,
+        }))
+      );
+    } catch {
+      /* keep prior role */
+    }
+  }, [isCommunity, pageId, canManage]);
+
+  useEffect(() => {
+    void refreshRoles();
+  }, [refreshRoles]);
+
+  if (!isCommunity) return null;
+
+  const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+    { key: 'chats', label: 'Chats', icon: 'chatbubbles-outline' },
+    { key: 'events', label: 'Events', icon: 'calendar-outline' },
+    { key: 'find', label: 'Find', icon: 'people-outline' },
+  ];
+
+  const openChat = (chatId: string) => {
+    router.push(`/chat/thread?chatId=${chatId}` as any);
+  };
+
+  const handleJoinChat = async (g: CommunityGroupChat) => {
+    try {
+      setLoading(true);
+      const res: any = await joinGroupChat(g._id, {
+        proofText: g.requireJoinProof ? 'Membership proof provided' : '',
+      });
+      if (res?.groupChat?.chatId) openChat(res.groupChat.chatId);
+      else if (g.chatId && res?.groupChat?.isMember !== false && !res?.joinRequestPending) {
+        openChat(g.chatId);
+      }
+      await loadTab();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to join');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateChat = async () => {
+    if (!chatName.trim()) return;
+    try {
+      setLoading(true);
+      await createGroupChat(pageId, {
+        name: chatName.trim(),
+        privacy: chatPrivacy,
+        requireJoinProof: chatPrivacy === 'request' ? chatProof : false,
+        proofPrompt: chatProofPrompt,
+      });
+      setCreateChatOpen(false);
+      setChatName('');
+      await loadTab();
+    } catch (e: any) {
+      setError(e?.message || 'Failed to create chat');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resetEventForm = () => {
+    setCreateEventStep(0);
+    setEditingEventId(null);
+    setEventTitle('');
+    setEventDescription('');
+    setEventStarts(defaultEventStart());
+    setEventEnds(null);
+    setEventLocation('');
+    setEventMaxParticipants('');
+    setEventTeamSize('2');
+    setEventVisibility('members');
+    setEventMode('individual');
+    setEventAllowedMedia([...ALL_ENTRY_MEDIA]);
+    setEventQuotaMode('total');
+    setEventMaxEntriesTotal('1');
+    setEventMaxEntriesByType({ post: '1', short: '1', long_video: '1', other: '1' });
+    setEventRegistrationOpen(true);
+    setEventCompetitionEnabled(true);
+    setEventLegacyRankBy('judges');
+    setEventSubmissionsOpen(true);
+    setScoringSystemDraft('legacy');
+    setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
+    setNewColumnLabel('');
+  };
+
+  const openCreateEvent = () => {
+    resetEventForm();
+    setCreateEventOpen(true);
+  };
+
+  const syncCompetitionFormFromEvent = (ev: CommunityEvent) => {
+    const comp = ev.competition;
+    setEventCompetitionEnabled(!!comp?.enabled);
+    setEventSubmissionsOpen(comp?.submissionsOpen !== false);
+    setScoringSystemDraft(comp?.scoringSystem === 'points_table' ? 'points_table' : 'legacy');
+    setPointsConfigDraft(normalizePointsConfig(comp?.pointsConfig));
+    setEventLegacyRankBy(
+      comp?.rankMode === 'judges' || comp?.rankMode === 'hybrid'
+        ? 'judges'
+        : comp?.rankBy === 'views'
+          ? 'views'
+          : 'likes'
+    );
+    setNewColumnLabel('');
+  };
+
+  const openEditEvent = (ev: CommunityEvent) => {
+    setCreateEventStep(0);
+    setEditingEventId(ev._id);
+    setEventTitle(ev.title || '');
+    setEventDescription(ev.description || '');
+    setEventStarts(ev.startsAt ? new Date(ev.startsAt) : defaultEventStart());
+    setEventEnds(ev.endsAt ? new Date(ev.endsAt) : null);
+    setEventLocation(ev.location?.address || '');
+    setEventMaxParticipants(ev.maxParticipants != null ? String(ev.maxParticipants) : '');
+    setEventTeamSize(ev.teamSize != null ? String(ev.teamSize) : '2');
+    setEventVisibility((ev.visibility as 'public' | 'members' | 'private') || 'members');
+    setEventMode(ev.participationMode || 'individual');
+    setEventAllowedMedia(
+      normalizeAllowedMedia(ev.competition?.allowedMedia || ev.allowedEntryMedia)
+    );
+    const quotaMode =
+      ev.competition?.entryQuotaMode === 'per_type' || ev.entryQuotaMode === 'per_type'
+        ? 'per_type'
+        : 'total';
+    setEventQuotaMode(quotaMode);
+    setEventMaxEntriesTotal(
+      String(
+        Math.max(
+          1,
+          Math.min(20, Number(ev.competition?.maxEntriesTotal ?? ev.maxEntriesTotal) || 1)
+        )
+      )
+    );
+    const byType = ev.competition?.maxEntriesByType || ev.maxEntriesByType || {};
+    setEventMaxEntriesByType({
+      post: String(Math.max(1, Math.min(20, Number(byType.post) || 1))),
+      short: String(Math.max(1, Math.min(20, Number(byType.short) || 1))),
+      long_video: String(Math.max(1, Math.min(20, Number(byType.long_video) || 1))),
+      other: String(Math.max(1, Math.min(20, Number(byType.other) || 1))),
+    });
+    setEventRegistrationOpen(ev.registrationOpen !== false);
+    syncCompetitionFormFromEvent(ev);
+    setCreateEventOpen(true);
+  };
+
+  const buildEntryQuotaPayload = () => {
+    const maxEntriesTotal = Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1));
+    const maxEntriesByType = {
+      post: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.post) || 1)),
+      short: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.short) || 1)),
+      long_video: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.long_video) || 1)),
+      other: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.other) || 1)),
+    };
+    return {
+      entryQuotaMode: eventQuotaMode,
+      maxEntriesTotal,
+      maxEntriesByType,
+    };
+  };
+
+  const formatEntryQuotaHint = () => {
+    if (eventQuotaMode === 'per_type') {
+      return eventAllowedMedia
+        .map((k) => {
+          const n = Math.max(1, Math.min(20, Number(eventMaxEntriesByType[k]) || 1));
+          const label =
+          k === 'long_video'
+            ? 'videos'
+            : k === 'short'
+              ? 'shorts'
+              : k === 'other'
+                ? 'other'
+                : 'posts';
+          return `${n} ${label}`;
+        })
+        .join(', ');
+    }
+    const n = Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1));
+    return `${n} entr${n === 1 ? 'y' : 'ies'} total (any allowed type)`;
+  };
+
+  const applyEventCompetitionSettings = async (eventId: string) => {
+    const allowedMedia = normalizeAllowedMedia(eventAllowedMedia);
+    const quota = buildEntryQuotaPayload();
+    if (!eventCompetitionEnabled) {
+      await upsertEventCompetition(eventId, {
+        enabled: false,
+        allowedMedia,
+        ...quota,
+        submissionsOpen: false,
+      });
+      return;
+    }
+    if (scoringSystemDraft === 'points_table') {
+      const cfg = normalizePointsConfig(pointsConfigDraft);
+      const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
+      if (!cfg.views.enabled && !cfg.likes.enabled && !cfg.creative.enabled && !anyCustom) {
+        throw new Error('Enable at least one scoring axis — views, likes, creative, or a custom column.');
+      }
+      await upsertEventCompetition(eventId, {
+        enabled: true,
+        scoringSystem: 'points_table',
+        pointsConfig: cfg,
+        rankBy: 'likes',
+        rankMode: 'engagement',
+        judgeWeight: 50,
+        allowedMedia,
+        ...quota,
+        submissionsOpen: eventSubmissionsOpen,
+        rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${formatEntryQuotaHint()}.`,
+      });
+      return;
+    }
+    const rankByJudges = eventLegacyRankBy === 'judges';
+    const rankBy = eventLegacyRankBy === 'views' ? 'views' : 'likes';
+    await upsertEventCompetition(eventId, {
+      enabled: true,
+      scoringSystem: 'legacy',
+      rankBy,
+      rankMode: rankByJudges ? 'judges' : 'engagement',
+      judgeWeight: 50,
+      allowedMedia,
+      ...quota,
+      submissionsOpen: eventSubmissionsOpen,
+      rulesText: rankByJudges
+        ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${formatEntryQuotaHint()}.`
+        : `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${formatEntryQuotaHint()}.`,
+    });
+  };
+
+  const handleSaveEvent = async () => {
+    setCreateEventFeedback(null);
+    if (!eventTitle.trim() || !eventStarts || Number.isNaN(eventStarts.getTime())) {
+      setError('Pick a start date and time');
+      return;
+    }
+    if (eventAllowedMedia.length === 0) {
+      setError('Select at least one allowed entry type');
+      return;
+    }
+    const needsTeam = eventMode === 'group' || eventMode === 'both';
+    const teamSizeNum = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
+    const maxNum = eventMaxParticipants.trim()
+      ? Number(eventMaxParticipants.trim())
+      : null;
+    if (needsTeam && maxNum != null) {
+      if (!Number.isFinite(maxNum) || maxNum < teamSizeNum) {
+        setError(`Max participants must be at least ${teamSizeNum} (one full team)`);
+        return;
+      }
+      if (maxNum % teamSizeNum !== 0) {
+        setError(
+          `Max participants (${maxNum}) must be a multiple of members per team (${teamSizeNum})`
+        );
+        return;
+      }
+    }
+    try {
+      setLoading(true);
+      if (eventEnds && eventEnds.getTime() < eventStarts.getTime()) {
+        setError('End time must be after the start time');
+        return;
+      }
+      const quota = buildEntryQuotaPayload();
+      const payload: Record<string, unknown> = {
+        title: eventTitle.trim(),
+        description: eventDescription.trim(),
+        startsAt: eventStarts.toISOString(),
+        endsAt: eventEnds ? eventEnds.toISOString() : null,
+        location: { address: eventLocation.trim() },
+        maxParticipants: maxNum,
+        teamSize: needsTeam ? teamSizeNum : null,
+        visibility: eventVisibility,
+        participationMode: eventMode,
+        allowedEntryMedia: eventAllowedMedia,
+        ...quota,
+        registrationOpen: eventRegistrationOpen,
+      };
+      let savedEventId = editingEventId;
+      if (editingEventId) {
+        const updated = await updateCommunityEvent(editingEventId, payload);
+        savedEventId = updated?.event?._id || editingEventId;
+      } else {
+        const created = await createCommunityEvent(pageId, payload);
+        savedEventId = created?.event?._id || null;
+      }
+      if (savedEventId) {
+        await applyEventCompetitionSettings(savedEventId);
+      }
+      setCreateEventOpen(false);
+      setCreateEventFeedback(null);
+      resetEventForm();
+      await loadTab();
+    } catch (e: any) {
+      const msg = e?.message || (editingEventId ? 'Failed to update event' : 'Failed to create event');
+      setCreateEventFeedback(msg);
+      setError(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const refreshCompetitionBoard = useCallback(async (eventId: string) => {
+    try {
+      const res = await getCompetitionLeaderboard(eventId);
+      setLeaderboard(res.leaderboard || []);
+      setBoardScoringSystem(res.scoringSystem === 'points_table' ? 'points_table' : 'legacy');
+      setBoardRankMode(
+        res.rankMode === 'judges' || res.rankMode === 'hybrid' ? res.rankMode : 'engagement'
+      );
+      setBoardPointsConfig(res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null);
+    } catch {
+      setLeaderboard([]);
+      setBoardScoringSystem('legacy');
+      setBoardRankMode('engagement');
+      setBoardPointsConfig(null);
+    }
+  }, []);
+
+  const refreshEventEntries = useCallback(async (eventId: string, page = 1, append = false) => {
+    setEventEntriesLoading(true);
+    try {
+      const res = await getCompetitionEntries(eventId, page, 40);
+      const next = res.entries || [];
+      setEventEntries((prev) => (append ? [...prev, ...next] : next));
+      setEventEntriesPage(res.pageNumber || res.pagination?.page || page);
+      setEventEntriesHasMore(!!(res.hasMore ?? res.pagination?.hasMore));
+    } catch {
+      if (!append) setEventEntries([]);
+      setEventEntriesHasMore(false);
+    } finally {
+      setEventEntriesLoading(false);
+    }
+  }, []);
+
+  const openEventCompetition = async (eventId: string) => {
+    const gen = ++competitionLoadGen.current;
+    setEventDetailId(eventId);
+    setCompetitionFeedback(null);
+    setManageEventId(null);
+    setEventEntries([]);
+    setEventEntriesHasMore(false);
+    setEventEntriesPage(1);
+    setBoardLoading(true);
+    setLeaderboard([]);
+    try {
+      await Promise.all([
+        refreshCompetitionBoard(eventId),
+        refreshEventEntries(eventId, 1, false),
+      ]);
+      if (competitionLoadGen.current !== gen) return;
+      try {
+        const res = await getCompetitionShowcase(eventId);
+        if (competitionLoadGen.current !== gen) return;
+        setShowcaseByEvent((prev) => ({ ...prev, [eventId]: res.showcase }));
+      } catch {
+        /* no showcase yet */
+      }
+    } finally {
+      if (competitionLoadGen.current === gen) setBoardLoading(false);
+    }
+  };
+
+  const openEntryMedia = (post?: CompetitionEntry['post'] | null) => {
+    const id = post?._id ? String(post._id) : '';
+    if (!id) return;
+    setEventDetailId(null);
+    router.push(contentRoute(id, post?.type) as any);
+  };
+
+  const manageEvent = events.find((e) => e._id === manageEventId) || null;
+
+  useEffect(() => {
+    if (!manageEventId) return;
+    const ev = events.find((e) => e._id === manageEventId);
+    if (!ev) return;
+    setScoringSystemDraft(
+      ev.competition?.scoringSystem === 'points_table' ? 'points_table' : 'legacy'
+    );
+    setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
+  }, [manageEventId, events]);
+
+  const enableCompetition = async (
+    eventId: string,
+    rankBy: 'likes' | 'views' = 'likes',
+    rankMode: 'engagement' | 'judges' | 'hybrid' = 'judges'
+  ) => {
+    try {
+      const ev = events.find((e) => e._id === eventId);
+      const allowedMedia = normalizeAllowedMedia(
+        ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+      );
+      const mode = rankMode;
+      await upsertEventCompetition(eventId, {
+        enabled: true,
+        scoringSystem: 'legacy',
+        rankBy,
+        rankMode: mode,
+        judgeWeight: 50,
+        allowedMedia,
+        submissionsOpen: true,
+        rulesText:
+          mode === 'judges'
+            ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}.`
+            : `Ranked by ${rankBy} (${mode}). Allowed: ${formatAllowedMediaLabel(allowedMedia)}.`,
+      });
+      setManageEventId(null);
+      await loadTab();
+      await openEventCompetition(eventId);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to enable competition');
+    }
+  };
+
+  const savePointsTableCompetition = async (eventId: string) => {
+    const cfg = normalizePointsConfig(pointsConfigDraft);
+    const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
+    if (!cfg.views.enabled && !cfg.likes.enabled && !cfg.creative.enabled && !anyCustom) {
+      setManageFeedback({
+        type: 'error',
+        text: 'Enable at least one axis — views, likes, creative, or a custom column.',
+      });
+      return;
+    }
+    setPointsSaving(true);
+    setManageFeedback(null);
+    try {
+      const ev = events.find((e) => e._id === eventId);
+      const allowedMedia = normalizeAllowedMedia(
+        ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+      );
+      await upsertEventCompetition(eventId, {
+        enabled: true,
+        scoringSystem: 'points_table',
+        pointsConfig: cfg,
+        rankBy: 'likes',
+        rankMode: 'engagement',
+        judgeWeight: 50,
+        allowedMedia,
+        submissionsOpen: true,
+        rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}.`,
+      });
+      setManageFeedback({
+        type: 'success',
+        text: 'Points table saved. Leaderboard ranks by total place points across enabled axes.',
+      });
+      await loadTab();
+      await openEventCompetition(eventId);
+    } catch (e: any) {
+      const msg = e?.userMessage || e?.message || 'Could not save points table.';
+      setManageFeedback({ type: 'error', text: msg });
+      Alert.alert('Points table', msg);
+    } finally {
+      setPointsSaving(false);
+    }
+  };
+
+  const promptNumericHostScore = (opts: {
+    title: string;
+    hint: string;
+    current?: number | null;
+    max: number;
+    presets: number[];
+    onSave: (score: number) => Promise<void>;
+  }) => {
+    const apply = async (raw: string) => {
+      const score = Math.round(Number(raw) * 100) / 100;
+      if (!Number.isFinite(score) || score < 0 || score > opts.max) {
+        setCompetitionFeedback({
+          type: 'error',
+          text: `Score must be a number from 0 to ${opts.max}.`,
+        });
+        return;
+      }
+      try {
+        await opts.onSave(score);
+      } catch (e: any) {
+        setCompetitionFeedback({
+          type: 'error',
+          text: friendlyCompetitionError(e?.message || e?.userMessage),
+        });
+      }
+    };
+    if (Platform.OS === 'ios' && typeof (Alert as any).prompt === 'function') {
+      (Alert as any).prompt(
+        opts.title,
+        opts.hint,
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Save', onPress: (text?: string) => void apply(String(text ?? '')) },
+        ],
+        'plain-text',
+        opts.current != null ? String(opts.current) : ''
+      );
+      return;
+    }
+    Alert.alert(opts.title, opts.hint, [
+      ...opts.presets.map((score) => ({
+        text: String(score),
+        onPress: () => void apply(String(score)),
+      })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  };
+
+  const promptCreativeScore = (eventId: string, submissionId: string, current?: number | null) => {
+    promptNumericHostScore({
+      title: 'Creative score',
+      hint: 'Enter 0–100 (host creative axis)',
+      current,
+      max: 100,
+      presets: [100, 80, 60, 40, 20, 0],
+      onSave: async (score) => {
+        await setCompetitionCreativeScore(eventId, submissionId, score);
+        await refreshCompetitionBoard(eventId);
+        setCompetitionFeedback({
+          type: 'success',
+          text: `Creative score saved (${score}/100). Republish winners if ranks change.`,
+        });
+      },
+    });
+  };
+
+  const promptCustomColumnScore = (
+    eventId: string,
+    submissionId: string,
+    column: CompetitionCustomColumn,
+    current?: number | null
+  ) => {
+    promptNumericHostScore({
+      title: column.label,
+      hint: `Enter a score for “${column.label}” (0–99999). Higher ranks better.`,
+      current,
+      max: 99999,
+      presets: [10, 5, 3, 1, 0],
+      onSave: async (score) => {
+        await setCompetitionCustomScore(eventId, submissionId, column.id, score);
+        await refreshCompetitionBoard(eventId);
+        setCompetitionFeedback({
+          type: 'success',
+          text: `${column.label} saved (${score}). Republish winners if ranks change.`,
+        });
+      },
+    });
+  };
+
+  const addCustomColumnDraft = () => {
+    const label = newColumnLabel.trim().slice(0, 40);
+    if (!label) {
+      const msg = 'Type a column name first (e.g. Wins, Style).';
+      if (manageEventId) setManageFeedback({ type: 'error', text: msg });
+      else setError(msg);
+      return;
+    }
+    setPointsConfigDraft((prev) => {
+      const cols = [...(prev.customColumns || [])];
+      if (cols.length >= MAX_CUSTOM_COLUMNS) {
+        return prev;
+      }
+      cols.push({ id: makeLocalColumnId(), label, enabled: true });
+      return { ...prev, customColumns: cols };
+    });
+    setNewColumnLabel('');
+    if (manageEventId) {
+      setManageFeedback({
+        type: 'success',
+        text: `Added “${label}”. Save the points table when you’re done editing.`,
+      });
+    }
+  };
+
+  const loadJoinRequests = async (groupChatId: string) => {
+    try {
+      const res = await listGroupJoinRequests(groupChatId);
+      setJoinRequests(res.requests || []);
+      setRequestsGroupId(groupChatId);
+    } catch (e: any) {
+      setError(e?.message || 'Failed to load requests');
+    }
+  };
+
+  const EmptyState = ({
+    icon,
+    title,
+    subtitle,
+  }: {
+    icon: keyof typeof Ionicons.glyphMap;
+    title: string;
+    subtitle: string;
+  }) => (
+    <View style={[styles.empty, { backgroundColor: surface, borderColor: hairline }]}>
+      <View style={[styles.emptyIcon, { backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : 'rgba(28,115,180,0.08)' }]}>
+        <Ionicons name={icon} size={22} color={accent} />
+      </View>
+      <Text style={[styles.emptyTitle, { color: ink }]}>{title}</Text>
+      <Text style={[styles.emptySub, { color: muted }]}>{subtitle}</Text>
+    </View>
+  );
+
+  return (
+    <View style={styles.wrap}>
+      <View
+        style={[
+          styles.shell,
+          {
+            backgroundColor: surface,
+            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(255,255,255,0.85)',
+            ...Platform.select({
+              ios: {
+                shadowColor: isDark ? '#000' : '#1C73B4',
+                shadowOpacity: isDark ? 0.35 : 0.1,
+                shadowRadius: 24,
+                shadowOffset: { width: 0, height: 10 },
+              },
+              android: { elevation: 3 },
+            }),
+          },
+        ]}
+      >
+        <LinearGradient
+          colors={
+            isDark
+              ? ['rgba(56,189,248,0.08)', 'transparent']
+              : ['rgba(28,115,180,0.06)', 'rgba(80,200,120,0.03)', 'transparent']
+          }
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+        <View style={styles.shellHeader}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <Text style={[styles.shellEyebrow, { color: accent }]}>Event</Text>
+            <Text style={[styles.shellTitle, { color: ink }]}>Spaces</Text>
+            <Text style={[styles.shellSubtitle, { color: muted }]}>
+              Chats, events, and people — all in one place
+            </Text>
+          </View>
+          {canManageStaff && tab === 'chats' ? (
+            <TouchableOpacity onPress={() => setCreateChatOpen(true)} activeOpacity={0.88}>
+              <LinearGradient
+                colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#50C878', '#1C73B4']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.headerAction}
+              >
+                <Ionicons name="add" size={16} color="#fff" />
+                <Text style={styles.headerActionText}>New chat</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : null}
+          {canManageStaff && tab === 'events' ? (
+            <TouchableOpacity onPress={openCreateEvent} activeOpacity={0.88}>
+              <LinearGradient
+                colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.headerAction}
+              >
+                <Ionicons name="add" size={16} color="#fff" />
+                <Text style={styles.headerActionText}>New event</Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View
+          style={[
+            styles.tabTrack,
+            {
+              backgroundColor: isDark ? 'rgba(0,0,0,0.28)' : 'rgba(15,23,42,0.05)',
+              borderColor: hairline,
+            },
+          ]}
+        >
+          {tabs.map((t) => {
+            const active = tab === t.key;
+            return (
+              <TouchableOpacity
+                key={t.key}
+                style={[
+                  styles.tabPill,
+                  active && {
+                    backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : '#FFFFFF',
+                    ...Platform.select({
+                      ios: {
+                        shadowColor: '#0f172a',
+                        shadowOpacity: 0.1,
+                        shadowRadius: 10,
+                        shadowOffset: { width: 0, height: 3 },
+                      },
+                      android: { elevation: 2 },
+                    }),
+                  },
+                ]}
+                onPress={() => setTab(t.key)}
+                activeOpacity={0.8}
+              >
+                <Ionicons name={t.icon} size={15} color={active ? accent : muted} />
+                <Text
+                  style={{
+                    color: active ? accent : muted,
+                    fontWeight: active ? '700' : '500',
+                    fontSize: 13,
+                  }}
+                >
+                  {t.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {error ? <Text style={[styles.error, { color: theme.colors.error }]}>{error}</Text> : null}
+
+        {loading ? (
+          <ActivityIndicator style={{ marginVertical: 28 }} color={accent} />
+        ) : null}
+
+        {!loading && tab === 'chats' ? (
+          <View style={styles.list}>
+            {groupChats.length === 0 ? (
+              <EmptyState
+                icon="chatbubbles-outline"
+                title="No chats yet"
+                subtitle={
+                  canManageStaff
+                    ? 'Create a space for planning, updates, or hangouts.'
+                    : 'Chats will appear here when the host opens them.'
+                }
+              />
+            ) : (
+              <FlashList
+                data={groupChats}
+                keyExtractor={(g) => String(g._id)}
+                style={{ maxHeight: 560 }}
+                renderItem={({ item: g, index }) => {
+                const canOpen = !!g.isMember;
+                const onPress = () => {
+                  if (canOpen) openChat(g.chatId);
+                  else if (isMember && g.privacy !== 'invite') void handleJoinChat(g);
+                };
+                return (
+                  <TouchableOpacity
+                    key={g._id}
+                    style={[
+                      styles.row,
+                      index < groupChats.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: hairline },
+                    ]}
+                    onPress={onPress}
+                    activeOpacity={0.7}
+                    disabled={!canOpen && !(isMember && g.privacy !== 'invite')}
+                  >
+                    <View
+                      style={[
+                        styles.rowIcon,
+                        {
+                          backgroundColor: g.isDefault
+                            ? isDark
+                              ? 'rgba(80,200,120,0.16)'
+                              : 'rgba(16,124,65,0.1)'
+                            : isDark
+                              ? 'rgba(56,189,248,0.14)'
+                              : 'rgba(28,115,180,0.1)',
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={g.isDefault ? 'home-outline' : privacyIcon(g.privacy)}
+                        size={18}
+                        color={g.isDefault ? (isDark ? '#50C878' : '#107C41') : accent}
+                      />
+                    </View>
+                    <View style={styles.rowBody}>
+                      <View style={styles.rowTitleLine}>
+                        <Text style={[styles.rowTitle, { color: ink }]} numberOfLines={1}>
+                          {g.name}
+                        </Text>
+                        {g.isDefault ? (
+                          <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(80,200,120,0.18)' : 'rgba(16,124,65,0.1)' }]}>
+                            <Text style={{ color: isDark ? '#7DDEA3' : '#107C41', fontSize: 10, fontWeight: '700' }}>
+                              MAIN
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={[styles.rowMeta, { color: muted }]} numberOfLines={1}>
+                        {PRIVACY_LABEL[g.privacy] || g.privacy}
+                        {g.requireJoinProof ? ' · proof' : ''} · {g.memberCount || 0} members
+                      </Text>
+                    </View>
+                    <View style={styles.rowActions}>
+                      {canModerate && g.privacy === 'request' ? (
+                        <TouchableOpacity
+                          onPress={() => loadJoinRequests(g._id)}
+                          hitSlop={8}
+                          style={[styles.ghostChip, { borderColor: hairline }]}
+                        >
+                          <Text style={{ color: muted, fontSize: 11, fontWeight: '600' }}>Requests</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {canModerate && g.privacy === 'invite' ? (
+                        <TouchableOpacity
+                          onPress={() => {
+                            setInviteGroupId(g._id);
+                            setInviteQuery('');
+                            setInviteCandidates([]);
+                          }}
+                          hitSlop={8}
+                          style={[styles.ghostChip, { borderColor: hairline }]}
+                        >
+                          <Text style={{ color: accent, fontSize: 11, fontWeight: '700' }}>Invite</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {canOpen ? (
+                        <View style={[styles.openChip, { backgroundColor: isDark ? 'rgba(56,189,248,0.16)' : 'rgba(28,115,180,0.1)' }]}>
+                          <Text style={{ color: accent, fontSize: 12, fontWeight: '700' }}>Open</Text>
+                          <Ionicons name="chevron-forward" size={14} color={accent} />
+                        </View>
+                      ) : isMember ? (
+                        <View style={[styles.openChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)' }]}>
+                          <Text style={{ color: muted, fontSize: 12, fontWeight: '600' }}>
+                            {g.joinRequestPending ? 'Pending' : g.privacy === 'invite' ? 'Invite only' : 'Join'}
+                          </Text>
+                        </View>
+                      ) : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              }}
+              />
+            )}
+          </View>
+        ) : null}
+
+        {!loading && tab === 'events' ? (
+          <View style={styles.list}>
+            {events.length === 0 ? (
+              <EmptyState
+                icon="calendar-outline"
+                title="No events yet"
+                subtitle={
+                  canManageStaff
+                    ? 'Schedule a meet-up, trip, or competition for members.'
+                    : 'Upcoming community events will show up here.'
+                }
+              />
+            ) : (
+              <FlashList
+                data={events}
+                keyExtractor={(ev) => String(ev._id)}
+                style={{ maxHeight: 640 }}
+                renderItem={({ item: ev }) => {
+                const starts = new Date(ev.startsAt);
+                const dayNum = starts.toLocaleDateString(undefined, { day: 'numeric' });
+                const monthShort = starts.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
+                const timeLabel = starts.toLocaleString(undefined, {
+                  weekday: 'short',
+                  hour: 'numeric',
+                  minute: '2-digit',
+                });
+                const competitionOn = !!ev.competition?.enabled;
+                const regOpen = ev.registrationOpen !== false && ev.status !== 'cancelled';
+                const isWaitlisted = !!ev.isWaitlisted;
+                const countdown = formatEventCountdown(ev.startsAt);
+                const teamForming = !!(ev.myTeam && ev.myTeam.isComplete === false);
+                const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
+                const canRegisterSolo =
+                  !ev.isRegistered &&
+                  !isWaitlisted &&
+                  !ev.myTeam &&
+                  isMember &&
+                  regOpen &&
+                  ev.participationMode !== 'group';
+                const canCreateTeam =
+                  !ev.isRegistered &&
+                  !isWaitlisted &&
+                  !ev.myTeam &&
+                  isMember &&
+                  regOpen &&
+                  ev.participationMode !== 'individual';
+                const showChat = !!(
+                  ev.chatId &&
+                  (ev.isRegistered || teamReady || ev.canManage)
+                );
+                const showAnnounce = !!(
+                  ev.announcementChatId &&
+                  (ev.isRegistered || teamReady || ev.canManage)
+                );
+                const showTeam = !!ev.myTeam?.chatId;
+                const iconRailBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)';
+                const iconRailBorder = isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.045)';
+
+                return (
+                  <View
+                    key={ev._id}
+                    style={[
+                      styles.eventCardPremium,
+                      {
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : '#FFFFFF',
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.07)',
+                        ...Platform.select({
+                          ios: {
+                            shadowColor: '#0f172a',
+                            shadowOpacity: isDark ? 0.25 : 0.07,
+                            shadowRadius: 16,
+                            shadowOffset: { width: 0, height: 6 },
+                          },
+                          android: { elevation: 2 },
+                        }),
+                      },
+                    ]}
+                  >
+                    <View style={styles.eventHero}>
+                      <LinearGradient
+                        colors={
+                          isDark
+                            ? ['rgba(245,158,11,0.22)', 'rgba(234,88,12,0.1)']
+                            : ['rgba(254,243,199,0.95)', 'rgba(253,230,138,0.55)']
+                        }
+                        style={styles.dateBlock}
+                      >
+                        <Text style={[styles.dateDay, { color: isDark ? '#FDE68A' : '#92400E' }]}>
+                          {dayNum}
+                        </Text>
+                        <Text style={[styles.dateMonth, { color: isDark ? '#FBBF24' : '#B45309' }]}>
+                          {monthShort}
+                        </Text>
+                      </LinearGradient>
+
+                      <View style={styles.eventHeroBody}>
+                        <View style={styles.eventTitleRow}>
+                          <Text style={[styles.eventTitle, { color: ink }]} numberOfLines={2}>
+                            {ev.title}
+                          </Text>
+                          {ev.canManage ? (
+                            <TouchableOpacity
+                              onPress={() => {
+                                setManageFeedback(null);
+                                setManageEventId(ev._id);
+                              }}
+                              hitSlop={10}
+                              style={[
+                                styles.eventOverflowBtn,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(255,255,255,0.06)'
+                                    : 'rgba(15,23,42,0.05)',
+                                },
+                              ]}
+                            >
+                              <Ionicons name="ellipsis-horizontal" size={16} color={muted} />
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
+
+                        <Text style={[styles.eventWhen, { color: muted }]} numberOfLines={2}>
+                          {timeLabel}
+                          {'  ·  '}
+                          {MODE_LABEL[ev.participationMode] || ev.participationMode}
+                          {ev.participationMode !== 'individual' && ev.teamSize
+                            ? ` · ${ev.teamSize}/team`
+                            : ''}
+                          {ev.maxParticipants
+                            ? ` · max ${ev.maxParticipants}`
+                            : ''}
+                          {countdown ? `  ·  ${countdown}` : ''}
+                          {ev.waitlistCount ? `  ·  ${ev.waitlistCount} waitlisted` : ''}
+                        </Text>
+                        <Text style={[styles.eventWhen, { color: muted, marginTop: 2 }]} numberOfLines={1}>
+                          Members can join
+                          {ev.visibility === 'public'
+                            ? ' · Public'
+                            : ev.visibility === 'private'
+                              ? ' · Private'
+                              : ' · Members only'}
+                        </Text>
+
+                        {ev.location?.address ? (
+                          <View style={styles.eventLocRow}>
+                            <Ionicons name="location-outline" size={13} color={muted} />
+                            <Text style={[styles.eventWhen, { color: muted, marginTop: 0 }]} numberOfLines={1}>
+                              {ev.location.address}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        <View style={styles.eventBadgeRow}>
+                          {teamForming ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(245,158,11,0.18)'
+                                    : 'rgba(245,158,11,0.12)',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="people-outline"
+                                size={11}
+                                color={isDark ? '#FBBF24' : '#D97706'}
+                              />
+                              <Text
+                                style={{
+                                  color: isDark ? '#FBBF24' : '#B45309',
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                Team forming{' '}
+                                {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {ev.isRegistered || teamReady ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(80,200,120,0.18)'
+                                    : 'rgba(16,124,65,0.1)',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="checkmark-circle"
+                                size={11}
+                                color={isDark ? '#7DDEA3' : '#107C41'}
+                              />
+                              <Text
+                                style={{
+                                  color: isDark ? '#7DDEA3' : '#107C41',
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                {teamReady ? 'Team ready' : 'You’re in'}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {isWaitlisted ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(245,158,11,0.18)'
+                                    : 'rgba(245,158,11,0.12)',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="hourglass-outline"
+                                size={11}
+                                color={isDark ? '#FBBF24' : '#D97706'}
+                              />
+                              <Text
+                                style={{
+                                  color: isDark ? '#FBBF24' : '#B45309',
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                Waitlisted
+                              </Text>
+                            </View>
+                          ) : null}
+                          {competitionOn ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(251,191,36,0.16)'
+                                    : 'rgba(245,158,11,0.12)',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="trophy"
+                                size={10}
+                                color={isDark ? '#FBBF24' : '#D97706'}
+                              />
+                              <Text
+                                style={{
+                                  color: isDark ? '#FBBF24' : '#B45309',
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                {ev.competition?.scoringSystem === 'points_table'
+                                  ? 'Points table'
+                                  : ev.competition?.rankBy === 'views'
+                                    ? 'By views'
+                                    : 'By likes'}
+                              </Text>
+                            </View>
+                          ) : null}
+                          {!regOpen ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(255,255,255,0.08)'
+                                    : 'rgba(15,23,42,0.06)',
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: muted, fontSize: 10, fontWeight: '700' }}>
+                                {ev.status === 'cancelled' ? 'Cancelled' : 'Closed'}
+                              </Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </View>
+                    </View>
+
+                    {(canRegisterSolo ||
+                      canCreateTeam ||
+                      ev.isRegistered ||
+                      teamForming ||
+                      teamReady ||
+                      isWaitlisted) && (
+                      <View style={styles.eventCtaRow}>
+                        {canRegisterSolo ? (
+                          <TouchableOpacity
+                            style={[
+                              styles.eventPrimaryCta,
+                              registeringEventId === ev._id ? { opacity: 0.7 } : null,
+                            ]}
+                            activeOpacity={0.88}
+                            disabled={registeringEventId === ev._id}
+                            onPress={async () => {
+                              if (registeringEventId) return;
+                              setRegisteringEventId(ev._id);
+                              try {
+                                const res = await registerForCommunityEvent(ev._id);
+                                await loadTab();
+                                if (res?.isWaitlisted) {
+                                  setError(null);
+                                }
+                              } catch (e: any) {
+                                setError(e?.message || 'Register failed');
+                              } finally {
+                                setRegisteringEventId(null);
+                              }
+                            }}
+                          >
+                            <LinearGradient
+                              colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={styles.eventPrimaryCtaInner}
+                            >
+                              {registeringEventId === ev._id ? (
+                                <ActivityIndicator color="#fff" size="small" />
+                              ) : (
+                                <Ionicons name="ticket-outline" size={16} color="#fff" />
+                              )}
+                              <Text style={styles.eventPrimaryCtaText}>
+                                {registeringEventId === ev._id
+                                  ? 'Please wait…'
+                                  : ev.isFull
+                                    ? 'Join waitlist'
+                                    : 'Register'}
+                              </Text>
+                            </LinearGradient>
+                          </TouchableOpacity>
+                        ) : null}
+                        {canCreateTeam ? (
+                          <TouchableOpacity
+                            style={[
+                              styles.eventSecondaryCta,
+                              { borderColor: hairline, flex: canRegisterSolo ? 0 : 1 },
+                            ]}
+                            onPress={() => {
+                              setTeamEventId(ev._id);
+                              setTeamName('My Team');
+                              setTeamSize(
+                                ev.teamSize != null ? String(ev.teamSize) : '2'
+                              );
+                              setTeamMemberIds([]);
+                              setTeamSearch('');
+                              setTeamCandidates([]);
+                            }}
+                          >
+                            <Ionicons name="people-outline" size={15} color={accent} />
+                            <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
+                              Create team
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {teamForming && !canRegisterSolo && !canCreateTeam ? (
+                          <View
+                            style={[
+                              styles.eventRegisteredBar,
+                              {
+                                backgroundColor: isDark
+                                  ? 'rgba(245,158,11,0.12)'
+                                  : 'rgba(245,158,11,0.1)',
+                                borderColor: isDark
+                                  ? 'rgba(251,191,36,0.22)'
+                                  : 'rgba(217,119,6,0.18)',
+                              },
+                            ]}
+                          >
+                            <View style={styles.eventRegisteredStatus}>
+                              <Ionicons
+                                name="hourglass-outline"
+                                size={16}
+                                color={isDark ? '#FBBF24' : '#D97706'}
+                              />
+                              <Text
+                                style={[
+                                  styles.eventRegisteredLabel,
+                                  { color: isDark ? '#FBBF24' : '#B45309', flex: 1 },
+                                ]}
+                              >
+                                Waiting for teammates (
+                                {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
+                                unlocks when everyone accepts.
+                              </Text>
+                            </View>
+                          </View>
+                        ) : null}
+                        {(ev.isRegistered || teamReady || isWaitlisted) &&
+                        !canRegisterSolo &&
+                        !canCreateTeam &&
+                        !teamForming ? (
+                          <View
+                            style={[
+                              styles.eventRegisteredBar,
+                              {
+                                backgroundColor: isDark
+                                  ? isWaitlisted
+                                    ? 'rgba(245,158,11,0.12)'
+                                    : 'rgba(80,200,120,0.12)'
+                                  : isWaitlisted
+                                    ? 'rgba(245,158,11,0.1)'
+                                    : 'rgba(16,124,65,0.08)',
+                                borderColor: isDark
+                                  ? isWaitlisted
+                                    ? 'rgba(251,191,36,0.22)'
+                                    : 'rgba(125,222,163,0.22)'
+                                  : isWaitlisted
+                                    ? 'rgba(217,119,6,0.18)'
+                                    : 'rgba(16,124,65,0.16)',
+                              },
+                            ]}
+                          >
+                            <View style={styles.eventRegisteredStatus}>
+                              <Ionicons 
+                                name={isWaitlisted ? 'hourglass-outline' : 'checkmark-circle'}
+                                size={16}
+                                color={
+                                  isWaitlisted
+                                    ? isDark
+                                      ? '#FBBF24'
+                                      : '#D97706'
+                                    : isDark
+                                      ? '#7DDEA3'
+                                      : '#107C41'
+                                }
+                              />
+                              <Text
+                                style={[
+                                  styles.eventRegisteredLabel,
+                                  {
+                                    color: isWaitlisted
+                                      ? isDark
+                                        ? '#FBBF24'
+                                        : '#B45309'
+                                      : isDark
+                                        ? '#7DDEA3'
+                                        : '#107C41',
+                                  },
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {isWaitlisted ? 'On waitlist' : "You're registered"}
+                              </Text>
+                            </View>
+                            <TouchableOpacity
+                              style={[
+                                styles.eventLeaveBtn,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(255,255,255,0.08)'
+                                    : 'rgba(15,23,42,0.06)',
+                                },
+                              ]}
+                              onPress={() => {
+                                confirmDestructive(
+                                  isWaitlisted ? 'Leave waitlist?' : 'Leave event?',
+                                  isWaitlisted
+                                    ? 'You will lose your place on the waitlist.'
+                                    : 'You will leave this event. You can register again if seats remain.',
+                                  'Leave',
+                                  async () => {
+                                    try {
+                                      await leaveCommunityEvent(ev._id);
+                                      await loadTab();
+                                    } catch (e: any) {
+                                      setError(e?.message || 'Failed to leave');
+                                    }
+                                  }
+                                );
+                              }}
+                              activeOpacity={0.75}
+                              hitSlop={6}
+                              accessibilityLabel={isWaitlisted ? 'Leave waitlist' : 'Leave event'}
+                            >
+                              <Text style={[styles.eventLeaveBtnText, { color: muted }]}>
+                                Leave
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
+                      </View>
+                    )}
+
+                    {/* Primary path into gallery + submit — easy to miss in the icon rail alone */}
+                    {teamForming && competitionOn && !ev.canManage ? (
+                      <View
+                        style={{
+                          marginTop: 8,
+                          paddingHorizontal: 12,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: hairline,
+                          backgroundColor: isDark
+                            ? 'rgba(245,158,11,0.08)'
+                            : 'rgba(245,158,11,0.08)',
+                        }}
+                      >
+                        <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
+                          Competition entry unlocks when your full team has joined (
+                          {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                          {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)} accepted).
+                        </Text>
+                      </View>
+                    ) : null}
+                    {(competitionOn || ev.canManage) &&
+                    !teamForming &&
+                    (ev.isRegistered || teamReady || ev.canManage || isWaitlisted) ? (
+                      <TouchableOpacity
+                        style={styles.eventPrimaryCta}
+                        activeOpacity={0.88}
+                        onPress={() => void openEventCompetition(ev._id)}
+                        accessibilityLabel="Open event entries"
+                      >
+                        <LinearGradient
+                          colors={
+                            isDark ? ['#B45309', '#D97706'] : ['#D97706', '#F59E0B']
+                          }
+                          start={{ x: 0, y: 0 }}
+                          end={{ x: 1, y: 0 }}
+                          style={styles.eventPrimaryCtaInner}
+                        >
+                          <Ionicons name="trophy" size={16} color="#fff" />
+                          <Text style={styles.eventPrimaryCtaText}>
+                            {competitionOn
+                              ? 'Open event entries'
+                              : 'Set up competition'}
+                          </Text>
+                          <Ionicons name="chevron-forward" size={16} color="#fff" />
+                        </LinearGradient>
+                      </TouchableOpacity>
+                    ) : null}
+
+                    <View
+                      style={[
+                        styles.eventIconRail,
+                        { backgroundColor: iconRailBg, borderColor: iconRailBorder },
+                      ]}
+                    >
+                      {showChat ? (
+                        <TouchableOpacity
+                          style={styles.eventIconBtn}
+                          onPress={() => openChat(ev.chatId!)}
+                          accessibilityLabel="Event chat"
+                        >
+                          <Ionicons name="chatbubble-ellipses-outline" size={18} color={muted} />
+                          <Text style={[styles.eventIconLabel, { color: muted }]}>Chat</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {showTeam ? (
+                        <TouchableOpacity
+                          style={styles.eventIconBtn}
+                          onPress={() => openChat(String(ev.myTeam!.chatId))}
+                          accessibilityLabel="Team chat"
+                        >
+                          <Ionicons name="people-outline" size={18} color={muted} />
+                          <Text style={[styles.eventIconLabel, { color: muted }]}>Team</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      {showAnnounce ? (
+                        <TouchableOpacity
+                          style={styles.eventIconBtn}
+                          onPress={() => openChat(ev.announcementChatId!)}
+                          accessibilityLabel="Announcements"
+                        >
+                          <Ionicons name="megaphone-outline" size={18} color={muted} />
+                          <Text style={[styles.eventIconLabel, { color: muted }]}>Announce</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                      <TouchableOpacity
+                        style={styles.eventIconBtn}
+                        onPress={() => openEventCompetition(ev._id)}
+                        accessibilityLabel="Event entries"
+                      >
+                        <Ionicons
+                          name={competitionOn ? 'trophy' : 'trophy-outline'}
+                          size={18}
+                          color={muted}
+                        />
+                        <Text style={[styles.eventIconLabel, { color: muted }]}>
+                          {competitionOn ? 'Entries' : 'Compete'}
+                        </Text>
+                      </TouchableOpacity>
+                      {ev.canManage ? (
+                        <TouchableOpacity
+                          style={styles.eventIconBtn}
+                          onPress={() => setManageEventId(ev._id)}
+                          accessibilityLabel="Manage event"
+                        >
+                          <Ionicons name="settings-outline" size={18} color={muted} />
+                          <Text style={[styles.eventIconLabel, { color: muted }]}>Manage</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                );
+              }}
+              />
+            )}
+          </View>
+        ) : null}
+
+        {!loading && tab === 'find' ? (
+          <View style={styles.list}>
+            {canManageStaff && staff.length > 0 ? (
+              <View style={{ marginBottom: 10 }}>
+                <Text style={[styles.rowMeta, { color: muted, marginBottom: 6, fontWeight: '700' }]}>
+                  Staff · unlimited admins & moderators
+                </Text>
+                {staff.map((s) => (
+                  <View key={s.userId} style={[styles.row, { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: hairline }]}>
+                    <View style={[styles.avatar, { backgroundColor: isDark ? 'rgba(56,189,248,0.16)' : 'rgba(28,115,180,0.12)' }]}>
+                      <Text style={{ color: accent, fontWeight: '700', fontSize: 14 }}>
+                        {(s.user?.fullName || s.user?.username || '?').charAt(0).toUpperCase()}
+                      </Text>
+                    </View>
+                    <View style={styles.rowBody}>
+                      <Text style={[styles.rowTitle, { color: ink }]} numberOfLines={1}>
+                        {s.user?.fullName || s.user?.username || 'Staff'}
+                      </Text>
+                      <Text style={[styles.rowMeta, { color: muted }]}>{s.role}</Text>
+                    </View>
+                    <TouchableOpacity
+                      onPress={() => {
+                        confirmDestructive(
+                          'Revoke staff role?',
+                          `${s.user?.fullName || s.user?.username || 'This member'} will lose ${s.role} access.`,
+                          'Revoke',
+                          async () => {
+                            try {
+                              await revokeCommunityRole(pageId, s.userId);
+                              await refreshRoles();
+                              await loadTab();
+                            } catch (e: any) {
+                              setError(e?.message || 'Failed to revoke');
+                            }
+                          }
+                        );
+                      }}
+                      style={[styles.ghostChip, { borderColor: hairline }]}
+                    >
+                      <Text style={{ color: theme.colors.error, fontSize: 11, fontWeight: '700' }}>Revoke</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <View style={[styles.searchBar, { borderColor: hairline, backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)' }]}>
+              <Ionicons name="search" size={16} color={muted} />
+              <TextInput
+                value={findQuery}
+                onChangeText={setFindQuery}
+                placeholder="Search members by name"
+                placeholderTextColor={muted}
+                style={[styles.searchInput, { color: ink }]}
+                onSubmitEditing={loadTab}
+                returnKeyType="search"
+              />
+              <TouchableOpacity onPress={loadTab} hitSlop={8}>
+                <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+              </TouchableOpacity>
+            </View>
+            {members.length === 0 ? (
+              <EmptyState
+                icon="people-outline"
+                title="Find members"
+                subtitle="Search the community to connect with people here."
+              />
+            ) : (
+              <FlashList
+                data={members}
+                keyExtractor={(item) => String(item._id)}
+                style={{ maxHeight: 560 }}
+                renderItem={({ item, index }) => {
+                const role = item.communityRole || 'member';
+                const isStaff = role === 'admin' || role === 'moderator';
+                return (
+                  <View
+                    key={item._id}
+                    style={[
+                      styles.row,
+                      index < members.length - 1 && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: hairline },
+                    ]}
+                  >
+                    <TouchableOpacity
+                      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+                      onPress={() => router.push(`/profile/${item._id}` as any)}
+                      activeOpacity={0.7}
+                    >
+                      <View style={[styles.avatar, { backgroundColor: isDark ? 'rgba(56,189,248,0.16)' : 'rgba(28,115,180,0.12)' }]}>
+                        <Text style={{ color: accent, fontWeight: '700', fontSize: 14 }}>
+                          {(item.fullName || item.username || '?').charAt(0).toUpperCase()}
+                        </Text>
+                      </View>
+                      <View style={styles.rowBody}>
+                        <Text style={[styles.rowTitle, { color: ink }]} numberOfLines={1}>
+                          {item.fullName || item.username}
+                        </Text>
+                        <Text style={[styles.rowMeta, { color: muted }]}>
+                          @{item.username} · {role}
+                        </Text>
+                      </View>
+                    </TouchableOpacity>
+                    {canManageStaff && role === 'member' ? (
+                      <View style={{ flexDirection: 'row', gap: 6 }}>
+                        <TouchableOpacity
+                          onPress={async () => {
+                            try {
+                              await assignCommunityRole(pageId, item._id, 'admin');
+                              await refreshRoles();
+                              await loadTab();
+                            } catch (e: any) {
+                              setError(e?.message || 'Failed');
+                            }
+                          }}
+                          style={[styles.ghostChip, { borderColor: hairline }]}
+                        >
+                          <Text style={{ color: accent, fontSize: 11, fontWeight: '700' }}>Admin</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          onPress={async () => {
+                            try {
+                              await assignCommunityRole(pageId, item._id, 'moderator');
+                              await refreshRoles();
+                              await loadTab();
+                            } catch (e: any) {
+                              setError(e?.message || 'Failed');
+                            }
+                          }}
+                          style={[styles.ghostChip, { borderColor: hairline }]}
+                        >
+                          <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>Mod</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ) : canManageStaff && isStaff ? (
+                      <TouchableOpacity
+                        onPress={() => {
+                          confirmDestructive(
+                            'Revoke staff role?',
+                            `${item.fullName || item.username || 'This member'} will lose staff access.`,
+                            'Revoke',
+                            async () => {
+                              try {
+                                await revokeCommunityRole(pageId, item._id);
+                                await refreshRoles();
+                                await loadTab();
+                              } catch (e: any) {
+                                setError(e?.message || 'Failed');
+                              }
+                            }
+                          );
+                        }}
+                        style={[styles.ghostChip, { borderColor: hairline }]}
+                      >
+                        <Text style={{ color: theme.colors.error, fontSize: 11, fontWeight: '700' }}>Revoke</Text>
+                      </TouchableOpacity>
+                    ) : (
+                      <Ionicons name="chevron-forward" size={16} color={muted} />
+                    )}
+                  </View>
+                );
+              }}
+              />
+            )}
+          </View>
+        ) : null}
+      </View>
+
+      {/* Create chat modal */}
+      <Modal visible={createChatOpen} transparent animationType="fade" onRequestClose={() => setCreateChatOpen(false)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setCreateChatOpen(false)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>New group chat</Text>
+              <TouchableOpacity
+                onPress={() => setCreateChatOpen(false)}
+                hitSlop={10}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.modalHint, { color: muted }]}>
+              Name the space and choose who can join.
+            </Text>
+            <TextInput
+              value={chatName}
+              onChangeText={setChatName}
+              placeholder="Chat name"
+              placeholderTextColor={muted}
+              style={[styles.input, { color: ink, borderColor: hairline, backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)' }]}
+            />
+            <View style={styles.rowWrap}>
+              {(['public', 'request', 'invite'] as const).map((p) => (
+                <TouchableOpacity
+                  key={p}
+                  onPress={() => setChatPrivacy(p)}
+                  style={[
+                    styles.chip,
+                    { borderColor: hairline },
+                    chatPrivacy === p && { backgroundColor: accent, borderColor: accent },
+                  ]}
+                >
+                  <Text style={{ color: chatPrivacy === p ? '#fff' : ink, fontSize: 12, fontWeight: '600' }}>
+                    {PRIVACY_LABEL[p]}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+            {chatPrivacy === 'request' ? (
+              <>
+                <TouchableOpacity onPress={() => setChatProof((v) => !v)} style={styles.rowWrap}>
+                  <Ionicons name={chatProof ? 'checkbox' : 'square-outline'} size={18} color={accent} />
+                  <Text style={{ color: ink, marginLeft: 8 }}>Require proof</Text>
+                </TouchableOpacity>
+                {chatProof ? (
+                  <TextInput
+                    value={chatProofPrompt}
+                    onChangeText={setChatProofPrompt}
+                    placeholder="Proof prompt (e.g. upload student ID)"
+                    placeholderTextColor={muted}
+                    style={[styles.input, { color: ink, borderColor: hairline }]}
+                  />
+                ) : null}
+              </>
+            ) : null}
+            <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: accent }]} onPress={handleCreateChat}>
+              <Text style={styles.primaryBtnText}>Create chat</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Create / edit event modal */}
+      <Modal
+        visible={createEventOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setCreateEventOpen(false);
+          resetEventForm();
+        }}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => {
+            setCreateEventOpen(false);
+            resetEventForm();
+          }}
+        >
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '88%' }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+                <LinearGradient
+                  colors={isDark ? ['rgba(245,158,11,0.28)', 'rgba(234,88,12,0.16)'] : ['#FEF3C7', '#FDE68A']}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="calendar" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
+                </LinearGradient>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
+                    {editingEventId ? 'Edit event' : 'New event'}
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
+                    Tap to pick times — no typing dates
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setCreateEventOpen(false);
+                    resetEventForm();
+                  }}
+                  hitSlop={10}
+                  style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                  accessibilityLabel="Close"
+                >
+                  <Ionicons name="close" size={18} color={muted} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.wizardStepTrack}>
+                {(['Basics', 'Join', 'Compete'] as const).map((label, idx) => {
+                  const active = createEventStep === idx;
+                  const done = createEventStep > idx;
+                  return (
+                    <TouchableOpacity
+                      key={label}
+                      style={{ flex: 1, alignItems: 'center' }}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        if (idx > 0 && createEventStep === 0 && !eventTitle.trim()) {
+                          Alert.alert('Title required', 'Add an event title before continuing.');
+                          return;
+                        }
+                        setCreateEventStep(idx as 0 | 1 | 2);
+                      }}
+                      accessibilityLabel={`Step ${idx + 1}: ${label}`}
+                    >
+                      <View
+                        style={[
+                          styles.wizardStepDot,
+                          {
+                            backgroundColor: active || done
+                              ? '#F59E0B'
+                              : isDark
+                                ? 'rgba(255,255,255,0.1)'
+                                : 'rgba(15,23,42,0.08)',
+                          },
+                        ]}
+                      >
+                        {done ? (
+                          <Ionicons name="checkmark" size={12} color="#fff" />
+                        ) : (
+                          <Text
+                            style={{
+                              color: active ? '#fff' : muted,
+                              fontSize: 11,
+                              fontWeight: '800',
+                            }}
+                          >
+                            {idx + 1}
+                          </Text>
+                        )}
+                      </View>
+                      <Text
+                        style={[
+                          styles.wizardStepLabel,
+                          {
+                            color: active ? (isDark ? '#FBBF24' : '#B45309') : muted,
+                            fontWeight: active ? '800' : '600',
+                          },
+                        ]}
+                      >
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {createEventStep === 0 ? (
+              <>
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>Basics</Text>
+                <TextInput
+                  value={eventTitle}
+                  onChangeText={setEventTitle}
+                  placeholder="Event title"
+                  placeholderTextColor={muted}
+                  style={[styles.input, { color: ink, borderColor: hairline, marginBottom: 8 }]}
+                />
+                <TextInput
+                  value={eventDescription}
+                  onChangeText={setEventDescription}
+                  placeholder="Description for members (optional)"
+                  placeholderTextColor={muted}
+                  multiline
+                  style={[
+                    styles.input,
+                    {
+                      color: ink,
+                      borderColor: hairline,
+                      minHeight: 72,
+                      textAlignVertical: 'top',
+                      marginBottom: 0,
+                    },
+                  ]}
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>When & where</Text>
+                <DateTimeField
+                  label="Starts"
+                  mode="datetime"
+                  value={eventStarts}
+                  onChange={(next) => {
+                    if (next) setEventStarts(next);
+                  }}
+                  minimumDate={new Date()}
+                />
+                <DateTimeField
+                  label="Ends"
+                  mode="datetime"
+                  value={eventEnds}
+                  onChange={setEventEnds}
+                  optional
+                  minimumDate={eventStarts}
+                  placeholder="Select end date & time"
+                />
+                <TextInput
+                  value={eventLocation}
+                  onChangeText={setEventLocation}
+                  placeholder="Venue or address (optional)"
+                  placeholderTextColor={muted}
+                  style={[styles.input, { color: ink, borderColor: hairline, marginBottom: 0 }]}
+                />
+              </View>
+
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>Capacity</Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Total people who can register. For teams, this must match members per team ×
+                  number of teams.
+                </Text>
+                <View style={styles.capacityRow}>
+                  <TouchableOpacity
+                    style={[styles.capacityBtn, { borderColor: hairline }]}
+                    onPress={() => {
+                      const n = Math.max(0, (Number(eventMaxParticipants) || 0) - 1);
+                      setEventMaxParticipants(n > 0 ? String(n) : '');
+                    }}
+                  >
+                    <Ionicons name="remove" size={18} color={ink} />
+                  </TouchableOpacity>
+                  <View style={{ flex: 1, alignItems: 'center' }}>
+                    <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
+                      {eventMaxParticipants.trim()
+                        ? eventMaxParticipants.trim()
+                        : 'Unlimited'}
+                    </Text>
+                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                      Max participants
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    style={[styles.capacityBtn, { borderColor: hairline }]}
+                    onPress={() => {
+                      const n = Math.max(1, (Number(eventMaxParticipants) || 0) + 1);
+                      setEventMaxParticipants(String(n));
+                    }}
+                  >
+                    <Ionicons name="add" size={18} color={ink} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>Who can see it</Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Visibility for the event page. Joining still requires being a community member
+                  (and an open registration).
+                </Text>
+                <View style={styles.choiceGrid}>
+                  {(
+                    [
+                      { key: 'members' as const, label: 'Members', hint: 'Community only', icon: 'people-outline' as const },
+                      { key: 'public' as const, label: 'Public', hint: 'Anyone can view', icon: 'globe-outline' as const },
+                      { key: 'private' as const, label: 'Request', hint: 'Invite / request', icon: 'hand-left-outline' as const },
+                    ] as const
+                  ).map((opt) => {
+                    const active = eventVisibility === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => setEventVisibility(opt.key)}
+                        style={[
+                          styles.choiceCard,
+                          {
+                            borderColor: active ? accent : hairline,
+                            backgroundColor: active
+                              ? isDark
+                                ? 'rgba(56,189,248,0.14)'
+                                : 'rgba(28,115,180,0.08)'
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
+                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                          {opt.label}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+              </>
+              ) : null}
+
+              {createEventStep === 1 ? (
+              <>
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>
+                  Allowed entries
+                </Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Tap to allow any mix — posts, shorts, videos, and/or others (score cards, etc.)
+                </Text>
+                <View style={[styles.choiceGrid, { flexWrap: 'wrap' }]}>
+                  {(
+                    [
+                      { key: 'post' as const, label: 'Posts', hint: 'Feed photos', icon: 'image-outline' as const },
+                      { key: 'short' as const, label: 'Shorts', hint: 'Short videos', icon: 'flash-outline' as const },
+                      { key: 'long_video' as const, label: 'Videos', hint: 'Long videos', icon: 'videocam-outline' as const },
+                      { key: 'other' as const, label: 'Others', hint: 'Score cards, etc.', icon: 'document-text-outline' as const },
+                    ] as const
+                  ).map((opt) => {
+                    const active = eventAllowedMedia.includes(opt.key);
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => {
+                          setEventAllowedMedia((prev) => {
+                            if (prev.includes(opt.key)) {
+                              return prev.filter((k) => k !== opt.key);
+                            }
+                            return ALL_ENTRY_MEDIA.filter(
+                              (k) => k === opt.key || prev.includes(k)
+                            );
+                          });
+                        }}
+                        style={[
+                          styles.choiceCard,
+                          {
+                            flexBasis: '46%',
+                            flexGrow: 1,
+                            borderColor: active ? accent : hairline,
+                            backgroundColor: active
+                              ? isDark
+                                ? 'rgba(56,189,248,0.14)'
+                                : 'rgba(28,115,180,0.08)'
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
+                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                          {opt.label}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                <Text style={[styles.formSectionTitle, { color: muted, marginTop: 12 }]}>
+                  Entry limits
+                </Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Cap how many entries each person (or team) can upload — one total count, or a
+                  limit per type.
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  {(
+                    [
+                      { key: 'total' as const, label: 'Whole count' },
+                      { key: 'per_type' as const, label: 'Per type' },
+                    ] as const
+                  ).map((opt) => {
+                    const on = eventQuotaMode === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => setEventQuotaMode(opt.key)}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: on ? accent : hairline,
+                          backgroundColor: on
+                            ? isDark
+                              ? 'rgba(56,189,248,0.14)'
+                              : 'rgba(28,115,180,0.08)'
+                            : 'transparent',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <Text style={{ color: on ? accent : ink, fontWeight: '700', fontSize: 13 }}>
+                          {opt.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {eventQuotaMode === 'total' ? (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <TouchableOpacity
+                      style={[styles.capacityBtn, { borderColor: hairline }]}
+                      onPress={() =>
+                        setEventMaxEntriesTotal(String(Math.max(1, (Number(eventMaxEntriesTotal) || 1) - 1)))
+                      }
+                    >
+                      <Ionicons name="remove" size={18} color={ink} />
+                    </TouchableOpacity>
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
+                        {Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1))}
+                      </Text>
+                      <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                        Max entries (any allowed type)
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.capacityBtn, { borderColor: hairline }]}
+                      onPress={() =>
+                        setEventMaxEntriesTotal(
+                          String(Math.min(20, (Number(eventMaxEntriesTotal) || 1) + 1))
+                        )
+                      }
+                    >
+                      <Ionicons name="add" size={18} color={ink} />
+                    </TouchableOpacity>
+                  </View>
+                ) : (
+                  <View style={{ gap: 8 }}>
+                    {eventAllowedMedia.map((kind) => {
+                      const label =
+                        MEDIA_KIND_LABEL[kind] || kind;
+                      const value = Math.max(
+                        1,
+                        Math.min(20, Number(eventMaxEntriesByType[kind]) || 1)
+                      );
+                      return (
+                        <View
+                          key={`quota-${kind}`}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10,
+                            paddingVertical: 4,
+                          }}
+                        >
+                          <Text style={{ flex: 1, color: ink, fontWeight: '600', fontSize: 13 }}>
+                            {label}
+                          </Text>
+                          <TouchableOpacity
+                            style={[styles.capacityBtn, { borderColor: hairline }]}
+                            onPress={() =>
+                              setEventMaxEntriesByType((prev) => ({
+                                ...prev,
+                                [kind]: String(Math.max(1, value - 1)),
+                              }))
+                            }
+                          >
+                            <Ionicons name="remove" size={16} color={ink} />
+                          </TouchableOpacity>
+                          <Text
+                            style={{
+                              width: 28,
+                              textAlign: 'center',
+                              color: ink,
+                              fontWeight: '800',
+                              fontSize: 16,
+                            }}
+                          >
+                            {value}
+                          </Text>
+                          <TouchableOpacity
+                            style={[styles.capacityBtn, { borderColor: hairline }]}
+                            onPress={() =>
+                              setEventMaxEntriesByType((prev) => ({
+                                ...prev,
+                                [kind]: String(Math.min(20, value + 1)),
+                              }))
+                            }
+                          >
+                            <Ionicons name="add" size={16} color={ink} />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    })}
+                  </View>
+                )}
+                <Text style={{ color: muted, fontSize: 11, marginTop: 8 }}>
+                  {formatEntryQuotaHint()}
+                </Text>
+
+                <Text style={[styles.formSectionTitle, { color: muted, marginTop: 12 }]}>
+                  Who can join
+                </Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Only community members can register. Choose whether they join solo, as a team, or
+                  either.
+                </Text>
+                <View style={styles.choiceGrid}>
+                  {(
+                    [
+                      { key: 'individual' as const, label: 'Individual', hint: 'Solo signup', icon: 'person-outline' as const },
+                      { key: 'group' as const, label: 'Team', hint: 'Teams only', icon: 'people-outline' as const },
+                      { key: 'both' as const, label: 'Both', hint: 'Solo or team', icon: 'git-merge-outline' as const },
+                    ] as const
+                  ).map((opt) => {
+                    const active = eventMode === opt.key;
+                    return (
+                      <TouchableOpacity
+                        key={opt.key}
+                        onPress={() => setEventMode(opt.key)}
+                        style={[
+                          styles.choiceCard,
+                          {
+                            borderColor: active ? accent : hairline,
+                            backgroundColor: active
+                              ? isDark
+                                ? 'rgba(56,189,248,0.14)'
+                                : 'rgba(28,115,180,0.08)'
+                              : 'transparent',
+                          },
+                        ]}
+                      >
+                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
+                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                          {opt.label}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+
+                {eventMode === 'group' || eventMode === 'both' ? (
+                  <View style={{ marginTop: 12 }}>
+                    <Text style={[styles.formSectionTitle, { color: muted }]}>
+                      Members per team
+                    </Text>
+                    <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                      Every team must have this many people. Max participants must be a multiple of
+                      this number.
+                    </Text>
+                    <View style={styles.capacityRow}>
+                      <TouchableOpacity
+                        style={[styles.capacityBtn, { borderColor: hairline }]}
+                        onPress={() => {
+                          const n = Math.max(2, (Number(eventTeamSize) || 2) - 1);
+                          setEventTeamSize(String(n));
+                        }}
+                      >
+                        <Ionicons name="remove" size={18} color={ink} />
+                      </TouchableOpacity>
+                      <View style={{ flex: 1, alignItems: 'center' }}>
+                        <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
+                          {Math.max(2, Number(eventTeamSize) || 2)}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                          People per team
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[styles.capacityBtn, { borderColor: hairline }]}
+                        onPress={() => {
+                          const n = Math.min(50, Math.max(2, (Number(eventTeamSize) || 2) + 1));
+                          setEventTeamSize(String(n));
+                        }}
+                      >
+                        <Ionicons name="add" size={18} color={ink} />
+                      </TouchableOpacity>
+                    </View>
+                    {(() => {
+                      const size = Math.max(2, Number(eventTeamSize) || 2);
+                      const max = eventMaxParticipants.trim()
+                        ? Number(eventMaxParticipants.trim())
+                        : null;
+                      if (max != null && Number.isFinite(max) && max >= size && max % size === 0) {
+                        return (
+                          <Text
+                            style={{
+                              color: isDark ? '#7DDEA3' : '#107C41',
+                              fontSize: 11,
+                              marginTop: 8,
+                              fontWeight: '600',
+                            }}
+                          >
+                            Fits {max / size} team{max / size === 1 ? '' : 's'} ({size} × {max / size}{' '}
+                            = {max})
+                          </Text>
+                        );
+                      }
+                      if (max != null && Number.isFinite(max)) {
+                        return (
+                          <Text
+                            style={{
+                              color: theme.colors.error,
+                              fontSize: 11,
+                              marginTop: 8,
+                              fontWeight: '600',
+                            }}
+                          >
+                            Set max participants to a multiple of {size} (e.g. {size * 2}, {size * 3}
+                            , {size * 4})
+                          </Text>
+                        );
+                      }
+                      return (
+                        <Text style={{ color: muted, fontSize: 11, marginTop: 8 }}>
+                          Tip: set max participants to {size * 2}, {size * 3}, or {size * 5} so teams
+                          fill evenly.
+                        </Text>
+                      );
+                    })()}
+                  </View>
+                ) : null}
+
+                <TouchableOpacity
+                  onPress={() => setEventRegistrationOpen((v) => !v)}
+                  style={[
+                    styles.regToggle,
+                    {
+                      borderColor: hairline,
+                      backgroundColor: eventRegistrationOpen
+                        ? isDark
+                          ? 'rgba(80,200,120,0.12)'
+                          : 'rgba(16,124,65,0.08)'
+                        : 'transparent',
+                      marginTop: 12,
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
+                      Registration open
+                    </Text>
+                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                      Community members can sign up now
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={eventRegistrationOpen ? 'toggle' : 'toggle-outline'}
+                    size={34}
+                    color={eventRegistrationOpen ? (isDark ? '#7DDEA3' : '#107C41') : muted}
+                  />
+                </TouchableOpacity>
+              </View>
+              </>
+              ) : null}
+
+              {createEventStep === 2 ? (
+              <>
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  },
+                ]}
+              >
+                <Text style={[styles.formSectionTitle, { color: muted }]}>Competition</Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 10, lineHeight: 16 }}>
+                  Same options as Manage event — set ranking now so entries can open with the event.
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setEventCompetitionEnabled((v) => !v)}
+                  style={[
+                    styles.regToggle,
+                    {
+                      borderColor: hairline,
+                      backgroundColor: eventCompetitionEnabled
+                        ? isDark
+                          ? 'rgba(56,189,248,0.12)'
+                          : 'rgba(28,115,180,0.08)'
+                        : 'transparent',
+                    },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
+                      Enable competition
+                    </Text>
+                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                      Leaderboard, entries gallery, and scoring
+                    </Text>
+                  </View>
+                  <Ionicons
+                    name={eventCompetitionEnabled ? 'toggle' : 'toggle-outline'}
+                    size={34}
+                    color={eventCompetitionEnabled ? accent : muted}
+                  />
+                </TouchableOpacity>
+
+                {eventCompetitionEnabled ? (
+                  <View style={{ gap: 12, marginTop: 12 }}>
+                    <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                      Scoring system
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      {(
+                        [
+                          { key: 'legacy' as const, label: 'Classic' },
+                          { key: 'points_table' as const, label: 'Points table' },
+                        ] as const
+                      ).map((opt) => {
+                        const on = scoringSystemDraft === opt.key;
+                        return (
+                          <TouchableOpacity
+                            key={opt.key}
+                            onPress={() => setScoringSystemDraft(opt.key)}
+                            style={{
+                              flex: 1,
+                              paddingVertical: 10,
+                              borderRadius: 12,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: on ? accent : hairline,
+                              backgroundColor: on
+                                ? isDark
+                                  ? 'rgba(56,189,248,0.14)'
+                                  : 'rgba(28,115,180,0.08)'
+                                : 'transparent',
+                              alignItems: 'center',
+                            }}
+                          >
+                            <Text
+                              style={{ color: on ? accent : ink, fontWeight: '700', fontSize: 13 }}
+                            >
+                              {opt.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+
+                    {scoringSystemDraft === 'legacy' ? (
+                      <View style={{ gap: 8 }}>
+                        {(
+                          [
+                            {
+                              key: 'judges' as const,
+                              icon: 'star-outline' as const,
+                              label: 'Rank by judge scores',
+                            },
+                            {
+                              key: 'likes' as const,
+                              icon: 'heart-outline' as const,
+                              label: 'Rank by likes',
+                            },
+                            {
+                              key: 'views' as const,
+                              icon: 'eye-outline' as const,
+                              label: 'Rank by views',
+                            },
+                          ] as const
+                        ).map((opt) => {
+                          const on = eventLegacyRankBy === opt.key;
+                          return (
+                            <TouchableOpacity
+                              key={opt.key}
+                              onPress={() => setEventLegacyRankBy(opt.key)}
+                              style={[
+                                styles.manageRow,
+                                {
+                                  borderColor: on ? accent : hairline,
+                                  backgroundColor: on
+                                    ? isDark
+                                      ? 'rgba(56,189,248,0.1)'
+                                      : 'rgba(28,115,180,0.06)'
+                                    : 'transparent',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name={opt.icon}
+                                size={18}
+                                color={on ? accent : muted}
+                              />
+                              <Text style={[styles.manageRowText, { color: ink }]}>
+                                {opt.label}
+                              </Text>
+                              {on ? (
+                                <Ionicons name="checkmark-circle" size={18} color={accent} />
+                              ) : null}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    ) : (
+                      <View
+                        style={{
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 14,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: hairline,
+                          backgroundColor: isDark
+                            ? 'rgba(255,255,255,0.03)'
+                            : 'rgba(15,23,42,0.02)',
+                        }}
+                      >
+                        <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>
+                          Build your awards table
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
+                          Set places, point values, and which axes count. Saved with the event.
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                          Quick start
+                        </Text>
+                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                          {POINTS_PRESETS.map((preset) => (
+                            <TouchableOpacity
+                              key={preset.label}
+                              onPress={() =>
+                                setPointsConfigDraft(
+                                  normalizePointsConfig({
+                                    ...pointsConfigDraft,
+                                    places: preset.places,
+                                    placePoints: preset.placePoints,
+                                    views: {
+                                      ...pointsConfigDraft.views,
+                                      enabled: true,
+                                      method:
+                                        preset.viewsMethod || pointsConfigDraft.views.method,
+                                    },
+                                    likes: {
+                                      ...pointsConfigDraft.likes,
+                                      enabled: true,
+                                      method:
+                                        preset.likesMethod || pointsConfigDraft.likes.method,
+                                    },
+                                  })
+                                )
+                              }
+                              style={{
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                borderWidth: StyleSheet.hairlineWidth,
+                                borderColor: hairline,
+                              }}
+                            >
+                              <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
+                                {preset.label}
+                              </Text>
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
+                            Award places ({pointsConfigDraft.places})
+                          </Text>
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            <TouchableOpacity
+                              onPress={() =>
+                                setPointsConfigDraft((prev) =>
+                                  normalizePointsConfig({
+                                    ...prev,
+                                    places: Math.max(3, prev.places - 1),
+                                  })
+                                )
+                              }
+                              style={[
+                                styles.manageRow,
+                                {
+                                  borderColor: hairline,
+                                  paddingVertical: 6,
+                                  paddingHorizontal: 12,
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: ink, fontWeight: '700' }}>−</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() =>
+                                setPointsConfigDraft((prev) =>
+                                  normalizePointsConfig({
+                                    ...prev,
+                                    places: Math.min(20, prev.places + 1),
+                                  })
+                                )
+                              }
+                              style={[
+                                styles.manageRow,
+                                {
+                                  borderColor: hairline,
+                                  paddingVertical: 6,
+                                  paddingHorizontal: 12,
+                                },
+                              ]}
+                            >
+                              <Text style={{ color: ink, fontWeight: '700' }}>+</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </View>
+                        <View
+                          style={{
+                            borderRadius: 12,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: hairline,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {pointsConfigDraft.placePoints.map((pts, idx) => (
+                            <View
+                              key={`create-place-${idx}`}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 10,
+                                paddingHorizontal: 12,
+                                paddingVertical: 8,
+                                borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                                borderTopColor: hairline,
+                              }}
+                            >
+                              <Text style={{ flex: 1, color: ink, fontSize: 13, fontWeight: '600' }}>
+                                {idx === 0
+                                  ? '1st'
+                                  : idx === 1
+                                    ? '2nd'
+                                    : idx === 2
+                                      ? '3rd'
+                                      : `${idx + 1}th`}
+                              </Text>
+                              <TextInput
+                                value={String(pts)}
+                                keyboardType="number-pad"
+                                onChangeText={(t) => {
+                                  const n = Math.max(
+                                    0,
+                                    Math.round(Number(t.replace(/[^\d]/g, '')) || 0)
+                                  );
+                                  setPointsConfigDraft((prev) => {
+                                    const placePoints = [...prev.placePoints];
+                                    placePoints[idx] = n;
+                                    return { ...prev, placePoints };
+                                  });
+                                }}
+                                style={{
+                                  width: 88,
+                                  borderWidth: StyleSheet.hairlineWidth,
+                                  borderColor: hairline,
+                                  borderRadius: 10,
+                                  paddingHorizontal: 10,
+                                  paddingVertical: 8,
+                                  color: ink,
+                                  fontWeight: '700',
+                                  textAlign: 'right',
+                                }}
+                              />
+                            </View>
+                          ))}
+                        </View>
+                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                          Which axes earn place points?
+                        </Text>
+                        {(
+                          [
+                            { key: 'views' as const, label: 'Views' },
+                            { key: 'likes' as const, label: 'Likes' },
+                          ] as const
+                        ).map((axis) => {
+                          const cfg = pointsConfigDraft[axis.key];
+                          return (
+                            <View key={`create-${axis.key}`} style={{ gap: 6 }}>
+                              <TouchableOpacity
+                                onPress={() =>
+                                  setPointsConfigDraft((prev) => ({
+                                    ...prev,
+                                    [axis.key]: {
+                                      ...prev[axis.key],
+                                      enabled: !prev[axis.key].enabled,
+                                    },
+                                  }))
+                                }
+                                style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                              >
+                                <Ionicons
+                                  name={cfg.enabled ? 'checkbox' : 'square-outline'}
+                                  size={18}
+                                  color={cfg.enabled ? accent : muted}
+                                />
+                                <Text style={{ color: ink, fontWeight: '600' }}>
+                                  {axis.label} axis
+                                </Text>
+                              </TouchableOpacity>
+                              {cfg.enabled ? (
+                                <View style={{ flexDirection: 'row', gap: 8, marginLeft: 26 }}>
+                                  {(['absolute', 'ratio'] as const).map((method) => {
+                                    const on = cfg.method === method;
+                                    return (
+                                      <TouchableOpacity
+                                        key={method}
+                                        onPress={() =>
+                                          setPointsConfigDraft((prev) => ({
+                                            ...prev,
+                                            [axis.key]: { ...prev[axis.key], method },
+                                          }))
+                                        }
+                                        style={{
+                                          paddingHorizontal: 10,
+                                          paddingVertical: 5,
+                                          borderRadius: 999,
+                                          borderWidth: StyleSheet.hairlineWidth,
+                                          borderColor: on ? accent : hairline,
+                                          backgroundColor: on
+                                            ? isDark
+                                              ? 'rgba(56,189,248,0.14)'
+                                              : 'rgba(28,115,180,0.08)'
+                                            : 'transparent',
+                                        }}
+                                      >
+                                        <Text
+                                          style={{
+                                            color: on ? accent : muted,
+                                            fontSize: 11,
+                                            fontWeight: '700',
+                                            textTransform: 'capitalize',
+                                          }}
+                                        >
+                                          {method}
+                                        </Text>
+                                      </TouchableOpacity>
+                                    );
+                                  })}
+                                </View>
+                              ) : null}
+                            </View>
+                          );
+                        })}
+                        <TouchableOpacity
+                          onPress={() =>
+                            setPointsConfigDraft((prev) => ({
+                              ...prev,
+                              creative: { enabled: !prev.creative.enabled },
+                            }))
+                          }
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                        >
+                          <Ionicons
+                            name={
+                              pointsConfigDraft.creative.enabled ? 'checkbox' : 'square-outline'
+                            }
+                            size={18}
+                            color={pointsConfigDraft.creative.enabled ? accent : muted}
+                          />
+                          <Text style={{ color: ink, fontWeight: '600' }}>
+                            Creative axis (score entries later)
+                          </Text>
+                        </TouchableOpacity>
+                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                          Custom columns ({(pointsConfigDraft.customColumns || []).length}/
+                          {MAX_CUSTOM_COLUMNS})
+                        </Text>
+                        {(pointsConfigDraft.customColumns || []).map((col) => (
+                          <View
+                            key={col.id}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              gap: 8,
+                              padding: 10,
+                              borderRadius: 12,
+                              borderWidth: StyleSheet.hairlineWidth,
+                              borderColor: hairline,
+                            }}
+                          >
+                            <TouchableOpacity
+                              onPress={() =>
+                                setPointsConfigDraft((prev) => ({
+                                  ...prev,
+                                  customColumns: (prev.customColumns || []).map((c) =>
+                                    c.id === col.id ? { ...c, enabled: !c.enabled } : c
+                                  ),
+                                }))
+                              }
+                            >
+                              <Ionicons
+                                name={col.enabled ? 'checkbox' : 'square-outline'}
+                                size={18}
+                                color={col.enabled ? accent : muted}
+                              />
+                            </TouchableOpacity>
+                            <TextInput
+                              value={col.label}
+                              onChangeText={(t) =>
+                                setPointsConfigDraft((prev) => ({
+                                  ...prev,
+                                  customColumns: (prev.customColumns || []).map((c) =>
+                                    c.id === col.id ? { ...c, label: t.slice(0, 40) } : c
+                                  ),
+                                }))
+                              }
+                              placeholder="Column name"
+                              placeholderTextColor={muted}
+                              style={{
+                                flex: 1,
+                                borderWidth: StyleSheet.hairlineWidth,
+                                borderColor: hairline,
+                                borderRadius: 10,
+                                paddingHorizontal: 10,
+                                paddingVertical: 8,
+                                color: ink,
+                                fontWeight: '600',
+                              }}
+                            />
+                            <TouchableOpacity
+                              onPress={() => {
+                                confirmDestructive(
+                                  'Remove this column?',
+                                  `"${col.label || 'Custom column'}" will be removed from the draft table.`,
+                                  'Remove',
+                                  () => {
+                                    setPointsConfigDraft((prev) => ({
+                                      ...prev,
+                                      customColumns: (prev.customColumns || []).filter(
+                                        (c) => c.id !== col.id
+                                      ),
+                                    }));
+                                  }
+                                );
+                              }}
+                              hitSlop={8}
+                            >
+                              <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+                            </TouchableOpacity>
+                          </View>
+                        ))}
+                        {(pointsConfigDraft.customColumns || []).length < MAX_CUSTOM_COLUMNS ? (
+                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                            <TextInput
+                              value={newColumnLabel}
+                              onChangeText={setNewColumnLabel}
+                              placeholder="New column e.g. Wins"
+                              placeholderTextColor={muted}
+                              style={{
+                                flex: 1,
+                                borderWidth: StyleSheet.hairlineWidth,
+                                borderColor: hairline,
+                                borderRadius: 10,
+                                paddingHorizontal: 10,
+                                paddingVertical: 10,
+                                color: ink,
+                                fontWeight: '600',
+                              }}
+                              onSubmitEditing={addCustomColumnDraft}
+                              returnKeyType="done"
+                            />
+                            <TouchableOpacity
+                              onPress={addCustomColumnDraft}
+                              style={{
+                                paddingHorizontal: 14,
+                                paddingVertical: 10,
+                                borderRadius: 12,
+                                backgroundColor: accent,
+                              }}
+                            >
+                              <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
+                                Add
+                              </Text>
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
+                      </View>
+                    )}
+
+                    <TouchableOpacity
+                      onPress={() => setEventSubmissionsOpen((v) => !v)}
+                      style={[
+                        styles.regToggle,
+                        {
+                          borderColor: hairline,
+                          backgroundColor: eventSubmissionsOpen
+                            ? isDark
+                              ? 'rgba(80,200,120,0.12)'
+                              : 'rgba(16,124,65,0.08)'
+                            : 'transparent',
+                        },
+                      ]}
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
+                          Competition entries open
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                          Members can submit entry media now
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={eventSubmissionsOpen ? 'toggle' : 'toggle-outline'}
+                        size={34}
+                        color={
+                          eventSubmissionsOpen ? (isDark ? '#7DDEA3' : '#107C41') : muted
+                        }
+                      />
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </View>
+              </>
+              ) : null}
+
+              {createEventFeedback ? (
+                <View
+                  style={[
+                    styles.softAlert,
+                    {
+                      backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(254,226,226,0.9)',
+                      borderColor: isDark ? 'rgba(248,113,113,0.3)' : 'rgba(239,68,68,0.25)',
+                      marginBottom: 10,
+                    },
+                  ]}
+                >
+                  <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
+                  <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                    {createEventFeedback}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View style={[styles.wizardFooter, { borderTopColor: hairline }]}>
+                {createEventStep > 0 ? (
+                  <TouchableOpacity
+                    onPress={() => setCreateEventStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : s))}
+                    activeOpacity={0.8}
+                    style={[
+                      styles.wizardNavBtn,
+                      {
+                        borderColor: hairline,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)',
+                      },
+                    ]}
+                    accessibilityLabel="Previous step"
+                  >
+                    <Ionicons name="chevron-back" size={16} color={ink} />
+                    <Text style={{ color: ink, fontWeight: '700', fontSize: 14 }}>Back</Text>
+                  </TouchableOpacity>
+                ) : null}
+                {createEventStep < 2 ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      if (createEventStep === 0 && !eventTitle.trim()) {
+                        Alert.alert('Title required', 'Add an event title before continuing.');
+                        return;
+                      }
+                      setCreateEventStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s));
+                    }}
+                    activeOpacity={0.88}
+                    style={{ flex: 1 }}
+                    accessibilityLabel="Next step"
+                  >
+                    <LinearGradient
+                      colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={[styles.primaryBtn, { marginTop: 0, flexDirection: 'row', gap: 6 }]}
+                    >
+                      <Text style={styles.primaryBtnText}>Next</Text>
+                      <Ionicons name="chevron-forward" size={16} color="#fff" />
+                    </LinearGradient>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity onPress={handleSaveEvent} activeOpacity={0.88} style={{ flex: 1 }}>
+                    <LinearGradient
+                      colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 1, y: 0 }}
+                      style={[styles.primaryBtn, { marginTop: 0 }]}
+                    >
+                      <Text style={styles.primaryBtnText}>
+                        {editingEventId ? 'Save changes' : 'Create event'}
+                      </Text>
+                    </LinearGradient>
+                  </TouchableOpacity>
+                )}
+              </View>
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Create team modal */}
+      <Modal
+        visible={!!teamEventId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTeamEventId(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setTeamEventId(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '88%' }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Create team</Text>
+              <TouchableOpacity
+                onPress={() => setTeamEventId(null)}
+                hitSlop={10}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            {(() => {
+              const teamEv = events.find((e) => e._id === teamEventId);
+              const required = teamEv?.teamSize || Number(teamSize) || 2;
+              return (
+                <Text style={[styles.modalHint, { color: muted }]}>
+                  Only community members can join. Invite exactly {required - 1} teammate
+                  {required - 1 === 1 ? '' : 's'} for a team of {required}. The team is eligible for
+                  the competition only after every invite is accepted
+                  {teamEv?.maxParticipants
+                    ? ` · max ${teamEv.maxParticipants} (${Math.floor(
+                        teamEv.maxParticipants / required
+                      )} teams)`
+                    : ''}
+                  .
+                </Text>
+              );
+            })()}
+            <TextInput
+              value={teamName}
+              onChangeText={setTeamName}
+              placeholder="Team name"
+              placeholderTextColor={muted}
+              style={[styles.input, { color: ink, borderColor: hairline }]}
+            />
+            {(() => {
+              const teamEv = events.find((e) => e._id === teamEventId);
+              const locked = teamEv?.teamSize != null;
+              return (
+                <TextInput
+                  value={locked ? String(teamEv!.teamSize) : teamSize}
+                  onChangeText={locked ? undefined : setTeamSize}
+                  editable={!locked}
+                  placeholder="Members per team"
+                  placeholderTextColor={muted}
+                  keyboardType="number-pad"
+                  style={[
+                    styles.input,
+                    {
+                      color: ink,
+                      borderColor: hairline,
+                      opacity: locked ? 0.7 : 1,
+                    },
+                  ]}
+                />
+              );
+            })()}
+            <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+              <Ionicons name="search" size={16} color={muted} />
+              <TextInput
+                value={teamSearch}
+                onChangeText={setTeamSearch}
+                placeholder="Search members to invite"
+                placeholderTextColor={muted}
+                style={[styles.searchInput, { color: ink }]}
+                onSubmitEditing={async () => {
+                  try {
+                    const res = await searchCommunityMembers(pageId, teamSearch.trim());
+                    setTeamCandidates(res.members || []);
+                  } catch (e: any) {
+                    setError(e?.message || 'Search failed');
+                  }
+                }}
+                returnKeyType="search"
+              />
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const res = await searchCommunityMembers(pageId, teamSearch.trim());
+                    setTeamCandidates(res.members || []);
+                  } catch (e: any) {
+                    setError(e?.message || 'Search failed');
+                  }
+                }}
+                hitSlop={8}
+              >
+                <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 220 }}>
+              {teamCandidates.map((m) => {
+                const selected = teamMemberIds.includes(m._id);
+                return (
+                  <TouchableOpacity
+                    key={m._id}
+                    style={[styles.requestRow, { borderColor: hairline }]}
+                    onPress={() => {
+                      setTeamMemberIds((prev) =>
+                        selected ? prev.filter((id) => id !== m._id) : [...prev, m._id]
+                      );
+                    }}
+                  >
+                    <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                      {m.fullName || m.username}
+                    </Text>
+                    <Ionicons
+                      name={selected ? 'checkbox' : 'square-outline'}
+                      size={18}
+                      color={selected ? accent : muted}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+            {(() => {
+              const teamEv = events.find((e) => e._id === teamEventId);
+              const size = Math.max(
+                2,
+                Number(teamEv?.teamSize || teamSize) || 2
+              );
+              const invitesNeeded = Math.max(0, size - 1);
+              return (
+                <Text style={[styles.rowMeta, { color: muted, marginVertical: 8 }]}>
+                  {teamMemberIds.length}/{invitesNeeded} invite
+                  {invitesNeeded === 1 ? '' : 's'} selected · team of {size}
+                </Text>
+              );
+            })()}
+            <TouchableOpacity
+              style={[styles.primaryBtn, { backgroundColor: accent }]}
+              onPress={async () => {
+                if (!teamEventId || !teamName.trim()) return;
+                try {
+                  const teamEv = events.find((e) => e._id === teamEventId);
+                  const size = Math.max(
+                    2,
+                    Number(teamEv?.teamSize || teamSize) || 2
+                  );
+                  if (teamMemberIds.length !== size - 1) {
+                    setError(
+                      `Invite exactly ${size - 1} teammate${
+                        size - 1 === 1 ? '' : 's'
+                      }. The team can enter the competition only after everyone accepts.`
+                    );
+                    return;
+                  }
+                  await createEventTeam(teamEventId, {
+                    name: teamName.trim(),
+                    expectedSize: size,
+                    memberIds: teamMemberIds,
+                  });
+                  setTeamEventId(null);
+                  await loadTab();
+                } catch (e: any) {
+                  setError(e?.message || 'Team create failed');
+                }
+              }}
+            >
+              <Text style={styles.primaryBtnText}>Create & invite</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Invite to invite-only chat */}
+      <Modal
+        visible={!!inviteGroupId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setInviteGroupId(null)}
+      >
+        <Pressable style={styles.modalOverlay} onPress={() => setInviteGroupId(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Invite member</Text>
+              <TouchableOpacity
+                onPress={() => setInviteGroupId(null)}
+                hitSlop={10}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            <Text style={[styles.modalHint, { color: muted }]}>
+              Search community members to invite into this invite-only chat.
+            </Text>
+            <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+              <Ionicons name="search" size={16} color={muted} />
+              <TextInput
+                value={inviteQuery}
+                onChangeText={setInviteQuery}
+                placeholder="Search members"
+                placeholderTextColor={muted}
+                style={[styles.searchInput, { color: ink }]}
+                onSubmitEditing={async () => {
+                  try {
+                    const res = await searchCommunityMembers(pageId, inviteQuery.trim());
+                    setInviteCandidates(res.members || []);
+                  } catch (e: any) {
+                    setError(e?.message || 'Search failed');
+                  }
+                }}
+                returnKeyType="search"
+              />
+              <TouchableOpacity
+                onPress={async () => {
+                  try {
+                    const res = await searchCommunityMembers(pageId, inviteQuery.trim());
+                    setInviteCandidates(res.members || []);
+                  } catch (e: any) {
+                    setError(e?.message || 'Search failed');
+                  }
+                }}
+                hitSlop={8}
+              >
+                <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 280 }}>
+              {inviteCandidates.map((m) => (
+                <View key={m._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                  <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                    {m.fullName || m.username}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      if (!inviteGroupId) return;
+                      try {
+                        await inviteToGroupChat(inviteGroupId, m._id);
+                        setInviteGroupId(null);
+                        await loadTab();
+                      } catch (e: any) {
+                        setError(e?.message || 'Invite failed');
+                      }
+                    }}
+                  >
+                    <Text style={{ color: accent, fontWeight: '700' }}>Invite</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {inviteCandidates.length === 0 ? (
+                <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>
+                  Search to find members
+                </Text>
+              ) : null}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Join requests */}
+      <Modal visible={!!requestsGroupId} transparent animationType="fade" onRequestClose={() => setRequestsGroupId(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setRequestsGroupId(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Join requests</Text>
+              <TouchableOpacity
+                onPress={() => setRequestsGroupId(null)}
+                hitSlop={10}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 320 }}>
+              {joinRequests.map((r) => (
+                <View key={r._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                  <Text style={{ color: ink, flex: 1, fontWeight: '600' }}>
+                    {r.userId?.fullName || r.userId?.username || 'User'}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={async () => {
+                      await reviewGroupJoinRequest(r._id, 'accept');
+                      if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                      await loadTab();
+                    }}
+                  >
+                    <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      confirmDestructive(
+                        'Reject join request?',
+                        `${r.userId?.fullName || r.userId?.username || 'This member'} will not be added to the chat.`,
+                        'Reject',
+                        async () => {
+                          await reviewGroupJoinRequest(r._id, 'reject');
+                          if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                        }
+                      );
+                    }}
+                  >
+                    <Text style={{ color: theme.colors.error, marginLeft: 14, fontWeight: '600' }}>Reject</Text>
+                  </TouchableOpacity>
+                </View>
+              ))}
+              {joinRequests.length === 0 ? (
+                <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>No pending requests</Text>
+              ) : null}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Host manage sheet */}
+      <Modal visible={!!manageEvent} transparent animationType="fade" onRequestClose={() => setManageEventId(null)}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{ flex: 1 }}
+        >
+          <Pressable style={styles.modalOverlay} onPress={() => setManageEventId(null)}>
+            <Pressable
+              style={[
+                styles.modalCard,
+                { backgroundColor: theme.colors.surface, maxHeight: '92%', width: '100%' },
+              ]}
+              onPress={(e) => e.stopPropagation()}
+            >
+              <View style={styles.modalHeaderRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
+                    Manage event
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
+                    {manageEvent?.title || 'Event'}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => {
+                    setManageFeedback(null);
+                    setManageEventId(null);
+                  }}
+                  hitSlop={10}
+                  style={[
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
+                    },
+                  ]}
+                  accessibilityLabel="Close"
+                >
+                  <Ionicons name="close" size={18} color={muted} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                showsVerticalScrollIndicator
+                keyboardShouldPersistTaps="handled"
+                nestedScrollEnabled
+                bounces
+                contentContainerStyle={{ paddingBottom: 28, gap: 8 }}
+              >
+            {manageFeedback ? (
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  gap: 8,
+                  marginBottom: 4,
+                  padding: 12,
+                  borderRadius: 12,
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor:
+                    manageFeedback.type === 'success'
+                      ? isDark
+                        ? 'rgba(80,200,120,0.35)'
+                        : 'rgba(16,124,65,0.25)'
+                      : isDark
+                        ? 'rgba(248,113,113,0.4)'
+                        : 'rgba(220,38,38,0.25)',
+                  backgroundColor:
+                    manageFeedback.type === 'success'
+                      ? isDark
+                        ? 'rgba(80,200,120,0.12)'
+                        : 'rgba(16,124,65,0.08)'
+                      : isDark
+                        ? 'rgba(248,113,113,0.12)'
+                        : 'rgba(254,226,226,0.9)',
+                }}
+              >
+                <Ionicons
+                  name={manageFeedback.type === 'success' ? 'checkmark-circle' : 'alert-circle'}
+                  size={18}
+                  color={
+                    manageFeedback.type === 'success'
+                      ? isDark
+                        ? '#7DDEA3'
+                        : '#107C41'
+                      : theme.colors.error
+                  }
+                />
+                <Text
+                  style={{
+                    flex: 1,
+                    color:
+                      manageFeedback.type === 'success'
+                        ? isDark
+                          ? '#7DDEA3'
+                          : '#107C41'
+                        : theme.colors.error,
+                    fontSize: 13,
+                    fontWeight: '600',
+                    lineHeight: 18,
+                  }}
+                >
+                  {manageFeedback.text}
+                </Text>
+                <TouchableOpacity onPress={() => setManageFeedback(null)} hitSlop={10}>
+                  <Ionicons name="close" size={16} color={muted} />
+                </TouchableOpacity>
+              </View>
+            ) : null}
+              <Text style={[styles.manageSectionLabel, { color: muted }]}>Quick actions</Text>
+              <View style={styles.manageActionGrid}>
+                <TouchableOpacity
+                  style={[
+                    styles.manageActionTile,
+                    {
+                      borderColor: hairline,
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)',
+                    },
+                  ]}
+                  onPress={() => {
+                    if (!manageEvent) return;
+                    openEditEvent(manageEvent);
+                    setManageEventId(null);
+                  }}
+                >
+                  <Ionicons name="create-outline" size={20} color={accent} />
+                  <Text style={[styles.manageRowText, { color: ink }]}>Edit details</Text>
+                </TouchableOpacity>
+                {manageEvent?.announcementChatId ? (
+                  <TouchableOpacity
+                    style={[
+                      styles.manageActionTile,
+                      {
+                        borderColor: hairline,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)',
+                      },
+                    ]}
+                    onPress={() => {
+                      openChat(manageEvent.announcementChatId!);
+                      setManageEventId(null);
+                    }}
+                  >
+                    <Ionicons name="megaphone-outline" size={20} color={accent} />
+                    <Text style={[styles.manageRowText, { color: ink }]}>Announcement chat</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <Text style={[styles.manageSectionLabel, { color: muted }]}>Scoring</Text>
+              <View
+                style={[
+                  styles.formSection,
+                  {
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    gap: 8,
+                    marginBottom: 0,
+                  },
+                ]}
+              >
+              <Text style={[styles.rowMeta, { color: muted, fontWeight: '700' }]}>
+                Scoring mode
+              </Text>
+              <View
+                style={[
+                  styles.segmentTrack,
+                  { backgroundColor: isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)' },
+                ]}
+              >
+                {([
+                  { key: 'legacy' as const, label: 'Classic' },
+                  { key: 'points_table' as const, label: 'Points table' },
+                ]).map((opt) => {
+                  const on = scoringSystemDraft === opt.key;
+                  return (
+                    <TouchableOpacity
+                      key={opt.key}
+                      onPress={() => setScoringSystemDraft(opt.key)}
+                      activeOpacity={0.85}
+                      style={[
+                        styles.segmentPill,
+                        on && {
+                          backgroundColor: isDark ? 'rgba(245,158,11,0.22)' : '#FFFFFF',
+                          borderColor: isDark ? 'rgba(251,191,36,0.35)' : 'rgba(217,119,6,0.25)',
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: on ? (isDark ? '#FBBF24' : '#B45309') : muted,
+                          fontWeight: '700',
+                          fontSize: 13,
+                        }}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {scoringSystemDraft === 'legacy' ? (
+                <>
+                  <TouchableOpacity
+                    style={[styles.manageRow, { borderColor: hairline }]}
+                    onPress={async () => {
+                      if (!manageEvent) return;
+                      setManageFeedback(null);
+                      try {
+                        await enableCompetition(manageEvent._id, 'likes', 'judges');
+                        setManageFeedback(null);
+                      } catch (e: any) {
+                        const msg =
+                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                        setManageFeedback({ type: 'error', text: msg });
+                        Alert.alert('Competition', msg);
+                      }
+                    }}
+                  >
+                    <Ionicons name="star-outline" size={18} color={accent} />
+                    <Text style={[styles.manageRowText, { color: ink }]}>
+                      Open competition · rank by judges
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.manageRow, { borderColor: hairline }]}
+                    onPress={async () => {
+                      if (!manageEvent) return;
+                      setManageFeedback(null);
+                      try {
+                        await enableCompetition(manageEvent._id, 'likes', 'engagement');
+                        setManageFeedback(null);
+                      } catch (e: any) {
+                        const msg =
+                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                        setManageFeedback({ type: 'error', text: msg });
+                        Alert.alert('Competition', msg);
+                      }
+                    }}
+                  >
+                    <Ionicons name="heart-outline" size={18} color={accent} />
+                    <Text style={[styles.manageRowText, { color: ink }]}>
+                      Open competition · rank by likes
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[styles.manageRow, { borderColor: hairline }]}
+                    onPress={async () => {
+                      if (!manageEvent) return;
+                      setManageFeedback(null);
+                      try {
+                        await enableCompetition(manageEvent._id, 'views', 'engagement');
+                      } catch (e: any) {
+                        const msg =
+                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                        setManageFeedback({ type: 'error', text: msg });
+                        Alert.alert('Competition', msg);
+                      }
+                    }}
+                  >
+                    <Ionicons name="eye-outline" size={18} color={accent} />
+                    <Text style={[styles.manageRowText, { color: ink }]}>
+                      Open competition · rank by views
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              ) : (
+                <View
+                  style={{
+                    gap: 10,
+                    padding: 12,
+                    borderRadius: 14,
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: hairline,
+                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                  }}
+                >
+                  <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>
+                    Build your awards table
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
+                    This is your custom table — set how many places win points, type any point
+                    values, and pick which axes count. Final rank = sum of place points (e.g. 1st
+                    views 30 + 3rd likes-ratio 10 = 40).
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                    Quick start (then edit freely)
+                  </Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                    {POINTS_PRESETS.map((preset) => (
+                      <TouchableOpacity
+                        key={preset.label}
+                        onPress={() =>
+                          setPointsConfigDraft(
+                            normalizePointsConfig({
+                              ...pointsConfigDraft,
+                              places: preset.places,
+                              placePoints: preset.placePoints,
+                              views: {
+                                ...pointsConfigDraft.views,
+                                enabled: true,
+                                method: preset.viewsMethod || pointsConfigDraft.views.method,
+                              },
+                              likes: {
+                                ...pointsConfigDraft.likes,
+                                enabled: true,
+                                method: preset.likesMethod || pointsConfigDraft.likes.method,
+                              },
+                            })
+                          )
+                        }
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: hairline,
+                        }}
+                      >
+                        <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
+                          {preset.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
+                      Award places ({pointsConfigDraft.places})
+                    </Text>
+                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setPointsConfigDraft((prev) =>
+                            normalizePointsConfig({
+                              ...prev,
+                              places: Math.max(3, prev.places - 1),
+                            })
+                          )
+                        }
+                        style={[styles.manageRow, { borderColor: hairline, paddingVertical: 6, paddingHorizontal: 12 }]}
+                      >
+                        <Text style={{ color: ink, fontWeight: '700' }}>−</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() =>
+                          setPointsConfigDraft((prev) =>
+                            normalizePointsConfig({
+                              ...prev,
+                              places: Math.min(20, prev.places + 1),
+                            })
+                          )
+                        }
+                        style={[styles.manageRow, { borderColor: hairline, paddingVertical: 6, paddingHorizontal: 12 }]}
+                      >
+                        <Text style={{ color: ink, fontWeight: '700' }}>+</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                  <View
+                    style={{
+                      borderRadius: 12,
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: hairline,
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+                      }}
+                    >
+                      <Text style={{ flex: 1, color: muted, fontSize: 11, fontWeight: '700' }}>
+                        Place
+                      </Text>
+                      <Text style={{ width: 88, color: muted, fontSize: 11, fontWeight: '700', textAlign: 'right' }}>
+                        Points
+                      </Text>
+                    </View>
+                    {pointsConfigDraft.placePoints.map((pts, idx) => (
+                      <View
+                        key={`place-${idx}`}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderTopWidth: StyleSheet.hairlineWidth,
+                          borderTopColor: hairline,
+                        }}
+                      >
+                        <Text style={{ flex: 1, color: ink, fontSize: 13, fontWeight: '600' }}>
+                          {idx === 0 ? '1st' : idx === 1 ? '2nd' : idx === 2 ? '3rd' : `${idx + 1}th`}
+                        </Text>
+                        <TextInput
+                          value={String(pts)}
+                          keyboardType="number-pad"
+                          onChangeText={(t) => {
+                            const n = Math.max(0, Math.round(Number(t.replace(/[^\d]/g, '')) || 0));
+                            setPointsConfigDraft((prev) => {
+                              const placePoints = [...prev.placePoints];
+                              placePoints[idx] = n;
+                              return { ...prev, placePoints };
+                            });
+                          }}
+                          style={{
+                            width: 88,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: hairline,
+                            borderRadius: 10,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            color: ink,
+                            fontWeight: '700',
+                            textAlign: 'right',
+                          }}
+                        />
+                      </View>
+                    ))}
+                  </View>
+                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                    Which axes earn place points?
+                  </Text>
+                  {(
+                    [
+                      { key: 'views' as const, label: 'Views' },
+                      { key: 'likes' as const, label: 'Likes' },
+                    ] as const
+                  ).map((axis) => {
+                    const cfg = pointsConfigDraft[axis.key];
+                    return (
+                      <View key={axis.key} style={{ gap: 6 }}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            setPointsConfigDraft((prev) => ({
+                              ...prev,
+                              [axis.key]: { ...prev[axis.key], enabled: !prev[axis.key].enabled },
+                            }))
+                          }
+                          style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                        >
+                          <Ionicons
+                            name={cfg.enabled ? 'checkbox' : 'square-outline'}
+                            size={18}
+                            color={cfg.enabled ? accent : muted}
+                          />
+                          <Text style={{ color: ink, fontWeight: '600' }}>{axis.label} axis</Text>
+                        </TouchableOpacity>
+                        {cfg.enabled ? (
+                          <View style={{ flexDirection: 'row', gap: 8, marginLeft: 26 }}>
+                            {(['absolute', 'ratio'] as const).map((method) => {
+                              const on = cfg.method === method;
+                              return (
+                                <TouchableOpacity
+                                  key={method}
+                                  onPress={() =>
+                                    setPointsConfigDraft((prev) => ({
+                                      ...prev,
+                                      [axis.key]: { ...prev[axis.key], method },
+                                    }))
+                                  }
+                                  style={{
+                                    paddingHorizontal: 10,
+                                    paddingVertical: 5,
+                                    borderRadius: 999,
+                                    borderWidth: StyleSheet.hairlineWidth,
+                                    borderColor: on ? accent : hairline,
+                                    backgroundColor: on
+                                      ? isDark
+                                        ? 'rgba(56,189,248,0.14)'
+                                        : 'rgba(28,115,180,0.08)'
+                                      : 'transparent',
+                                  }}
+                                >
+                                  <Text
+                                    style={{
+                                      color: on ? accent : muted,
+                                      fontSize: 11,
+                                      fontWeight: '700',
+                                      textTransform: 'capitalize',
+                                    }}
+                                  >
+                                    {method}
+                                  </Text>
+                                </TouchableOpacity>
+                              );
+                            })}
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                  <TouchableOpacity
+                    onPress={() =>
+                      setPointsConfigDraft((prev) => ({
+                        ...prev,
+                        creative: { enabled: !prev.creative.enabled },
+                      }))
+                    }
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                  >
+                    <Ionicons
+                      name={pointsConfigDraft.creative.enabled ? 'checkbox' : 'square-outline'}
+                      size={18}
+                      color={pointsConfigDraft.creative.enabled ? accent : muted}
+                    />
+                    <Text style={{ color: ink, fontWeight: '600' }}>
+                      Creative axis (you score each entry 0–100 later)
+                    </Text>
+                  </TouchableOpacity>
+
+                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                    Your columns ({(pointsConfigDraft.customColumns || []).length}/
+                    {MAX_CUSTOM_COLUMNS})
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
+                    Add any column you need — Wins, Style, Goals, Jury taste — then score each entry
+                    on the leaderboard. Same place points table applies.
+                  </Text>
+                  {(pointsConfigDraft.customColumns || []).map((col) => (
+                    <View
+                      key={col.id}
+                      style={{
+                        gap: 8,
+                        padding: 10,
+                        borderRadius: 12,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: hairline,
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <TouchableOpacity
+                          onPress={() =>
+                            setPointsConfigDraft((prev) => ({
+                              ...prev,
+                              customColumns: (prev.customColumns || []).map((c) =>
+                                c.id === col.id ? { ...c, enabled: !c.enabled } : c
+                              ),
+                            }))
+                          }
+                        >
+                          <Ionicons
+                            name={col.enabled ? 'checkbox' : 'square-outline'}
+                            size={18}
+                            color={col.enabled ? accent : muted}
+                          />
+                        </TouchableOpacity>
+                        <TextInput
+                          value={col.label}
+                          onChangeText={(t) =>
+                            setPointsConfigDraft((prev) => ({
+                              ...prev,
+                              customColumns: (prev.customColumns || []).map((c) =>
+                                c.id === col.id ? { ...c, label: t.slice(0, 40) } : c
+                              ),
+                            }))
+                          }
+                          placeholder="Column name"
+                          placeholderTextColor={muted}
+                          style={{
+                            flex: 1,
+                            borderWidth: StyleSheet.hairlineWidth,
+                            borderColor: hairline,
+                            borderRadius: 10,
+                            paddingHorizontal: 10,
+                            paddingVertical: 8,
+                            color: ink,
+                            fontWeight: '600',
+                          }}
+                        />
+                        <TouchableOpacity
+                          onPress={() => {
+                            confirmDestructive(
+                              'Remove this column?',
+                              `"${col.label || 'Custom column'}" will be removed from the draft table.`,
+                              'Remove',
+                              () => {
+                                setPointsConfigDraft((prev) => ({
+                                  ...prev,
+                                  customColumns: (prev.customColumns || []).filter(
+                                    (c) => c.id !== col.id
+                                  ),
+                                }));
+                              }
+                            );
+                          }}
+                          hitSlop={8}
+                          accessibilityLabel={`Remove ${col.label}`}
+                        >
+                          <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                  {(pointsConfigDraft.customColumns || []).length < MAX_CUSTOM_COLUMNS ? (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <TextInput
+                        value={newColumnLabel}
+                        onChangeText={setNewColumnLabel}
+                        placeholder="New column e.g. Wins"
+                        placeholderTextColor={muted}
+                        style={{
+                          flex: 1,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: hairline,
+                          borderRadius: 10,
+                          paddingHorizontal: 10,
+                          paddingVertical: 10,
+                          color: ink,
+                          fontWeight: '600',
+                        }}
+                        onSubmitEditing={addCustomColumnDraft}
+                        returnKeyType="done"
+                      />
+                      <TouchableOpacity
+                        onPress={addCustomColumnDraft}
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                          borderRadius: 12,
+                          backgroundColor: accent,
+                        }}
+                      >
+                        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Add</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    <Text style={{ color: muted, fontSize: 11 }}>
+                      Max {MAX_CUSTOM_COLUMNS} custom columns. Remove one to add another.
+                    </Text>
+                  )}
+
+                  <TouchableOpacity
+                    style={[
+                      styles.primaryBtn,
+                      { backgroundColor: accent, opacity: pointsSaving ? 0.6 : 1, marginTop: 4 },
+                    ]}
+                    disabled={pointsSaving}
+                    onPress={() => {
+                      if (!manageEvent) return;
+                      void savePointsTableCompetition(manageEvent._id);
+                    }}
+                  >
+                    <Text style={styles.primaryBtnText}>
+                      {pointsSaving ? 'Saving…' : 'Save my points table'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              </View>
+              {manageEvent?.competition?.enabled ? (
+                <TouchableOpacity
+                  activeOpacity={0.88}
+                  style={{ marginTop: 6 }}
+                  onPress={() => {
+                    if (!manageEvent) return;
+                    confirmDestructive(
+                      'Publish winner showcase?',
+                      'Top entries will be shown publicly on this event for members to see.',
+                      'Publish',
+                      async () => {
+                        setManageFeedback(null);
+                        try {
+                          const res = await publishCompetitionShowcase(manageEvent._id, 5);
+                          setShowcaseByEvent((prev) => ({
+                            ...prev,
+                            [manageEvent._id]: res.showcase,
+                          }));
+                          setManageFeedback({
+                            type: 'success',
+                            text: 'Winner showcase published. Members can see the top entries on the competition screen.',
+                          });
+                          await loadTab();
+                        } catch (e: any) {
+                          const msg =
+                            e?.userMessage ||
+                            e?.message ||
+                            'Could not publish winners. Add competition entries first, then try again.';
+                          setManageFeedback({ type: 'error', text: msg });
+                        }
+                      },
+                      'Go back'
+                    );
+                  }}
+                >
+                  <LinearGradient
+                    colors={isDark ? ['#B45309', '#D97706'] : ['#F59E0B', '#D97706']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[styles.primaryBtn, { flexDirection: 'row', gap: 8, marginTop: 0 }]}
+                  >
+                    <Ionicons name="ribbon" size={18} color="#fff" />
+                    <Text style={styles.primaryBtnText}>Publish winner showcase</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
+              ) : null}
+              {manageEvent?.registrationOpen !== false ||
+              (manageEvent?.competition?.enabled &&
+                manageEvent?.competition?.submissionsOpen !== false) ||
+              manageEvent?.status !== 'cancelled' ? (
+              <View
+                style={[
+                  styles.manageDangerZone,
+                  {
+                    borderColor: isDark ? 'rgba(248,113,113,0.28)' : 'rgba(220,38,38,0.2)',
+                    backgroundColor: isDark ? 'rgba(248,113,113,0.05)' : 'rgba(254,226,226,0.35)',
+                  },
+                ]}
+              >
+              <Text style={[styles.manageSectionLabel, { color: theme.colors.error, marginTop: 0 }]}>
+                Danger zone
+              </Text>
+              {manageEvent?.registrationOpen !== false ? (
+                <TouchableOpacity
+                  style={[styles.manageRow, { borderColor: hairline }]}
+                  onPress={() => {
+                    if (!manageEvent) return;
+                    confirmDestructive(
+                      'Close registration?',
+                      'No one else will be able to register or join the waitlist for this event.',
+                      'Close registration',
+                      async () => {
+                        try {
+                          await updateCommunityEvent(manageEvent._id, { registrationOpen: false });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
+                  }}
+                >
+                  <Ionicons name="lock-closed-outline" size={18} color={muted} />
+                  <Text style={[styles.manageRowText, { color: ink }]}>Close registration</Text>
+                </TouchableOpacity>
+              ) : null}
+              {manageEvent?.competition?.enabled && manageEvent?.competition?.submissionsOpen !== false ? (
+                <TouchableOpacity
+                  style={[styles.manageRow, { borderColor: hairline }]}
+                  onPress={() => {
+                    if (!manageEvent) return;
+                    confirmDestructive(
+                      'Close competition entries?',
+                      'Members will no longer be able to upload new entries for this event.',
+                      'Close entries',
+                      async () => {
+                        try {
+                          await upsertEventCompetition(manageEvent._id, { submissionsOpen: false });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
+                  }}
+                >
+                  <Ionicons name="pause-circle-outline" size={18} color={muted} />
+                  <Text style={[styles.manageRowText, { color: ink }]}>Close competition entries</Text>
+                </TouchableOpacity>
+              ) : null}
+              {manageEvent?.status !== 'cancelled' ? (
+                <TouchableOpacity
+                  style={[styles.manageRow, { borderColor: hairline }]}
+                  onPress={() => {
+                    if (!manageEvent) return;
+                    confirmDestructive(
+                      'Cancel this event?',
+                      `"${manageEvent.title}" will be cancelled for everyone. This cannot be undone from the app.`,
+                      'Cancel event',
+                      async () => {
+                        try {
+                          await updateCommunityEvent(manageEvent._id, { status: 'cancelled' });
+                          setManageEventId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed');
+                        }
+                      }
+                    );
+                  }}
+                >
+                  <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+                  <Text style={[styles.manageRowText, { color: theme.colors.error }]}>Cancel event</Text>
+                </TouchableOpacity>
+              ) : null}
+              </View>
+              ) : null}
+              </ScrollView>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Competition — pick from your posts/shorts */}
+      <Modal visible={!!eventDetailId} transparent animationType="fade" onRequestClose={() => setEventDetailId(null)}>
+        <Pressable style={styles.modalOverlay} onPress={() => setEventDetailId(null)}>
+          <Pressable
+            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '90%' }]}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+                <LinearGradient
+                  colors={isDark ? ['rgba(251,191,36,0.28)', 'rgba(234,88,12,0.18)'] : ['#FEF3C7', '#FDE68A']}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Ionicons name="trophy" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
+                </LinearGradient>
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
+                    Event entries
+                  </Text>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
+                    Browse everyone’s media · upload a fresh entry below
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  onPress={() => setEventDetailId(null)}
+                  hitSlop={10}
+                  style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                  accessibilityLabel="Close"
+                >
+                  <Ionicons name="close" size={18} color={muted} />
+                </TouchableOpacity>
+              </View>
+              {(() => {
+                const detailEv = events.find((e) => e._id === eventDetailId);
+                const allowed = normalizeAllowedMedia(
+                  detailEv?.competition?.allowedMedia || detailEv?.allowedEntryMedia
+                );
+                const scoring =
+                  boardScoringSystem === 'points_table' ||
+                  detailEv?.competition?.scoringSystem === 'points_table'
+                    ? 'points table'
+                    : detailEv?.competition?.rankMode || 'engagement';
+                const myEntries = eventEntries.filter((e) => e.isMine);
+                const uploadActions: Array<{
+                  key: AllowedEntryMedia;
+                  label: string;
+                  hint: string;
+                  icon: keyof typeof Ionicons.glyphMap;
+                  href: string;
+                }> = [];
+                if (eventDetailId) {
+                  if (allowed.includes('post') && canUploadEntryKind(detailEv, myEntries, 'post')) {
+                    uploadActions.push({
+                      key: 'post',
+                      label: 'Upload post',
+                      hint: 'New photos · likes start at 0',
+                      icon: 'images-outline',
+                      href: `/(tabs)/post?postType=photo&eventId=${encodeURIComponent(eventDetailId)}`,
+                    });
+                  }
+                  if (allowed.includes('short') && canUploadEntryKind(detailEv, myEntries, 'short')) {
+                    uploadActions.push({
+                      key: 'short',
+                      label: 'Upload short',
+                      hint: 'New short · views start at 0',
+                      icon: 'flash-outline',
+                      href: `/(tabs)/post?postType=short&eventId=${encodeURIComponent(eventDetailId)}`,
+                    });
+                  }
+                  if (
+                    allowed.includes('long_video') &&
+                    canUploadEntryKind(detailEv, myEntries, 'long_video')
+                  ) {
+                    uploadActions.push({
+                      key: 'long_video',
+                      label: 'Upload video',
+                      hint: 'Long video · no creator approval',
+                      icon: 'videocam-outline',
+                      href: `/upload-long-video?eventId=${encodeURIComponent(eventDetailId)}`,
+                    });
+                  }
+                  if (allowed.includes('other') && canUploadEntryKind(detailEv, myEntries, 'other')) {
+                    uploadActions.push({
+                      key: 'other',
+                      label: 'Upload other',
+                      hint: 'Score cards, sheets, etc.',
+                      icon: 'document-text-outline',
+                      href: `/(tabs)/post?postType=photo&eventId=${encodeURIComponent(eventDetailId)}&entryKind=other`,
+                    });
+                  }
+                }
+                const atQuota = uploadActions.length === 0 && myEntries.length > 0;
+                return (
+                  <>
+                    <View style={styles.ruleChipRow}>
+                      {[
+                        { icon: 'albums-outline' as const, text: `Allowed: ${formatAllowedMediaLabel(allowed)}` },
+                        { icon: 'speedometer-outline' as const, text: `Limit: ${formatEventQuotaLabel(detailEv)}` },
+                        { icon: 'podium-outline' as const, text: `Ranking: ${scoring}` },
+                      ].map((chip) => (
+                        <View
+                          key={chip.text}
+                          style={[
+                            styles.ruleChip,
+                            {
+                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.045)',
+                              borderColor: hairline,
+                            },
+                          ]}
+                        >
+                          <Ionicons name={chip.icon} size={12} color={muted} />
+                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>
+                            {chip.text}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                    <Text style={{ color: muted, fontSize: 12, lineHeight: 17, marginBottom: 12 }}>
+                      Only a <Text style={{ fontWeight: '700', color: ink }}>new upload</Text> for
+                      this event counts — likes and views start fresh.
+                    </Text>
+                    {atQuota ? (
+                      <View
+                        style={[
+                          styles.softAlert,
+                          {
+                            backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : 'rgba(254,243,199,0.7)',
+                            borderColor: isDark ? 'rgba(251,191,36,0.25)' : 'rgba(217,119,6,0.2)',
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name="information-circle-outline"
+                          size={16}
+                          color={isDark ? '#FBBF24' : '#B45309'}
+                        />
+                        <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                          You’ve hit the entry limit ({formatEventQuotaLabel(detailEv)}). Ask the host
+                          to remove one before uploading again.
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={{ gap: 8, marginBottom: 14 }}>
+                        {uploadActions.map((action) => (
+                          <TouchableOpacity
+                            key={action.key}
+                            style={{ borderRadius: 14, overflow: 'hidden' }}
+                            activeOpacity={0.9}
+                            onPress={() => {
+                              setEventDetailId(null);
+                              router.push(action.href as any);
+                            }}
+                            accessibilityLabel={action.label}
+                          >
+                            <LinearGradient
+                              colors={
+                                isDark
+                                  ? ['rgba(28,115,180,0.45)', 'rgba(14,79,122,0.55)']
+                                  : ['#1C73B4', '#0E4F7A']
+                              }
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={{
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 10,
+                                paddingHorizontal: 14,
+                                paddingVertical: 12,
+                              }}
+                            >
+                              <Ionicons name={action.icon} size={18} color="#fff" />
+                              <View style={{ flex: 1 }}>
+                                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>
+                                  {action.label}
+                                </Text>
+                                <Text
+                                  style={{
+                                    color: 'rgba(255,255,255,0.82)',
+                                    fontSize: 11,
+                                    marginTop: 2,
+                                  }}
+                                >
+                                  {action.hint}
+                                </Text>
+                              </View>
+                              <Ionicons name="chevron-forward" size={16} color="#fff" />
+                            </LinearGradient>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    )}
+                  </>
+                );
+              })()}
+
+              {eventDetailId &&
+              showcaseByEvent[eventDetailId]?.publishedAt &&
+              (showcaseByEvent[eventDetailId]?.entries?.length || 0) > 0 ? (
+                <View style={{ marginBottom: 16 }}>
+                  <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginBottom: 10 }]}>
+                    Winner showcase
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
+                    {(showcaseByEvent[eventDetailId]?.entries || []).map((entry) => {
+                      const thumb = mediaThumbUri(entry.post || entry);
+                      const kind =
+                        entry.post?.type === 'short'
+                          ? 'Short'
+                          : entry.post?.type === 'long_video'
+                            ? 'Video'
+                            : 'Post';
+                      return (
+                        <View
+                          key={String(entry.submissionId || entry.postId || entry.rank)}
+                          style={[
+                            styles.showcaseCard,
+                            {
+                              backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#fff',
+                              shadowColor: '#0f172a',
+                            },
+                          ]}
+                        >
+                          <View style={{ height: 168, backgroundColor: isDark ? '#1e293b' : '#e2e8f0' }}>
+                            <View
+                              style={{
+                                position: 'absolute',
+                                top: 8,
+                                left: 8,
+                                zIndex: 2,
+                                minWidth: 26,
+                                height: 26,
+                                paddingHorizontal: 8,
+                                borderRadius: 13,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: '#F59E0B',
+                              }}
+                            >
+                              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>
+                                {entry.rank}
+                              </Text>
+                            </View>
+                            {thumb ? (
+                              <Image source={{ uri: thumb }} style={{ width: '100%', height: '100%' }} />
+                            ) : (
+                              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                                <Ionicons
+                                  name={
+                                    kind === 'Short'
+                                      ? 'flash-outline'
+                                      : kind === 'Video'
+                                        ? 'videocam-outline'
+                                        : 'image-outline'
+                                  }
+                                  size={28}
+                                  color={muted}
+                                />
+                              </View>
+                            )}
+                            <LinearGradient
+                              colors={['transparent', 'rgba(15,23,42,0.78)']}
+                              style={{
+                                position: 'absolute',
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                paddingHorizontal: 10,
+                                paddingBottom: 10,
+                                paddingTop: 28,
+                              }}
+                            >
+                              <Text style={{ color: '#FDE68A', fontWeight: '800', fontSize: 12 }}>
+                                #{entry.rank} · {kind}
+                                {entry.totalPoints != null || entry.metric != null
+                                  ? ` · ${Math.round(Number(entry.totalPoints ?? entry.metric))} pts`
+                                  : ''}
+                              </Text>
+                              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
+                                {entry.user?.fullName || entry.user?.username || 'Winner'}
+                              </Text>
+                            </LinearGradient>
+                          </View>
+                          {entry.post?.caption ? (
+                            <Text
+                              style={{ color: muted, fontSize: 11, paddingHorizontal: 10, paddingVertical: 8 }}
+                              numberOfLines={2}
+                            >
+                              {entry.post.caption}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : null}
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                  marginTop: 4,
+                }}
+              >
+                <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginBottom: 0 }]}>
+                  Event entries
+                  {eventEntries.length > 0 ? ` · ${eventEntries.length}` : ''}
+                </Text>
+                {eventDetailId ? (
+                  <TouchableOpacity
+                    onPress={() => void refreshEventEntries(eventDetailId, 1, false)}
+                  >
+                    <Text style={{ color: accent, fontWeight: '600', fontSize: 12 }}>Refresh</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <Text style={{ color: muted, fontSize: 12, lineHeight: 17, marginBottom: 10 }}>
+                Everyone who joined can browse participants’ posts, shorts, and videos here. Tap to
+                open.
+              </Text>
+              {eventEntriesLoading && eventEntries.length === 0 ? (
+                <ActivityIndicator color={accent} style={{ marginVertical: 12 }} />
+              ) : eventEntries.length === 0 ? (
+                <Text style={{ color: muted, marginBottom: 14, lineHeight: 20 }}>
+                  No entries yet. Be the first to submit your content below.
+                </Text>
+              ) : (
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: 10,
+                    marginBottom: 16,
+                  }}
+                >
+                  {eventEntries.map((entry) => {
+                    const thumb = mediaThumbUri(entry.post);
+                    const kind =
+                      entry.entryMediaKind === 'other'
+                        ? 'Other'
+                        : entry.post?.type === 'short'
+                          ? 'Short'
+                          : entry.post?.type === 'long_video'
+                            ? 'Video'
+                            : 'Post';
+                    const name =
+                      entry.mode === 'team'
+                        ? entry.team?.name || 'Team'
+                        : entry.user?.fullName || entry.user?.username || 'Entrant';
+                    const detailEv = events.find((e) => e._id === eventDetailId);
+                    const eventLabel =
+                      entry.eventTitle ||
+                      entry.post?.communityEventTitle ||
+                      detailEv?.title ||
+                      'Event';
+                    const pageLabel =
+                      entry.pageName || entry.post?.communityPageName || 'Community';
+                    return (
+                      <TouchableOpacity
+                        key={String(entry.submissionId)}
+                        style={[
+                          styles.entryCardPremium,
+                          {
+                            borderColor: entry.isMine
+                              ? isDark
+                                ? 'rgba(56,189,248,0.5)'
+                                : 'rgba(28,115,180,0.4)'
+                              : hairline,
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF',
+                          },
+                        ]}
+                        onPress={() => openEntryMedia(entry.post)}
+                        activeOpacity={0.88}
+                      >
+                        <View style={{ height: 140, backgroundColor: isDark ? '#1e293b' : '#e2e8f0' }}>
+                          {thumb ? (
+                            <Image
+                              source={{ uri: thumb }}
+                              style={{ width: '100%', height: '100%' }}
+                            />
+                          ) : (
+                            <View
+                              style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+                            >
+                              <Ionicons
+                                name={
+                                  kind === 'Short'
+                                    ? 'flash-outline'
+                                    : kind === 'Video'
+                                      ? 'videocam-outline'
+                                      : 'image-outline'
+                                }
+                                size={26}
+                                color={muted}
+                              />
+                            </View>
+                          )}
+                          {(kind === 'Short' || kind === 'Video') && (
+                            <View
+                              style={{
+                                position: 'absolute',
+                                right: 8,
+                                bottom: 8,
+                                width: 28,
+                                height: 28,
+                                borderRadius: 14,
+                                backgroundColor: 'rgba(15,23,42,0.55)',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                              }}
+                            >
+                              <Ionicons name="play" size={14} color="#fff" />
+                            </View>
+                          )}
+                          <View
+                            style={{
+                              position: 'absolute',
+                              left: 8,
+                              top: 8,
+                              paddingHorizontal: 8,
+                              paddingVertical: 3,
+                              borderRadius: 999,
+                              backgroundColor: entry.isMine
+                                ? 'rgba(28,115,180,0.92)'
+                                : 'rgba(15,23,42,0.6)',
+                            }}
+                          >
+                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>
+                              {kind}
+                              {entry.isMine ? ' · You' : ''}
+                            </Text>
+                          </View>
+                          <LinearGradient
+                            colors={['transparent', 'rgba(15,23,42,0.6)']}
+                            style={{
+                              position: 'absolute',
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              paddingHorizontal: 8,
+                              paddingBottom: 6,
+                              paddingTop: 20,
+                            }}
+                          >
+                            <Text
+                              style={{ color: '#FDE68A', fontSize: 9, fontWeight: '800' }}
+                              numberOfLines={1}
+                            >
+                              {eventLabel}
+                            </Text>
+                          </LinearGradient>
+                        </View>
+                        <View style={{ paddingHorizontal: 10, paddingVertical: 8 }}>
+                          <Text style={{ color: ink, fontWeight: '700', fontSize: 12 }} numberOfLines={1}>
+                            {name}
+                          </Text>
+                          <Text
+                            style={{
+                              color: isDark ? '#FBBF24' : '#B45309',
+                              fontSize: 10,
+                              fontWeight: '700',
+                              marginTop: 2,
+                            }}
+                            numberOfLines={1}
+                          >
+                            {pageLabel} · Event entry
+                          </Text>
+                          {entry.post?.caption ? (
+                            <Text style={{ color: muted, fontSize: 11, marginTop: 2 }} numberOfLines={2}>
+                              {entry.post.caption}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              )}
+              {eventEntriesHasMore && eventDetailId ? (
+                <TouchableOpacity
+                  onPress={() =>
+                    void refreshEventEntries(eventDetailId, eventEntriesPage + 1, true)
+                  }
+                  disabled={eventEntriesLoading}
+                  style={[
+                    styles.manageRow,
+                    {
+                      borderColor: hairline,
+                      marginTop: 10,
+                      marginBottom: 4,
+                      justifyContent: 'center',
+                      opacity: eventEntriesLoading ? 0.7 : 1,
+                    },
+                  ]}
+                >
+                  {eventEntriesLoading ? (
+                    <ActivityIndicator color={accent} size="small" />
+                  ) : (
+                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>
+                      Load more entries
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+
+{competitionFeedback ? (
+                <View
+                  style={[
+                    styles.feedbackBanner,
+                    {
+                      backgroundColor:
+                        competitionFeedback.type === 'success'
+                          ? isDark
+                            ? 'rgba(80,200,120,0.16)'
+                            : 'rgba(16,124,65,0.1)'
+                          : isDark
+                            ? 'rgba(248,113,113,0.16)'
+                            : 'rgba(220,38,38,0.1)',
+                      borderColor:
+                        competitionFeedback.type === 'success'
+                          ? isDark
+                            ? 'rgba(80,200,120,0.35)'
+                            : 'rgba(16,124,65,0.25)'
+                          : isDark
+                            ? 'rgba(248,113,113,0.35)'
+                            : 'rgba(220,38,38,0.25)',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      competitionFeedback.type === 'success'
+                        ? 'checkmark-circle'
+                        : 'alert-circle'
+                    }
+                    size={18}
+                    color={
+                      competitionFeedback.type === 'success'
+                        ? isDark
+                          ? '#7DDEA3'
+                          : '#107C41'
+                        : theme.colors.error
+                    }
+                  />
+                  <Text
+                    style={{
+                      flex: 1,
+                      color:
+                        competitionFeedback.type === 'success'
+                          ? isDark
+                            ? '#7DDEA3'
+                            : '#107C41'
+                          : theme.colors.error,
+                      fontSize: 13,
+                      fontWeight: '600',
+                      lineHeight: 18,
+                    }}
+                  >
+                    {competitionFeedback.text}
+                  </Text>
+                  <TouchableOpacity
+                    onPress={() => setCompetitionFeedback(null)}
+                    hitSlop={10}
+                    accessibilityLabel="Dismiss message"
+                  >
+                    <Ionicons name="close" size={16} color={muted} />
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+
+              <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginTop: 16, marginBottom: 8 }]}>
+                Standings
+              </Text>
+              {boardLoading && leaderboard.length === 0 ? (
+                <ActivityIndicator color={accent} style={{ marginVertical: 12 }} />
+              ) : leaderboard.length === 0 ? (
+                <Text style={{ color: muted, textAlign: 'center', paddingVertical: 12 }}>
+                  No competitors in the standings yet — register or complete a team to appear here
+                </Text>
+              ) : (
+                (() => {
+                  const detailEv = events.find((e) => e._id === eventDetailId);
+                  const isPoints = boardScoringSystem === 'points_table';
+                  const pointsCfg =
+                    boardPointsConfig ||
+                    (detailEv?.competition?.pointsConfig
+                      ? normalizePointsConfig(detailEv.competition.pointsConfig)
+                      : null);
+                  const columns = buildStandingsColumns({
+                    isPoints,
+                    pointsConfig: pointsCfg,
+                    rankBy: detailEv?.competition?.rankBy,
+                    rankMode: boardRankMode || detailEv?.competition?.rankMode,
+                  });
+                  const canHostScore = !!detailEv?.canManage;
+                  const creativeEnabled = !!(
+                    pointsCfg?.creative?.enabled ||
+                    detailEv?.competition?.pointsConfig?.creative?.enabled
+                  );
+                  const enabledCustomCols = (
+                    pointsCfg?.customColumns ||
+                    detailEv?.competition?.pointsConfig?.customColumns ||
+                    []
+                  ).filter((c) => c.enabled);
+                  return (
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      style={{
+                        borderRadius: 14,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: hairline,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : '#fff',
+                      }}
+                    >
+                      <View style={{ minWidth: '100%' }}>
+                        <View
+                          style={[
+                            styles.standingsHeader,
+                            {
+                              borderBottomColor: isDark
+                                ? 'rgba(251,191,36,0.25)'
+                                : 'rgba(217,119,6,0.2)',
+                              backgroundColor: isDark
+                                ? 'rgba(245,158,11,0.08)'
+                                : 'rgba(254,243,199,0.55)',
+                            },
+                          ]}
+                        >
+                          <Text
+                            style={{
+                              width: 28,
+                              color: muted,
+                              fontSize: 11,
+                              fontWeight: '800',
+                            }}
+                          >
+                            #
+                          </Text>
+                          <Text
+                            style={{
+                              width: 168,
+                              color: muted,
+                              fontSize: 11,
+                              fontWeight: '800',
+                            }}
+                          >
+                            Competitors
+                          </Text>
+                          {columns.map((col) => (
+                            <Text
+                              key={col.key}
+                              style={{
+                                width: col.width,
+                                color: muted,
+                                fontSize: 11,
+                                fontWeight: '800',
+                                textAlign: 'center',
+                              }}
+                            >
+                              {col.label}
+                            </Text>
+                          ))}
+                          <Text
+                            style={{
+                              width: 132,
+                              color: muted,
+                              fontSize: 11,
+                              fontWeight: '800',
+                              paddingLeft: 6,
+                            }}
+                          >
+                            Entries
+                          </Text>
+                        </View>
+                        {leaderboard.map((row, idx) => {
+                          const crest = competitorCrestFor(row);
+                          const name =
+                            row.mode === 'team'
+                              ? row.team?.name || 'Team'
+                              : row.user?.fullName || row.user?.username || 'Entrant';
+                          const thumbs = standingsEntryThumbs(row);
+                          return (
+                            <View
+                              key={`${row.rank}-${row.submissionId || row.team?._id || row.userId || idx}`}
+                              style={{
+                                borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                                borderTopColor: hairline,
+                                paddingHorizontal: 10,
+                                paddingVertical: 10,
+                              }}
+                            >
+                              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Text
+                                  style={{
+                                    width: 28,
+                                    color: ink,
+                                    fontWeight: '800',
+                                    fontSize: 13,
+                                  }}
+                                >
+                                  {row.rank}
+                                </Text>
+                                <View
+                                  style={{
+                                    width: 168,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    paddingRight: 6,
+                                  }}
+                                >
+                                  <View
+                                    style={{
+                                      width: 32,
+                                      height: 32,
+                                      borderRadius: 16,
+                                      overflow: 'hidden',
+                                      backgroundColor: crest.bg,
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Ionicons name={crest.icon} size={16} color={crest.fg} />
+                                  </View>
+                                  <View style={{ flex: 1 }}>
+                                    <Text
+                                      style={{ color: ink, fontWeight: '700', fontSize: 13 }}
+                                      numberOfLines={1}
+                                    >
+                                      {name}
+                                    </Text>
+                                    <Text style={{ color: muted, fontSize: 10 }} numberOfLines={1}>
+                                      {row.mode === 'team'
+                                        ? 'Team'
+                                        : row.boardRole === 'host'
+                                          ? 'Host'
+                                          : row.boardRole === 'owner'
+                                            ? 'Owner'
+                                            : row.boardRole === 'admin'
+                                              ? 'Admin'
+                                              : row.boardRole === 'moderator'
+                                                ? 'Moderator'
+                                                : 'Individual'}
+                                    </Text>
+                                  </View>
+                                  {canModerate && row.submissionId && eventDetailId ? (
+                                    <TouchableOpacity
+                                      hitSlop={8}
+                                      accessibilityLabel={`Remove entry from ${name}`}
+                                      onPress={() => {
+                                        const sid = row.submissionId!;
+                                        const eid = eventDetailId;
+                                        confirmDestructive(
+                                          'Remove this entry?',
+                                          `${name}'s submission will be removed from the competition. They can upload a new entry if entries are still open.`,
+                                          'Remove',
+                                          async () => {
+                                            try {
+                                              await removeCompetitionSubmission(
+                                                eid,
+                                                sid,
+                                                'Removed by host'
+                                              );
+                                              setCompetitionFeedback({
+                                                type: 'success',
+                                                text: 'Entry removed. They can submit a new post.',
+                                              });
+                                              await Promise.all([
+                                                refreshCompetitionBoard(eid),
+                                                refreshEventEntries(eid, 1, false),
+                                              ]);
+                                            } catch (e: any) {
+                                              setCompetitionFeedback({
+                                                type: 'error',
+                                                text: friendlyCompetitionError(
+                                                  e?.message ||
+                                                    e?.userMessage ||
+                                                    'Could not remove that entry.'
+                                                ),
+                                              });
+                                            }
+                                          }
+                                        );
+                                      }}
+                                    >
+                                      <Text
+                                        style={{
+                                          color: theme.colors.error,
+                                          fontSize: 11,
+                                          fontWeight: '700',
+                                        }}
+                                      >
+                                        Remove
+                                      </Text>
+                                    </TouchableOpacity>
+                                  ) : null}
+                                </View>
+                                {columns.map((col) => (
+                                  <Text
+                                    key={col.key}
+                                    style={{
+                                      width: col.width,
+                                      color: col.key === 'pts' ? ink : muted,
+                                      fontWeight: col.key === 'pts' ? '800' : '600',
+                                      fontSize: 12,
+                                      textAlign: 'center',
+                                      fontVariant: ['tabular-nums'],
+                                    }}
+                                  >
+                                    {col.value(row)}
+                                  </Text>
+                                ))}
+                                <View
+                                  style={{
+                                    width: 132,
+                                    flexDirection: 'row',
+                                    alignItems: 'center',
+                                    gap: 4,
+                                    paddingLeft: 6,
+                                  }}
+                                >
+                                  {thumbs.length === 0 || row.awaitingEntry ? (
+                                    <Text style={{ color: muted, fontSize: 10, fontWeight: '600' }}>
+                                      Awaiting entry
+                                    </Text>
+                                  ) : (
+                                    thumbs.slice(0, 5).map((entry, tIdx) => {
+                                      const thumb = mediaThumbUri(entry.post || entry);
+                                      const post = entry.post;
+                                      const postId = String(entry.postId || post?._id || '');
+                                      return (
+                                        <TouchableOpacity
+                                          key={`${entry.submissionId || postId || tIdx}`}
+                                          onPress={() => {
+                                            if (!postId) return;
+                                            setEventDetailId(null);
+                                            router.push(
+                                              contentRoute(postId, post?.type) as any
+                                            );
+                                          }}
+                                          style={{
+                                            width: 28,
+                                            height: 28,
+                                            borderRadius: 8,
+                                            overflow: 'hidden',
+                                            backgroundColor: isDark ? '#1e293b' : '#e2e8f0',
+                                            borderWidth: StyleSheet.hairlineWidth,
+                                            borderColor: hairline,
+                                          }}
+                                          accessibilityLabel="Open entry"
+                                        >
+                                          {thumb ? (
+                                            <Image
+                                              source={{ uri: thumb }}
+                                              style={{ width: '100%', height: '100%' }}
+                                            />
+                                          ) : (
+                                            <View
+                                              style={{
+                                                flex: 1,
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                              }}
+                                            >
+                                              <Ionicons
+                                                name={
+                                                  post?.type === 'short'
+                                                    ? 'flash-outline'
+                                                    : post?.type === 'long_video'
+                                                      ? 'videocam-outline'
+                                                      : 'image-outline'
+                                                }
+                                                size={12}
+                                                color={muted}
+                                              />
+                                            </View>
+                                          )}
+                                        </TouchableOpacity>
+                                      );
+                                    })
+                                  )}
+                                </View>
+                              </View>
+                              {canHostScore && row.submissionId && eventDetailId ? (
+                                <View
+                                  style={{
+                                    flexDirection: 'row',
+                                    flexWrap: 'wrap',
+                                    gap: 6,
+                                    marginTop: 8,
+                                    marginLeft: 28,
+                                  }}
+                                >
+                                  {canHostScore &&
+                                  isPoints &&
+                                  (creativeEnabled || enabledCustomCols.length > 0) ? (
+                                    <>
+                                      {creativeEnabled ? (
+                                        <TouchableOpacity
+                                          onPress={() =>
+                                            promptCreativeScore(
+                                              eventDetailId,
+                                              row.submissionId!,
+                                              row.creativeScore
+                                            )
+                                          }
+                                          style={{
+                                            paddingHorizontal: 8,
+                                            paddingVertical: 4,
+                                            borderRadius: 999,
+                                            borderWidth: StyleSheet.hairlineWidth,
+                                            borderColor: hairline,
+                                          }}
+                                        >
+                                          <Text
+                                            style={{
+                                              color: accent,
+                                              fontSize: 11,
+                                              fontWeight: '700',
+                                            }}
+                                          >
+                                            Creative
+                                            {row.creativeScore != null
+                                              ? ` ${row.creativeScore}`
+                                              : ''}
+                                          </Text>
+                                        </TouchableOpacity>
+                                      ) : null}
+                                      {enabledCustomCols.map((col) => {
+                                        const current =
+                                          row.customScores?.[col.id] ??
+                                          row.customBreakdown?.find((b) => b.columnId === col.id)
+                                            ?.score ??
+                                          null;
+                                        return (
+                                          <TouchableOpacity
+                                            key={col.id}
+                                            onPress={() =>
+                                              promptCustomColumnScore(
+                                                eventDetailId,
+                                                row.submissionId!,
+                                                col,
+                                                current
+                                              )
+                                            }
+                                            style={{
+                                              paddingHorizontal: 8,
+                                              paddingVertical: 4,
+                                              borderRadius: 999,
+                                              borderWidth: StyleSheet.hairlineWidth,
+                                              borderColor: hairline,
+                                            }}
+                                          >
+                                            <Text
+                                              style={{
+                                                color: accent,
+                                                fontSize: 11,
+                                                fontWeight: '700',
+                                              }}
+                                            >
+                                              {col.label}
+                                              {current != null ? ` ${current}` : ''}
+                                            </Text>
+                                          </TouchableOpacity>
+                                        );
+                                      })}
+                                    </>
+                                  ) : null}
+                                  {canHostScore && !isPoints ? (
+                                    <TouchableOpacity
+                                      onPress={() => {
+                                        const sid = row.submissionId!;
+                                        const eid = eventDetailId;
+                                        Alert.alert('Judge score', 'Pick a score from 1–10', [
+                                          ...[10, 8, 6, 4, 2].map((score) => ({
+                                            text: String(score),
+                                            onPress: async () => {
+                                              try {
+                                                // Optimistic: Pts/Judge update immediately while board reloads.
+                                                setLeaderboard((prev) =>
+                                                  prev.map((r) =>
+                                                    r.submissionId === sid
+                                                      ? {
+                                                          ...r,
+                                                          judgeScore: score,
+                                                          metric: score,
+                                                        }
+                                                      : r
+                                                  )
+                                                );
+                                                setBoardRankMode('judges');
+                                                await scoreCompetitionSubmission(eid, sid, score);
+                                                await refreshCompetitionBoard(eid);
+                                                setCompetitionFeedback({
+                                                  type: 'success',
+                                                  text: `Judge score saved (${score}/10). Republish winners if you want the showcase updated.`,
+                                                });
+                                              } catch (e: any) {
+                                                await refreshCompetitionBoard(eid);
+                                                setCompetitionFeedback({
+                                                  type: 'error',
+                                                  text: friendlyCompetitionError(e?.message),
+                                                });
+                                              }
+                                            },
+                                          })),
+                                          { text: 'Cancel', style: 'cancel' as const },
+                                        ]);
+                                      }}
+                                    >
+                                      <Ionicons name="star-outline" size={16} color={accent} />
+                                    </TouchableOpacity>
+                                  ) : null}
+                                </View>
+                              ) : null}
+                            </View>
+                          );
+                        })}
+                      </View>
+                    </ScrollView>
+                  );
+                })()
+              )}
+              {eventDetailId ? (
+                <TouchableOpacity
+                  style={{ marginTop: 8, alignSelf: 'center' }}
+                  onPress={() => void refreshCompetitionBoard(eventDetailId)}
+                >
+                  <Text style={{ color: accent, fontWeight: '600' }}>Refresh</Text>
+                </TouchableOpacity>
+              ) : null}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { marginTop: 16, marginBottom: 10 },
+  shell: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 16,
+    overflow: 'hidden',
+  },
+  shellHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    marginBottom: 14,
+  },
+  shellEyebrow: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    marginBottom: 3,
+  },
+  shellTitle: { fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
+  shellSubtitle: { fontSize: 12, marginTop: 4, lineHeight: 16 },
+  headerAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: 999,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  headerActionText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  tabTrack: {
+    flexDirection: 'row',
+    borderRadius: 16,
+    padding: 4,
+    marginBottom: 10,
+    gap: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  tabPill: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  list: { marginTop: 6, gap: 14 },
+  eventCardPremium: {
+    borderRadius: 24,
+    borderWidth: 1,
+    padding: 16,
+    gap: 14,
+    overflow: 'hidden',
+  },
+  wizardStepTrack: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    marginBottom: 14,
+    paddingHorizontal: 4,
+  },
+  wizardStepDot: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  wizardStepLabel: {
+    fontSize: 11,
+    marginTop: 4,
+    letterSpacing: 0.2,
+  },
+  wizardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 4,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  wizardNavBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  manageActionGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  manageActionTile: {
+    width: '48%',
+    flexGrow: 1,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 8,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+  },
+  manageSectionLabel: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginTop: 8,
+  },
+  manageDangerZone: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    gap: 8,
+    marginTop: 12,
+  },
+  ruleChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  ruleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: StyleSheet.hairlineWidth,
+    maxWidth: '100%',
+  },
+  softAlert: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    padding: 12,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    marginBottom: 12,
+  },
+  showcaseCard: {
+    width: 148,
+    borderRadius: 18,
+    overflow: 'hidden',
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  entryCardPremium: {
+    width: '47%',
+    flexGrow: 1,
+    maxWidth: '48%',
+    borderRadius: 18,
+    overflow: 'hidden',
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  standingsHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  segmentTrack: {
+    flexDirection: 'row',
+    padding: 3,
+    borderRadius: 14,
+    gap: 2,
+  },
+  segmentPill: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 9,
+    borderRadius: 11,
+    borderWidth: 1,
+    borderColor: 'transparent',
+  },
+  eventHero: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  dateBlock: {
+    width: 56,
+    borderRadius: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dateDay: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.6,
+    lineHeight: 26,
+  },
+  dateMonth: {
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+    marginTop: 1,
+  },
+  eventHeroBody: { flex: 1, minWidth: 0 },
+  eventTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  eventTitle: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    lineHeight: 21,
+  },
+  eventOverflowBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  eventWhen: {
+    fontSize: 12,
+    marginTop: 4,
+    lineHeight: 16,
+  },
+  eventLocRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  eventBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginTop: 8,
+  },
+  miniBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  eventCtaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  eventPrimaryCta: {
+    flex: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  eventPrimaryCtaInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    paddingVertical: 12,
+  },
+  eventPrimaryCtaText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 14,
+    letterSpacing: -0.1,
+  },
+  eventSecondaryCta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  eventSecondaryCtaText: {
+    fontWeight: '700',
+    fontSize: 13,
+  },
+  eventRegisteredBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+  },
+  eventRegisteredStatus: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    minWidth: 0,
+  },
+  eventRegisteredLabel: {
+    flexShrink: 1,
+    fontWeight: '700',
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: -0.1,
+  },
+  eventLeaveBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  eventLeaveBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 16,
+    includeFontPadding: false,
+    textAlignVertical: 'center' as const,
+  },
+  eventIconRail: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(148,163,184,0.14)',
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
+  eventIconBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+    paddingVertical: 6,
+  },
+  eventIconLabel: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  manageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 13,
+  },
+  manageRowText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  contentPickRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 8,
+  },
+  contentThumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+  },
+  rowIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowBody: { flex: 1, minWidth: 0 },
+  rowTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowTitle: { fontSize: 15, fontWeight: '700', letterSpacing: -0.2, flexShrink: 1 },
+  rowMeta: { fontSize: 12, marginTop: 3, lineHeight: 16 },
+  rowActions: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  openChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  ghostChip: {
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  empty: {
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 18,
+    paddingVertical: 32,
+    paddingHorizontal: 18,
+    marginTop: 8,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  emptyTitle: { fontSize: 15, fontWeight: '700', marginBottom: 4 },
+  emptySub: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  searchInput: { flex: 1, fontSize: 14, paddingVertical: 0 },
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginBottom: 8,
+  },
+  modalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  feedbackBanner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
+  },
+  formSection: {
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 12,
+    marginBottom: 12,
+  },
+  formSectionTitle: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    marginBottom: 10,
+  },
+  capacityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  capacityBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  choiceGrid: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  choiceCard: {
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingVertical: 10,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    gap: 4,
+  },
+  regToggle: {
+    marginTop: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  primaryBtn: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 14,
+    paddingVertical: 13,
+    marginTop: 4,
+  },
+  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  input: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    marginBottom: 10,
+    fontSize: 14,
+  },
+  error: { marginVertical: 8, fontSize: 13 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: { borderRadius: 22, padding: 18 },
+  modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4, letterSpacing: -0.2 },
+  modalHint: { fontSize: 13, lineHeight: 18, marginBottom: 14 },
+  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10, alignItems: 'center' },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  requestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+  },
+});

@@ -4,6 +4,12 @@ import { api } from '../services/api'
 import { socketService } from '../services/socketService'
 import toast from 'react-hot-toast'
 import logger from '../utils/logger'
+import {
+  clearFounderSession,
+  hasFounderSession,
+  markFounderSession,
+  getLegacyFounderToken,
+} from '../utils/founderSession'
 
 const AuthContext = createContext()
 
@@ -23,15 +29,18 @@ export const AuthProvider = ({ children }) => {
   const [tempToken, setTempToken] = useState(null)
   const [lastActivity, setLastActivity] = useState(Date.now())
   const [sessionTimeout, setSessionTimeout] = useState(() => {
-    // Get from localStorage or default to 15 minutes
     const saved = localStorage.getItem('sessionTimeout')
     return saved ? parseInt(saved, 10) : 15 * 60 * 1000
   })
   const navigate = useNavigate()
 
-  // Define logout and handleAutoLogout before they're used in useEffect
-  const logout = useCallback(() => {
-    localStorage.removeItem('founder_token')
+  const logout = useCallback(async () => {
+    try {
+      await api.post('/api/v1/superadmin/logout')
+    } catch (err) {
+      logger.debug('Logout API failed (session may already be cleared):', err?.message)
+    }
+    clearFounderSession()
     delete api.defaults.headers.common['Authorization']
     setUser(null)
     setRequires2FA(false)
@@ -45,7 +54,6 @@ export const AuthProvider = ({ children }) => {
     logout()
   }, [logout])
 
-  // Load session timeout from settings
   useEffect(() => {
     const loadSessionTimeout = async () => {
       try {
@@ -57,7 +65,6 @@ export const AuthProvider = ({ children }) => {
           localStorage.setItem('sessionTimeout', timeoutMs.toString())
         }
       } catch (error) {
-        // Use default if settings fetch fails
         logger.debug('Failed to load session timeout from settings, using default')
       }
     }
@@ -67,7 +74,6 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user])
 
-  // Auto-logout after configured timeout of inactivity
   useEffect(() => {
     const checkInactivity = () => {
       const now = Date.now()
@@ -78,11 +84,10 @@ export const AuthProvider = ({ children }) => {
       }
     }
 
-    const interval = setInterval(checkInactivity, 60000) // Check every minute
+    const interval = setInterval(checkInactivity, 60000)
     return () => clearInterval(interval)
   }, [lastActivity, user, sessionTimeout, handleAutoLogout])
 
-  // Update last activity on user interaction
   useEffect(() => {
     const updateActivity = () => setLastActivity(Date.now())
     
@@ -103,17 +108,19 @@ export const AuthProvider = ({ children }) => {
     
     const initializeAuth = async () => {
       try {
-        const token = localStorage.getItem('founder_token')
-        if (!token) {
+        if (!hasFounderSession()) {
           if (isMounted) {
             setLoading(false)
             setIsInitialized(true)
           }
           return
         }
-        api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+
+        const legacy = getLegacyFounderToken()
+        if (legacy) {
+          api.defaults.headers.common['Authorization'] = `Bearer ${legacy}`
+        }
         
-        // Add timeout to prevent infinite loading
         const timeoutPromise = new Promise((_, reject) => 
           setTimeout(() => reject(new Error('Token verification timeout')), 10000)
         )
@@ -122,9 +129,9 @@ export const AuthProvider = ({ children }) => {
         const response = await Promise.race([verifyPromise, timeoutPromise])
         
         if (isMounted) {
+          markFounderSession()
           setUser(response.data.user)
           
-          // Initialize real-time connection
           try {
             await socketService.connect()
           } catch (socketError) {
@@ -135,11 +142,9 @@ export const AuthProvider = ({ children }) => {
       } catch (error) {
         logger.error('Token verification failed:', error)
         
-        // Clear token on any auth error
-        localStorage.removeItem('founder_token')
+        clearFounderSession()
         delete api.defaults.headers.common['Authorization']
         
-        // Handle specific error cases
         if (error.response?.status === 401 || error.message?.includes('expired')) {
           logger.warn('Token expired or invalid, clearing session')
         }
@@ -149,7 +154,6 @@ export const AuthProvider = ({ children }) => {
           setLoading(false)
           setIsInitialized(true)
           
-          // Only redirect if not already on login page
           if (window.location.pathname !== '/login') {
             navigate('/login')
           }
@@ -182,25 +186,22 @@ export const AuthProvider = ({ children }) => {
       
       if (needs2FA) {
         setRequires2FA(true)
-        setTempToken(token) // Store the temporary token
+        setTempToken(token)
         toast.success('Please check your email for 2FA code')
         return { success: true, requires2FA: true }
       }
       
-      // Complete login if no 2FA required
-      localStorage.setItem('founder_token', token)
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      // Cookie set by API when 2FA is not required (rare — 2FA is mandatory)
+      markFounderSession()
       setUser(userData)
-      
-      // Initialize real-time connection
       await socketService.connect()
       
       return { success: true }
     } catch (error) {
-      const logger = (await import('../utils/logger')).default
+      const loggerMod = (await import('../utils/logger')).default
       const { parseError } = await import('../utils/errorCodes')
       const parsedError = parseError(error)
-      logger.error('Login failed:', parsedError.code, parsedError.message)
+      loggerMod.error('Login failed:', parsedError.code, parsedError.message)
       return { success: false, error: parsedError.adminMessage }
     }
   }
@@ -216,24 +217,23 @@ export const AuthProvider = ({ children }) => {
         code
       })
       
-      const { token, user: userData } = response.data
+      const { user: userData } = response.data
       
-      localStorage.setItem('founder_token', token)
-      api.defaults.headers.common['Authorization'] = `Bearer ${token}`
+      markFounderSession()
+      delete api.defaults.headers.common['Authorization']
       setUser(userData)
       setRequires2FA(false)
       setTempToken(null)
       
-      // Initialize real-time connection
       await socketService.connect()
       
       toast.success('Login successful!')
       return { success: true }
     } catch (error) {
-      const logger = (await import('../utils/logger')).default
+      const loggerMod = (await import('../utils/logger')).default
       const { parseError } = await import('../utils/errorCodes')
       const parsedError = parseError(error)
-      logger.error('2FA verification failed:', parsedError.code, parsedError.message)
+      loggerMod.error('2FA verification failed:', parsedError.code, parsedError.message)
       return { success: false, error: parsedError.adminMessage }
     }
   }

@@ -94,6 +94,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: base, lastModified: now, changeFrequency: "weekly", priority: 1 },
     { url: `${base}/locale`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
     { url: `${base}/guides`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${base}/features`, lastModified: now, changeFrequency: "monthly", priority: 0.85 },
+    { url: `${base}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
     { url: `${base}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/help`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
     { url: `${base}/download`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
@@ -111,6 +113,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: toDate(g.updatedAt) ?? now,
     changeFrequency: "monthly" as const,
     priority: 0.85,
+  }));
+
+  const { BLOG_POSTS } = await import("../lib/blog");
+  const blogEntries: MetadataRoute.Sitemap = BLOG_POSTS.map((post) => ({
+    url: `${base}/blog/${post.slug}`,
+    lastModified: toDate(post.updatedAt) ?? now,
+    changeFrequency: "monthly" as const,
+    priority: 0.8,
   }));
 
   const [locales, posts] = await Promise.all([fetchAllLocales(), fetchPublicPosts()]);
@@ -152,6 +162,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticEntries,
     ...guideEntries,
+    ...blogEntries,
     ...localeEntries,
     ...tripEntries,
     ...profileEntries,

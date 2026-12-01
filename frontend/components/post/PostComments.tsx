@@ -23,6 +23,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { addComment } from '../../services/posts';
 import { getUserFromStorage } from '../../services/auth';
 import CustomAlert from '../CustomAlert';
+import { confirmDestructive } from '../../utils/confirmDestructive';
 
 const { height: screenHeight } = Dimensions.get('window');
 
@@ -264,7 +265,14 @@ export default function PostComments({
         {currentUser && commentUser._id === currentUser._id && (
           <TouchableOpacity 
             style={styles.deleteCommentButton}
-            onPress={() => onCommentDeleted && onCommentDeleted(item._id)}
+            onPress={() =>
+              confirmDestructive(
+                'Delete this comment?',
+                'This can’t be undone.',
+                'Delete',
+                () => onCommentDeleted?.(item._id)
+              )
+            }
             accessibilityLabel="Delete comment"
             accessibilityRole="button"
           >

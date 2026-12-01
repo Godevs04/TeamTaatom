@@ -3,18 +3,25 @@ const jwt = require('jsonwebtoken')
 const { sendSuperAdmin2FAEmail, sendSuperAdminLoginAlertEmail } = require('../utils/sendOtp')
 const logger = require('../utils/logger')
 const { sendError } = require('../utils/errorCodes')
-const { getClientIP, getLocationFromIP } = require('../utils/authHelpers')
+const {
+  getClientIP,
+  getLocationFromIP,
+  getFounderAuthToken,
+  setFounderAuthToken,
+  clearFounderAuthToken,
+} = require('../utils/authHelpers')
+const { getJwtSecret } = require('../utils/jwtSecret')
 
-// Middleware to verify SuperAdmin token
+// Middleware to verify SuperAdmin token (httpOnly cookie or Bearer)
 const verifySuperAdminToken = async (req, res, next) => {
   try {
-    const token = req.header('Authorization')?.replace('Bearer ', '')
+    const token = getFounderAuthToken(req)
     
     if (!token) {
       return res.status(401).json({ message: 'Access denied. No token provided.' })
     }
     
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'superadmin_secret_key')
+    const decoded = jwt.verify(token, getJwtSecret())
     const superAdmin = await SuperAdmin.findById(decoded.id).select('-password')
     
     if (!superAdmin || !superAdmin.isActive) {
@@ -395,10 +402,11 @@ const updateProfile = async (req, res) => {
 const logout = async (req, res) => {
   try {
     await req.superAdmin.logSecurityEvent('logout', 'User logged out', req.ip, req.get('User-Agent'), true)
-    
+    clearFounderAuthToken(res, req)
     res.json({ message: 'Logged out successfully' })
   } catch (error) {
     logger.error('Logout error:', error)
+    clearFounderAuthToken(res, req)
     return sendError(res, 'SRV_6001', 'Internal server error')
   }
 }
@@ -427,7 +435,7 @@ const verify2FA = async (req, res) => {
     // Verify temporary token
     let decoded
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'superadmin_secret_key')
+      decoded = jwt.verify(token, getJwtSecret())
     } catch (error) {
       return sendError(res, 'AUTH_1003', 'Invalid or expired temporary token. Please try logging in again.')
     }
@@ -454,8 +462,9 @@ const verify2FA = async (req, res) => {
     await superAdmin.resetLoginAttempts()
     await superAdmin.logSecurityEvent('2fa_success', '2FA verification successful', ipAddress, userAgent, true)
     
-    // Generate final token
+    // Generate final token — store in httpOnly cookie (not returned to JS)
     const finalToken = superAdmin.generateAuthToken()
+    setFounderAuthToken(res, finalToken, req)
     
     // Send login alert email
     try {
@@ -504,7 +513,6 @@ const verify2FA = async (req, res) => {
     
     res.json({
       message: '2FA verification successful',
-      token: finalToken,
       user: {
         id: superAdmin._id,
         email: superAdmin.email,
@@ -537,7 +545,7 @@ const resend2FA = async (req, res) => {
     // Verify temporary token
     let decoded
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'superadmin_secret_key')
+      decoded = jwt.verify(token, getJwtSecret())
     } catch (error) {
       return res.status(401).json({ message: 'Invalid or expired token' })
     }

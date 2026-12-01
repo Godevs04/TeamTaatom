@@ -385,9 +385,21 @@ export function PostCard({
   const isOwnPost = !!currentUser && post.user?._id === currentUser._id;
   const displayName = post.user?.fullName || post.user?.username || (isLongVideo ? "Taatom" : "Traveler");
   const avatarInitial = displayName.trim().charAt(0).toUpperCase();
-  const locationLine = isLongVideo
+  const isEventEntry = !!(post.communityEventId || post.isCommunityEventEntry);
+  const eventHighlight =
+    (post.communityEventTitle && post.communityEventTitle.trim()) ||
+    (post.communityPageName && post.communityPageName.trim()) ||
+    "Community event";
+  const rawLocation = isLongVideo
     ? post.user?.fullName || post.user?.username || "Videos"
     : getPostDisplayLocation(post);
+  const locationLine =
+    isEventEntry &&
+    (!rawLocation ||
+      rawLocation === "Unknown location" ||
+      rawLocation.toLowerCase() === "event entry")
+      ? null
+      : rawLocation;
 
   return (
     <article className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-premium transition-shadow duration-200 hover:shadow-premium-hover border-premium dark:border-zinc-800/80 dark:bg-zinc-900/95">
@@ -413,9 +425,16 @@ export function PostCard({
             <div className="text-[15px] font-semibold text-slate-900 group-hover:underline dark:text-zinc-50">
               {displayName}
             </div>
-            <div className="line-clamp-1 text-xs font-medium leading-snug text-slate-500 dark:text-zinc-400">
-              {locationLine}
-            </div>
+            {isEventEntry ? (
+              <div className="line-clamp-1 text-xs font-semibold leading-snug text-[#1C73B4] dark:text-sky-400">
+                {eventHighlight} · Event
+              </div>
+            ) : null}
+            {locationLine ? (
+              <div className="line-clamp-1 text-xs font-medium leading-snug text-slate-500 dark:text-zinc-400">
+                {locationLine}
+              </div>
+            ) : null}
           </div>
         </Link>
         <div className="flex items-center gap-1">

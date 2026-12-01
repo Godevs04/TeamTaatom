@@ -45,7 +45,7 @@ export function LandingWorldMap() {
             </Link>
             {countryTags.length > 0 ? (
               <div className="mt-8">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">Popular with travelers</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/40">Places to explore</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {countryTags.map((tag) => (
                     <span
@@ -73,7 +73,7 @@ export function LandingWorldMap() {
               >
                 <GlassCard className="p-3">
                   <p className="text-[10px] font-semibold uppercase tracking-widest text-[var(--landing-accent)]">
-                    A memory from Lisbon
+                    Sample memory · Lisbon
                   </p>
                   <div className="mt-2 flex gap-2.5">
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-stone-200">

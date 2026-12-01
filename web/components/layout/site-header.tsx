@@ -7,6 +7,7 @@ import { Search, PlusSquare, User2, Bell, LogOut, MessageCircle } from "lucide-r
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { useAuth } from "../../context/auth-context";
+import { useConfirm } from "../../context/confirm-context";
 import { useMounted } from "../../hooks/use-mounted";
 import { SocialConnect } from "./social-connect";
 import { NotificationBadge, ChatUnreadBadge } from "./notification-badge";
@@ -20,6 +21,18 @@ export function SiteHeader() {
   const pathname = usePathname();
   const mounted = useMounted();
   const { user, isLoading, signOut } = useAuth();
+  const confirm = useConfirm();
+  const handleSignOut = async () => {
+    const ok = await confirm({
+      title: "Sign out?",
+      description: "You will need to sign in again to use Taatom.",
+      confirmText: "Sign out",
+      cancelText: "Cancel",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    await signOut();
+  };
   const isLanding = pathname === "/";
   if (isLanding) return null;
   const isAuthMarketing =
@@ -115,10 +128,10 @@ export function SiteHeader() {
               </Link>
               {!isLoading && (
                 <>
-                  <Button variant="ghost" size="icon" onClick={signOut} className="md:hidden" aria-label="Sign out">
+                  <Button variant="ghost" size="icon" onClick={() => void handleSignOut()} className="md:hidden" aria-label="Sign out">
                     <LogOut className="h-5 w-5" />
                   </Button>
-                  <Button variant="ghost" onClick={signOut} className="hidden md:inline-flex">
+                  <Button variant="ghost" onClick={() => void handleSignOut()} className="hidden md:inline-flex">
                     Sign out
                   </Button>
                 </>

@@ -32,20 +32,19 @@ const generateTestToken = async () => {
         id: superAdmin._id, 
         email: superAdmin.email 
       },
-      process.env.JWT_SECRET || 'superadmin_secret_key',
+      (() => {
+        const { getJwtSecret } = require('../src/utils/jwtSecret');
+        return getJwtSecret();
+      })(),
       { expiresIn: '24h' }
     );
 
     console.log('\n🔑 Test Token Generated:');
     console.log(testToken);
     console.log('\n📝 Instructions:');
-    console.log('1. Open your SuperAdmin panel in the browser');
-    console.log('2. Open Developer Tools (F12)');
-    console.log('3. Go to Application/Storage tab');
-    console.log('4. Find localStorage and add a new item:');
-    console.log('   Key: founder_token');
-    console.log('   Value: [paste the token above]');
-    console.log('5. Refresh the page');
+    console.log('1. Prefer logging in normally (httpOnly founder_token cookie).');
+    console.log('2. For manual API tests only, send: Authorization: Bearer <token>');
+    console.log('3. Do NOT store this JWT in localStorage.');
 
   } catch (error) {
     console.error('❌ Error generating test token:', error);

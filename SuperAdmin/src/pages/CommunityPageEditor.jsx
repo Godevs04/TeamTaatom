@@ -1,18 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Globe, Star, Save, Loader2 } from 'lucide-react'
+import { ArrowLeft, Globe, Star, Save, Loader2, Calendar, AlertTriangle, Trash2 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import ContentBuilder from '../components/ContentBuilder'
 import {
   getCommunityPageContent,
   updateCommunityPageContent,
   uploadContentImage,
+  getCommunityPageEvents,
+  updateCommunityPageEvent,
 } from '../services/communityService'
 import logger from '../utils/logger'
 
 const TABS = [
   { key: 'website', label: 'Website', icon: Globe, color: 'text-blue-600 border-blue-600' },
   { key: 'subscription', label: 'Subscription', icon: Star, color: 'text-purple-600 border-purple-600' },
+  { key: 'events', label: 'Events', icon: Calendar, color: 'text-amber-600 border-amber-600' },
 ]
 
 export default function CommunityPageEditor() {
@@ -30,6 +33,11 @@ export default function CommunityPageEditor() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [events, setEvents] = useState([])
+  const [eventsLoading, setEventsLoading] = useState(false)
+  const [eventBusyId, setEventBusyId] = useState(null)
+  const [cancelEvent, setCancelEvent] = useState(null)
+  const [cancelReason, setCancelReason] = useState('')
 
   // ── Load existing content ──────────────────────
   useEffect(() => {
@@ -101,6 +109,55 @@ export default function CommunityPageEditor() {
     }
   }, [pageId, activeTab])
 
+  const loadEvents = useCallback(async () => {
+    if (!pageId) return
+    try {
+      setEventsLoading(true)
+      const data = await getCommunityPageEvents(pageId)
+      setEvents(data.events || [])
+    } catch (err) {
+      logger.error('Failed to load community events:', err)
+      toast.error('Failed to load events')
+    } finally {
+      setEventsLoading(false)
+    }
+  }, [pageId])
+
+  useEffect(() => {
+    if (activeTab === 'events') void loadEvents()
+  }, [activeTab, loadEvents])
+
+  const moderateEvent = async (eventId, body, okMsg) => {
+    if (eventBusyId) return
+    setEventBusyId(eventId)
+    try {
+      await updateCommunityPageEvent(pageId, eventId, body)
+      toast.success(okMsg)
+      await loadEvents()
+    } catch (err) {
+      logger.error('Event moderation failed:', err)
+      toast.error(err?.response?.data?.message || 'Failed to update event')
+    } finally {
+      setEventBusyId(null)
+    }
+  }
+
+  const confirmCancelEvent = async () => {
+    if (!cancelEvent) return
+    const reason = String(cancelReason || '').trim()
+    if (reason.length < 3) {
+      toast.error('Enter a cancellation reason (at least 3 characters)')
+      return
+    }
+    await moderateEvent(
+      cancelEvent._id,
+      { status: 'cancelled', reason },
+      'Event cancelled — hosts & co-admins notified'
+    )
+    setCancelEvent(null)
+    setCancelReason('')
+  }
+
   // ── Save ───────────────────────────────────────
   const handleSave = async () => {
     setSaving(true)
@@ -152,7 +209,7 @@ export default function CommunityPageEditor() {
           </div>
         </div>
 
-        {activeTab !== 'website' && (
+        {activeTab !== 'website' && activeTab !== 'events' && (
           <button
             onClick={handleSave}
             disabled={saving || !dirty}
@@ -196,7 +253,142 @@ export default function CommunityPageEditor() {
         </div>
       </div>
 
-      {/* Builder area */}
+      {activeTab === 'events' ? (
+        <div className="bg-white rounded-xl border border-gray-200 p-6">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-gray-700">Community events</h2>
+              <p className="text-xs text-gray-400 mt-1">
+                Admin can only cancel events (with a reason). Hosts and co-admins are notified in-app and in chat. Events are created from the Taatom app.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadEvents()}
+              className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50"
+            >
+              Refresh
+            </button>
+          </div>
+
+          {eventsLoading ? (
+            <div className="flex justify-center py-10">
+              <Loader2 className="h-6 w-6 animate-spin text-amber-600" />
+            </div>
+          ) : events.length === 0 ? (
+            <p className="py-8 text-center text-sm text-gray-500">No events on this community yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {events.map((ev) => (
+                <div
+                  key={ev._id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-gray-50/70 px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-gray-900">{ev.title}</p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {ev.startsAt ? new Date(ev.startsAt).toLocaleString() : 'No start'}
+                      {' · '}
+                      {ev.participationMode}
+                      {' · '}
+                      {ev.status}
+                      {ev.competition?.enabled ? ' · competition on' : ''}
+                      {' · '}
+                      {ev.participantCount || 0} joined
+                    </p>
+                    {ev.adminCancelReason ? (
+                      <p className="mt-1 text-xs text-red-600">Admin reason: {ev.adminCancelReason}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {ev.registrationOpen !== false && ev.status !== 'cancelled' ? (
+                      <button
+                        type="button"
+                        disabled={eventBusyId === ev._id}
+                        onClick={() =>
+                          void moderateEvent(ev._id, { registrationOpen: false }, 'Registration closed')
+                        }
+                        className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                      >
+                        Close reg
+                      </button>
+                    ) : null}
+                    {ev.status !== 'cancelled' ? (
+                      <button
+                        type="button"
+                        disabled={eventBusyId === ev._id}
+                        onClick={() => {
+                          setCancelEvent(ev)
+                          setCancelReason('')
+                        }}
+                        className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Cancel
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={eventBusyId === ev._id}
+                        onClick={() =>
+                          void moderateEvent(ev._id, { status: 'published' }, 'Event restored')
+                        }
+                        className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs font-medium text-emerald-700 hover:bg-emerald-50"
+                      >
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {cancelEvent ? (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+              <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+                <div className="mb-3 flex items-center gap-2 text-lg font-semibold text-gray-900">
+                  <AlertTriangle className="h-5 w-5 text-red-500" />
+                  Cancel event
+                </div>
+                <p className="mb-3 text-sm text-gray-600">
+                  Cancel <strong>{cancelEvent.title}</strong>? Hosts and community co-admins will receive a notification and chat message with your reason.
+                </p>
+                <label className="mb-4 block">
+                  <span className="mb-1 block text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    Reason (required)
+                  </span>
+                  <textarea
+                    value={cancelReason}
+                    onChange={(e) => setCancelReason(e.target.value)}
+                    rows={4}
+                    maxLength={1000}
+                    placeholder="Explain why this event is being cancelled…"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+                  />
+                </label>
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setCancelEvent(null); setCancelReason('') }}
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                  >
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    disabled={eventBusyId === cancelEvent._id || String(cancelReason).trim().length < 3}
+                    onClick={() => void confirmCancelEvent()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Cancel event
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : (
       <div className="bg-white rounded-xl border border-gray-200 p-6">
         <div className="mb-4">
           <h2 className="text-sm font-semibold text-gray-700">
@@ -237,6 +429,7 @@ export default function CommunityPageEditor() {
           onImageUpload={handleImageUpload}
         />
       </div>
+      )}
 
       {/* Unsaved changes warning */}
       {dirty && (

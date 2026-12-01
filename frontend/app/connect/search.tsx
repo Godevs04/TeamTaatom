@@ -27,6 +27,7 @@ import {
   ConnectPageType,
 } from '../../services/connect';
 import logger from '../../utils/logger';
+import { confirmConnectUnfollow } from '../../utils/confirmDestructive';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -95,7 +96,16 @@ export default function ConnectSearchScreen() {
     }
   };
 
-  const handleFollowToggle = async (pageItem: ConnectPageType) => {
+  const handleFollowToggle = (pageItem: ConnectPageType) => {
+    if (pageItem.isOwn) return;
+    if (pageItem.isFollowing) {
+      confirmConnectUnfollow(pageItem, () => runFollowToggle(pageItem));
+      return;
+    }
+    void runFollowToggle(pageItem);
+  };
+
+  const runFollowToggle = async (pageItem: ConnectPageType) => {
     try {
       const isCurrentlyFollowing = pageItem.isFollowing;
       setResults(prev =>
@@ -113,9 +123,23 @@ export default function ConnectSearchScreen() {
       if (isCurrentlyFollowing) {
         await unfollowConnectPage(pageItem._id);
       } else {
-        await followConnectPage(pageItem._id);
+        const result = await followConnectPage(pageItem._id);
+        if (result?.isOwn) {
+          setResults(prev =>
+            prev.map(p =>
+              p._id === pageItem._id
+                ? {
+                    ...p,
+                    isFollowing: pageItem.isFollowing,
+                    followerCount: pageItem.followerCount,
+                    isOwn: true,
+                  }
+                : p
+            )
+          );
+        }
       }
-    } catch (error) {
+    } catch (error: any) {
       setResults(prev =>
         prev.map(p =>
           p._id === pageItem._id
@@ -127,7 +151,7 @@ export default function ConnectSearchScreen() {
             : p
         )
       );
-      logger.error('Error toggling follow:', error);
+      logger.warn('Follow toggle failed:', error?.message || error);
     }
   };
 
@@ -137,6 +161,7 @@ export default function ConnectSearchScreen() {
       onPress={() => router.push(`/connect/page/${item._id}`)}
       onFollowPress={() => handleFollowToggle(item)}
       isFollowing={item.isFollowing}
+      showFollowButton={!item.isOwn}
     />
   );
 

@@ -42,6 +42,7 @@ import {
   RefreshCw,
   Share2,
   Trash2,
+  Trophy,
   UserPlus,
   Volume2,
   VolumeX,
@@ -894,7 +895,24 @@ function ShortsFeed() {
                                 <span className="truncate">{getSongTitle(short)}</span>
                               </span>
                             ) : null}
-                            {getPostDisplayLocation(short) !== "Unknown location" ? (
+                            {short.communityEventId || short.isCommunityEventEntry ? (
+                              <span className="flex max-w-full items-center gap-1.5 rounded-full bg-sky-500/25 px-2.5 py-1 text-xs font-medium text-sky-100 ring-1 ring-sky-300/30 backdrop-blur">
+                                <Trophy className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">
+                                  {(
+                                    short.communityEventTitle ||
+                                    short.communityPageName ||
+                                    "Community event"
+                                  ).trim()}{" "}
+                                  · Event
+                                </span>
+                              </span>
+                            ) : null}
+                            {getPostDisplayLocation(short) !== "Unknown location" &&
+                            !(
+                              (short.communityEventId || short.isCommunityEventEntry) &&
+                              getPostDisplayLocation(short).toLowerCase() === "event entry"
+                            ) ? (
                               <Link
                                 href={`/trip/${short._id}`}
                                 className="flex max-w-full items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs text-white backdrop-blur hover:bg-white/25"

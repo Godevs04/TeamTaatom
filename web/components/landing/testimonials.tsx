@@ -4,38 +4,42 @@ import * as React from "react";
 import { motion, AnimatePresence, useMotionValue, PanInfo } from "framer-motion";
 import { FadeIn } from "./fade-in";
 
+/**
+ * Product design goals, paraphrased from common traveler needs.
+ * These are NOT reviews or quotes from real people.
+ */
 const TESTIMONIALS = [
   {
-    name: "Amara Okafor",
-    city: "Lagos → Lisbon",
-    style: "Slow travel & food",
+    name: "Readable by friends",
+    city: "Design goal",
+    style: "Journaling",
     review:
-      "Taatom feels like a travel journal my friends actually want to read—not another performative feed.",
-    avatar: "AO",
+      "A travel journal that friends actually want to read — not another performative feed.",
+    avatar: "01",
   },
   {
-    name: "Henrik Dahl",
-    city: "Oslo",
-    style: "Solo hiking",
+    name: "Tied to real places",
+    city: "Design goal",
+    style: "Maps & routes",
     review:
-      "Mapping stories to real places changed how I plan trips. I revisit routes and memories together.",
-    avatar: "HD",
+      "Stories pinned to real places, so routes and memories can be revisited together.",
+    avatar: "02",
   },
   {
-    name: "Priya Menon",
-    city: "Chennai",
-    style: "Family journeys",
+    name: "One calm home",
+    city: "Design goal",
+    style: "Photos, songs & notes",
     review:
-      "Our family trips finally have a home. Photos, songs, and notes in one calm place.",
-    avatar: "PM",
+      "Photos, songs, and notes from a trip kept together in one calm place.",
+    avatar: "03",
   },
   {
-    name: "Sofia Reyes",
-    city: "Mexico City",
-    style: "Street photography",
+    name: "Discovery with context",
+    city: "Design goal",
+    style: "Creators & cities",
     review:
-      "Creator discovery by city and style is subtle and useful—I found travelers I genuinely relate to.",
-    avatar: "SR",
+      "Finding other travelers by city and style should feel subtle and useful.",
+    avatar: "04",
   },
 ];
 
@@ -58,10 +62,13 @@ export function Testimonials() {
     <section className="py-20 sm:py-28">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <FadeIn className="mx-auto max-w-xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--landing-accent)]">Travelers</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-[var(--landing-accent)]">Product goals</p>
           <h2 className="mt-4 font-display text-3xl font-semibold tracking-tight text-[var(--landing-ink)] sm:text-4xl">
-            Stories from people on the road
+            What travelers want from a journal
           </h2>
+          <p className="mt-3 text-sm text-[var(--landing-muted)]">
+            Paraphrased design goals that guide Taatom — not reviews from real people.
+          </p>
         </FadeIn>
 
         <FadeIn className="relative mx-auto mt-12 max-w-2xl">

@@ -161,9 +161,11 @@ export const uploadLongVideo = async (
     durationSeconds?: number;
     thumbnailUri?: string;
     thumbnailAspectRatio?: number;
+    /** When set, bypasses global creator approval and enters this event’s competition. */
+    eventId?: string;
   },
   onProgress?: (progress: number) => void
-): Promise<LongVideoResponse> => {
+): Promise<LongVideoResponse & { eventEntry?: boolean; submission?: { _id?: string } | null }> => {
   const formData = new FormData();
   formData.append('video', {
     uri: params.videoUri,
@@ -174,6 +176,7 @@ export const uploadLongVideo = async (
   if (params.durationSeconds != null) {
     formData.append('durationSeconds', String(params.durationSeconds));
   }
+  if (params.eventId) formData.append('eventId', params.eventId);
   if (params.thumbnailUri) {
     formData.append('image', {
       uri: params.thumbnailUri,
@@ -199,7 +202,12 @@ export const uploadLongVideo = async (
     const data = response.data;
     const video = normalizeVideo(data.video || data.post);
     onProgress?.(100);
-    return { video, post: video };
+    return {
+      video,
+      post: video,
+      eventEntry: !!data.eventEntry,
+      submission: data.submission || null,
+    };
   } catch (error: any) {
     if (isRateLimitError(error)) {
       throw new Error(handleRateLimitError(error, 'uploadLongVideo').message);

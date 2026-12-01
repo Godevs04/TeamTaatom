@@ -68,6 +68,12 @@ export interface PostType {
     endTime?: number;
     volume?: number;
   };
+  /** Set when this media is an active community-event competition entry. */
+  communityEventId?: string | null;
+  connectPageId?: string | null;
+  communityEventTitle?: string | null;
+  communityPageName?: string | null;
+  isCommunityEventEntry?: boolean;
 }
 
 export interface CommentType {

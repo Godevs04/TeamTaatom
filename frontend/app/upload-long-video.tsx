@@ -17,6 +17,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BlurView } from 'expo-blur';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import {
   formatLongVideoDuration,
@@ -113,6 +114,8 @@ function StepRail({
 
 export default function UploadLongVideoScreen() {
   const { isDark } = useTheme();
+  const params = useLocalSearchParams<{ eventId?: string }>();
+  const eventId = typeof params.eventId === 'string' ? params.eventId : Array.isArray(params.eventId) ? params.eventId[0] : '';
   const {
     caption,
     setCaption,
@@ -122,6 +125,7 @@ export default function UploadLongVideoScreen() {
     checkingAccess,
     stage,
     canPublish,
+    eventScoped,
     pickVideo,
     clearVideo,
     publish,
@@ -134,7 +138,7 @@ export default function UploadLongVideoScreen() {
     setThumbnailTransform,
     pickCustomThumbnail,
     close,
-  } = useLongVideoUpload();
+  } = useLongVideoUpload({ eventId: eventId || null });
   const previewUri = thumbnail?.sourceUri || frames[0] || video?.uri;
 
   const pulse = useRef(new Animated.Value(0)).current;
@@ -230,8 +234,12 @@ export default function UploadLongVideoScreen() {
                 <Ionicons name="close" size={24} color={colors.text} />
               </Pressable>
               <View style={styles.headerCenter}>
-                <Text style={[styles.kicker, { color: colors.accent }]}>CREATOR STUDIO</Text>
-                <Text style={[styles.title, { color: colors.text }]}>Long video</Text>
+                <Text style={[styles.kicker, { color: colors.accent }]}>
+                  {eventScoped ? 'EVENT ENTRY' : 'CREATOR STUDIO'}
+                </Text>
+                <Text style={[styles.title, { color: colors.text }]}>
+                  {eventScoped ? 'Event video' : 'Long video'}
+                </Text>
               </View>
               <View style={styles.iconBtn} />
             </View>
@@ -243,10 +251,14 @@ export default function UploadLongVideoScreen() {
             showsVerticalScrollIndicator={false}
           >
             <Text style={[styles.headline, { color: colors.text }]}>
-              Frame a journey worth watching
+              {eventScoped
+                ? 'Upload one long video for this event'
+                : 'Frame a journey worth watching'}
             </Text>
             <Text style={[styles.subhead, { color: colors.meta }]}>
-              Share a long-form travel story on Videos
+              {eventScoped
+                ? 'No creator approval needed — this counts as your competition entry (one active video per event).'
+                : 'Share a long-form travel story on Videos'}
             </Text>
 
             <View style={styles.specRow}>
@@ -421,7 +433,7 @@ export default function UploadLongVideoScreen() {
                   />
                 </View>
                 <Text style={[styles.progressHint, { color: colors.meta }]}>
-                  Keep the app open — processing starts after upload
+                  Keep the app open until the upload finishes
                 </Text>
               </View>
             ) : null}

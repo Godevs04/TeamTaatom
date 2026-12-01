@@ -1,12 +1,10 @@
 "use client";
 
-import Image from "next/image";
-import { ArrowRight, ArrowDown } from "lucide-react";
+import { ArrowRight, ArrowDown, BookOpen } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { LandingHeroScene } from "./landing-hero-scene";
 import { MagneticButton } from "./magnetic-button";
 import { fadeUpItem, staggerContainer } from "./landing-motion";
-import { LANDING_IMAGES } from "@/lib/landing-images";
 
 const ease = [0.22, 1, 0.36, 1] as const;
 const HEADLINE = ["Every", "trip,", "kept", "as"];
@@ -76,19 +74,15 @@ export function LandingHero() {
           </motion.div>
 
           <motion.div variants={fadeUpItem} className="mt-10 flex items-center gap-4">
-            <div className="flex -space-x-2.5">
-              {LANDING_IMAGES.avatars.slice(0, 5).map((src) => (
-                <span
-                  key={src}
-                  className="relative h-9 w-9 overflow-hidden rounded-full border-2 border-[var(--landing-bg)] shadow-sm"
-                >
-                  <Image src={src} alt="" fill className="object-cover" sizes="36px" />
-                </span>
-              ))}
-            </div>
+            <span
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--landing-border)] bg-white/70 text-[var(--landing-accent)]"
+              aria-hidden
+            >
+              <BookOpen className="h-5 w-5" />
+            </span>
             <p className="text-[14px] leading-snug text-[var(--landing-muted)]">
-              <span className="font-semibold text-[var(--landing-ink)]">50+ travelers</span> already journaling
-              <br className="hidden sm:block" /> their trips with Taatom
+              <span className="font-semibold text-[var(--landing-ink)]">Built for travelers</span> who want
+              <br className="hidden sm:block" /> journals, not just albums
             </p>
           </motion.div>
         </motion.div>

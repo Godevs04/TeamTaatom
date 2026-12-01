@@ -296,8 +296,29 @@ const ShortsOverlay = ({
                 </View>
               )}
 
+              {(post.communityEventId || post.isCommunityEventEntry) ? (
+                <View
+                  style={[
+                    styles.inlineBadge,
+                    styles.locationBadge,
+                    { backgroundColor: 'rgba(56, 189, 248, 0.12)', borderColor: 'rgba(56, 189, 248, 0.28)' },
+                  ]}
+                >
+                  <Ionicons name="trophy-outline" size={13} color="#38BDF8" />
+                  <Text style={[styles.inlineBadgeText, styles.locationText, { color: '#38BDF8' }]} numberOfLines={1}>
+                    {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
+                  </Text>
+                </View>
+              ) : null}
+
               {/* Location Badge - Linked to interactive map */}
-              {post.location?.address && (
+              {post.location?.address &&
+              !(
+                (post.communityEventId || post.isCommunityEventEntry) &&
+                ['event entry', 'unknown location'].includes(
+                  String(post.location.address).trim().toLowerCase()
+                )
+              ) ? (
                 <TouchableOpacity
                   style={[styles.inlineBadge, styles.locationBadge, { backgroundColor: 'rgba(56, 189, 248, 0.08)', borderColor: 'rgba(56, 189, 248, 0.2)' }]}
                   onPress={() => onLocationPress(post.location.address)}
@@ -308,7 +329,7 @@ const ShortsOverlay = ({
                     {post.location.address}
                   </Text>
                 </TouchableOpacity>
-              )}
+              ) : null}
             </View>
           </TouchableOpacity>
         </View>

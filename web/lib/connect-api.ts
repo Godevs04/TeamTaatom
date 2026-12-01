@@ -35,10 +35,26 @@ export async function connectSearchByName(q: string, page = 1, limit = 20) {
   return unwrapPagesPayload(res.data as Record<string, unknown>);
 }
 
+export const MAX_COMMUNITIES_PER_USER = 3;
+
 export async function connectGetMyPages() {
   const res = await api.get("/connect/my-pages");
-  const d = res.data as { pages?: ConnectPage[] };
-  return { pages: d.pages ?? [] };
+  const d = res.data as {
+    pages?: ConnectPage[];
+    ownedCount?: number;
+    maxCommunities?: number;
+    canCreate?: boolean;
+  };
+  const pages = d.pages ?? [];
+  const ownedCount = typeof d.ownedCount === "number" ? d.ownedCount : pages.length;
+  const maxCommunities =
+    typeof d.maxCommunities === "number" ? d.maxCommunities : MAX_COMMUNITIES_PER_USER;
+  return {
+    pages,
+    ownedCount,
+    maxCommunities,
+    canCreate: typeof d.canCreate === "boolean" ? d.canCreate : ownedCount < maxCommunities,
+  };
 }
 
 export async function connectGetPageDetail(pageId: string) {

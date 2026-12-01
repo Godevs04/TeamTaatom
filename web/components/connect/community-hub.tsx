@@ -1,0 +1,4276 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import {
+  Calendar,
+  MessageCircle,
+  Search,
+  Plus,
+  ChevronRight,
+  Globe2,
+  Lock,
+  ShieldCheck,
+  Home,
+  Users,
+  Loader2,
+  Trophy,
+  Settings2,
+  MapPin,
+  Megaphone,
+  Ticket,
+  CheckCircle2,
+  Clock,
+  Hourglass,
+  Video,
+  ImagePlus,
+  Film,
+} from "lucide-react";
+import { Button } from "../ui/button";
+import { Input } from "../ui/input";
+import { cn } from "../../lib/utils";
+import { optimizeMediaUrl } from "../../lib/optimize-media-url";
+import { getFriendlyErrorMessage } from "../../lib/auth-errors";
+import {
+  assignCommunityRole,
+  createCommunityEvent,
+  createEventTeam,
+  createGroupChat,
+  getCompetitionEntries,
+  getCompetitionLeaderboard,
+  getCompetitionShowcase,
+  inviteToGroupChat,
+  joinGroupChat,
+  leaveCommunityEvent,
+  listCommunityEvents,
+  listCommunityRoles,
+  listGroupChats,
+  listGroupJoinRequests,
+  openEventHostDm,
+  publishCompetitionShowcase,
+  registerForCommunityEvent,
+  removeCompetitionSubmission,
+  reviewGroupJoinRequest,
+  revokeCommunityRole,
+  scoreCompetitionSubmission,
+  setCompetitionCreativeScore,
+  setCompetitionCustomScore,
+  searchCommunityMembers,
+  updateCommunityEvent,
+  upsertEventCompetition,
+  type AllowedEntryMedia,
+  type CommunityEvent,
+  type CommunityGroupChat,
+  type CommunityJoinRequest,
+  type CommunityMember,
+  type CommunityStaffMember,
+  type CompetitionCustomColumn,
+  type CompetitionEntry,
+  type CompetitionPointsConfig,
+  type LeaderboardRow,
+} from "../../lib/community-api";
+import { contentHref } from "../../lib/content-routes";
+import { useConfirm } from "@/context/confirm-context";
+type Tab = "chats" | "events" | "find";
+
+const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ["post", "short", "long_video", "other"];
+const MAX_CUSTOM_COLUMNS = 8;
+
+const DEFAULT_POINTS_CONFIG: CompetitionPointsConfig = {
+  places: 3,
+  placePoints: [30, 20, 10],
+  views: { enabled: true, method: "absolute" },
+  likes: { enabled: true, method: "absolute" },
+  creative: { enabled: false },
+  customColumns: [],
+};
+
+function makeLocalColumnId() {
+  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const POINTS_PRESETS: Array<{
+  label: string;
+  places: number;
+  placePoints: number[];
+  viewsMethod?: "absolute" | "ratio";
+  likesMethod?: "absolute" | "ratio";
+}> = [
+  { label: "Top 3 · 30/20/10", places: 3, placePoints: [30, 20, 10] },
+  { label: "Top 5 · 50/30/20/10/5", places: 5, placePoints: [50, 30, 20, 10, 5] },
+  {
+    label: "Example · views abs + likes ratio",
+    places: 3,
+    placePoints: [30, 20, 10],
+    viewsMethod: "absolute",
+    likesMethod: "ratio",
+  },
+];
+
+function padPlacePoints(places: number, pts: number[]): number[] {
+  const next = pts.map((n) => Math.max(0, Number(n) || 0));
+  while (next.length < places) {
+    const last = next.length ? next[next.length - 1] : 0;
+    next.push(Math.max(0, Math.round(last / 2)));
+  }
+  return next.slice(0, places);
+}
+
+function normalizePointsConfig(
+  raw?: Partial<CompetitionPointsConfig> | null
+): CompetitionPointsConfig {
+  const places = Math.max(3, Math.min(20, Math.round(Number(raw?.places) || 3)));
+  const customColumns: CompetitionCustomColumn[] = [];
+  const seen = new Set<string>();
+  for (const col of raw?.customColumns || []) {
+    if (!col) continue;
+    const label = String(col.label || "").trim().slice(0, 40);
+    if (!label) continue;
+    let id = String(col.id || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_")
+      .slice(0, 40);
+    if (!id || seen.has(id)) id = makeLocalColumnId();
+    if (seen.has(id)) continue;
+    seen.add(id);
+    customColumns.push({
+      id,
+      label,
+      enabled: col.enabled !== undefined ? !!col.enabled : true,
+    });
+    if (customColumns.length >= MAX_CUSTOM_COLUMNS) break;
+  }
+  return {
+    places,
+    placePoints: padPlacePoints(places, raw?.placePoints || DEFAULT_POINTS_CONFIG.placePoints),
+    views: {
+      enabled: raw?.views?.enabled !== undefined ? !!raw.views.enabled : true,
+      method: raw?.views?.method === "ratio" ? "ratio" : "absolute",
+    },
+    likes: {
+      enabled: raw?.likes?.enabled !== undefined ? !!raw.likes.enabled : true,
+      method: raw?.likes?.method === "ratio" ? "ratio" : "absolute",
+    },
+    creative: {
+      enabled: raw?.creative?.enabled !== undefined ? !!raw.creative.enabled : false,
+    },
+    customColumns,
+  };
+}
+
+function formatEventCountdown(startsAt: string | Date): string | null {
+  const start = new Date(startsAt).getTime();
+  if (!Number.isFinite(start)) return null;
+  const diff = start - Date.now();
+  if (diff <= 0) return "Started";
+  const mins = Math.round(diff / 60000);
+  if (mins < 60) return `Starts in ${mins}m`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `Starts in ${hours}h`;
+  const days = Math.round(hours / 24);
+  return `Starts in ${days}d`;
+}
+
+function normalizeAllowedMedia(
+  value?: string | string[] | null
+): AllowedEntryMedia[] {
+  if (value == null || value === "" || value === "all" || value === "both") {
+    return [...ALL_ENTRY_MEDIA];
+  }
+  if (Array.isArray(value)) {
+    if (
+      value.length === 0 ||
+      value.every((v) => v === "both" || v === "all" || v == null || v === "")
+    ) {
+      return [...ALL_ENTRY_MEDIA];
+    }
+    const set = new Set(
+      value.filter(
+        (v): v is AllowedEntryMedia =>
+          v === "post" || v === "short" || v === "long_video" || v === "other"
+      )
+    );
+    const resolved = ALL_ENTRY_MEDIA.filter((k) => set.has(k));
+    return resolved.length ? resolved : [...ALL_ENTRY_MEDIA];
+  }
+  if (value === "post" || value === "short" || value === "long_video" || value === "other") {
+    return [value];
+  }
+  return [...ALL_ENTRY_MEDIA];
+}
+
+function mediaThumbUri(media: {
+  thumbnailUrl?: string;
+  imageUrl?: string;
+  images?: Array<{ url?: string } | string>;
+  mediaUrl?: string;
+  post?: { thumbnailUrl?: string; imageUrl?: string } | null;
+} | null | undefined): string {
+  if (!media) return "";
+  const fromImages = Array.isArray(media.images)
+    ? typeof media.images[0] === "string"
+      ? media.images[0]
+      : media.images[0]?.url || ""
+    : "";
+  const raw = String(
+    media.thumbnailUrl ||
+      media.imageUrl ||
+      fromImages ||
+      media.mediaUrl ||
+      media.post?.thumbnailUrl ||
+      media.post?.imageUrl ||
+      ""
+  );
+  return raw ? optimizeMediaUrl(raw, { width: 480, quality: 75 }) : "";
+}
+
+function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
+  if (allowed.length === ALL_ENTRY_MEDIA.length) return "All";
+  if (!allowed.length) return "None";
+  const labels: Record<AllowedEntryMedia, string> = {
+    post: "Posts",
+    short: "Shorts",
+    long_video: "Videos",
+    other: "Others",
+  };
+  return allowed.map((k) => labels[k]).join(" · ");
+}
+
+function entryKindFromPostType(type?: string | null): AllowedEntryMedia {
+  if (type === "short" || type === "reel") return "short";
+  if (type === "long_video") return "long_video";
+  return "post";
+}
+
+function entryKindOf(entry: {
+  entryMediaKind?: AllowedEntryMedia | null;
+  post?: { type?: string | null } | null;
+}): AllowedEntryMedia {
+  const k = entry.entryMediaKind;
+  if (k === "post" || k === "short" || k === "long_video" || k === "other") return k;
+  return entryKindFromPostType(entry.post?.type);
+}
+
+function formatEventQuotaLabel(
+  ev?: Pick<
+    CommunityEvent,
+    "entryQuotaMode" | "maxEntriesTotal" | "maxEntriesByType" | "allowedEntryMedia" | "competition"
+  > | null
+): string {
+  const mode =
+    ev?.competition?.entryQuotaMode === "per_type" || ev?.entryQuotaMode === "per_type"
+      ? "per_type"
+      : "total";
+  const allowed = normalizeAllowedMedia(ev?.competition?.allowedMedia || ev?.allowedEntryMedia);
+  if (mode === "per_type") {
+    const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
+    return allowed
+      .map((k) => {
+        const n = Math.max(1, Math.min(20, Number(byType[k]) || 1));
+        const label =
+          k === "long_video"
+            ? "videos"
+            : k === "short"
+              ? "shorts"
+              : k === "other"
+                ? "other"
+                : "posts";
+        return `${n} ${label}`;
+      })
+      .join(", ");
+  }
+  const n = Math.max(
+    1,
+    Math.min(20, Number(ev?.competition?.maxEntriesTotal ?? ev?.maxEntriesTotal) || 1)
+  );
+  return `${n} entr${n === 1 ? "y" : "ies"} total`;
+}
+
+function canUploadEntryKind(
+  ev: CommunityEvent | null | undefined,
+  myEntries: CompetitionEntry[],
+  kind: AllowedEntryMedia
+): boolean {
+  const mode =
+    ev?.competition?.entryQuotaMode === "per_type" || ev?.entryQuotaMode === "per_type"
+      ? "per_type"
+      : "total";
+  if (mode === "total") {
+    const maxTotal = Math.max(
+      1,
+      Math.min(20, Number(ev?.competition?.maxEntriesTotal ?? ev?.maxEntriesTotal) || 1)
+    );
+    return myEntries.length < maxTotal;
+  }
+  const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
+  const cap = Math.max(1, Math.min(20, Number(byType[kind]) || 1));
+  const used = myEntries.filter((e) => entryKindOf(e) === kind).length;
+  return used < cap;
+}
+
+const COMPETITOR_CRESTS = [
+  { emoji: "⚽", bg: "bg-orange-800", text: "text-orange-50" },
+  { emoji: "🏀", bg: "bg-orange-600", text: "text-orange-50" },
+  { emoji: "🏆", bg: "bg-amber-700", text: "text-amber-50" },
+  { emoji: "⚡", bg: "bg-blue-700", text: "text-blue-50" },
+  { emoji: "🔥", bg: "bg-red-700", text: "text-red-50" },
+  { emoji: "🚀", bg: "bg-violet-700", text: "text-violet-50" },
+  { emoji: "💎", bg: "bg-teal-700", text: "text-teal-50" },
+  { emoji: "⭐", bg: "bg-pink-700", text: "text-pink-50" },
+  { emoji: "🛡️", bg: "bg-indigo-800", text: "text-indigo-50" },
+  { emoji: "🌿", bg: "bg-green-800", text: "text-green-50" },
+  { emoji: "🎵", bg: "bg-rose-800", text: "text-rose-50" },
+  { emoji: "🎯", bg: "bg-cyan-800", text: "text-cyan-50" },
+] as const;
+
+function hashIdToIndex(id: string, mod: number): number {
+  let h = 0;
+  const s = String(id || "x");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return mod ? h % mod : 0;
+}
+
+function competitorCrestFor(row: {
+  mode?: string;
+  team?: { _id?: string; name?: string } | null;
+  user?: { _id?: string } | null;
+  userId?: string | null;
+  submissionId?: string;
+}) {
+  if (row.mode === "team") {
+    const id = String(row.team?._id || row.team?.name || "team");
+    const crest = COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
+    return { ...crest, emoji: "🛡️" };
+  }
+  const id = String(row.user?._id || row.userId || row.submissionId || "user");
+  return COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
+}
+
+type StandingsColumn = {
+  key: string;
+  label: string;
+  value: (row: LeaderboardRow) => string | number;
+};
+
+function buildStandingsColumns(opts: {
+  isPoints: boolean;
+  pointsConfig?: CompetitionPointsConfig | null;
+  rankMode?: string | null;
+}): StandingsColumn[] {
+  const cols: StandingsColumn[] = [];
+  if (opts.isPoints) {
+    const cfg = opts.pointsConfig;
+    if (cfg?.views?.enabled) {
+      cols.push({
+        key: "views",
+        label: "Views",
+        value: (row) => Math.round(Number(row.viewPoints) || 0),
+      });
+    }
+    if (cfg?.likes?.enabled) {
+      cols.push({
+        key: "likes",
+        label: "Likes",
+        value: (row) => Math.round(Number(row.likePoints) || 0),
+      });
+    }
+    if (cfg?.creative?.enabled) {
+      cols.push({
+        key: "creative",
+        label: "Creat.",
+        value: (row) => Math.round(Number(row.creativePoints) || 0),
+      });
+    }
+    for (const col of (cfg?.customColumns || []).filter((c) => c.enabled)) {
+      cols.push({
+        key: `custom_${col.id}`,
+        label: col.label.slice(0, 8),
+        value: (row) => {
+          const hit = (row.customBreakdown || []).find((b) => b.columnId === col.id);
+          return Math.round(Number(hit?.points) || 0);
+        },
+      });
+    }
+  } else {
+    cols.push({
+      key: "likes",
+      label: "Likes",
+      value: (row) => Math.round(Number(row.likes) || 0),
+    });
+    cols.push({
+      key: "views",
+      label: "Views",
+      value: (row) => Math.round(Number(row.views) || 0),
+    });
+    cols.push({
+      key: "judge",
+      label: "Judge",
+      value: (row) =>
+        row.judgeScore != null && Number.isFinite(Number(row.judgeScore))
+          ? Math.round(Number(row.judgeScore) * 10) / 10
+          : "—",
+    });
+  }
+  cols.push({
+    key: "pts",
+    label: "Pts",
+    value: (row) => {
+      if (opts.isPoints) {
+        return Math.round(Number(row.totalPoints ?? row.metric) || 0);
+      }
+      if (
+        (opts.rankMode === "judges" || opts.rankMode === "hybrid") &&
+        row.judgeScore != null &&
+        Number.isFinite(Number(row.judgeScore))
+      ) {
+        if (opts.rankMode === "judges") {
+          return Math.round(Number(row.judgeScore) * 10) / 10;
+        }
+      }
+      return typeof row.metric === "number"
+        ? Math.round(row.metric * 10) / 10
+        : Number(row.metric) || 0;
+    },
+  });
+  return cols;
+}
+
+function standingsEntryThumbs(row: LeaderboardRow) {
+  if (Array.isArray(row.entries) && row.entries.length) return row.entries;
+  if (Array.isArray(row.submissions) && row.submissions.length) return row.submissions;
+  if (row.post || row.postId || row.submissionId) {
+    return [
+      {
+        submissionId: row.submissionId,
+        postId: row.postId || row.post?._id,
+        post: row.post || null,
+      },
+    ];
+  }
+  return [];
+}
+
+const PRIVACY_LABEL: Record<string, string> = {
+  public: "Open to members",
+  request: "Request to join",
+  invite: "Invite only",
+};
+
+const MODE_LABEL: Record<string, string> = {
+  individual: "Individual",
+  group: "Team",
+  both: "Individual or team",
+};
+
+function PrivacyIcon({ privacy, isDefault }: { privacy: string; isDefault?: boolean }) {
+  if (isDefault) return <Home className="h-4 w-4" />;
+  if (privacy === "invite") return <Lock className="h-4 w-4" />;
+  if (privacy === "request") return <ShieldCheck className="h-4 w-4" />;
+  return <Globe2 className="h-4 w-4" />;
+}
+
+export function CommunityHub({
+  pageId,
+  canManage,
+  isMember,
+  enabled,
+}: {
+  pageId: string;
+  canManage: boolean;
+  isMember: boolean;
+  enabled: boolean;
+}) {
+  const confirm = useConfirm();
+  const [tab, setTab] = React.useState<Tab>("chats");
+  const [loading, setLoading] = React.useState(false);
+  const [manageEventId, setManageEventId] = React.useState<string | null>(null);
+  const [groupChats, setGroupChats] = React.useState<CommunityGroupChat[]>([]);
+  const [events, setEvents] = React.useState<CommunityEvent[]>([]);
+  const [members, setMembers] = React.useState<CommunityMember[]>([]);
+  const [q, setQ] = React.useState("");
+  const [chatName, setChatName] = React.useState("");
+  const [chatPrivacy, setChatPrivacy] = React.useState<"public" | "request" | "invite">("public");
+  const [showCreateChat, setShowCreateChat] = React.useState(false);
+  const [eventTitle, setEventTitle] = React.useState("");
+  const [eventDescription, setEventDescription] = React.useState("");
+  const [eventStarts, setEventStarts] = React.useState("");
+  const [eventEnds, setEventEnds] = React.useState("");
+  const [eventLocation, setEventLocation] = React.useState("");
+  const [eventMax, setEventMax] = React.useState("");
+  const [eventTeamSize, setEventTeamSize] = React.useState("2");
+  const [eventVisibility, setEventVisibility] = React.useState<"public" | "members" | "private">("members");
+  const [eventMode, setEventMode] = React.useState<"individual" | "group" | "both">("individual");
+  const [eventAllowedMedia, setEventAllowedMedia] = React.useState<AllowedEntryMedia[]>([
+    ...ALL_ENTRY_MEDIA,
+  ]);
+  const [eventQuotaMode, setEventQuotaMode] = React.useState<"total" | "per_type">("total");
+  const [eventMaxEntriesTotal, setEventMaxEntriesTotal] = React.useState("1");
+  const [eventMaxEntriesByType, setEventMaxEntriesByType] = React.useState<
+    Record<AllowedEntryMedia, string>
+  >({ post: "1", short: "1", long_video: "1", other: "1" });
+  const [eventRegistrationOpen, setEventRegistrationOpen] = React.useState(true);
+  const [eventCompetitionEnabled, setEventCompetitionEnabled] = React.useState(true);
+  const [eventLegacyRankBy, setEventLegacyRankBy] = React.useState<"likes" | "views" | "judges">("judges");
+  const [eventSubmissionsOpen, setEventSubmissionsOpen] = React.useState(true);
+  const [showCreateEvent, setShowCreateEvent] = React.useState(false);
+  const [createEventStep, setCreateEventStep] = React.useState<0 | 1 | 2>(0);
+  const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
+  const [showcaseByEvent, setShowcaseByEvent] = React.useState<
+    Record<string, NonNullable<NonNullable<CommunityEvent["competition"]>["showcase"]>>
+  >({});
+  const [teamEventId, setTeamEventId] = React.useState<string | null>(null);
+  const [teamName, setTeamName] = React.useState("My Team");
+  const [teamSize, setTeamSize] = React.useState("2");
+  const [teamMemberIds, setTeamMemberIds] = React.useState<string[]>([]);
+  const [teamQ, setTeamQ] = React.useState("");
+  const [teamCandidates, setTeamCandidates] = React.useState<CommunityMember[]>([]);
+  const [leaderboard, setLeaderboard] = React.useState<LeaderboardRow[]>([]);
+  const [eventEntries, setEventEntries] = React.useState<CompetitionEntry[]>([]);
+  const [eventEntriesLoading, setEventEntriesLoading] = React.useState(false);
+  const [eventEntriesHasMore, setEventEntriesHasMore] = React.useState(false);
+  const [eventEntriesPage, setEventEntriesPage] = React.useState(1);
+  const [boardLoading, setBoardLoading] = React.useState(false);
+  const [registeringEventId, setRegisteringEventId] = React.useState<string | null>(null);
+  const competitionLoadGen = React.useRef(0);
+  const [boardScoringSystem, setBoardScoringSystem] = React.useState<"legacy" | "points_table">(
+    "legacy"
+  );
+  const [boardRankMode, setBoardRankMode] = React.useState<"engagement" | "judges" | "hybrid">(
+    "engagement"
+  );
+  const [boardPointsConfig, setBoardPointsConfig] =
+    React.useState<CompetitionPointsConfig | null>(null);
+  const [scoringSystemDraft, setScoringSystemDraft] = React.useState<"legacy" | "points_table">(
+    "legacy"
+  );
+  const [pointsConfigDraft, setPointsConfigDraft] =
+    React.useState<CompetitionPointsConfig>(DEFAULT_POINTS_CONFIG);
+  const [pointsSaving, setPointsSaving] = React.useState(false);
+  const [newColumnLabel, setNewColumnLabel] = React.useState("");
+  const [activeEventId, setActiveEventId] = React.useState<string | null>(null);
+  const [requests, setRequests] = React.useState<CommunityJoinRequest[]>([]);
+  const [myRole, setMyRole] = React.useState<string | null>(canManage ? "owner" : null);
+  const [staff, setStaff] = React.useState<CommunityStaffMember[]>([]);
+  const [inviteGroupId, setInviteGroupId] = React.useState<string | null>(null);
+  const [inviteQ, setInviteQ] = React.useState("");
+  const [inviteCandidates, setInviteCandidates] = React.useState<CommunityMember[]>([]);
+  const canManageStaff = canManage || myRole === "owner" || myRole === "admin";
+  const canModerate = canManageStaff || myRole === "moderator";
+
+  React.useEffect(() => {
+    if (!manageEventId) return;
+    const ev = events.find((e) => e._id === manageEventId);
+    if (!ev) return;
+    setScoringSystemDraft(
+      ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
+    );
+    setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
+  }, [manageEventId, events]);
+
+  const refreshRoles = React.useCallback(async () => {
+    if (!enabled) return;
+    try {
+      const res = await listCommunityRoles(pageId);
+      setMyRole(res.myRole || (canManage ? "owner" : null));
+      setStaff(res.staff || []);
+    } catch {
+      /* keep prior */
+    }
+  }, [enabled, pageId, canManage]);
+
+  React.useEffect(() => {
+    void refreshRoles();
+  }, [refreshRoles]);
+
+  const load = React.useCallback(async () => {
+    if (!enabled) return;
+    setLoading(true);
+    try {
+      if (tab === "chats") {
+        const res = await listGroupChats(pageId);
+        setGroupChats(res.groupChats || []);
+      } else if (tab === "events") {
+        const res = await listCommunityEvents(pageId);
+        setEvents(res.events || []);
+      } else {
+        const res = await searchCommunityMembers(pageId, q.trim());
+        setMembers(res.members || []);
+      }
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [enabled, pageId, tab, q]);
+
+  React.useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (!enabled) return null;
+
+  const manageEvent = manageEventId ? events.find((e) => e._id === manageEventId) : undefined;
+
+  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
+    { key: "chats", label: "Chats", icon: <MessageCircle className="h-3.5 w-3.5" /> },
+    { key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> },
+    { key: "find", label: "Find", icon: <Users className="h-3.5 w-3.5" /> },
+  ];
+
+  return (
+    <section className="relative mt-6 overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-white via-slate-50/80 to-sky-50/40 shadow-[0_12px_40px_rgba(28,115,180,0.08)] dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-900/90 dark:shadow-none">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100/80 px-4 py-4 dark:border-zinc-800/80 sm:px-5">
+        <div className="min-w-0 pr-2">
+          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary">Event</p>
+          <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+            Spaces
+          </h2>
+          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+            Chats, events, and people — all in one place
+          </p>
+        </div>
+        {canManageStaff && tab === "chats" ? (
+          <Button
+            size="sm"
+            className="h-9 shrink-0 rounded-full bg-gradient-to-r from-emerald-500 to-sky-600 px-3.5 text-xs font-semibold text-white shadow-sm"
+            onClick={() => setShowCreateChat((v) => !v)}
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" />
+            New chat
+          </Button>
+        ) : null}
+        {canManageStaff && tab === "events" ? (
+          <Button
+            size="sm"
+            className="h-9 shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 text-xs font-semibold text-white shadow-sm"
+            onClick={() => {
+              setShowCreateEvent((v) => {
+                const next = !v;
+                setCreateEventStep(0);
+                if (next) {
+                  setEditingEventId(null);
+                  setEventQuotaMode("total");
+                  setEventMaxEntriesTotal("1");
+                  setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                  setEventCompetitionEnabled(true);
+                  setEventLegacyRankBy("judges");
+                  setEventSubmissionsOpen(true);
+                  setScoringSystemDraft("legacy");
+                  setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
+                  setNewColumnLabel("");
+                }
+                return next;
+              });
+            }}
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" />
+            New event
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="px-3 pt-3 sm:px-4">
+        <div className="flex gap-1 rounded-xl bg-slate-100/90 p-1 dark:bg-zinc-800/70">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition",
+                tab === t.key
+                  ? "bg-white text-primary shadow-sm dark:bg-zinc-900 dark:text-primary"
+                  : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+              )}
+            >
+              {t.icon}
+              {t.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="p-3 sm:p-4">
+        {loading ? (
+          <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Loading…
+          </div>
+        ) : null}
+
+        {!loading && tab === "chats" ? (
+          <div className="space-y-3">
+            {showCreateChat && canManageStaff ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 p-3 dark:border-zinc-700 dark:bg-zinc-800/40">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Create a chat space
+                </p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Input
+                    value={chatName}
+                    onChange={(e) => setChatName(e.target.value)}
+                    placeholder="Chat name"
+                    className="max-w-xs bg-white dark:bg-zinc-900"
+                  />
+                  <select
+                    className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                    value={chatPrivacy}
+                    onChange={(e) => setChatPrivacy(e.target.value as "public" | "request" | "invite")}
+                  >
+                    <option value="public">Open to members</option>
+                    <option value="request">Request to join</option>
+                    <option value="invite">Invite only</option>
+                  </select>
+                  <Button
+                    size="sm"
+                    className="h-10"
+                    onClick={async () => {
+                      try {
+                        await createGroupChat(pageId, {
+                          name: chatName.trim(),
+                          privacy: chatPrivacy,
+                          requireJoinProof: chatPrivacy === "request",
+                          proofPrompt:
+                            chatPrivacy === "request" ? "Please provide membership proof" : "",
+                        });
+                        setChatName("");
+                        setShowCreateChat(false);
+                        toast.success("Group chat created");
+                        await load();
+                      } catch (e) {
+                        toast.error(getFriendlyErrorMessage(e));
+                      }
+                    }}
+                  >
+                    Create
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {groupChats.length === 0 ? (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <MessageCircle className="h-5 w-5" />
+                </div>
+                <p className="font-semibold text-slate-900 dark:text-zinc-50">No chats yet</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {canManageStaff
+                    ? "Create a space for planning, updates, or hangouts."
+                    : "Chats will appear here when the host opens them."}
+                </p>
+              </div>
+            ) : (
+              <ul className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
+                {groupChats.map((g) => (
+                  <li
+                    key={g._id}
+                    className="flex flex-wrap items-center gap-3 px-3 py-3.5 transition [content-visibility:auto] [contain-intrinsic-size:72px] hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 sm:px-4"
+                  >
+                    <div
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        g.isDefault
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "bg-primary/10 text-primary"
+                      )}
+                    >
+                      <PrivacyIcon privacy={g.privacy} isDefault={g.isDefault} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate font-semibold text-slate-900 dark:text-zinc-50">
+                          {g.name}
+                        </p>
+                        {g.isDefault ? (
+                          <span className="rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
+                            Main
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                        {PRIVACY_LABEL[g.privacy] || g.privacy}
+                        {g.requireJoinProof ? " · proof" : ""} · {g.memberCount || 0} members
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {canModerate && g.privacy === "request" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-xs"
+                          onClick={async () => {
+                            try {
+                              const res = await listGroupJoinRequests(g._id);
+                              setRequests(res.requests || []);
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Requests
+                        </Button>
+                      ) : null}
+                      {canModerate && g.privacy === "invite" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 text-xs font-semibold text-primary"
+                          onClick={() => {
+                            setInviteGroupId(g._id);
+                            setInviteQ("");
+                            setInviteCandidates([]);
+                          }}
+                        >
+                          Invite
+                        </Button>
+                      ) : null}
+                      {g.isMember ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-8 rounded-full border-primary/20 bg-primary/5 px-3 text-xs font-semibold text-primary hover:bg-primary/10"
+                          asChild
+                        >
+                          <Link href={`/chat/room/${g.chatId}`}>
+                            Open
+                            <ChevronRight className="ml-0.5 h-3.5 w-3.5" />
+                          </Link>
+                        </Button>
+                      ) : isMember ? (
+                        <Button
+                          size="sm"
+                          className="h-8 rounded-full px-3 text-xs"
+                          disabled={g.privacy === "invite" || !!g.joinRequestPending}
+                          onClick={async () => {
+                            try {
+                              await joinGroupChat(g._id, {
+                                proofText: g.requireJoinProof ? "Membership proof" : "",
+                              });
+                              toast.success(g.privacy === "request" ? "Request sent" : "Joined");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          {g.joinRequestPending
+                            ? "Pending"
+                            : g.privacy === "invite"
+                              ? "Invite only"
+                              : "Join"}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {requests.length > 0 ? (
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
+                <p className="mb-2 text-sm font-semibold">Pending join requests</p>
+                {requests.map((r) => (
+                  <div key={r._id} className="mb-2 flex items-center justify-between gap-2 text-sm">
+                    <span>{r.userId?.fullName || r.userId?.username || "User"}</span>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={async () => {
+                          await reviewGroupJoinRequest(r._id, "accept");
+                          setRequests((prev) => prev.filter((x) => x._id !== r._id));
+                          await load();
+                        }}
+                      >
+                        Accept
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={async () => {
+                          const requesterName =
+                            r.userId?.fullName || r.userId?.username || "this user";
+                          const ok = await confirm({
+                            title: "Reject join request?",
+                            description: `${requesterName} will not be added to this group chat. They can request to join again later.`,
+                            confirmText: "Reject request",
+                            cancelText: "Go back",
+                            variant: "destructive",
+                          });
+                          if (!ok) return;
+                          await reviewGroupJoinRequest(r._id, "reject");
+                          setRequests((prev) => prev.filter((x) => x._id !== r._id));
+                        }}
+                      >
+                        Reject
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {inviteGroupId ? (
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Invite to chat</p>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setInviteGroupId(null)}>
+                    Close
+                  </Button>
+                </div>
+                <div className="mb-2 flex gap-2">
+                  <Input
+                    value={inviteQ}
+                    onChange={(e) => setInviteQ(e.target.value)}
+                    placeholder="Search members"
+                    className="max-w-sm"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        void searchCommunityMembers(pageId, inviteQ.trim())
+                          .then((res) => setInviteCandidates(res.members || []))
+                          .catch((err) => toast.error(getFriendlyErrorMessage(err)));
+                      }
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const res = await searchCommunityMembers(pageId, inviteQ.trim());
+                        setInviteCandidates(res.members || []);
+                      } catch (e) {
+                        toast.error(getFriendlyErrorMessage(e));
+                      }
+                    }}
+                  >
+                    Search
+                  </Button>
+                </div>
+                {inviteCandidates.map((m) => (
+                  <div key={m._id} className="mb-2 flex items-center justify-between gap-2 text-sm">
+                    <span>{m.fullName || m.username}</span>
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        try {
+                          await inviteToGroupChat(inviteGroupId, m._id);
+                          toast.success("Invited");
+                          setInviteGroupId(null);
+                          await load();
+                        } catch (e) {
+                          toast.error(getFriendlyErrorMessage(e));
+                        }
+                      }}
+                    >
+                      Invite
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!loading && tab === "events" ? (
+          <div className="space-y-3">
+            {showCreateEvent && canManageStaff ? (
+              <div className="rounded-3xl border border-amber-100/80 bg-gradient-to-br from-amber-50/80 to-orange-50/40 p-4 shadow-[0_8px_30px_rgba(245,158,11,0.08)] dark:border-amber-900/40 dark:from-amber-950/20 dark:to-zinc-900/40 dark:shadow-none sm:p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                  {editingEventId ? "Edit event" : "Schedule an event"}
+                </p>
+                <p className="mb-3 mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                  Step {createEventStep + 1} of 3
+                </p>
+                <div className="mb-4 flex gap-2">
+                  {(["Basics", "Join", "Compete"] as const).map((label, idx) => {
+                    const active = createEventStep === idx;
+                    const done = createEventStep > idx;
+                    return (
+                      <button
+                        key={`event-step-${label}`}
+                        type="button"
+                        onClick={() => {
+                          if (idx > 0 && createEventStep === 0 && !eventTitle.trim()) {
+                            toast.error("Add an event title to continue");
+                            return;
+                          }
+                          setCreateEventStep(idx as 0 | 1 | 2);
+                        }}
+                        className={cn(
+                          "flex-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                          active
+                            ? "border-amber-500 bg-amber-500 text-white shadow-sm"
+                            : done
+                              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
+                              : "border-slate-200 bg-white/70 text-slate-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-400"
+                        )}
+                      >
+                        {idx + 1}. {label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {createEventStep === 0 ? (
+                  <>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Title
+                    </span>
+                    <Input
+                      value={eventTitle}
+                      onChange={(e) => setEventTitle(e.target.value)}
+                      placeholder="Event title"
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Description
+                    </span>
+                    <Input
+                      value={eventDescription}
+                      onChange={(e) => setEventDescription(e.target.value)}
+                      placeholder="Optional details for members"
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Starts
+                    </span>
+                    <Input
+                      type="datetime-local"
+                      value={eventStarts}
+                      onChange={(e) => setEventStarts(e.target.value)}
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Ends (optional)
+                    </span>
+                    <Input
+                      type="datetime-local"
+                      value={eventEnds}
+                      onChange={(e) => setEventEnds(e.target.value)}
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Location
+                    </span>
+                    <Input
+                      value={eventLocation}
+                      onChange={(e) => setEventLocation(e.target.value)}
+                      placeholder="Venue or address (optional)"
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Max participants
+                    </span>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={eventMax}
+                      onChange={(e) => setEventMax(e.target.value)}
+                      placeholder="Unlimited if empty"
+                      className="bg-white dark:bg-zinc-900"
+                    />
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Total people who can register. For teams, must equal members per team × teams.
+                    </p>
+                  </label>
+                  <label className="block">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Who can see it
+                    </span>
+                    <select
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                      value={eventVisibility}
+                      onChange={(e) =>
+                        setEventVisibility(e.target.value as "public" | "members" | "private")
+                      }
+                    >
+                      <option value="members">Members only</option>
+                      <option value="public">Public (anyone can view)</option>
+                      <option value="private">Invite / request to see</option>
+                    </select>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Joining still requires being a community member with registration open.
+                    </p>
+                  </label>
+                  </>
+                  ) : null}
+
+                  {createEventStep === 1 ? (
+                  <>
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Who can join
+                    </span>
+                    <select
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                      value={eventMode}
+                      onChange={(e) =>
+                        setEventMode(e.target.value as "individual" | "group" | "both")
+                      }
+                    >
+                      <option value="individual">Individual — community members, solo</option>
+                      <option value="group">Team — community members in teams only</option>
+                      <option value="both">Both — solo or team</option>
+                    </select>
+                  </label>
+                  {eventMode === "group" || eventMode === "both" ? (
+                    <label className="block sm:col-span-2">
+                      <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Members per team
+                      </span>
+                      <Input
+                        type="number"
+                        min={2}
+                        max={50}
+                        value={eventTeamSize}
+                        onChange={(e) => setEventTeamSize(e.target.value)}
+                        className="bg-white dark:bg-zinc-900"
+                      />
+                      {(() => {
+                        const size = Math.max(2, Number(eventTeamSize) || 2);
+                        const max = eventMax.trim() ? Number(eventMax.trim()) : null;
+                        if (max != null && Number.isFinite(max) && max >= size && max % size === 0) {
+                          return (
+                            <p className="mt-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                              Fits {max / size} team{max / size === 1 ? "" : "s"} ({size} ×{" "}
+                              {max / size} = {max})
+                            </p>
+                          );
+                        }
+                        if (max != null && Number.isFinite(max)) {
+                          return (
+                            <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                              Max participants must be a multiple of {size} (e.g. {size * 2},{" "}
+                              {size * 3}, {size * 4})
+                            </p>
+                          );
+                        }
+                        return (
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            Every team needs exactly this many people. Set max participants to a
+                            multiple of {size}.
+                          </p>
+                        );
+                      })()}
+                    </label>
+                  ) : null}
+                  <div className="sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                      Allowed entries
+                    </span>
+                    <p className="mb-2 text-xs text-slate-500">
+                      Choose any mix — posts, shorts, videos, and/or others (score cards, etc.)
+                    </p>
+                    <div className="flex flex-wrap gap-3">
+                      {(
+                        [
+                          { key: "post" as const, label: "Posts" },
+                          { key: "short" as const, label: "Shorts" },
+                          { key: "long_video" as const, label: "Videos" },
+                          { key: "other" as const, label: "Others" },
+                        ] as const
+                      ).map((opt) => (
+                        <label
+                          key={opt.key}
+                          className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300"
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 rounded border-slate-300"
+                            checked={eventAllowedMedia.includes(opt.key)}
+                            onChange={() => {
+                              setEventAllowedMedia((prev) => {
+                                if (prev.includes(opt.key)) {
+                                  return prev.filter((k) => k !== opt.key);
+                                }
+                                return ALL_ENTRY_MEDIA.filter(
+                                  (k) => k === opt.key || prev.includes(k)
+                                );
+                              });
+                            }}
+                          />
+                          {opt.label}
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-3 space-y-2 rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Entry limits
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Cap uploads per person (or team) — one whole count, or a limit for each
+                        type.
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {(
+                          [
+                            { key: "total" as const, label: "Whole count" },
+                            { key: "per_type" as const, label: "Per type" },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setEventQuotaMode(opt.key)}
+                            className={cn(
+                              "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                              eventQuotaMode === opt.key
+                                ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-300"
+                                : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
+                            )}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      {eventQuotaMode === "total" ? (
+                        <label className="block max-w-[12rem]">
+                          <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                            Max entries
+                          </span>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={20}
+                            value={eventMaxEntriesTotal}
+                            onChange={(e) => setEventMaxEntriesTotal(e.target.value)}
+                            className="bg-white dark:bg-zinc-900"
+                          />
+                          <p className="mt-1 text-[11px] text-slate-500">
+                            Any mix of allowed types, up to this many
+                          </p>
+                        </label>
+                      ) : (
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          {eventAllowedMedia.map((kind) => {
+                            const label =
+                              kind === "long_video"
+                                ? "Videos"
+                                : kind === "short"
+                                  ? "Shorts"
+                                  : kind === "other"
+                                    ? "Others"
+                                    : "Posts";
+                            return (
+                              <label key={`web-quota-${kind}`} className="block">
+                                <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                                  {label}
+                                </span>
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={eventMaxEntriesByType[kind]}
+                                  onChange={(e) =>
+                                    setEventMaxEntriesByType((prev) => ({
+                                      ...prev,
+                                      [kind]: e.target.value,
+                                    }))
+                                  }
+                                  className="bg-white dark:bg-zinc-900"
+                                />
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300 sm:col-span-2">
+                    <input
+                      type="checkbox"
+                      checked={eventRegistrationOpen}
+                      onChange={(e) => setEventRegistrationOpen(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300"
+                    />
+                    Registration open
+                  </label>
+                  </>
+                  ) : null}
+
+                  {createEventStep === 2 ? (
+                  <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-white/80 p-4 shadow-sm sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-900/50">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        Competition
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                        Same options as Manage event — configure ranking when you create or edit.
+                      </p>
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                      <input
+                        type="checkbox"
+                        checked={eventCompetitionEnabled}
+                        onChange={(e) => setEventCompetitionEnabled(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300"
+                      />
+                      Enable competition
+                    </label>
+                    {eventCompetitionEnabled ? (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap gap-2">
+                          {(
+                            [
+                              { key: "legacy" as const, label: "Classic" },
+                              { key: "points_table" as const, label: "Points table" },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setScoringSystemDraft(opt.key)}
+                              className={cn(
+                                "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                                scoringSystemDraft === opt.key
+                                  ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-300"
+                                  : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
+                              )}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        {scoringSystemDraft === "legacy" ? (
+                          <div className="flex flex-wrap gap-2">
+                            {(
+                              [
+                                { key: "judges" as const, label: "Rank by judge scores" },
+                                { key: "likes" as const, label: "Rank by likes" },
+                                { key: "views" as const, label: "Rank by views" },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.key}
+                                type="button"
+                                onClick={() => setEventLegacyRankBy(opt.key)}
+                                className={cn(
+                                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                                  eventLegacyRankBy === opt.key
+                                    ? "border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-300"
+                                    : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
+                                )}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
+                            <p className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                              Build your awards table
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {POINTS_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.label}
+                                  type="button"
+                                  onClick={() =>
+                                    setPointsConfigDraft(
+                                      normalizePointsConfig({
+                                        ...pointsConfigDraft,
+                                        places: preset.places,
+                                        placePoints: preset.placePoints,
+                                        views: {
+                                          ...pointsConfigDraft.views,
+                                          enabled: true,
+                                          method:
+                                            preset.viewsMethod || pointsConfigDraft.views.method,
+                                        },
+                                        likes: {
+                                          ...pointsConfigDraft.likes,
+                                          enabled: true,
+                                          method:
+                                            preset.likesMethod || pointsConfigDraft.likes.method,
+                                        },
+                                      })
+                                    )
+                                  }
+                                  className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:text-zinc-300"
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                                Award places ({pointsConfigDraft.places})
+                              </span>
+                              <div className="flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 w-7 p-0"
+                                  onClick={() =>
+                                    setPointsConfigDraft((prev) =>
+                                      normalizePointsConfig({
+                                        ...prev,
+                                        places: Math.max(3, prev.places - 1),
+                                      })
+                                    )
+                                  }
+                                >
+                                  −
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 w-7 p-0"
+                                  onClick={() =>
+                                    setPointsConfigDraft((prev) =>
+                                      normalizePointsConfig({
+                                        ...prev,
+                                        places: Math.min(20, prev.places + 1),
+                                      })
+                                    )
+                                  }
+                                >
+                                  +
+                                </Button>
+                              </div>
+                            </div>
+                            <div className="space-y-1.5">
+                              {pointsConfigDraft.placePoints.map((pts, idx) => (
+                                <div
+                                  key={`web-create-place-${idx}`}
+                                  className="flex items-center gap-2"
+                                >
+                                  <span className="w-10 text-xs font-semibold text-slate-500">
+                                    {idx === 0
+                                      ? "1st"
+                                      : idx === 1
+                                        ? "2nd"
+                                        : idx === 2
+                                          ? "3rd"
+                                          : `${idx + 1}th`}
+                                  </span>
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    value={pts}
+                                    onChange={(e) => {
+                                      const n = Math.max(
+                                        0,
+                                        Math.round(Number(e.target.value) || 0)
+                                      );
+                                      setPointsConfigDraft((prev) => {
+                                        const placePoints = [...prev.placePoints];
+                                        placePoints[idx] = n;
+                                        return { ...prev, placePoints };
+                                      });
+                                    }}
+                                    className="h-8 w-24 bg-white dark:bg-zinc-900"
+                                  />
+                                </div>
+                              ))}
+                            </div>
+                            <div className="space-y-2">
+                              {(
+                                [
+                                  { key: "views" as const, label: "Views" },
+                                  { key: "likes" as const, label: "Likes" },
+                                ] as const
+                              ).map((axis) => {
+                                const cfg = pointsConfigDraft[axis.key];
+                                return (
+                                  <div key={`web-create-${axis.key}`} className="space-y-1">
+                                    <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                                      <input
+                                        type="checkbox"
+                                        checked={cfg.enabled}
+                                        onChange={() =>
+                                          setPointsConfigDraft((prev) => ({
+                                            ...prev,
+                                            [axis.key]: {
+                                              ...prev[axis.key],
+                                              enabled: !prev[axis.key].enabled,
+                                            },
+                                          }))
+                                        }
+                                        className="h-4 w-4 rounded border-slate-300"
+                                      />
+                                      {axis.label} axis
+                                    </label>
+                                    {cfg.enabled ? (
+                                      <div className="ml-6 flex gap-2">
+                                        {(["absolute", "ratio"] as const).map((method) => (
+                                          <button
+                                            key={method}
+                                            type="button"
+                                            onClick={() =>
+                                              setPointsConfigDraft((prev) => ({
+                                                ...prev,
+                                                [axis.key]: { ...prev[axis.key], method },
+                                              }))
+                                            }
+                                            className={cn(
+                                              "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize",
+                                              cfg.method === method
+                                                ? "border-sky-500 text-sky-700 dark:border-sky-400 dark:text-sky-300"
+                                                : "border-slate-200 text-slate-500 dark:border-zinc-700"
+                                            )}
+                                          >
+                                            {method}
+                                          </button>
+                                        ))}
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                );
+                              })}
+                              <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                                <input
+                                  type="checkbox"
+                                  checked={pointsConfigDraft.creative.enabled}
+                                  onChange={() =>
+                                    setPointsConfigDraft((prev) => ({
+                                      ...prev,
+                                      creative: { enabled: !prev.creative.enabled },
+                                    }))
+                                  }
+                                  className="h-4 w-4 rounded border-slate-300"
+                                />
+                                Creative axis (score entries later)
+                              </label>
+                            </div>
+                            <div className="space-y-2">
+                              <p className="text-xs font-semibold text-slate-500">
+                                Custom columns (
+                                {(pointsConfigDraft.customColumns || []).length}/
+                                {MAX_CUSTOM_COLUMNS})
+                              </p>
+                              {(pointsConfigDraft.customColumns || []).map((col) => (
+                                <div key={col.id} className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    checked={col.enabled}
+                                    onChange={() =>
+                                      setPointsConfigDraft((prev) => ({
+                                        ...prev,
+                                        customColumns: (prev.customColumns || []).map((c) =>
+                                          c.id === col.id ? { ...c, enabled: !c.enabled } : c
+                                        ),
+                                      }))
+                                    }
+                                    className="h-4 w-4 rounded border-slate-300"
+                                  />
+                                  <Input
+                                    value={col.label}
+                                    onChange={(e) =>
+                                      setPointsConfigDraft((prev) => ({
+                                        ...prev,
+                                        customColumns: (prev.customColumns || []).map((c) =>
+                                          c.id === col.id
+                                            ? { ...c, label: e.target.value.slice(0, 40) }
+                                            : c
+                                        ),
+                                      }))
+                                    }
+                                    className="h-8 flex-1 bg-white dark:bg-zinc-900"
+                                  />
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-8 px-2 text-xs text-red-600"
+                                    onClick={async () => {
+                                      const ok = await confirm({
+                                        title: "Remove this column?",
+                                        description: `"${col.label || "Untitled"}" will be removed from your draft points table.`,
+                                        confirmText: "Remove column",
+                                        cancelText: "Keep column",
+                                        variant: "destructive",
+                                      });
+                                      if (!ok) return;
+                                      setPointsConfigDraft((prev) => ({
+                                        ...prev,
+                                        customColumns: (prev.customColumns || []).filter(
+                                          (c) => c.id !== col.id
+                                        ),
+                                      }));
+                                    }}
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                              ))}
+                              {(pointsConfigDraft.customColumns || []).length <
+                              MAX_CUSTOM_COLUMNS ? (
+                                <div className="flex gap-2">
+                                  <Input
+                                    value={newColumnLabel}
+                                    onChange={(e) => setNewColumnLabel(e.target.value)}
+                                    placeholder="New column e.g. Wins"
+                                    className="h-8 flex-1 bg-white dark:bg-zinc-900"
+                                  />
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    className="h-8"
+                                    onClick={() => {
+                                      const label = newColumnLabel.trim().slice(0, 40);
+                                      if (!label) {
+                                        toast.error("Type a column name first");
+                                        return;
+                                      }
+                                      setPointsConfigDraft((prev) => {
+                                        const cols = [...(prev.customColumns || [])];
+                                        if (cols.length >= MAX_CUSTOM_COLUMNS) return prev;
+                                        cols.push({
+                                          id: makeLocalColumnId(),
+                                          label,
+                                          enabled: true,
+                                        });
+                                        return { ...prev, customColumns: cols };
+                                      });
+                                      setNewColumnLabel("");
+                                    }}
+                                  >
+                                    Add
+                                  </Button>
+                                </div>
+                              ) : null}
+                            </div>
+                          </div>
+                        )}
+                        <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-zinc-300">
+                          <input
+                            type="checkbox"
+                            checked={eventSubmissionsOpen}
+                            onChange={(e) => setEventSubmissionsOpen(e.target.checked)}
+                            className="h-4 w-4 rounded border-slate-300"
+                          />
+                          Competition entries open
+                        </label>
+                      </div>
+                    ) : null}
+                  </div>
+                  ) : null}
+
+                  <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-amber-100/80 pt-4 dark:border-amber-900/30 sm:col-span-2">
+                    {createEventStep > 0 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-10 rounded-full px-4"
+                        onClick={() => setCreateEventStep((s) => (s === 2 ? 1 : 0))}
+                      >
+                        Back
+                      </Button>
+                    ) : null}
+                    {createEventStep < 2 ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
+                        onClick={() => {
+                          if (createEventStep === 0 && !eventTitle.trim()) {
+                            toast.error("Add an event title to continue");
+                            return;
+                          }
+                          setCreateEventStep((s) => (s === 0 ? 1 : 2));
+                        }}
+                      >
+                        Next
+                      </Button>
+                    ) : null}
+                    {createEventStep === 2 ? (
+                    <Button
+                      size="sm"
+                      className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
+                      onClick={async () => {
+                        try {
+                          if (!eventStarts.trim()) throw new Error("Pick a start date and time");
+                          const startsAt = new Date(eventStarts);
+                          if (Number.isNaN(startsAt.getTime())) throw new Error("Invalid start time");
+                          const endsRaw = eventEnds.trim();
+                          const endsAt = endsRaw ? new Date(endsRaw) : null;
+                          if (endsRaw && (!endsAt || Number.isNaN(endsAt.getTime()))) {
+                            throw new Error("Invalid end time");
+                          }
+                          if (endsAt && endsAt.getTime() < startsAt.getTime()) {
+                            throw new Error("End time must be after the start time");
+                          }
+                          if (eventAllowedMedia.length === 0) {
+                            throw new Error("Select at least one allowed entry type");
+                          }
+                          const needsTeam = eventMode === "group" || eventMode === "both";
+                          const teamSizeNum = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
+                          const maxNum = eventMax.trim() ? Number(eventMax.trim()) : null;
+                          if (needsTeam && maxNum != null) {
+                            if (!Number.isFinite(maxNum) || maxNum < teamSizeNum) {
+                              throw new Error(
+                                `Max participants must be at least ${teamSizeNum} (one full team)`
+                              );
+                            }
+                            if (maxNum % teamSizeNum !== 0) {
+                              throw new Error(
+                                `Max participants (${maxNum}) must be a multiple of members per team (${teamSizeNum})`
+                              );
+                            }
+                          }
+                          const quota = {
+                            entryQuotaMode: eventQuotaMode,
+                            maxEntriesTotal: Math.max(
+                              1,
+                              Math.min(20, Number(eventMaxEntriesTotal) || 1)
+                            ),
+                            maxEntriesByType: {
+                              post: Math.max(
+                                1,
+                                Math.min(20, Number(eventMaxEntriesByType.post) || 1)
+                              ),
+                              short: Math.max(
+                                1,
+                                Math.min(20, Number(eventMaxEntriesByType.short) || 1)
+                              ),
+                              long_video: Math.max(
+                                1,
+                                Math.min(20, Number(eventMaxEntriesByType.long_video) || 1)
+                              ),
+                              other: Math.max(
+                                1,
+                                Math.min(20, Number(eventMaxEntriesByType.other) || 1)
+                              ),
+                            },
+                          };
+                          const payload = {
+                            title: eventTitle.trim(),
+                            description: eventDescription.trim(),
+                            startsAt: startsAt.toISOString(),
+                            endsAt: endsAt ? endsAt.toISOString() : null,
+                            location: { address: eventLocation.trim() },
+                            maxParticipants: maxNum,
+                            teamSize: needsTeam ? teamSizeNum : null,
+                            visibility: eventVisibility,
+                            participationMode: eventMode,
+                            allowedEntryMedia: eventAllowedMedia,
+                            ...quota,
+                            registrationOpen: eventRegistrationOpen,
+                          };
+                          let savedEventId = editingEventId;
+                          if (editingEventId) {
+                            const updated = await updateCommunityEvent(editingEventId, payload);
+                            savedEventId = updated?.event?._id || editingEventId;
+                          } else {
+                            const created = await createCommunityEvent(pageId, payload);
+                            savedEventId = created?.event?._id || null;
+                          }
+                          if (savedEventId) {
+                            const allowedMedia = normalizeAllowedMedia(eventAllowedMedia);
+                            const quotaHint =
+                              eventQuotaMode === "per_type"
+                                ? eventAllowedMedia
+                                    .map((k) => {
+                                      const n = quota.maxEntriesByType[k];
+                                      const label =
+                                        k === "long_video"
+                                          ? "videos"
+                                          : k === "short"
+                                            ? "shorts"
+                                            : "posts";
+                                      return `${n} ${label}`;
+                                    })
+                                    .join(", ")
+                                : `${quota.maxEntriesTotal} entr${
+                                    quota.maxEntriesTotal === 1 ? "y" : "ies"
+                                  } total`;
+                            if (!eventCompetitionEnabled) {
+                              await upsertEventCompetition(savedEventId, {
+                                enabled: false,
+                                allowedMedia,
+                                ...quota,
+                                submissionsOpen: false,
+                              });
+                            } else if (scoringSystemDraft === "points_table") {
+                              const cfg = normalizePointsConfig(pointsConfigDraft);
+                              const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
+                              if (
+                                !cfg.views.enabled &&
+                                !cfg.likes.enabled &&
+                                !cfg.creative.enabled &&
+                                !anyCustom
+                              ) {
+                                throw new Error(
+                                  "Enable at least one scoring axis — views, likes, creative, or a custom column."
+                                );
+                              }
+                              await upsertEventCompetition(savedEventId, {
+                                enabled: true,
+                                scoringSystem: "points_table",
+                                pointsConfig: cfg,
+                                rankBy: "likes",
+                                rankMode: "engagement",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                ...quota,
+                                submissionsOpen: eventSubmissionsOpen,
+                                rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
+                              });
+                            } else {
+                              const rankByJudges = eventLegacyRankBy === "judges";
+                              const rankBy = eventLegacyRankBy === "views" ? "views" : "likes";
+                              await upsertEventCompetition(savedEventId, {
+                                enabled: true,
+                                scoringSystem: "legacy",
+                                rankBy,
+                                rankMode: rankByJudges ? "judges" : "engagement",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                ...quota,
+                                submissionsOpen: eventSubmissionsOpen,
+                                rulesText: rankByJudges
+                                  ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`
+                                  : `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
+                              });
+                            }
+                          }
+                          toast.success(editingEventId ? "Event updated" : "Event created");
+                          setEventTitle("");
+                          setEventDescription("");
+                          setEventStarts("");
+                          setEventEnds("");
+                          setEventLocation("");
+                          setEventMax("");
+                          setEventTeamSize("2");
+                          setEventVisibility("members");
+                          setEventMode("individual");
+                          setEventAllowedMedia([...ALL_ENTRY_MEDIA]);
+                          setEventQuotaMode("total");
+                          setEventMaxEntriesTotal("1");
+                          setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                          setEventRegistrationOpen(true);
+                          setEventCompetitionEnabled(true);
+                          setEventLegacyRankBy("judges");
+                          setEventSubmissionsOpen(true);
+                          setScoringSystemDraft("legacy");
+                          setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
+                          setNewColumnLabel("");
+                          setEditingEventId(null);
+                          setCreateEventStep(0);
+                          setShowCreateEvent(false);
+                          await load();
+                        } catch (e) {
+                          toast.error(getFriendlyErrorMessage(e));
+                        }
+                      }}
+                    >
+                      {editingEventId ? "Save changes" : "Create event"}
+                    </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="ml-auto h-10 rounded-full text-slate-500"
+                      onClick={() => {
+                        setShowCreateEvent(false);
+                        setEditingEventId(null);
+                        setCreateEventStep(0);
+                        setEventQuotaMode("total");
+                        setEventMaxEntriesTotal("1");
+                        setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                        setEventCompetitionEnabled(true);
+                        setEventLegacyRankBy("judges");
+                        setEventSubmissionsOpen(true);
+                        setScoringSystemDraft("legacy");
+                        setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
+                        setNewColumnLabel("");
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+
+            {events.length === 0 ? (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <p className="font-semibold text-slate-900 dark:text-zinc-50">No events yet</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  {canManageStaff
+                    ? "Schedule a meet-up, trip, or competition for members."
+                    : "Upcoming community events will show up here."}
+                </p>
+              </div>
+            ) : (
+              <ul className="max-h-[640px] space-y-3 overflow-y-auto pr-0.5">
+                {events.map((ev) => {
+                  const starts = new Date(ev.startsAt);
+                  const dayNum = starts.toLocaleDateString(undefined, { day: "numeric" });
+                  const monthShort = starts
+                    .toLocaleDateString(undefined, { month: "short" })
+                    .toUpperCase();
+                  const timeLabel = starts.toLocaleString(undefined, {
+                    weekday: "short",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  });
+                  const competitionOn = !!ev.competition?.enabled;
+                  const regOpen = ev.registrationOpen !== false && ev.status !== "cancelled";
+                  const isWaitlisted = !!ev.isWaitlisted;
+                  const countdown = formatEventCountdown(ev.startsAt);
+                  const showcase =
+                    showcaseByEvent[ev._id] || ev.competition?.showcase || null;
+                  const teamForming = !!(ev.myTeam && ev.myTeam.isComplete === false);
+                  const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
+                  const canRegisterSolo =
+                    !ev.isRegistered &&
+                    !isWaitlisted &&
+                    !ev.myTeam &&
+                    isMember &&
+                    regOpen &&
+                    ev.participationMode !== "group";
+                  const canCreateTeam =
+                    !ev.isRegistered &&
+                    !isWaitlisted &&
+                    !ev.myTeam &&
+                    isMember &&
+                    regOpen &&
+                    ev.participationMode !== "individual";
+
+                  const openCompetition = async () => {
+                    const gen = ++competitionLoadGen.current;
+                    const isCurrent = () => gen === competitionLoadGen.current;
+                    try {
+                      setActiveEventId(ev._id);
+                      setManageEventId(null);
+                      setBoardLoading(true);
+                      setEventEntries([]);
+                      setLeaderboard([]);
+                      setEventEntriesPage(1);
+                      setEventEntriesHasMore(false);
+                      setEventEntriesLoading(true);
+                      const [res, entriesRes] = await Promise.all([
+                        getCompetitionLeaderboard(ev._id),
+                        getCompetitionEntries(ev._id, 1, 40).catch(() => null),
+                      ]);
+                      if (!isCurrent()) return;
+                      setLeaderboard(res.leaderboard || []);
+                      setBoardScoringSystem(
+                        res.scoringSystem === "points_table" ? "points_table" : "legacy"
+                      );
+                      setBoardRankMode(
+                        res.rankMode === "judges" || res.rankMode === "hybrid"
+                          ? res.rankMode
+                          : "engagement"
+                      );
+                      setBoardPointsConfig(
+                        res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
+                      );
+                      setEventEntries(entriesRes?.entries || []);
+                      setEventEntriesPage(entriesRes?.pageNumber ?? 1);
+                      setEventEntriesHasMore(
+                        !!(entriesRes?.hasMore ?? entriesRes?.pagination?.hasMore)
+                      );
+                      setEventEntriesLoading(false);
+                      setBoardLoading(false);
+                      if (!showcaseByEvent[ev._id] && !ev.competition?.showcase?.entries?.length) {
+                        try {
+                          const sc = await getCompetitionShowcase(ev._id);
+                          if (isCurrent() && sc?.showcase) {
+                            setShowcaseByEvent((prev) => ({ ...prev, [ev._id]: sc.showcase }));
+                          }
+                        } catch {
+                          /* no showcase yet */
+                        }
+                      }
+                    } catch (e) {
+                      if (!isCurrent()) return;
+                      toast.error(getFriendlyErrorMessage(e));
+                      setLeaderboard([]);
+                      setEventEntries([]);
+                      setEventEntriesHasMore(false);
+                    } finally {
+                      if (isCurrent()) {
+                        setBoardLoading(false);
+                        setEventEntriesLoading(false);
+                      }
+                    }
+                  };
+
+                  return (
+                    <li
+                      key={ev._id}
+                      className="overflow-hidden rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_6px_28px_rgba(15,23,42,0.06)] dark:border-zinc-800 dark:bg-zinc-900/70 dark:shadow-none sm:p-5"
+                    >
+                      <div className="flex gap-3">
+                        <div className="flex h-[3.6rem] w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-gradient-to-b from-amber-100 to-amber-50 dark:from-amber-500/25 dark:to-orange-500/10">
+                          <span className="text-xl font-extrabold leading-none tracking-tight text-amber-900 dark:text-amber-200">
+                            {dayNum}
+                          </span>
+                          <span className="mt-0.5 text-[10px] font-extrabold tracking-wider text-amber-700 dark:text-amber-400">
+                            {monthShort}
+                          </span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start gap-2">
+                            <p className="min-w-0 flex-1 text-[15px] font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                              {ev.title}
+                            </p>
+                            {ev.canManage ? (
+                              <button
+                                type="button"
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-50 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 dark:bg-zinc-800/70 dark:text-zinc-400 dark:hover:bg-zinc-700"
+                                onClick={() =>
+                                  setManageEventId((id) => (id === ev._id ? null : ev._id))
+                                }
+                                aria-label="Manage event"
+                              >
+                                <Settings2 className="h-4 w-4" />
+                              </button>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">
+                            {timeLabel}
+                            {"  ·  "}
+                            {MODE_LABEL[ev.participationMode] || ev.participationMode}
+                            {ev.participationMode !== "individual" && ev.teamSize
+                              ? ` · ${ev.teamSize}/team`
+                              : ""}
+                            {ev.maxParticipants ? ` · max ${ev.maxParticipants}` : ""}
+                            {countdown ? `  ·  ${countdown}` : ""}
+                            {ev.waitlistCount
+                              ? `  ·  ${ev.waitlistCount} waitlisted`
+                              : ""}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-400 dark:text-zinc-500">
+                            Members can join
+                            {ev.visibility === "public"
+                              ? " · public"
+                              : ev.visibility === "private"
+                                ? " · invite only"
+                                : ""}
+                          </p>
+                          {ev.location?.address ? (
+                            <p className="mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-zinc-400">
+                              <MapPin className="h-3 w-3 shrink-0" />
+                              <span className="truncate">{ev.location.address}</span>
+                            </p>
+                          ) : null}
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {teamForming ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                <Users className="h-3 w-3" />
+                                Team forming {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}
+                              </span>
+                            ) : null}
+                            {ev.isRegistered || teamReady ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="h-3 w-3" />
+                                {teamReady ? "Team ready" : "You’re in"}
+                              </span>
+                            ) : null}
+                            {isWaitlisted ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                <Hourglass className="h-3 w-3" />
+                                Waitlisted
+                              </span>
+                            ) : null}
+                            {countdown && countdown !== "Started" ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                                <Clock className="h-3 w-3" />
+                                {countdown}
+                              </span>
+                            ) : null}
+                            {competitionOn ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                <Trophy className="h-3 w-3" />
+                                {ev.competition?.scoringSystem === "points_table"
+                                  ? "Points table"
+                                  : ev.competition?.rankBy === "views"
+                                    ? "By views"
+                                    : "By likes"}
+                              </span>
+                            ) : null}
+                            {!regOpen ? (
+                              <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                                {ev.status === "cancelled" ? "Cancelled" : "Closed"}
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      {(canRegisterSolo ||
+                        canCreateTeam ||
+                        ev.isRegistered ||
+                        teamForming ||
+                        teamReady ||
+                        isWaitlisted) && (
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {canRegisterSolo ? (
+                            <Button
+                              size="sm"
+                              className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
+                              disabled={registeringEventId === ev._id}
+                              onClick={async () => {
+                                if (registeringEventId === ev._id) return;
+                                setRegisteringEventId(ev._id);
+                                try {
+                                  const res = await registerForCommunityEvent(ev._id);
+                                  toast.success(
+                                    res?.isWaitlisted || ev.isFull
+                                      ? "Joined waitlist"
+                                      : "Registered"
+                                  );
+                                  await load();
+                                } catch (e) {
+                                  toast.error(getFriendlyErrorMessage(e));
+                                } finally {
+                                  setRegisteringEventId((id) => (id === ev._id ? null : id));
+                                }
+                              }}
+                            >
+                              {registeringEventId === ev._id ? (
+                                <>
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                  Please wait…
+                                </>
+                              ) : (
+                                <>
+                                  <Ticket className="mr-1.5 h-4 w-4" />
+                                  {ev.isFull ? "Join waitlist" : "Register"}
+                                </>
+                              )}
+                            </Button>
+                          ) : null}
+                          {canCreateTeam ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className={cn(
+                                "h-10 rounded-xl text-sm font-semibold",
+                                canRegisterSolo ? "px-4" : "flex-1"
+                              )}
+                              onClick={() => {
+                                setTeamEventId(ev._id);
+                                setTeamName("My Team");
+                                setTeamSize(ev.teamSize != null ? String(ev.teamSize) : "2");
+                                setTeamMemberIds([]);
+                                setTeamQ("");
+                                setTeamCandidates([]);
+                              }}
+                            >
+                              <Users className="mr-1.5 h-4 w-4" />
+                              Create team
+                            </Button>
+                          ) : null}
+                          {teamForming && !canRegisterSolo && !canCreateTeam ? (
+                            <div className="flex flex-1 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                              <Hourglass className="h-4 w-4 shrink-0" />
+                              <span>
+                                Waiting for teammates (
+                                {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
+                                unlocks when everyone accepts.
+                              </span>
+                            </div>
+                          ) : null}
+                          {(ev.isRegistered || teamReady || isWaitlisted) &&
+                          !canRegisterSolo &&
+                          !canCreateTeam &&
+                          !teamForming ? (
+                            <div
+                              className={cn(
+                                "flex h-11 flex-1 items-center justify-between gap-2 rounded-xl border px-2.5 text-sm font-bold",
+                                isWaitlisted
+                                  ? "border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                                  : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                              )}
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                {isWaitlisted ? (
+                                  <Hourglass className="h-4 w-4 shrink-0" />
+                                ) : (
+                                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                )}
+                                <span className="truncate">
+                                  {isWaitlisted
+                                    ? "On waitlist"
+                                    : teamReady
+                                      ? "Team ready"
+                                      : "You’re registered"}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-slate-900/5 px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-900/10 hover:text-slate-900 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15 dark:hover:text-zinc-100"
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: isWaitlisted ? "Leave waitlist?" : "Leave this event?",
+                                    description: isWaitlisted
+                                      ? "You will lose your spot on the waitlist. You can join again later if the event still has room."
+                                      : "Your registration will be cancelled and your spot may be given to someone else.",
+                                    confirmText: isWaitlisted ? "Leave waitlist" : "Leave event",
+                                    cancelText: "Keep my spot",
+                                    variant: "destructive",
+                                  });
+                                  if (!ok) return;
+                                  try {
+                                    await leaveCommunityEvent(ev._id);
+                                    toast.success(
+                                      isWaitlisted ? "Left waitlist" : "Left event"
+                                    );
+                                    await load();
+                                  } catch (e) {
+                                    toast.error(getFriendlyErrorMessage(e));
+                                  }
+                                }}
+                              >
+                                Leave
+                              </button>
+                            </div>
+                          ) : null}
+                        </div>
+                      )}
+
+                      {showcase?.entries && showcase.entries.length > 0 ? (
+                        <div className="mt-3 rounded-2xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
+                          <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                            Winners
+                          </p>
+                          <div className="flex gap-2 overflow-x-auto pb-0.5">
+                            {showcase.entries.slice(0, 5).map((entry, idx) => {
+                              const thumb =
+                                entry.post?.thumbnailUrl || entry.post?.imageUrl || "";
+                              const name =
+                                entry.user?.fullName ||
+                                entry.user?.username ||
+                                `Rank ${entry.rank ?? idx + 1}`;
+                              return (
+                                <div
+                                  key={entry.submissionId || entry.postId || `${idx}`}
+                                  className="flex w-20 shrink-0 flex-col items-center gap-1"
+                                >
+                                  <div className="relative">
+                                    {thumb ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={thumb}
+                                        alt=""
+                                        className="h-14 w-14 rounded-2xl object-cover"
+                                      />
+                                    ) : (
+                                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 text-xs font-bold text-amber-800 dark:text-amber-300">
+                                        #{entry.rank ?? idx + 1}
+                                      </div>
+                                    )}
+                                    {thumb ? (
+                                      <span className="absolute -left-1 -top-1 flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-500 px-1 text-[10px] font-extrabold text-white shadow">
+                                        {entry.rank ?? idx + 1}
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <span className="w-full truncate text-center text-[10px] font-medium text-slate-600 dark:text-zinc-300">
+                                    {name}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {teamForming && competitionOn && !ev.canManage ? (
+                        <p className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
+                          Competition entry unlocks when your full team has joined (
+                          {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                          {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)} accepted).
+                        </p>
+                      ) : null}
+                      {(competitionOn || ev.canManage) &&
+                      !teamForming &&
+                      (ev.isRegistered || teamReady || ev.canManage || isWaitlisted) ? (
+                        <Button
+                          size="sm"
+                          className="mt-3 h-11 w-full rounded-2xl bg-amber-500 text-sm font-bold text-white shadow-sm hover:bg-amber-600"
+                          onClick={() => void openCompetition()}
+                        >
+                          <Trophy className="mr-1.5 h-4 w-4" />
+                          {competitionOn ? "Open entries" : "Set up competition"}
+                        </Button>
+                      ) : null}
+
+                      <div className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-slate-50/80 p-1 dark:bg-zinc-800/40 sm:grid-cols-4">
+                        {ev.chatId && (ev.isRegistered || teamReady || ev.canManage) ? (
+                          <Link
+                            href={`/chat/room/${ev.chatId}`}
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                          >
+                            <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            Chat
+                          </Link>
+                        ) : null}
+                        {ev.myTeam?.chatId ? (
+                          <Link
+                            href={`/chat/room/${ev.myTeam.chatId}`}
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                          >
+                            <Users className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            Team
+                          </Link>
+                        ) : null}
+                        {ev.announcementChatId &&
+                        (ev.isRegistered || teamReady || ev.canManage) ? (
+                          <Link
+                            href={`/chat/room/${ev.announcementChatId}`}
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                          >
+                            <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            Announce
+                          </Link>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => void openCompetition()}
+                          className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                        >
+                          <Trophy className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                          {competitionOn ? "Entries" : "Compete"}
+                        </button>
+                        {ev.isRegistered && Array.isArray(ev.hostIds) && ev.hostIds.length > 0 ? (
+                          <button
+                            type="button"
+                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            onClick={async () => {
+                              try {
+                                const res = await openEventHostDm(ev._id, String(ev.hostIds![0]));
+                                if (res?.chatId) {
+                                  window.location.href = `/chat/room/${res.chatId}`;
+                                }
+                              } catch (e) {
+                                toast.error(getFriendlyErrorMessage(e));
+                              }
+                            }}
+                          >
+                            <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            Host DM
+                          </button>
+                        ) : null}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {teamEventId ? (
+              <div className="rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Create team</p>
+                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setTeamEventId(null)}>
+                    Close
+                  </Button>
+                </div>
+                {(() => {
+                  const teamEv = events.find((e) => e._id === teamEventId);
+                  const required = teamEv?.teamSize || Number(teamSize) || 2;
+                  return (
+                    <p className="mb-2 text-xs text-slate-500">
+                      Invite exactly {required - 1} teammate{required - 1 === 1 ? "" : "s"} for a
+                      team of {required}. The team is eligible for the competition only after every
+                      invite is accepted
+                      {teamEv?.maxParticipants
+                        ? ` · max ${teamEv.maxParticipants} (${Math.floor(
+                            teamEv.maxParticipants / required
+                          )} teams)`
+                        : ""}
+                      .
+                    </p>
+                  );
+                })()}
+                <div className="mb-2 grid gap-2 sm:grid-cols-2">
+                  <Input value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Team name" />
+                  {(() => {
+                    const teamEv = events.find((e) => e._id === teamEventId);
+                    const locked = teamEv?.teamSize != null;
+                    return (
+                      <Input
+                        value={locked ? String(teamEv!.teamSize) : teamSize}
+                        onChange={(e) => !locked && setTeamSize(e.target.value)}
+                        readOnly={locked}
+                        placeholder="Members per team"
+                      />
+                    );
+                  })()}
+                </div>
+                <div className="mb-2 flex gap-2">
+                  <Input
+                    value={teamQ}
+                    onChange={(e) => setTeamQ(e.target.value)}
+                    placeholder="Search members to invite"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        void searchCommunityMembers(pageId, teamQ.trim())
+                          .then((res) => setTeamCandidates(res.members || []))
+                          .catch((err) => toast.error(getFriendlyErrorMessage(err)));
+                      }
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        const res = await searchCommunityMembers(pageId, teamQ.trim());
+                        setTeamCandidates(res.members || []);
+                      } catch (e) {
+                        toast.error(getFriendlyErrorMessage(e));
+                      }
+                    }}
+                  >
+                    Search
+                  </Button>
+                </div>
+                <div className="mb-3 space-y-1">
+                  {teamCandidates.map((m) => {
+                    const selected = teamMemberIds.includes(m._id);
+                    return (
+                      <button
+                        key={m._id}
+                        type="button"
+                        className="flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-zinc-800"
+                        onClick={() =>
+                          setTeamMemberIds((prev) =>
+                            selected ? prev.filter((id) => id !== m._id) : [...prev, m._id]
+                          )
+                        }
+                      >
+                        <span>{m.fullName || m.username}</span>
+                        <span className="text-xs text-slate-500">{selected ? "Selected" : "Add"}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {(() => {
+                  const teamEv = events.find((e) => e._id === teamEventId);
+                  const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
+                  const invitesNeeded = Math.max(0, size - 1);
+                  return (
+                    <p className="mb-2 text-xs text-slate-500">
+                      {teamMemberIds.length}/{invitesNeeded} invite
+                      {invitesNeeded === 1 ? "" : "s"} selected · team of {size}
+                    </p>
+                  );
+                })()}
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const teamEv = events.find((e) => e._id === teamEventId);
+                      const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
+                      if (teamMemberIds.length !== size - 1) {
+                        throw new Error(
+                          `Invite exactly ${size - 1} teammate${
+                            size - 1 === 1 ? "" : "s"
+                          }. The team can enter the competition only after everyone accepts.`
+                        );
+                      }
+                      await createEventTeam(teamEventId, {
+                        name: teamName.trim() || "My Team",
+                        expectedSize: size,
+                        memberIds: teamMemberIds,
+                      });
+                      toast.success(
+                        "Team created — invites sent. Competition unlocks when everyone accepts."
+                      );
+                      setTeamEventId(null);
+                      await load();
+                    } catch (e) {
+                      toast.error(getFriendlyErrorMessage(e));
+                    }
+                  }}
+                >
+                  Create & invite
+                </Button>
+              </div>
+            ) : null}
+
+            {manageEventId ? (
+              <div className="max-h-[min(80vh,720px)] overflow-y-auto rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.08)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+                <div className="sticky top-0 z-10 mb-3 flex items-start justify-between gap-2 bg-white/95 pb-2 backdrop-blur dark:bg-zinc-900/95">
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-amber-600 dark:text-amber-400">
+                      Host console
+                    </p>
+                    <p className="text-base font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                      Manage event
+                    </p>
+                    {manageEvent?.title ? (
+                      <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
+                        {manageEvent.title}
+                      </p>
+                    ) : null}
+                  </div>
+                  <Button size="sm" variant="ghost" className="h-8 rounded-full text-xs" onClick={() => setManageEventId(null)}>
+                    Close
+                  </Button>
+                </div>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-11 rounded-2xl border-slate-200 text-xs font-semibold dark:border-zinc-700"
+                      onClick={() => {
+                        const ev = events.find((e) => e._id === manageEventId);
+                        if (!ev) return;
+                        setCreateEventStep(0);
+                        setEditingEventId(ev._id);
+                        setEventTitle(ev.title || "");
+                        setEventDescription(ev.description || "");
+                        setEventStarts(
+                          ev.startsAt
+                            ? (() => {
+                                const d = new Date(ev.startsAt);
+                                const pad = (n: number) => String(n).padStart(2, "0");
+                                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                              })()
+                            : ""
+                        );
+                        setEventEnds(
+                          ev.endsAt
+                            ? (() => {
+                                const d = new Date(ev.endsAt);
+                                const pad = (n: number) => String(n).padStart(2, "0");
+                                return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+                              })()
+                            : ""
+                        );
+                        setEventLocation(ev.location?.address || "");
+                        setEventMax(ev.maxParticipants != null ? String(ev.maxParticipants) : "");
+                        setEventTeamSize(ev.teamSize != null ? String(ev.teamSize) : "2");
+                        setEventVisibility(
+                          (ev.visibility as "public" | "members" | "private") || "members"
+                        );
+                        setEventMode(ev.participationMode || "individual");
+                        setEventAllowedMedia(
+                          normalizeAllowedMedia(
+                            ev.allowedEntryMedia || ev.competition?.allowedMedia
+                          )
+                        );
+                        setEventQuotaMode(
+                          ev.competition?.entryQuotaMode === "per_type" ||
+                            ev.entryQuotaMode === "per_type"
+                            ? "per_type"
+                            : "total"
+                        );
+                        setEventMaxEntriesTotal(
+                          String(
+                            Math.max(
+                              1,
+                              Math.min(
+                                20,
+                                Number(ev.competition?.maxEntriesTotal ?? ev.maxEntriesTotal) || 1
+                              )
+                            )
+                          )
+                        );
+                        {
+                          const byType =
+                            ev.competition?.maxEntriesByType || ev.maxEntriesByType || {};
+                          setEventMaxEntriesByType({
+                            post: String(Math.max(1, Math.min(20, Number(byType.post) || 1))),
+                            short: String(Math.max(1, Math.min(20, Number(byType.short) || 1))),
+                            long_video: String(
+                              Math.max(1, Math.min(20, Number(byType.long_video) || 1))
+                            ),
+                            other: String(Math.max(1, Math.min(20, Number(byType.other) || 1))),
+                          });
+                        }
+                        setEventRegistrationOpen(ev.registrationOpen !== false);
+                        setEventCompetitionEnabled(!!ev.competition?.enabled);
+                        setEventSubmissionsOpen(ev.competition?.submissionsOpen !== false);
+                        setScoringSystemDraft(
+                          ev.competition?.scoringSystem === "points_table"
+                            ? "points_table"
+                            : "legacy"
+                        );
+                        setPointsConfigDraft(
+                          normalizePointsConfig(ev.competition?.pointsConfig)
+                        );
+                        setEventLegacyRankBy(
+                          ev.competition?.rankMode === "judges" ||
+                            ev.competition?.rankMode === "hybrid"
+                            ? "judges"
+                            : ev.competition?.rankBy === "views"
+                              ? "views"
+                              : "likes"
+                        );
+                        setNewColumnLabel("");
+                        setManageEventId(null);
+                        setShowCreateEvent(true);
+                      }}
+                    >
+                      Edit details
+                    </Button>
+                    {manageEvent?.announcementChatId ? (
+                      <Link
+                        href={`/chat/room/${manageEvent.announcementChatId}`}
+                        className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-900 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
+                      >
+                        <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                        Announcement chat
+                      </Link>
+                    ) : (
+                      <span className="inline-flex h-11 items-center justify-center gap-1.5 rounded-2xl border border-dashed border-slate-200 px-3 text-xs font-medium text-slate-400 dark:border-zinc-700 dark:text-zinc-500">
+                        <Megaphone className="h-4 w-4" />
+                        No announcement chat
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="space-y-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-3.5 dark:border-zinc-800 dark:bg-zinc-800/30">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                        Scoring
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
+                        Choose how entries are ranked on this event.
+                      </p>
+                    </div>
+                    <div className="flex rounded-full bg-slate-200/60 p-1 dark:bg-zinc-800">
+                      {(
+                        [
+                          { key: "legacy" as const, label: "Classic" },
+                          { key: "points_table" as const, label: "Points table" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setScoringSystemDraft(opt.key)}
+                          className={cn(
+                            "flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition",
+                            scoringSystemDraft === opt.key
+                              ? "bg-white text-slate-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50"
+                              : "text-slate-500 hover:text-slate-700 dark:text-zinc-400"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {scoringSystemDraft === "legacy" ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full text-xs"
+                          onClick={async () => {
+                            try {
+                              const ev = events.find((e) => e._id === manageEventId);
+                              const allowedMedia = normalizeAllowedMedia(
+                                ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+                              );
+                              await upsertEventCompetition(manageEventId, {
+                                enabled: true,
+                                scoringSystem: "legacy",
+                                rankBy: "likes",
+                                rankMode: "judges",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                submissionsOpen: true,
+                              });
+                              toast.success("Competition on — ranked by judge scores");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Rank by judges
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full text-xs"
+                          onClick={async () => {
+                            try {
+                              const ev = events.find((e) => e._id === manageEventId);
+                              const allowedMedia = normalizeAllowedMedia(
+                                ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+                              );
+                              await upsertEventCompetition(manageEventId, {
+                                enabled: true,
+                                scoringSystem: "legacy",
+                                rankBy: "likes",
+                                rankMode: "engagement",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                submissionsOpen: true,
+                              });
+                              toast.success("Competition on — ranked by likes");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Rank by likes
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full text-xs"
+                          onClick={async () => {
+                            try {
+                              const ev = events.find((e) => e._id === manageEventId);
+                              const allowedMedia = normalizeAllowedMedia(
+                                ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+                              );
+                              await upsertEventCompetition(manageEventId, {
+                                enabled: true,
+                                scoringSystem: "legacy",
+                                rankBy: "views",
+                                rankMode: "engagement",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                submissionsOpen: true,
+                              });
+                              toast.success("Competition on — ranked by views");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Rank by views
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
+                        <p className="text-sm font-bold text-slate-900 dark:text-zinc-50">
+                          Build your awards table
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          This is your custom table — set places, type any point values, pick axes.
+                          Final rank = sum of place points (e.g. 1st views 30 + 3rd likes-ratio 10 =
+                          40).
+                        </p>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          Quick start (then edit freely)
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {POINTS_PRESETS.map((preset) => (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              className="rounded-full border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-zinc-700 dark:text-zinc-200"
+                              onClick={() =>
+                                setPointsConfigDraft(
+                                  normalizePointsConfig({
+                                    ...pointsConfigDraft,
+                                    places: preset.places,
+                                    placePoints: preset.placePoints,
+                                    views: {
+                                      ...pointsConfigDraft.views,
+                                      enabled: true,
+                                      method:
+                                        preset.viewsMethod || pointsConfigDraft.views.method,
+                                    },
+                                    likes: {
+                                      ...pointsConfigDraft.likes,
+                                      enabled: true,
+                                      method:
+                                        preset.likesMethod || pointsConfigDraft.likes.method,
+                                    },
+                                  })
+                                )
+                              }
+                            >
+                              {preset.label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-semibold">
+                            Award places ({pointsConfigDraft.places})
+                          </span>
+                          <div className="flex gap-1">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 w-7 p-0"
+                              onClick={() =>
+                                setPointsConfigDraft((prev) =>
+                                  normalizePointsConfig({
+                                    ...prev,
+                                    places: Math.max(3, prev.places - 1),
+                                  })
+                                )
+                              }
+                            >
+                              −
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-7 w-7 p-0"
+                              onClick={() =>
+                                setPointsConfigDraft((prev) =>
+                                  normalizePointsConfig({
+                                    ...prev,
+                                    places: Math.min(20, prev.places + 1),
+                                  })
+                                )
+                              }
+                            >
+                              +
+                            </Button>
+                          </div>
+                        </div>
+                        <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-700">
+                          <div className="flex bg-slate-50 px-3 py-2 text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:bg-zinc-800/60 dark:text-zinc-400">
+                            <span className="flex-1">Place</span>
+                            <span className="w-24 text-right">Points</span>
+                          </div>
+                          {pointsConfigDraft.placePoints.map((pts, idx) => (
+                            <label
+                              key={`place-${idx}`}
+                              className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-xs dark:border-zinc-800"
+                            >
+                              <span className="flex-1 font-semibold text-slate-800 dark:text-zinc-100">
+                                {idx === 0
+                                  ? "1st"
+                                  : idx === 1
+                                    ? "2nd"
+                                    : idx === 2
+                                      ? "3rd"
+                                      : `${idx + 1}th`}
+                              </span>
+                              <Input
+                                type="number"
+                                min={0}
+                                value={pts}
+                                className="h-8 w-24 text-right font-semibold"
+                                onChange={(e) => {
+                                  const n = Math.max(0, Math.round(Number(e.target.value) || 0));
+                                  setPointsConfigDraft((prev) => {
+                                    const placePoints = [...prev.placePoints];
+                                    placePoints[idx] = n;
+                                    return { ...prev, placePoints };
+                                  });
+                                }}
+                              />
+                            </label>
+                          ))}
+                        </div>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                          Which axes earn place points?
+                        </p>
+                        {(
+                          [
+                            { key: "views" as const, label: "Views" },
+                            { key: "likes" as const, label: "Likes" },
+                          ] as const
+                        ).map((axis) => {
+                          const cfg = pointsConfigDraft[axis.key];
+                          return (
+                            <div key={axis.key} className="space-y-1.5">
+                              <label className="flex items-center gap-2 text-xs font-semibold">
+                                <input
+                                  type="checkbox"
+                                  checked={cfg.enabled}
+                                  onChange={() =>
+                                    setPointsConfigDraft((prev) => ({
+                                      ...prev,
+                                      [axis.key]: {
+                                        ...prev[axis.key],
+                                        enabled: !prev[axis.key].enabled,
+                                      },
+                                    }))
+                                  }
+                                />
+                                {axis.label} axis
+                              </label>
+                              {cfg.enabled ? (
+                                <div className="ml-5 flex gap-2">
+                                  {(["absolute", "ratio"] as const).map((method) => (
+                                    <button
+                                      key={method}
+                                      type="button"
+                                      onClick={() =>
+                                        setPointsConfigDraft((prev) => ({
+                                          ...prev,
+                                          [axis.key]: { ...prev[axis.key], method },
+                                        }))
+                                      }
+                                      className={cn(
+                                        "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize",
+                                        cfg.method === method
+                                          ? "border-sky-500 bg-sky-500/10 text-sky-700"
+                                          : "border-slate-200 text-slate-500 dark:border-zinc-700"
+                                      )}
+                                    >
+                                      {method}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                        <label className="flex items-center gap-2 text-xs font-semibold">
+                          <input
+                            type="checkbox"
+                            checked={pointsConfigDraft.creative.enabled}
+                            onChange={() =>
+                              setPointsConfigDraft((prev) => ({
+                                ...prev,
+                                creative: { enabled: !prev.creative.enabled },
+                              }))
+                            }
+                          />
+                          Creative axis (you score each entry 0–100 later)
+                        </label>
+
+                        <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-zinc-800">
+                          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                            Your columns ({(pointsConfigDraft.customColumns || []).length}/
+                            {MAX_CUSTOM_COLUMNS})
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            Add any column — Wins, Style, Goals — then score entries on the
+                            leaderboard. Same place points apply.
+                          </p>
+                          {(pointsConfigDraft.customColumns || []).map((col) => (
+                            <div
+                              key={col.id}
+                              className="flex items-center gap-2 rounded-lg border border-slate-200 p-2 dark:border-zinc-700"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={col.enabled}
+                                onChange={() =>
+                                  setPointsConfigDraft((prev) => ({
+                                    ...prev,
+                                    customColumns: (prev.customColumns || []).map((c) =>
+                                      c.id === col.id ? { ...c, enabled: !c.enabled } : c
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Input
+                                value={col.label}
+                                className="h-8 flex-1"
+                                onChange={(e) =>
+                                  setPointsConfigDraft((prev) => ({
+                                    ...prev,
+                                    customColumns: (prev.customColumns || []).map((c) =>
+                                      c.id === col.id
+                                        ? { ...c, label: e.target.value.slice(0, 40) }
+                                        : c
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-8 text-xs text-red-600"
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: "Remove this column?",
+                                    description: `"${col.label || "Untitled"}" will be removed from your draft points table.`,
+                                    confirmText: "Remove column",
+                                    cancelText: "Keep column",
+                                    variant: "destructive",
+                                  });
+                                  if (!ok) return;
+                                  setPointsConfigDraft((prev) => ({
+                                    ...prev,
+                                    customColumns: (prev.customColumns || []).filter(
+                                      (c) => c.id !== col.id
+                                    ),
+                                  }));
+                                }}
+                              >
+                                Remove
+                              </Button>
+                            </div>
+                          ))}
+                          {(pointsConfigDraft.customColumns || []).length < MAX_CUSTOM_COLUMNS ? (
+                            <div className="flex gap-2">
+                              <Input
+                                value={newColumnLabel}
+                                placeholder="New column e.g. Wins"
+                                className="h-8"
+                                onChange={(e) => setNewColumnLabel(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    const label = newColumnLabel.trim().slice(0, 40);
+                                    if (!label) {
+                                      toast.error("Type a column name first");
+                                      return;
+                                    }
+                                    setPointsConfigDraft((prev) => {
+                                      const cols = [...(prev.customColumns || [])];
+                                      if (cols.length >= MAX_CUSTOM_COLUMNS) return prev;
+                                      cols.push({
+                                        id: makeLocalColumnId(),
+                                        label,
+                                        enabled: true,
+                                      });
+                                      return { ...prev, customColumns: cols };
+                                    });
+                                    setNewColumnLabel("");
+                                  }
+                                }}
+                              />
+                              <Button
+                                size="sm"
+                                className="h-8"
+                                onClick={() => {
+                                  const label = newColumnLabel.trim().slice(0, 40);
+                                  if (!label) {
+                                    toast.error("Type a column name first");
+                                    return;
+                                  }
+                                  setPointsConfigDraft((prev) => {
+                                    const cols = [...(prev.customColumns || [])];
+                                    if (cols.length >= MAX_CUSTOM_COLUMNS) return prev;
+                                    cols.push({
+                                      id: makeLocalColumnId(),
+                                      label,
+                                      enabled: true,
+                                    });
+                                    return { ...prev, customColumns: cols };
+                                  });
+                                  setNewColumnLabel("");
+                                }}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500">
+                              Max {MAX_CUSTOM_COLUMNS} custom columns.
+                            </p>
+                          )}
+                        </div>
+
+                        <Button
+                          size="sm"
+                          disabled={pointsSaving}
+                          onClick={async () => {
+                            const cfg = normalizePointsConfig(pointsConfigDraft);
+                            const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
+                            if (
+                              !cfg.views.enabled &&
+                              !cfg.likes.enabled &&
+                              !cfg.creative.enabled &&
+                              !anyCustom
+                            ) {
+                              toast.error(
+                                "Enable at least one axis — views, likes, creative, or a custom column"
+                              );
+                              return;
+                            }
+                            setPointsSaving(true);
+                            try {
+                              const ev = events.find((e) => e._id === manageEventId);
+                              const allowedMedia = normalizeAllowedMedia(
+                                ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+                              );
+                              await upsertEventCompetition(manageEventId, {
+                                enabled: true,
+                                scoringSystem: "points_table",
+                                pointsConfig: cfg,
+                                rankBy: "likes",
+                                rankMode: "engagement",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                submissionsOpen: true,
+                                rulesText: `Points table · ${cfg.places} places`,
+                              });
+                              toast.success("Points table competition saved");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            } finally {
+                              setPointsSaving(false);
+                            }
+                          }}
+                        >
+                          {pointsSaving ? "Saving…" : "Save my points table"}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {manageEvent?.competition?.enabled ? (
+                    <Button
+                      size="sm"
+                      className="h-12 w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: "Publish winner showcase?",
+                            description:
+                              "The top entries will be published publicly for everyone to see. Make sure standings are final before publishing.",
+                            confirmText: "Publish winners",
+                            cancelText: "Go back",
+                            variant: "warning",
+                          });
+                          if (!ok) return;
+                          try {
+                            const res = await publishCompetitionShowcase(manageEventId, 5);
+                          if (res?.showcase) {
+                            setShowcaseByEvent((prev) => ({
+                              ...prev,
+                              [manageEventId]: res.showcase!,
+                            }));
+                          }
+                          toast.success("Winners published");
+                          await load();
+                        } catch (e) {
+                          toast.error(getFriendlyErrorMessage(e));
+                        }
+                      }}
+                    >
+                      <Trophy className="mr-2 h-4 w-4" />
+                      Publish winner showcase
+                    </Button>
+                  ) : null}
+
+                  <div className="space-y-2 rounded-2xl border border-red-200/70 bg-red-50/40 p-3.5 dark:border-red-900/40 dark:bg-red-950/10">
+                    <p className="text-[10px] font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
+                      Danger zone
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {manageEvent?.registrationOpen !== false ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Close registration?",
+                              description:
+                                "No new people will be able to register or join the waitlist. Existing registrations stay as they are.",
+                              confirmText: "Close registration",
+                              cancelText: "Keep open",
+                              variant: "warning",
+                            });
+                            if (!ok) return;
+                            try {
+                              await updateCommunityEvent(manageEventId, { registrationOpen: false });
+                              toast.success("Registration closed");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Close registration
+                        </Button>
+                      ) : null}
+                      {manageEvent?.competition?.enabled &&
+                      manageEvent?.competition?.submissionsOpen !== false ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full border-red-200 text-xs text-slate-700 dark:border-red-900/40 dark:text-zinc-200"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Close competition entries?",
+                              description:
+                                "Participants will no longer be able to submit or change entries for this competition.",
+                              confirmText: "Close entries",
+                              cancelText: "Keep open",
+                              variant: "warning",
+                            });
+                            if (!ok) return;
+                            try {
+                              await upsertEventCompetition(manageEventId, { submissionsOpen: false });
+                              toast.success("Competition entries closed");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Close entries
+                        </Button>
+                      ) : null}
+                      {manageEvent?.status !== "cancelled" ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="rounded-full text-xs font-semibold text-red-600 hover:bg-red-100/60 dark:text-red-400"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Cancel this event?",
+                              description:
+                                "The event will be marked as cancelled and registered participants will be notified. This can't be easily undone.",
+                              confirmText: "Cancel event",
+                              cancelText: "Keep event",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
+                            try {
+                              await updateCommunityEvent(manageEventId, { status: "cancelled" });
+                              toast.success("Event cancelled");
+                              setManageEventId(null);
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Cancel event
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+                {(() => {
+                  const manageEv = events.find((e) => e._id === manageEventId);
+                  const showcase =
+                    showcaseByEvent[manageEventId] ||
+                    manageEv?.competition?.showcase ||
+                    null;
+                  if (!showcase?.entries?.length) return null;
+                  return (
+                    <div className="mt-3 rounded-2xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
+                      <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                        Showcase
+                      </p>
+                      <div className="flex gap-2 overflow-x-auto">
+                        {showcase.entries.slice(0, 5).map((entry, idx) => {
+                          const thumb =
+                            entry.post?.thumbnailUrl || entry.post?.imageUrl || "";
+                          const name =
+                            entry.user?.fullName ||
+                            entry.user?.username ||
+                            `Rank ${entry.rank ?? idx + 1}`;
+                          return (
+                            <div
+                              key={entry.submissionId || entry.postId || `${idx}`}
+                              className="flex w-20 shrink-0 flex-col items-center gap-1"
+                            >
+                              {thumb ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={thumb}
+                                  alt=""
+                                  className="h-14 w-14 rounded-lg object-cover"
+                                />
+                              ) : (
+                                <div className="flex h-14 w-14 items-center justify-center rounded-lg bg-amber-500/15 text-xs font-bold text-amber-800">
+                                  #{entry.rank ?? idx + 1}
+                                </div>
+                              )}
+                              <span className="w-full truncate text-center text-[10px] font-medium text-slate-600 dark:text-zinc-300">
+                                {name}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            ) : null}
+
+            {activeEventId ? (
+              <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.07)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-base font-extrabold tracking-tight">Event entries</p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      setActiveEventId(null);
+                    }}
+                  >
+                    Close
+                  </Button>
+                </div>
+                {(() => {
+                  const activeEv = events.find((e) => e._id === activeEventId);
+                  const allowed = normalizeAllowedMedia(
+                    activeEv?.competition?.allowedMedia || activeEv?.allowedEntryMedia
+                  );
+                  const showcase =
+                    (activeEventId && showcaseByEvent[activeEventId]) ||
+                    activeEv?.competition?.showcase ||
+                    null;
+                  const myEntries = eventEntries.filter((e) => e.isMine);
+                  const showPost =
+                    !!activeEventId &&
+                    allowed.includes("post") &&
+                    canUploadEntryKind(activeEv, myEntries, "post");
+                  const showShort =
+                    !!activeEventId &&
+                    allowed.includes("short") &&
+                    canUploadEntryKind(activeEv, myEntries, "short");
+                  const showLong =
+                    !!activeEventId &&
+                    allowed.includes("long_video") &&
+                    canUploadEntryKind(activeEv, myEntries, "long_video");
+                  const showOther =
+                    !!activeEventId &&
+                    allowed.includes("other") &&
+                    canUploadEntryKind(activeEv, myEntries, "other");
+                  const atQuota =
+                    !showPost && !showShort && !showLong && !showOther && myEntries.length > 0;
+                  return (
+                    <>
+                      <div className="mb-3 flex flex-wrap gap-1.5">
+                        {[
+                          { label: "Allowed", value: formatAllowedMediaLabel(allowed) },
+                          { label: "Limit", value: formatEventQuotaLabel(activeEv) },
+                          {
+                            label: "Ranking",
+                            value:
+                              boardScoringSystem === "points_table" ||
+                              activeEv?.competition?.scoringSystem === "points_table"
+                                ? "Points table"
+                                : String(activeEv?.competition?.rankMode || "engagement"),
+                          },
+                        ].map((chip) => (
+                          <span
+                            key={chip.label}
+                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                          >
+                            <span className="font-bold text-slate-500 dark:text-zinc-400">
+                              {chip.label}
+                            </span>
+                            <span className="capitalize">{chip.value}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <p className="mb-3 text-[11px] text-slate-500 dark:text-zinc-400">
+                        Only a{" "}
+                        <span className="font-semibold text-slate-700 dark:text-zinc-200">
+                          new upload
+                        </span>{" "}
+                        for this event counts — likes/views start fresh.
+                      </p>
+                      {atQuota ? (
+                        <div className="mb-3 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                          You’ve hit the entry limit ({formatEventQuotaLabel(activeEv)}). Ask the
+                          host to remove one before uploading again.
+                        </div>
+                      ) : activeEventId ? (
+                        <div className="mb-3 space-y-2">
+                          {showPost ? (
+                            <Link
+                              href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}`}
+                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            >
+                              <ImagePlus className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold">Upload post</span>
+                                <span className="block text-[11px] text-white/85">
+                                  New photos · likes start at 0
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0" />
+                            </Link>
+                          ) : null}
+                          {showShort ? (
+                            <Link
+                              href={`/create?mode=short&eventId=${encodeURIComponent(activeEventId)}`}
+                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            >
+                              <Film className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold">Upload short</span>
+                                <span className="block text-[11px] text-white/85">
+                                  New short · views start at 0
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0" />
+                            </Link>
+                          ) : null}
+                          {showLong ? (
+                            <Link
+                              href={`/upload-long-video?eventId=${encodeURIComponent(activeEventId)}`}
+                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            >
+                              <Video className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold">Upload video</span>
+                                <span className="block text-[11px] text-white/85">
+                                  One long video · no creator approval
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0" />
+                            </Link>
+                          ) : null}
+                          {showOther ? (
+                            <Link
+                              href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}&entryKind=other`}
+                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            >
+                              <ImagePlus className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold">Upload other</span>
+                                <span className="block text-[11px] text-white/85">
+                                  Score cards, sheets, etc.
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0" />
+                            </Link>
+                          ) : null}
+                        </div>
+                      ) : null}
+                      {showcase?.entries && showcase.entries.length > 0 ? (
+                        <div className="mb-3 rounded-3xl bg-amber-50/60 p-3 dark:bg-amber-950/20">
+                          <p className="mb-2 text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                            Winners
+                          </p>
+                          <div className="flex gap-3 overflow-x-auto pb-1">
+                            {showcase.entries.slice(0, 8).map((entry, idx) => {
+                              const thumb = mediaThumbUri(entry.post || entry);
+                              const kind =
+                                entry.post?.type === "short"
+                                  ? "Short"
+                                  : entry.post?.type === "long_video"
+                                    ? "Video"
+                                    : "Post";
+                              const name =
+                                entry.user?.fullName ||
+                                entry.user?.username ||
+                                `Rank ${entry.rank ?? idx + 1}`;
+                              return (
+                                <div
+                                  key={entry.submissionId || entry.postId || `${idx}`}
+                                  className="w-36 shrink-0 overflow-hidden rounded-2xl bg-white shadow-[0_4px_16px_rgba(15,23,42,0.07)] dark:bg-zinc-900 dark:shadow-none"
+                                >
+                                  <div className="relative h-40 bg-slate-100 dark:bg-zinc-800">
+                                    <span className="absolute left-2 top-2 z-10 flex h-6 min-w-[1.5rem] items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-extrabold text-white shadow">
+                                      {entry.rank ?? idx + 1}
+                                    </span>
+                                    {thumb ? (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={thumb}
+                                        alt=""
+                                        className="h-full w-full object-cover"
+                                      />
+                                    ) : (
+                                      <div className="flex h-full items-center justify-center text-2xl text-slate-400">
+                                        {kind === "Short" ? "▶" : kind === "Video" ? "🎬" : "▣"}
+                                      </div>
+                                    )}
+                                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent px-2.5 pb-2.5 pt-8">
+                                      <p className="text-[10px] font-bold text-amber-300">
+                                        #{entry.rank ?? idx + 1} · {kind}
+                                        {entry.totalPoints != null || entry.metric != null
+                                          ? ` · ${Math.round(Number(entry.totalPoints ?? entry.metric))} pts`
+                                          : ""}
+                                      </p>
+                                      <p className="truncate text-xs font-semibold text-white">
+                                        {name}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  {entry.post?.caption ? (
+                                    <p className="line-clamp-2 px-2.5 py-2 text-[10px] text-slate-500 dark:text-zinc-400">
+                                      {entry.post.caption}
+                                    </p>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+                    </>
+                  );
+                })()}
+
+                <div className="mb-3">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Event entries
+                      {eventEntries.length > 0 ? ` · ${eventEntries.length}` : ""}
+                    </p>
+                    {activeEventId ? (
+                      <button
+                        type="button"
+                        className="text-xs font-semibold text-sky-700 disabled:opacity-50 dark:text-sky-300"
+                        disabled={eventEntriesLoading}
+                        onClick={async () => {
+                          if (!activeEventId || eventEntriesLoading) return;
+                          setEventEntriesLoading(true);
+                          try {
+                            const res = await getCompetitionEntries(activeEventId, 1, 40);
+                            setEventEntries(res.entries || []);
+                            setEventEntriesPage(res.pageNumber ?? 1);
+                            setEventEntriesHasMore(
+                              !!(res.hasMore ?? res.pagination?.hasMore)
+                            );
+                          } catch (e) {
+                            toast.error(getFriendlyErrorMessage(e));
+                          } finally {
+                            setEventEntriesLoading(false);
+                          }
+                        }}
+                      >
+                        Refresh
+                      </button>
+                    ) : null}
+                  </div>
+                  <p className="mb-2 text-xs text-slate-500">
+                    Everyone who joined can browse participants’ posts, shorts, and videos. Tap to
+                    open.
+                  </p>
+                  {eventEntriesLoading && eventEntries.length === 0 ? (
+                    <div className="flex items-center gap-2 text-sm text-slate-500">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Loading entries…
+                    </div>
+                  ) : eventEntries.length === 0 ? (
+                    <p className="text-sm text-slate-500">
+                      No entries yet. Be the first to submit your content below.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {eventEntries.map((entry) => {
+                        const thumb = mediaThumbUri(entry.post);
+                        const kind =
+                          entry.entryMediaKind === "other"
+                            ? "Other"
+                            : entry.post?.type === "short"
+                              ? "Short"
+                              : entry.post?.type === "long_video"
+                                ? "Video"
+                                : "Post";
+                        const name =
+                          entry.mode === "team"
+                            ? entry.team?.name || "Team"
+                            : entry.user?.fullName || entry.user?.username || "Entrant";
+                        const postId = entry.post?._id || entry.postId;
+                        const href = postId
+                          ? contentHref(String(postId), entry.post?.type)
+                          : null;
+                        const activeEv = events.find((e) => e._id === activeEventId);
+                        const eventLabel =
+                          entry.eventTitle ||
+                          entry.post?.communityEventTitle ||
+                          activeEv?.title ||
+                          "Event";
+                        const pageLabel =
+                          entry.pageName || entry.post?.communityPageName || "Community";
+                        const card = (
+                          <div
+                            className={cn(
+                              "overflow-hidden rounded-2xl border bg-white shadow-sm transition dark:bg-zinc-900/70",
+                              entry.isMine
+                                ? "border-sky-300 ring-1 ring-sky-300/30 dark:border-sky-500/70"
+                                : "border-slate-200/80 dark:border-zinc-700/80"
+                            )}
+                          >
+                            <div className="relative h-36 bg-slate-100 dark:bg-zinc-800">
+                              {thumb ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={thumb} alt="" className="h-full w-full object-cover" />
+                              ) : (
+                                <div className="flex h-full items-center justify-center text-xl text-slate-400">
+                                  {kind === "Short" ? "▶" : kind === "Video" ? "🎬" : "▣"}
+                                </div>
+                              )}
+                              <span className="absolute left-2 top-2 rounded-full bg-slate-900/70 px-2 py-0.5 text-[10px] font-bold text-white">
+                                {kind}
+                                {entry.isMine ? " · You" : ""}
+                              </span>
+                              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/70 to-transparent px-2 pb-1.5 pt-6">
+                                <p className="truncate text-[9px] font-extrabold text-white/90">
+                                  {eventLabel}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="px-2.5 py-2">
+                              <p className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-50">
+                                {name}
+                              </p>
+                              <p className="truncate text-[10px] font-medium text-slate-500 dark:text-zinc-400">
+                                {pageLabel} · Event entry
+                              </p>
+                              {entry.post?.caption ? (
+                                <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-500 dark:text-zinc-400">
+                                  {entry.post.caption}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                        );
+                        return href ? (
+                          <Link key={entry.submissionId} href={href} className="block">
+                            {card}
+                          </Link>
+                        ) : (
+                          <div key={entry.submissionId}>{card}</div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {eventEntriesHasMore && eventEntries.length > 0 ? (
+                    <div className="mt-3 flex justify-center">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-9 rounded-full px-4 text-xs font-semibold dark:border-zinc-700 dark:text-zinc-200"
+                        disabled={eventEntriesLoading || !activeEventId}
+                        onClick={async () => {
+                          if (!activeEventId || eventEntriesLoading) return;
+                          const evId = activeEventId;
+                          const gen = competitionLoadGen.current;
+                          setEventEntriesLoading(true);
+                          try {
+                            const nextPage = eventEntriesPage + 1;
+                            const res = await getCompetitionEntries(evId, nextPage, 40);
+                            if (gen !== competitionLoadGen.current) return;
+                            const incoming = res.entries || [];
+                            setEventEntries((prev) => {
+                              const seen = new Set(prev.map((e) => e.submissionId));
+                              return [...prev, ...incoming.filter((e) => !seen.has(e.submissionId))];
+                            });
+                            setEventEntriesPage(res.pageNumber ?? nextPage);
+                            setEventEntriesHasMore(
+                              !!(res.hasMore ?? res.pagination?.hasMore)
+                            );
+                          } catch (e) {
+                            if (gen === competitionLoadGen.current) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          } finally {
+                            if (gen === competitionLoadGen.current) {
+                              setEventEntriesLoading(false);
+                            }
+                          }
+                        }}
+                      >
+                        {eventEntriesLoading ? (
+                          <>
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                            Loading…
+                          </>
+                        ) : (
+                          "Load more"
+                        )}
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="mb-2">
+                  <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                    Standings
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Live rank, points, and entries for every competitor
+                  </p>
+                </div>
+                {boardLoading && leaderboard.length === 0 ? (
+                  <div className="flex items-center gap-2 py-3 text-sm text-slate-500 dark:text-zinc-400">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Loading standings…
+                  </div>
+                ) : leaderboard.length === 0 ? (
+                  <p className="text-sm text-slate-500 dark:text-zinc-400">
+                    No competitors in the standings yet — register or complete a team to appear
+                    here
+                  </p>
+                ) : (
+                  (() => {
+                    const activeEv = events.find((e) => e._id === activeEventId);
+                    const isPoints = boardScoringSystem === "points_table";
+                    const pointsCfg =
+                      boardPointsConfig ||
+                      (activeEv?.competition?.pointsConfig
+                        ? normalizePointsConfig(activeEv.competition.pointsConfig)
+                        : null);
+                    const columns = buildStandingsColumns({
+                      isPoints,
+                      pointsConfig: pointsCfg,
+                      rankMode: boardRankMode || activeEv?.competition?.rankMode,
+                    });
+                    const creativeEnabled = !!(
+                      pointsCfg?.creative?.enabled ||
+                      activeEv?.competition?.pointsConfig?.creative?.enabled
+                    );
+                    const enabledCustomCols = (
+                      pointsCfg?.customColumns ||
+                      activeEv?.competition?.pointsConfig?.customColumns ||
+                      []
+                    ).filter((c) => c.enabled);
+                    const refreshBoard = async () => {
+                      if (!activeEventId) return;
+                      const res = await getCompetitionLeaderboard(activeEventId);
+                      setLeaderboard(res.leaderboard || []);
+                      setBoardScoringSystem(
+                        res.scoringSystem === "points_table" ? "points_table" : "legacy"
+                      );
+                      setBoardRankMode(
+                        res.rankMode === "judges" || res.rankMode === "hybrid"
+                          ? res.rankMode
+                          : "engagement"
+                      );
+                      setBoardPointsConfig(
+                        res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
+                      );
+                    };
+                    return (
+                      <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-zinc-800">
+                        <table className="min-w-full border-collapse text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-100 bg-slate-50 text-left text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300">
+                              <th className="px-3 py-2.5">#</th>
+                              <th className="px-3 py-2.5">Competitors</th>
+                              {columns.map((col) => (
+                                <th key={col.key} className="px-2 py-2.5 text-center">
+                                  {col.label}
+                                </th>
+                              ))}
+                              <th className="px-3 py-2.5">Entries</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {leaderboard.map((row) => {
+                              const canScore =
+                                !!(canManage || activeEv?.canManage || canManageStaff) &&
+                                !!row.submissionId;
+                              const crest = competitorCrestFor(row);
+                              const name =
+                                row.mode === "team"
+                                  ? row.team?.name || "Team"
+                                  : row.user?.fullName || row.user?.username || "Entrant";
+                              const thumbs = standingsEntryThumbs(row);
+                              return (
+                                <React.Fragment
+                                  key={`${row.rank}-${row.submissionId || row.team?._id || row.userId}`}
+                                >
+                                  <tr className="border-b border-slate-100 last:border-0 dark:border-zinc-800">
+                                    <td className="px-3 py-2.5 font-extrabold tabular-nums text-slate-800 dark:text-zinc-100">
+                                      {row.rank}
+                                    </td>
+                                    <td className="px-3 py-2.5">
+                                      <div className="flex min-w-[11rem] items-center gap-2.5">
+                                        <span
+                                          className={cn(
+                                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm",
+                                            crest.bg,
+                                            crest.text
+                                          )}
+                                          aria-hidden
+                                        >
+                                          {crest.emoji}
+                                        </span>
+                                        <span className="min-w-0 flex-1">
+                                          <span className="flex items-center gap-2">
+                                            <span className="min-w-0 truncate font-semibold text-slate-900 dark:text-zinc-50">
+                                              {name}
+                                            </span>
+                                            {canScore && canModerate && row.submissionId && activeEventId ? (
+                                              <button
+                                                type="button"
+                                                className="shrink-0 text-[11px] font-semibold text-red-600 hover:underline dark:text-red-400"
+                                                onClick={async () => {
+                                                  const ok = await confirm({
+                                                    title: "Remove this entry?",
+                                                    description: `${name}'s submission will be removed from the competition and standings.`,
+                                                    confirmText: "Remove entry",
+                                                    cancelText: "Keep entry",
+                                                    variant: "destructive",
+                                                  });
+                                                  if (!ok) return;
+                                                  try {
+                                                    await removeCompetitionSubmission(
+                                                      activeEventId,
+                                                      row.submissionId!,
+                                                      "Removed by host"
+                                                    );
+                                                    await refreshBoard();
+                                                    try {
+                                                      const entriesRes =
+                                                        await getCompetitionEntries(
+                                                          activeEventId,
+                                                          1,
+                                                          40
+                                                        );
+                                                      setEventEntries(entriesRes.entries || []);
+                                                      setEventEntriesPage(
+                                                        entriesRes.pageNumber ?? 1
+                                                      );
+                                                      setEventEntriesHasMore(
+                                                        !!(
+                                                          entriesRes.hasMore ??
+                                                          entriesRes.pagination?.hasMore
+                                                        )
+                                                      );
+                                                    } catch {
+                                                      /* keep prior gallery */
+                                                    }
+                                                    toast.success(
+                                                      "Submission removed — entrant may resubmit"
+                                                    );
+                                                  } catch (e) {
+                                                    toast.error(getFriendlyErrorMessage(e));
+                                                  }
+                                                }}
+                                              >
+                                                Remove
+                                              </button>
+                                            ) : null}
+                                          </span>
+                                          <span className="block text-[10px] text-slate-500">
+                                            {row.mode === "team"
+                                              ? "Team"
+                                              : row.boardRole === "host"
+                                                ? "Host"
+                                                : row.boardRole === "owner"
+                                                  ? "Owner"
+                                                  : row.boardRole === "admin"
+                                                    ? "Admin"
+                                                    : row.boardRole === "moderator"
+                                                      ? "Moderator"
+                                                      : "Individual"}
+                                          </span>
+                                        </span>
+                                      </div>
+                                    </td>
+                                    {columns.map((col) => (
+                                      <td
+                                        key={col.key}
+                                        className={cn(
+                                          "px-2 py-2.5 text-center tabular-nums",
+                                          col.key === "pts"
+                                            ? "font-extrabold text-slate-900 dark:text-zinc-50"
+                                            : "font-semibold text-slate-600 dark:text-zinc-300"
+                                        )}
+                                      >
+                                        {col.value(row)}
+                                      </td>
+                                    ))}
+                                    <td className="px-3 py-2.5">
+                                      <div className="flex items-center gap-1.5">
+                                        {thumbs.length === 0 || row.awaitingEntry ? (
+                                          <span className="text-[11px] font-semibold text-slate-400">
+                                            Awaiting entry
+                                          </span>
+                                        ) : (
+                                          thumbs.slice(0, 5).map((entry, tIdx) => {
+                                            const thumb = mediaThumbUri(entry.post || entry);
+                                            const postId = String(
+                                              entry.postId || entry.post?._id || ""
+                                            );
+                                            const href = postId
+                                              ? contentHref(postId, entry.post?.type)
+                                              : null;
+                                            const chip = (
+                                              <span className="block h-7 w-7 overflow-hidden rounded-md border border-slate-200 bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800">
+                                                {thumb ? (
+                                                  // eslint-disable-next-line @next/next/no-img-element
+                                                  <img
+                                                    src={thumb}
+                                                    alt=""
+                                                    className="h-full w-full object-cover"
+                                                  />
+                                                ) : (
+                                                  <span className="flex h-full items-center justify-center text-[10px] text-slate-400">
+                                                    {entry.post?.type === "short"
+                                                      ? "▶"
+                                                      : entry.post?.type === "long_video"
+                                                        ? "🎬"
+                                                        : "▣"}
+                                                  </span>
+                                                )}
+                                              </span>
+                                            );
+                                            return href ? (
+                                              <Link
+                                                key={`${entry.submissionId || postId || tIdx}`}
+                                                href={href}
+                                                className="transition hover:opacity-90"
+                                                title="Open entry"
+                                              >
+                                                {chip}
+                                              </Link>
+                                            ) : (
+                                              <span key={`entry-${tIdx}`}>{chip}</span>
+                                            );
+                                          })
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                  {canScore ? (
+                                    <tr className="border-b border-slate-100 last:border-0 dark:border-zinc-800">
+                                      <td />
+                                      <td
+                                        colSpan={columns.length + 2}
+                                        className="px-3 pb-3 pt-0"
+                                      >
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          {isPoints &&
+                                          (creativeEnabled || enabledCustomCols.length > 0) ? (
+                                            <>
+                                              {creativeEnabled ? (
+                                                <Input
+                                                  type="number"
+                                                  min={0}
+                                                  max={100}
+                                                  placeholder="Creative"
+                                                  className="h-7 w-[5.5rem] px-1.5 text-xs"
+                                                  defaultValue={
+                                                    row.creativeScore != null
+                                                      ? String(row.creativeScore)
+                                                      : ""
+                                                  }
+                                                  onBlur={async (e) => {
+                                                    const score = Math.round(
+                                                      Number(e.target.value)
+                                                    );
+                                                    if (
+                                                      !Number.isFinite(score) ||
+                                                      score < 0 ||
+                                                      score > 100 ||
+                                                      !activeEventId ||
+                                                      !row.submissionId
+                                                    ) {
+                                                      return;
+                                                    }
+                                                    try {
+                                                      await setCompetitionCreativeScore(
+                                                        activeEventId,
+                                                        row.submissionId,
+                                                        score
+                                                      );
+                                                      await refreshBoard();
+                                                      toast.success(
+                                                        `Creative score ${score}/100`
+                                                      );
+                                                    } catch (err) {
+                                                      toast.error(getFriendlyErrorMessage(err));
+                                                    }
+                                                  }}
+                                                />
+                                              ) : null}
+                                              {enabledCustomCols.map((col) => {
+                                                const current =
+                                                  row.customScores?.[col.id] ??
+                                                  row.customBreakdown?.find(
+                                                    (b) => b.columnId === col.id
+                                                  )?.score ??
+                                                  null;
+                                                return (
+                                                  <Input
+                                                    key={col.id}
+                                                    type="number"
+                                                    min={0}
+                                                    max={99999}
+                                                    placeholder={col.label}
+                                                    title={col.label}
+                                                    className="h-7 w-[5.5rem] px-1.5 text-xs"
+                                                    defaultValue={
+                                                      current != null ? String(current) : ""
+                                                    }
+                                                    onBlur={async (e) => {
+                                                      const score =
+                                                        Math.round(Number(e.target.value) * 100) /
+                                                        100;
+                                                      if (
+                                                        !Number.isFinite(score) ||
+                                                        score < 0 ||
+                                                        score > 99999 ||
+                                                        !activeEventId ||
+                                                        !row.submissionId
+                                                      ) {
+                                                        return;
+                                                      }
+                                                      try {
+                                                        await setCompetitionCustomScore(
+                                                          activeEventId,
+                                                          row.submissionId,
+                                                          col.id,
+                                                          score
+                                                        );
+                                                        await refreshBoard();
+                                                        toast.success(`${col.label} · ${score}`);
+                                                      } catch (err) {
+                                                        toast.error(getFriendlyErrorMessage(err));
+                                                      }
+                                                    }}
+                                                  />
+                                                );
+                                              })}
+                                            </>
+                                          ) : null}
+                                          {!isPoints ? (
+                                            <select
+                                              className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
+                                              defaultValue=""
+                                              aria-label="Score submission"
+                                              onChange={async (e) => {
+                                                const score = Number(e.target.value);
+                                                const sid = row.submissionId;
+                                                if (!score || !activeEventId || !sid) return;
+                                                try {
+                                                  setLeaderboard((prev) =>
+                                                    prev.map((r) =>
+                                                      r.submissionId === sid
+                                                        ? { ...r, judgeScore: score, metric: score }
+                                                        : r
+                                                    )
+                                                  );
+                                                  setBoardRankMode("judges");
+                                                  await scoreCompetitionSubmission(
+                                                    activeEventId,
+                                                    sid,
+                                                    score
+                                                  );
+                                                  await refreshBoard();
+                                                  toast.success(`Scored ${score}/10`);
+                                                } catch (err) {
+                                                  await refreshBoard();
+                                                  toast.error(getFriendlyErrorMessage(err));
+                                                } finally {
+                                                  e.target.value = "";
+                                                }
+                                              }}
+                                            >
+                                              <option value="" disabled>
+                                                Score
+                                              </option>
+                                              {Array.from({ length: 10 }, (_, i) => i + 1).map(
+                                                (n) => (
+                                                  <option key={n} value={n}>
+                                                    {n}
+                                                  </option>
+                                                )
+                                              )}
+                                            </select>
+                                          ) : null}
+                                        </div>
+                                      </td>
+                                    </tr>
+                                  ) : null}
+                                </React.Fragment>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    );
+                  })()
+                )}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {!loading && tab === "find" ? (
+          <div className="space-y-3">
+            {canManageStaff && staff.length > 0 ? (
+              <div className="rounded-xl border border-slate-100 p-3 dark:border-zinc-800">
+                <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Staff · unlimited admins & moderators
+                </p>
+                <ul className="space-y-2">
+                  {staff.map((s) => {
+                    const rawUserId = s.userId;
+                    const uid = String(
+                      typeof rawUserId === "object" && rawUserId
+                        ? rawUserId._id || ""
+                        : rawUserId || ""
+                    );
+                    const name = s.user?.fullName || s.user?.username || "Staff";
+                    return (
+                      <li key={uid} className="flex items-center justify-between gap-2 text-sm">
+                        <span>
+                          {name} · {s.role}
+                        </span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-xs text-red-600"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Revoke staff role?",
+                              description: `${name} will lose their ${s.role} permissions for this community.`,
+                              confirmText: "Revoke role",
+                              cancelText: "Keep role",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
+                            try {
+                              await revokeCommunityRole(pageId, uid);
+                              toast.success("Role revoked");
+                              await refreshRoles();
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Revoke
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Search members by name"
+                  className="pl-9"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") void load();
+                  }}
+                />
+              </div>
+              <Button type="button" variant="outline" onClick={() => void load()}>
+                Search
+              </Button>
+            </div>
+
+            {members.length === 0 ? (
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
+                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Users className="h-5 w-5" />
+                </div>
+                <p className="font-semibold text-slate-900 dark:text-zinc-50">Find members</p>
+                <p className="mt-1 text-sm text-slate-500">
+                  Search the community to connect with people here.
+                </p>
+              </div>
+            ) : (
+              <ul className="max-h-[560px] divide-y divide-slate-100 overflow-y-auto overflow-x-hidden rounded-xl border border-slate-100 dark:divide-zinc-800 dark:border-zinc-800">
+                {members.map((m) => {
+                  const role = m.communityRole || "member";
+                  const isStaff = role === "admin" || role === "moderator";
+                  return (
+                    <li
+                      key={m._id}
+                      className="flex items-center justify-between gap-3 px-3 py-3 [content-visibility:auto] [contain-intrinsic-size:72px] sm:px-4"
+                    >
+                      <Link
+                        href={`/profile/${m._id}`}
+                        className="flex min-w-0 items-center gap-3 hover:opacity-90"
+                      >
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                          {(m.fullName || m.username || "?").charAt(0).toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-slate-900 dark:text-zinc-50">
+                            {m.fullName || m.username}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            @{m.username} · {role}
+                          </p>
+                        </div>
+                      </Link>
+                      {canManageStaff && role === "member" ? (
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 rounded-full text-xs"
+                            onClick={async () => {
+                              try {
+                                await assignCommunityRole(pageId, m._id, "admin");
+                                toast.success("Admin assigned");
+                                await refreshRoles();
+                                await load();
+                              } catch (e) {
+                                toast.error(getFriendlyErrorMessage(e));
+                              }
+                            }}
+                          >
+                            Admin
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 rounded-full text-xs"
+                            onClick={async () => {
+                              try {
+                                await assignCommunityRole(pageId, m._id, "moderator");
+                                toast.success("Moderator assigned");
+                                await refreshRoles();
+                                await load();
+                              } catch (e) {
+                                toast.error(getFriendlyErrorMessage(e));
+                              }
+                            }}
+                          >
+                            Mod
+                          </Button>
+                        </div>
+                      ) : canManageStaff && isStaff ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-8 shrink-0 rounded-full text-xs text-red-600"
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: "Revoke staff role?",
+                              description: `${m.fullName || m.username || "This member"} will lose their staff permissions for this community.`,
+                              confirmText: "Revoke role",
+                              cancelText: "Keep role",
+                              variant: "destructive",
+                            });
+                            if (!ok) return;
+                            try {
+                              await revokeCommunityRole(pageId, m._id);
+                              toast.success("Role revoked");
+                              await refreshRoles();
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Revoke
+                        </Button>
+                      ) : (
+                        <ChevronRight className="h-4 w-4 shrink-0 text-slate-300" />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </section>
+  );
+}

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Camera, Check, Film, ImagePlus, Loader2, Lock, UploadCloud, X } from "lucide-react";
@@ -79,6 +79,9 @@ type Picked = { file: File; previewUrl: string; duration?: number };
 
 export default function UploadLongVideoPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const eventId = (searchParams.get("eventId") || "").trim();
+  const eventScoped = !!eventId;
   const inputRef = React.useRef<HTMLInputElement>(null);
   const thumbInputRef = React.useRef<HTMLInputElement>(null);
   const previewRef = React.useRef<HTMLVideoElement>(null);
@@ -89,9 +92,14 @@ export default function UploadLongVideoPage() {
   const [uploading, setUploading] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
   const [uploadedId, setUploadedId] = React.useState<string | null>(null);
+  const [wasEventEntry, setWasEventEntry] = React.useState(false);
 
-  const statusQ = useQuery({ queryKey: ["video-creator-status"], queryFn: getVideoCreatorStatus });
-  const canUpload = !!statusQ.data?.canUpload;
+  const statusQ = useQuery({
+    queryKey: ["video-creator-status"],
+    queryFn: getVideoCreatorStatus,
+    enabled: !eventScoped,
+  });
+  const canUpload = eventScoped || !!statusQ.data?.canUpload;
 
   React.useEffect(() => {
     return () => {
@@ -161,19 +169,25 @@ export default function UploadLongVideoPage() {
     setUploading(true);
     setProgress(0);
     try {
-      const post = await uploadLongVideo(
+      const { post, eventEntry } = await uploadLongVideo(
         {
           video: video.file,
           caption: caption.trim(),
           durationSeconds: video.duration,
           thumbnail: thumbnail?.file ?? null,
           thumbnailAspectRatio: thumbnail?.aspect ?? null,
+          eventId: eventId || undefined,
         },
         setProgress
       );
       setProgress(100);
       setUploadedId(post?._id ?? "");
-      toast.success("Uploaded — your video is processing and will appear in Videos.");
+      setWasEventEntry(!!eventEntry);
+      toast.success(
+        eventEntry
+          ? "Entered — your video is now your event entry."
+          : "Uploaded — your video will appear in Videos."
+      );
     } catch (error) {
       toast.error(getFriendlyErrorMessage(error));
     } finally {
@@ -184,9 +198,13 @@ export default function UploadLongVideoPage() {
   return (
     <div className="mx-auto w-full max-w-2xl space-y-6 pb-10">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">Long video</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">
+          {eventScoped ? "Event video" : "Long video"}
+        </h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-          Up to 60 min · {LONG_VIDEO_MAX_SIZE_MB} MB max · Ads by duration
+          {eventScoped
+            ? `One long video for this event · no creator approval · up to 60 min · ${LONG_VIDEO_MAX_SIZE_MB} MB max`
+            : `Up to 60 min · ${LONG_VIDEO_MAX_SIZE_MB} MB max · Ads by duration`}
         </p>
       </div>
 
@@ -211,7 +229,7 @@ export default function UploadLongVideoPage() {
         ))}
       </ol>
 
-      {statusQ.isPending ? (
+      {!eventScoped && statusQ.isPending ? (
         <div className="flex items-center justify-center py-16 text-slate-500">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Checking creator access…
         </div>
@@ -233,12 +251,18 @@ export default function UploadLongVideoPage() {
       ) : uploadedId !== null ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <Check className="mx-auto h-10 w-10 text-emerald-500" />
-          <p className="mt-3 font-semibold text-slate-900 dark:text-zinc-50">Uploaded</p>
-          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Your video is processing and will appear in Videos.</p>
+          <p className="mt-3 font-semibold text-slate-900 dark:text-zinc-50">
+            {wasEventEntry ? "Entered in event" : "Uploaded"}
+          </p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
+            {wasEventEntry
+              ? "Your video is now your event entry. Open Event entries to see it in the gallery."
+              : "Your video is uploaded and will appear in Videos."}
+          </p>
           <div className="mt-4 flex justify-center gap-2">
             {uploadedId ? (
               <Button className="rounded-xl" onClick={() => router.replace(`/watch/${uploadedId}`)}>
-                Open
+                {wasEventEntry ? "View video" : "Open"}
               </Button>
             ) : null}
             <Button variant="outline" className="rounded-xl" onClick={() => router.back()}>

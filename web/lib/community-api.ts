@@ -1,0 +1,500 @@
+import { api } from "./axios";
+
+type ApiEnvelope<T> = {
+  data?: T;
+} & T;
+
+async function unwrap<T>(res: { data: ApiEnvelope<T> }): Promise<T> {
+  return (res.data?.data ?? res.data) as T;
+}
+
+export type CommunityMember = {
+  _id: string;
+  fullName?: string;
+  username?: string;
+  profilePic?: string;
+  communityRole?: "owner" | "admin" | "moderator" | "member" | null;
+};
+
+export type CommunityStaffMember = {
+  userId: string | { _id?: string };
+  role: "admin" | "moderator";
+  user?: {
+    _id?: string;
+    fullName?: string;
+    username?: string;
+    profilePic?: string;
+  } | null;
+};
+
+export type CommunityOwner = {
+  _id?: string;
+  fullName?: string;
+  username?: string;
+  profilePic?: string;
+} | null;
+
+export type CommunityJoinRequest = {
+  _id: string;
+  userId?: {
+    _id?: string;
+    fullName?: string;
+    username?: string;
+  } | null;
+};
+
+export type AllowedEntryMedia = "post" | "short" | "long_video" | "other";
+
+export type EventTemplateKey =
+  | "best_short"
+  | "photo_dump"
+  | "long_story"
+  | "open_media"
+  | "team_challenge";
+
+export type PointsAxisMethod = "absolute" | "ratio";
+
+export type CompetitionCustomColumn = {
+  id: string;
+  label: string;
+  enabled: boolean;
+};
+
+export type CompetitionCustomBreakdown = {
+  columnId: string;
+  label: string;
+  score?: number | null;
+  points: number;
+};
+
+export type CompetitionPointsConfig = {
+  places: number;
+  placePoints: number[];
+  views: { enabled: boolean; method: PointsAxisMethod };
+  likes: { enabled: boolean; method: PointsAxisMethod };
+  creative: { enabled: boolean };
+  customColumns?: CompetitionCustomColumn[];
+};
+
+export type CommunityCompetition = {
+  _id?: string;
+  enabled?: boolean;
+  submissionsOpen?: boolean;
+  rankBy?: "likes" | "views" | string;
+  rankMode?: "engagement" | "judges" | "hybrid";
+  judgeWeight?: number;
+  scoringSystem?: "legacy" | "points_table";
+  pointsConfig?: CompetitionPointsConfig;
+  judgeIds?: string[];
+  frozen?: boolean;
+  allowedMedia?: AllowedEntryMedia[] | AllowedEntryMedia | "all" | "both" | string;
+  entryQuotaMode?: "total" | "per_type";
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
+  showcase?: {
+    publishedAt?: string | null;
+    entries?: Array<{
+      submissionId?: string;
+      postId?: string;
+      userId?: string;
+      rank?: number;
+      metric?: number;
+      viewPoints?: number;
+      likePoints?: number;
+      creativePoints?: number;
+      customColumnPoints?: number;
+      customBreakdown?: CompetitionCustomBreakdown[];
+      totalPoints?: number;
+      post?: { _id?: string; type?: string; caption?: string; thumbnailUrl?: string; imageUrl?: string };
+      user?: { _id?: string; fullName?: string; username?: string; profilePic?: string };
+    }>;
+  };
+};
+
+export type LeaderboardEntryThumb = {
+  submissionId?: string;
+  postId?: string;
+  likes?: number;
+  views?: number;
+  metric?: number;
+  totalPoints?: number;
+  creativeScore?: number | null;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+  } | null;
+};
+
+export type LeaderboardRow = {
+  rank: number;
+  metric?: number | string;
+  submissionId?: string;
+  postId?: string;
+  mode?: "individual" | "team" | string;
+  likes?: number;
+  views?: number;
+  judgeScore?: number | null;
+  judgeCount?: number;
+  creativeScore?: number | null;
+  customScores?: Record<string, number | null | undefined>;
+  viewPoints?: number;
+  likePoints?: number;
+  creativePoints?: number;
+  customColumnPoints?: number;
+  customBreakdown?: CompetitionCustomBreakdown[];
+  totalPoints?: number;
+  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
+  userId?: string | null;
+  team?: { _id?: string; name?: string } | null;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+  } | null;
+  entries?: LeaderboardEntryThumb[];
+  submissions?: LeaderboardEntryThumb[];
+  /** True when competitor is on the board from registration but has no entry yet */
+  awaitingEntry?: boolean;
+  onBoard?: boolean;
+  /** Host / community staff label when this competitor also runs the event */
+  boardRole?: "host" | "owner" | "admin" | "moderator" | null;
+};
+
+export type CommunityGroupChat = {
+  _id: string;
+  name: string;
+  privacy: "public" | "request" | "invite";
+  requireJoinProof?: boolean;
+  chatId: string;
+  memberCount?: number;
+  isDefault?: boolean;
+  isMember?: boolean;
+  joinRequestPending?: boolean;
+  canManage?: boolean;
+  description?: string;
+};
+
+export type CommunityEvent = {
+  _id: string;
+  connectPageId?: string;
+  title: string;
+  startsAt: string;
+  endsAt?: string | null;
+  participationMode: "individual" | "group" | "both";
+  /** Multi-select array; legacy string still accepted on read. */
+  allowedEntryMedia?: AllowedEntryMedia[] | AllowedEntryMedia | "all" | "both";
+  /** total = shared cap; per_type = cap for each allowed media kind. */
+  entryQuotaMode?: "total" | "per_type";
+  maxEntriesTotal?: number;
+  maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
+  templateKey?: EventTemplateKey | null;
+  waitlistCount?: number;
+  isRegistered?: boolean;
+  isWaitlisted?: boolean;
+  isFull?: boolean;
+  registrationStatus?: "active" | "waitlisted" | "cancelled" | null;
+  canManage?: boolean;
+  chatId?: string | null;
+  announcementChatId?: string | null;
+  hostIds?: string[];
+  registrationOpen?: boolean;
+  participantCount?: number;
+  description?: string;
+  maxParticipants?: number | null;
+  /** Required roster size for team / both events. */
+  teamSize?: number | null;
+  visibility?: string;
+  status?: string;
+  location?: { address?: string };
+  myTeam?: {
+    _id?: string;
+    chatId?: string;
+    name?: string;
+    isComplete?: boolean;
+    expectedSize?: number;
+    memberCount?: number;
+    pendingCount?: number;
+    status?: string;
+  } | null;
+  competition?: CommunityCompetition | null;
+  page?: {
+    _id?: string;
+    name?: string;
+    profileImage?: string;
+    category?: string;
+  } | null;
+};
+
+export async function searchCommunityMembers(pageId: string, q = "") {
+  const res = await api.get(`/connect/page/${pageId}/members/search`, { params: { q } });
+  return unwrap<{ members: CommunityMember[] }>(res);
+}
+
+export async function listCommunityRoles(pageId: string) {
+  const res = await api.get(`/connect/page/${pageId}/roles`);
+  return unwrap<{ owner: CommunityOwner; myRole: string; staff: CommunityStaffMember[] }>(res);
+}
+
+export async function assignCommunityRole(
+  pageId: string,
+  userId: string,
+  role: "admin" | "moderator"
+) {
+  const res = await api.post(`/connect/page/${pageId}/roles`, { userId, role });
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function revokeCommunityRole(pageId: string, userId: string) {
+  const res = await api.delete(`/connect/page/${pageId}/roles/${userId}`);
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function inviteToGroupChat(groupChatId: string, userId: string) {
+  const res = await api.post(`/connect/group-chats/${groupChatId}/invite`, { userId });
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function getCommunityEvent(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}`);
+  return unwrap<{ event: CommunityEvent }>(res);
+}
+
+export async function updateCommunityEvent(eventId: string, body: Record<string, unknown>) {
+  const res = await api.patch(`/connect/events/${eventId}`, body);
+  return unwrap<{ event: CommunityEvent }>(res);
+}
+
+export async function openEventHostDm(eventId: string, hostUserId: string) {
+  const res = await api.post(`/connect/events/${eventId}/host-dm`, { hostUserId });
+  return unwrap<{ chatId: string }>(res);
+}
+
+export async function listGroupChats(pageId: string) {
+  const res = await api.get(`/connect/page/${pageId}/group-chats`);
+  return unwrap<{ groupChats: CommunityGroupChat[] }>(res);
+}
+
+export async function createGroupChat(
+  pageId: string,
+  body: {
+    name: string;
+    privacy?: string;
+    requireJoinProof?: boolean;
+    proofPrompt?: string;
+    description?: string;
+  }
+) {
+  const res = await api.post(`/connect/page/${pageId}/group-chats`, body);
+  return unwrap<{ groupChat: CommunityGroupChat }>(res);
+}
+
+export async function joinGroupChat(
+  groupChatId: string,
+  body?: { proofText?: string; proofFileUrl?: string }
+) {
+  const res = await api.post(`/connect/group-chats/${groupChatId}/join`, body || {});
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function listGroupJoinRequests(groupChatId: string) {
+  const res = await api.get(`/connect/group-chats/${groupChatId}/join-requests`);
+  return unwrap<{ requests: CommunityJoinRequest[] }>(res);
+}
+
+export async function reviewGroupJoinRequest(requestId: string, action: "accept" | "reject") {
+  const res = await api.post(`/connect/group-join-requests/${requestId}/review`, { action });
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function listCommunityEvents(pageId: string, page = 1, limit = 30) {
+  const res = await api.get(`/connect/page/${pageId}/events`, { params: { page, limit } });
+  return unwrap<{
+    events: CommunityEvent[];
+    pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore?: boolean };
+  }>(res);
+}
+
+/** Public events + events the current user has joined. */
+export async function listEventsFeed(page = 1, limit = 20) {
+  const res = await api.get(`/connect/events`, { params: { page, limit } });
+  return unwrap<{
+    events: CommunityEvent[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }>(res);
+}
+
+export async function createCommunityEvent(pageId: string, body: Record<string, unknown>) {
+  const res = await api.post(`/connect/page/${pageId}/events`, body);
+  return unwrap<{ event: CommunityEvent }>(res);
+}
+
+export async function registerForCommunityEvent(eventId: string) {
+  const res = await api.post(`/connect/events/${eventId}/register`);
+  return unwrap<{
+    registration?: unknown;
+    isRegistered?: boolean;
+    isWaitlisted?: boolean;
+  }>(res);
+}
+
+export async function leaveCommunityEvent(eventId: string) {
+  const res = await api.delete(`/connect/events/${eventId}/register`);
+  return unwrap<{ event: CommunityEvent }>(res);
+}
+
+export async function createEventTeam(
+  eventId: string,
+  body: { name: string; expectedSize: number; memberIds?: string[] }
+) {
+  const res = await api.post(`/connect/events/${eventId}/teams`, body);
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function acceptEventTeamInvite(teamId: string) {
+  const res = await api.post(`/connect/event-teams/${teamId}/accept`);
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function upsertEventCompetition(eventId: string, body: Record<string, unknown>) {
+  const res = await api.post(`/connect/events/${eventId}/competition`, body);
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function submitCompetitionEntry(eventId: string, postId: string) {
+  const res = await api.post(`/connect/events/${eventId}/competition/submissions`, { postId });
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function removeCompetitionSubmission(
+  eventId: string,
+  submissionId: string,
+  reason?: string
+) {
+  const res = await api.delete(`/connect/events/${eventId}/competition/submissions/${submissionId}`, {
+    data: { reason },
+  });
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export type CompetitionEntry = {
+  submissionId: string;
+  mode?: "individual" | "team" | string;
+  createdAt?: string;
+  postId?: string;
+  entryMediaKind?: AllowedEntryMedia | null;
+  post?: {
+    _id?: string;
+    type?: string;
+    caption?: string;
+    thumbnailUrl?: string;
+    imageUrl?: string;
+    images?: string[];
+    communityEventId?: string;
+    communityEventTitle?: string;
+    communityPageName?: string;
+    isCommunityEventEntry?: boolean;
+  } | null;
+  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
+  team?: { _id?: string; name?: string } | null;
+  eventTitle?: string;
+  pageName?: string;
+  isCommunityEventEntry?: boolean;
+  isMine?: boolean;
+};
+
+export async function getCompetitionEntries(eventId: string, page = 1, limit = 40) {
+  const res = await api.get(`/connect/events/${eventId}/competition/entries`, {
+    params: { page, limit },
+  });
+  return unwrap<{
+    competition: CommunityCompetition;
+    event?: { _id?: string; title?: string };
+    page?: { _id?: string; name?: string };
+    entries: CompetitionEntry[];
+    total: number;
+    pageNumber?: number;
+    limit?: number;
+    hasMore?: boolean;
+    pagination?: { page: number; limit: number; total: number; hasMore?: boolean };
+  }>(res);
+}
+
+export async function getCompetitionLeaderboard(eventId: string, limit = 100) {
+  const res = await api.get(`/connect/events/${eventId}/competition/leaderboard`, {
+    params: { limit },
+  });
+  return unwrap<{
+    competition: CommunityCompetition;
+    leaderboard: LeaderboardRow[];
+    rankBy: "likes" | "views";
+    rankMode?: "engagement" | "judges" | "hybrid";
+    judgeWeight?: number;
+    scoringSystem?: "legacy" | "points_table";
+    pointsConfig?: CompetitionPointsConfig;
+    frozen: boolean;
+    totalCompetitors?: number;
+    truncated?: boolean;
+  }>(res);
+}
+
+export async function scoreCompetitionSubmission(
+  eventId: string,
+  submissionId: string,
+  score: number
+) {
+  const res = await api.put(
+    `/connect/events/${eventId}/competition/submissions/${submissionId}/score`,
+    { score }
+  );
+  return unwrap<Record<string, unknown>>(res);
+}
+
+export async function setCompetitionCreativeScore(
+  eventId: string,
+  submissionId: string,
+  score: number
+) {
+  const res = await api.put(
+    `/connect/events/${eventId}/competition/submissions/${submissionId}/creative-score`,
+    { score }
+  );
+  return unwrap<{ submissionId: string; creativeScore: number }>(res);
+}
+
+export async function setCompetitionCustomScore(
+  eventId: string,
+  submissionId: string,
+  columnId: string,
+  score: number
+) {
+  const res = await api.put(
+    `/connect/events/${eventId}/competition/submissions/${submissionId}/custom-score`,
+    { columnId, score }
+  );
+  return unwrap<{
+    submissionId: string;
+    columnId: string;
+    label: string;
+    score: number;
+    customScores: Record<string, number>;
+  }>(res);
+}
+
+export async function publishCompetitionShowcase(eventId: string, limit = 5) {
+  const res = await api.post(`/connect/events/${eventId}/competition/showcase`, { limit });
+  return unwrap<{ showcase: CommunityCompetition["showcase"]; competition: CommunityCompetition }>(
+    res
+  );
+}
+
+export async function getCompetitionShowcase(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/competition/showcase`);
+  return unwrap<{ showcase: NonNullable<CommunityCompetition["showcase"]> }>(res);
+}

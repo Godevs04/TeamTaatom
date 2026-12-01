@@ -16,7 +16,6 @@ const {
   extractStorageKeyFromUrl,
   resolveProfilePic,
 } = require('../services/mediaService');
-const { triggerTranscode } = require('../services/videoTranscode');
 const { buildLongVideoAdSchedule } = require('../services/longVideoAdSchedule');
 const { findRecentView, LONG_VIDEO_VIEW_WINDOW_MS } = require('../services/viewWindow');
 const { deleteCache, deleteCacheByPattern, CacheKeys } = require('../utils/cache');
@@ -95,8 +94,9 @@ function serializeLongVideo(doc, { liked = false, includeComments = false } = {}
     storageKey: o.storageKey || null,
     storageKeys: o.storageKeys || [],
     source: o.source || 'upload',
-    // Overridden in hydrateLongVideoUrls once we know if a transcode job is in flight.
-    playbackReady: isHlsStorageKey(o.storageKey),
+    // Raw uploads are playable immediately; hydrate may flip false only for
+    // legacy TranscodeJobs still in flight.
+    playbackReady: true,
     isActive: o.isActive !== false,
     displayOrder: o.displayOrder || 0,
     likesCount: o.likesCount || 0,
@@ -111,6 +111,11 @@ function serializeLongVideo(doc, { liked = false, includeComments = false } = {}
     liked,
     isLiked: liked,
     adSchedule: schedule,
+    communityEventId: o.communityEventId || null,
+    connectPageId: o.connectPageId || null,
+    communityEventTitle: o.communityEventTitle || null,
+    communityPageName: o.communityPageName || null,
+    isCommunityEventEntry: !!(o.communityEventId),
   };
   if (includeComments) {
     payload.comments = comments.map((c) => ({
@@ -169,10 +174,10 @@ function getLongVideoHlsProxyUrl(postId, req) {
 
 /**
  * Fresh playback URLs for long videos.
- * - HLS (post-transcode): use the shorts HLS proxy so .ts segments are reachable.
- * - Progressive MP4: fresh-sign the object (stored upload URLs expire).
- * - playbackReady: false while a TranscodeJob is pending/processing (raw may fail on iOS);
- *   true once HLS exists or the job finished (including compliant progressive passthrough).
+ * - Progressive MP4 (default): fresh-sign the raw upload (no re-encode / color shift).
+ * - HLS (legacy post-transcode only): use the shorts HLS proxy so .ts segments are reachable.
+ * - playbackReady: false only while a legacy TranscodeJob is still pending/processing;
+ *   new uploads stay raw and are ready immediately.
  */
 async function hydrateLongVideoUrls(
   doc,
@@ -332,13 +337,32 @@ async function probeDurationSeconds(buffer, ext = 'mp4') {
   }
 }
 
-/** POST /api/v1/long-videos — approved creators only */
+/** POST /api/v1/long-videos — approved creators, or event-scoped (body.eventId) bypass */
 async function createLongVideoUpload(req, res) {
   let videoStorageKey;
   try {
-    const user = await User.findById(req.user._id).select('videoCreatorStatus');
-    if (!user || user.videoCreatorStatus !== 'approved') {
-      return sendError(res, 'BIZ_7002', 'Only approved video creators can upload long videos');
+    const {
+      resolveEventCompetitionUploadContext,
+      communityFieldsFromEventCtx,
+      createEventCompetitionSubmission,
+    } = require('../utils/communityEventUpload');
+
+    const eventIdRaw = (req.body?.eventId || req.query?.eventId || '').toString().trim();
+    let eventCtx = null;
+    if (eventIdRaw) {
+      eventCtx = await resolveEventCompetitionUploadContext(
+        eventIdRaw,
+        req.user._id,
+        'long_video'
+      );
+      if (!eventCtx.ok) {
+        return sendError(res, eventCtx.error[0], eventCtx.error[1]);
+      }
+    } else {
+      const user = await User.findById(req.user._id).select('videoCreatorStatus');
+      if (!user || user.videoCreatorStatus !== 'approved') {
+        return sendError(res, 'BIZ_7002', 'Only approved video creators can upload long videos');
+      }
     }
 
     const videoFile =
@@ -408,6 +432,8 @@ async function createLongVideoUpload(req, res) {
         ? Math.round(requestedThumbRatio * 10000) / 10000
         : undefined;
 
+    const communityFields = eventCtx ? communityFieldsFromEventCtx(eventCtx) : {};
+
     const post = await Post.create({
       _id: postId,
       user: req.user._id,
@@ -424,9 +450,10 @@ async function createLongVideoUpload(req, res) {
       isActive: true,
       status: 'active',
       location: {
-        address: (req.body?.address || 'Videos').toString().slice(0, 200),
+        address: (req.body?.address || (eventCtx ? 'Event entry' : 'Videos')).toString().slice(0, 200),
         coordinates: { latitude: 0, longitude: 0 },
       },
+      ...communityFields,
     });
 
     // Ensure legacy YouTube unique index never sees nulls on upload posts
@@ -440,17 +467,13 @@ async function createLongVideoUpload(req, res) {
       post.youtubeChannelTitle = undefined;
     }
 
-    try {
-      const TranscodeJob = mongoose.model('TranscodeJob');
-      await TranscodeJob.create({
-        post: post._id,
-        rawStorageKey: videoStorageKey,
-        status: 'pending',
-      });
-      if (typeof triggerTranscode === 'function') triggerTranscode();
-    } catch (e) {
-      logger.warn('Failed to enqueue long video transcode:', e.message);
+    let submission = null;
+    if (eventCtx) {
+      submission = await createEventCompetitionSubmission(eventCtx, req.user._id, post._id);
     }
+
+    // Keep long videos as the raw upload. HLS re-encode (scale / yuv420p / CRF)
+    // was shifting colors vs the source file; shorts still use that pipeline.
 
     try {
       deleteCacheByPattern('posts:*');
@@ -460,10 +483,26 @@ async function createLongVideoUpload(req, res) {
     }
 
     const serialized = await hydrateLongVideoUrls(post, { req });
-    return sendSuccess(res, 201, 'Long video uploaded', {
-      video: serialized,
-      post: serialized,
-    });
+    if (eventCtx) {
+      serialized.communityEventId = eventCtx.event._id;
+      serialized.connectPageId = eventCtx.event.connectPageId;
+      serialized.communityEventTitle = communityFields.communityEventTitle;
+      serialized.communityPageName = communityFields.communityPageName;
+      serialized.isCommunityEventEntry = true;
+    }
+    return sendSuccess(
+      res,
+      201,
+      eventCtx ? 'Event long video uploaded and entered' : 'Long video uploaded',
+      {
+        video: serialized,
+        post: serialized,
+        submission: submission
+          ? { _id: submission._id, eventId: submission.eventId, status: submission.status }
+          : null,
+        eventEntry: !!eventCtx,
+      }
+    );
   } catch (error) {
     logger.error('createLongVideoUpload error:', error);
     return sendError(res, 'SRV_6001', 'Failed to upload long video');

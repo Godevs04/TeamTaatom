@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
-import { MapPin, Play } from "lucide-react";
+import { Camera, MapPin, Music2, Play, Video } from "lucide-react";
 import { LANDING_IMAGES, placeImage } from "@/lib/landing-images";
 import { cn } from "@/lib/utils";
 import { SectionReveal, RevealItem } from "./section-reveal";
@@ -10,30 +10,30 @@ import { WaveformBars } from "./landing-shared";
 
 const ACTIVITY = [
   {
-    id: "maya",
-    name: "Maya",
-    avatar: LANDING_IMAGES.avatars[0],
-    action: "pinned a memory in Venice",
+    id: "venice",
+    name: "Venice weekend example",
+    Icon: Camera,
+    action: "A pinned memory, shown as it appears in a journal",
     location: "Venice, Italy",
     time: "Day 3 of 5",
     preview: "photo" as const,
     previewSrc: LANDING_IMAGES.stories.venice,
   },
   {
-    id: "alex",
-    name: "Alex",
-    avatar: LANDING_IMAGES.avatars[2],
-    action: "shared a boat-day reel",
+    id: "halong",
+    name: "Ha Long boat day example",
+    Icon: Video,
+    action: "A boat-day reel, shown as it appears in a journal",
     location: "Ha Long Bay, Vietnam",
     time: "Day 2 of 6",
     preview: "video" as const,
     previewSrc: placeImage("halong", 200),
   },
   {
-    id: "priya",
-    name: "Priya",
-    avatar: LANDING_IMAGES.avatars[1],
-    action: "added a song to her beach day",
+    id: "algarve",
+    name: "Algarve beach day example",
+    Icon: Music2,
+    action: "A song attached to a beach day, shown as it appears in a journal",
     location: "Algarve, Portugal",
     time: "Day 1 of 4",
     preview: "music" as const,
@@ -51,10 +51,11 @@ export function LandingSocialProof() {
     >
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <RevealItem className="mb-10 max-w-xl sm:mb-12">
-          <p className="landing-eyebrow text-[var(--landing-accent)]">From the community</p>
+          <p className="landing-eyebrow text-[var(--landing-accent)]">Example trip stories</p>
           <h2 className="landing-h2 font-display mt-3 text-[var(--landing-ink)]">Small moments, saved for good.</h2>
           <p className="landing-body mt-3">
-            The kind of things people keep on Taatom — a view, a song, an afternoon they don&apos;t want to forget.
+            Illustrative examples of the kinds of moments a Taatom journal can hold — a view, a song, an afternoon
+            worth remembering. These are product samples, not posts from real members.
           </p>
         </RevealItem>
 
@@ -68,7 +69,7 @@ export function LandingSocialProof() {
             <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-500/80" />
             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500/35 motion-reduce:hidden" />
           </motion.span>
-          <p className="landing-eyebrow text-[var(--landing-muted)]">Inside a journal</p>
+          <p className="landing-eyebrow text-[var(--landing-muted)]">Sample journal entries</p>
         </div>
 
         <ul className="space-y-3" role="list">
@@ -86,8 +87,11 @@ export function LandingSocialProof() {
                   : "border-[var(--landing-border)] bg-[var(--landing-bg)]/80"
               )}
             >
-              <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-full ring-2 ring-white shadow-sm">
-                <Image src={item.avatar} alt="" fill className="object-cover" sizes="44px" />
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--landing-bg)] text-[var(--landing-accent)] ring-2 ring-white shadow-sm"
+                aria-hidden
+              >
+                <item.Icon className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-[0.9375rem] leading-[1.55] text-[var(--landing-ink)]">
@@ -100,7 +104,7 @@ export function LandingSocialProof() {
                     {item.location}
                   </span>
                   <span aria-hidden>·</span>
-                  <time>{item.time}</time>
+                  <span>{item.time} (example)</span>
                 </div>
               </div>
               <ActivityPreview item={item} />

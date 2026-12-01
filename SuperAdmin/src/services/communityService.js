@@ -3,11 +3,17 @@ import logger from '../utils/logger'
 
 const BASE = '/api/v1/superadmin'
 
-// Fetch community pages list
-export const getCommunityPages = async ({ page = 1, limit = 20, status = 'all' } = {}) => {
+// Fetch community pages list (platform + user, merged)
+export const getCommunityPages = async ({
+  page = 1,
+  limit = 20,
+  status = 'all',
+  origin = 'all',
+  search = '',
+} = {}) => {
   try {
     const response = await api.get(`${BASE}/community-pages`, {
-      params: { page, limit, status }
+      params: { page, limit, status, origin, search: search || undefined },
     })
     return response.data?.data || response.data
   } catch (error) {
@@ -16,17 +22,9 @@ export const getCommunityPages = async ({ page = 1, limit = 20, status = 'all' }
   }
 }
 
-// Create a new community page
-export const createCommunityPage = async (formData) => {
-  try {
-    const response = await api.post(`${BASE}/community-pages`, formData, {
-      timeout: 30000,
-    })
-    return response.data?.data || response.data
-  } catch (error) {
-    logger.error('Failed to create community page:', error)
-    throw error
-  }
+/** @deprecated Admin creation disabled — kept for callers that still import it */
+export const createCommunityPage = async () => {
+  throw new Error('Admin cannot create communities. Create them from the Taatom app.')
 }
 
 // Update a community page
@@ -42,10 +40,12 @@ export const updateCommunityPage = async (pageId, formData) => {
   }
 }
 
-// Delete (archive) a community page
-export const deleteCommunityPage = async (pageId) => {
+// Soft-delete a community with a required reason (notifies host + co-admins)
+export const deleteCommunityPage = async (pageId, reason) => {
   try {
-    const response = await api.delete(`${BASE}/community-pages/${pageId}`)
+    const response = await api.delete(`${BASE}/community-pages/${pageId}`, {
+      data: { reason },
+    })
     return response.data?.data || response.data
   } catch (error) {
     logger.error('Failed to delete community page:', error)
@@ -103,6 +103,57 @@ export const uploadContentImage = async (pageId, file) => {
     logger.error('Failed to upload content image:', error?.response?.data || error?.message || error)
     throw error
   }
+}
+
+// Members who joined a community page (for host picker)
+export const getCommunityPageMembers = async (pageId) => {
+  try {
+    const response = await api.get(`${BASE}/community-pages/${pageId}/members`)
+    return response.data?.data || response.data
+  } catch (error) {
+    logger.error('Failed to fetch community page members:', error)
+    throw error
+  }
+}
+
+// Search Taatom users (for host picker when creating a new community)
+export const searchTaatomUsers = async (search = '', limit = 20) => {
+  try {
+    const response = await api.get(`${BASE}/users`, {
+      params: { search, limit, page: 1 },
+    })
+    const data = response.data?.data || response.data
+    return data?.users || data?.docs || data || []
+  } catch (error) {
+    logger.error('Failed to search users:', error)
+    throw error
+  }
+}
+
+// List community events for a page (SuperAdmin moderation)
+export const getCommunityPageEvents = async (pageId) => {
+  try {
+    const response = await api.get(`${BASE}/community-pages/${pageId}/events`)
+    return response.data?.data || response.data
+  } catch (error) {
+    logger.error('Failed to fetch community page events:', error)
+    throw error
+  }
+}
+
+export const updateCommunityPageEvent = async (pageId, eventId, body) => {
+  try {
+    const response = await api.patch(`${BASE}/community-pages/${pageId}/events/${eventId}`, body)
+    return response.data?.data || response.data
+  } catch (error) {
+    logger.error('Failed to update community page event:', error)
+    throw error
+  }
+}
+
+/** @deprecated Admin event creation disabled */
+export const createCommunityPageEvent = async () => {
+  throw new Error('Admin cannot create events. Create them from the Taatom app.')
 }
 
 // Fetch all orders for a community page

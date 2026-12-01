@@ -339,70 +339,74 @@ async function processJob(job, Post) {
       (k) => k !== rawKey && (k.endsWith('.jpg') || k.endsWith('.png') || k.endsWith('.jpeg'))
     );
 
-    // Probe downloaded raw video to check compliance
-    let needsHLSTranscode = true;
-    try {
-      const meta = await probe(tempInPath);
-      const videoStream = (meta.streams || []).find((s) => s.codec_type === 'video');
-      const audioStream = (meta.streams || []).find((s) => s.codec_type === 'audio');
-      
-      const videoOk = videoStream && (videoStream.codec_name === 'h264' || videoStream.codec_name === 'avc1');
-      const audioOk = !audioStream || audioStream.codec_name === 'aac';
-      
-      const height = videoStream && videoStream.height ? videoStream.height : 0;
-      const width = videoStream && videoStream.width ? videoStream.width : 0;
-      const resolutionOk = (height <= 1080 && width <= 1920) || (width <= 1080 && height <= 1920);
+    // Long videos stay raw — HLS re-encode (scale / yuv420p / CRF) was shifting
+    // colors vs the original upload. Shorts still always get an HLS derivative.
+    let needsHLSTranscode = postDoc.type !== 'long_video';
+    if (postDoc.type === 'long_video') {
+      logger.info('[transcodeWorker] Long video stays raw (no HLS re-encode).', { postId });
+    } else {
+      try {
+        const meta = await probe(tempInPath);
+        const videoStream = (meta.streams || []).find((s) => s.codec_type === 'video');
+        const audioStream = (meta.streams || []).find((s) => s.codec_type === 'audio');
 
-      // Calculate input frame rate
-      let fps = 30;
-      if (videoStream && videoStream.r_frame_rate) {
-        const parts = videoStream.r_frame_rate.split('/');
-        if (parts.length === 2 && parseFloat(parts[1]) > 0) {
-          fps = parseFloat(parts[0]) / parseFloat(parts[1]);
-        } else if (!isNaN(parseFloat(videoStream.r_frame_rate))) {
-          fps = parseFloat(videoStream.r_frame_rate);
+        const videoOk = videoStream && (videoStream.codec_name === 'h264' || videoStream.codec_name === 'avc1');
+        const audioOk = !audioStream || audioStream.codec_name === 'aac';
+
+        const height = videoStream && videoStream.height ? videoStream.height : 0;
+        const width = videoStream && videoStream.width ? videoStream.width : 0;
+        const resolutionOk = (height <= 1080 && width <= 1920) || (width <= 1080 && height <= 1920);
+
+        let fps = 30;
+        if (videoStream && videoStream.r_frame_rate) {
+          const parts = videoStream.r_frame_rate.split('/');
+          if (parts.length === 2 && parseFloat(parts[1]) > 0) {
+            fps = parseFloat(parts[0]) / parseFloat(parts[1]);
+          } else if (!isNaN(parseFloat(videoStream.r_frame_rate))) {
+            fps = parseFloat(videoStream.r_frame_rate);
+          }
         }
-      }
-      const fpsOk = fps <= 30.5;
+        const fpsOk = fps <= 30.5;
 
-      // Calculate input bitrate
-      const bitrate = videoStream && videoStream.bit_rate ? parseInt(videoStream.bit_rate) : 0;
-      const bitrateOk = bitrate > 0 && bitrate <= 5000000; // Capped at 5Mbps
+        const bitrate = videoStream && videoStream.bit_rate ? parseInt(videoStream.bit_rate) : 0;
+        const bitrateOk = bitrate > 0 && bitrate <= 5000000; // Capped at 5Mbps
 
-      const isPortrait = height > width;
-      // Shorts that stay on a signed raw MP4 fail in iOS AVPlayer (-11819).
-      // Always build the HLS derivative for shorts. Other video types can still
-      // skip HLS when the file is already a compliant landscape encode.
-      if (postDoc.type === 'short') {
+        const isPortrait = height > width;
+        // Shorts that stay on a signed raw MP4 fail in iOS AVPlayer (-11819).
+        // Always build the HLS derivative for shorts. Other video types can still
+        // skip HLS when the file is already a compliant landscape encode.
+        if (postDoc.type === 'short') {
+          needsHLSTranscode = true;
+          logger.info('[transcodeWorker] Short requires an HLS derivative.', {
+            postId,
+            resolution: videoStream ? `${width}x${height}` : 'unknown',
+            portrait: isPortrait,
+          });
+        } else if (videoOk && audioOk && resolutionOk && fpsOk && bitrateOk && !isPortrait) {
+          needsHLSTranscode = false;
+          logger.info('[transcodeWorker] Video is compliant (H.264/AAC, ≤1080p, ≤30fps, ≤5Mbps) and landscape. Bypassing HLS transcoding.', {
+            postId,
+            videoCodec: videoStream.codec_name,
+            audioCodec: audioStream ? audioStream.codec_name : 'none',
+            resolution: `${width}x${height}`,
+            fps: fps.toFixed(2),
+            bitrate: (bitrate / 1000000).toFixed(2) + ' Mbps',
+          });
+        } else {
+          logger.info('[transcodeWorker] Video needs HLS transcoding.', {
+            postId,
+            videoCodec: videoStream ? videoStream.codec_name : 'none',
+            audioCodec: audioStream ? audioStream.codec_name : 'none',
+            resolution: videoStream ? `${width}x${height}` : 'unknown',
+            fps: fps.toFixed(2),
+            bitrate: bitrate ? (bitrate / 1000000).toFixed(2) + ' Mbps' : 'unknown',
+            reason: !videoOk ? 'video codec' : !audioOk ? 'audio codec' : !resolutionOk ? 'resolution' : !fpsOk ? 'framerate' : isPortrait ? 'portrait' : 'bitrate',
+          });
+        }
+      } catch (probeErr) {
+        logger.warn('[transcodeWorker] Probe failed. Defaulting to HLS transcode to be safe.', probeErr && probeErr.message);
         needsHLSTranscode = true;
-        logger.info('[transcodeWorker] Short requires an HLS derivative.', {
-          postId,
-          resolution: videoStream ? `${width}x${height}` : 'unknown',
-          portrait: isPortrait,
-        });
-      } else if (videoOk && audioOk && resolutionOk && fpsOk && bitrateOk && !isPortrait) {
-        needsHLSTranscode = false;
-        logger.info('[transcodeWorker] Video is compliant (H.264/AAC, ≤1080p, ≤30fps, ≤5Mbps) and landscape. Bypassing HLS transcoding.', {
-          postId,
-          videoCodec: videoStream.codec_name,
-          audioCodec: audioStream ? audioStream.codec_name : 'none',
-          resolution: `${width}x${height}`,
-          fps: fps.toFixed(2),
-          bitrate: (bitrate / 1000000).toFixed(2) + ' Mbps'
-        });
-      } else {
-        logger.info('[transcodeWorker] Video needs HLS transcoding.', {
-          postId,
-          videoCodec: videoStream ? videoStream.codec_name : 'none',
-          audioCodec: audioStream ? audioStream.codec_name : 'none',
-          resolution: videoStream ? `${width}x${height}` : 'unknown',
-          fps: fps.toFixed(2),
-          bitrate: bitrate ? (bitrate / 1000000).toFixed(2) + ' Mbps' : 'unknown',
-          reason: !videoOk ? 'video codec' : !audioOk ? 'audio codec' : !resolutionOk ? 'resolution' : !fpsOk ? 'framerate' : isPortrait ? 'portrait' : 'bitrate',
-        });
       }
-    } catch (probeErr) {
-      logger.warn('[transcodeWorker] Probe failed. Defaulting to HLS transcode to be safe.', probeErr && probeErr.message);
     }
 
     if (needsHLSTranscode) {

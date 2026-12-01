@@ -1,5 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { createMetadata } from "@/lib/seo";
+
+export const metadata = createMetadata({
+  title: "Copyright consent & user responsibility",
+  description:
+    "How Taatom handles copyright, user-generated content, and takedown requests — and what you are responsible for when you post.",
+  path: "/copyrights",
+});
 
 export default function CopyrightsPage() {
   return (

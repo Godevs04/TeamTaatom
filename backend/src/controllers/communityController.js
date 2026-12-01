@@ -1,0 +1,3810 @@
+const mongoose = require('mongoose');
+const ConnectPage = require('../models/ConnectPage');
+const ConnectFollow = require('../models/ConnectFollow');
+const Chat = require('../models/Chat');
+const User = require('../models/User');
+const Post = require('../models/Post');
+const Like = require('../models/Like');
+const CommunityGroupChat = require('../models/CommunityGroupChat');
+const CommunityGroupJoinRequest = require('../models/CommunityGroupJoinRequest');
+const CommunityEvent = require('../models/CommunityEvent');
+const CommunityEventTeam = require('../models/CommunityEventTeam');
+const CommunityEventRegistration = require('../models/CommunityEventRegistration');
+const CommunityEventCompetition = require('../models/CommunityEventCompetition');
+const CommunityEventSubmission = require('../models/CommunityEventSubmission');
+const CommunityEventJudgeScore = require('../models/CommunityEventJudgeScore');
+const Notification = require('../models/Notification');
+const { sendNotificationToUser } = require('../utils/sendNotification');
+const { sendSuccess, sendError } = require('../utils/errorCodes');
+const logger = require('../utils/logger');
+const {
+  ownerIdOf,
+  resolveCommunityRole,
+  canManageCommunity,
+  canModerateCommunity,
+  isEventHost,
+} = require('../utils/communityRoles');
+const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
+const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
+const {
+  normalizeEntryQuota,
+  ENTRY_MEDIA_KINDS,
+  ALL_ENTRY_MEDIA,
+  normalizeAllowedMedia: normalizeAllowedMediaShared,
+} = require('../utils/communityEventUpload');
+
+async function loadPage(pageId) {
+  if (!mongoose.Types.ObjectId.isValid(pageId)) return null;
+  return ConnectPage.findById(pageId);
+}
+
+/** Resolve a displayable preview image for posts/shorts/long videos in competition UIs. */
+async function resolveCompetitionPostPreview(post) {
+  if (!post) return null;
+  const out = {
+    _id: post._id,
+    type: post.type,
+    caption: post.caption || '',
+    thumbnailUrl: post.thumbnailUrl || '',
+    imageUrl: post.imageUrl || '',
+    images: Array.isArray(post.images) ? post.images.slice(0, 4) : [],
+  };
+
+  try {
+    if (post.type === 'photo' || !post.type) {
+      if (post.storageKeys?.length) {
+        const urls = await generateSignedUrls(post.storageKeys.slice(0, 4), 'IMAGE');
+        if (urls?.length) {
+          out.images = urls.filter(Boolean);
+          out.imageUrl = urls[0] || out.imageUrl;
+          out.thumbnailUrl = out.thumbnailUrl || urls[0] || '';
+        }
+      } else if (post.storageKey) {
+        const url = await generateSignedUrl(post.storageKey, 'IMAGE');
+        if (url) {
+          out.imageUrl = url;
+          out.thumbnailUrl = out.thumbnailUrl || url;
+        }
+      }
+    } else if (post.type === 'short' || post.type === 'long_video') {
+      const thumbKey =
+        post.thumbnailUrl && !/^https?:\/\//i.test(post.thumbnailUrl)
+          ? post.thumbnailUrl
+          : (post.storageKeys || []).find(
+              (k) => k && (k.endsWith('.jpg') || k.endsWith('.jpeg') || k.endsWith('.png') || k.endsWith('.webp'))
+            );
+      if (thumbKey) {
+        const url = await generateSignedUrl(thumbKey, 'IMAGE');
+        if (url) {
+          out.thumbnailUrl = url;
+          out.imageUrl = out.imageUrl || url;
+        }
+      } else if (post.thumbnailUrl && /^https?:\/\//i.test(post.thumbnailUrl)) {
+        out.thumbnailUrl = post.thumbnailUrl;
+        out.imageUrl = out.imageUrl || post.thumbnailUrl;
+      } else if (post.imageUrl && /^https?:\/\//i.test(post.imageUrl)) {
+        out.thumbnailUrl = post.imageUrl;
+        out.imageUrl = post.imageUrl;
+      }
+    }
+  } catch (e) {
+    logger.warn('resolveCompetitionPostPreview failed:', e?.message);
+  }
+
+  if (!out.thumbnailUrl) {
+    out.thumbnailUrl = out.imageUrl || (out.images && out.images[0]) || '';
+  }
+  return out;
+}
+
+async function assertCommunityMember(pageId, userId) {
+  const page = await loadPage(pageId);
+  if (!page || page.status !== 'active') {
+    return { error: ['RESOURCE_NOT_FOUND', 'Community not found'] };
+  }
+  const uid = userId.toString();
+  if (ownerIdOf(page) === uid) return { page, role: 'owner', isMember: true };
+  const role = resolveCommunityRole(page, uid);
+  if (role) return { page, role, isMember: true };
+  const follow = await ConnectFollow.findOne({
+    connectPageId: pageId,
+    followerId: userId,
+    status: 'active',
+  }).lean();
+  if (follow) return { page, role: null, isMember: true };
+  return { page, role: null, isMember: false };
+}
+
+async function createChatRoom({
+  type,
+  title,
+  connectPageId,
+  participants,
+  ownerId,
+  relatedType,
+  relatedId,
+}) {
+  const unique = [...new Set((participants || []).map((p) => p.toString()))].map(
+    (id) => new mongoose.Types.ObjectId(id)
+  );
+  const chat = await Chat.create({
+    type,
+    title: title || '',
+    connectPageId: connectPageId || null,
+    participants: unique,
+    admins: ownerId ? [ownerAdminEntry(ownerId)] : [],
+    sendPermission: 'everyone',
+    relatedEntity: relatedType
+      ? { type: relatedType, refId: relatedId || null }
+      : undefined,
+    messages: [],
+  });
+  return chat;
+}
+
+function serializeGroupChat(doc, extras = {}) {
+  const o = doc.toObject ? doc.toObject() : { ...doc };
+  return {
+    _id: o._id,
+    connectPageId: o.connectPageId,
+    name: o.name,
+    description: o.description || '',
+    privacy: o.privacy,
+    requireJoinProof: !!o.requireJoinProof,
+    proofPrompt: o.proofPrompt || '',
+    chatId: o.chatId,
+    createdBy: o.createdBy,
+    memberCount: o.memberCount || 0,
+    isDefault: !!o.isDefault,
+    status: o.status,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+    ...extras,
+  };
+}
+
+/** Coerce legacy string or array into a sorted unique media-kind array. */
+function normalizeAllowedMedia(value) {
+  return normalizeAllowedMediaShared(value);
+}
+
+function isValidAllowedMediaInput(value) {
+  if (value == null || value === '' || value === 'all' || value === 'both') return true;
+  if (typeof value === 'string') return ENTRY_MEDIA_KINDS.includes(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return false;
+    return value.every((v) => typeof v === 'string' && ENTRY_MEDIA_KINDS.includes(v));
+  }
+  return false;
+}
+
+const EVENT_TEMPLATE_KEYS = [
+  'best_short',
+  'photo_dump',
+  'long_story',
+  'open_media',
+  'team_challenge',
+];
+
+const { validateTeamCapacity } = require('../utils/communityLimits');
+
+function serializeEvent(doc, extras = {}) {
+  const o = doc.toObject ? doc.toObject() : { ...doc };
+  return {
+    _id: o._id,
+    connectPageId: o.connectPageId,
+    title: o.title,
+    description: o.description || '',
+    startsAt: o.startsAt,
+    endsAt: o.endsAt,
+    location: o.location || { address: '', coordinates: { latitude: 0, longitude: 0 } },
+    coverImage: o.coverImage || '',
+    maxParticipants: o.maxParticipants,
+    teamSize: o.teamSize || null,
+    visibility: o.visibility,
+    participationMode: o.participationMode,
+    allowedEntryMedia: normalizeAllowedMedia(o.allowedEntryMedia),
+    ...(() => {
+      const quota = normalizeEntryQuota(
+        {
+          entryQuotaMode: o.entryQuotaMode,
+          maxEntriesTotal: o.maxEntriesTotal,
+          maxEntriesByType: o.maxEntriesByType,
+        },
+        o.allowedEntryMedia
+      );
+      return {
+        entryQuotaMode: quota.entryQuotaMode,
+        maxEntriesTotal: quota.maxEntriesTotal,
+        maxEntriesByType: quota.maxEntriesByType,
+      };
+    })(),
+    templateKey: o.templateKey || null,
+    hostIds: o.hostIds || [],
+    createdBy: o.createdBy,
+    registrationOpen: o.registrationOpen !== false,
+    participantCount: o.participantCount || 0,
+    waitlistCount: o.waitlistCount || 0,
+    chatId: o.chatId,
+    announcementChatId: o.announcementChatId,
+    status: o.status,
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+    ...extras,
+  };
+}
+
+function isEventFull(event) {
+  return !!(event.maxParticipants && (event.participantCount || 0) >= event.maxParticipants);
+}
+
+/**
+ * Atomically claim an active seat. Unlimited events (null/missing/0 maxParticipants)
+ * always succeed. Returns the updated event, or null when the event is full.
+ */
+async function claimActiveSeat(eventId) {
+  return CommunityEvent.findOneAndUpdate(
+    {
+      _id: eventId,
+      $or: [
+        { maxParticipants: { $in: [null, 0] } },
+        { $expr: { $lt: [{ $ifNull: ['$participantCount', 0] }, '$maxParticipants'] } },
+      ],
+    },
+    { $inc: { participantCount: 1 } },
+    { new: true }
+  );
+}
+
+async function claimWaitlistSlot(eventId) {
+  return CommunityEvent.findByIdAndUpdate(eventId, { $inc: { waitlistCount: 1 } }, { new: true });
+}
+
+/** Decrement participantCount (clamped at 0) in a single atomic pipeline update. */
+async function releaseActiveSeat(eventId) {
+  return CommunityEvent.findByIdAndUpdate(
+    eventId,
+    [
+      {
+        $set: {
+          participantCount: {
+            $max: [0, { $subtract: [{ $ifNull: ['$participantCount', 0] }, 1] }],
+          },
+        },
+      },
+    ],
+    { new: true }
+  );
+}
+
+/** Decrement waitlistCount (clamped at 0) in a single atomic pipeline update. */
+async function releaseWaitlistSlot(eventId) {
+  return CommunityEvent.findByIdAndUpdate(
+    eventId,
+    [
+      {
+        $set: {
+          waitlistCount: {
+            $max: [0, { $subtract: [{ $ifNull: ['$waitlistCount', 0] }, 1] }],
+          },
+        },
+      },
+    ],
+    { new: true }
+  );
+}
+
+const NOTIFY_CHUNK_SIZE = 200;
+
+/** Drain an async iterable (e.g. mongoose cursor) in fixed-size chunks; nothing is dropped. */
+async function forEachInChunks(iterable, size, handler) {
+  let chunk = [];
+  for await (const item of iterable) {
+    chunk.push(item);
+    if (chunk.length >= size) {
+      await handler(chunk);
+      chunk = [];
+    }
+  }
+  if (chunk.length) await handler(chunk);
+}
+
+/** Copy fresh counters from an updated event doc onto an in-memory event. */
+function syncEventCounts(target, fresh) {
+  if (!target || !fresh) return;
+  target.participantCount = fresh.participantCount || 0;
+  target.waitlistCount = fresh.waitlistCount || 0;
+}
+
+/** Team is competition-eligible only when the full roster has accepted. */
+function computeTeamComplete(team) {
+  if (!team) return false;
+  const expected = Math.max(2, Number(team.expectedSize) || 2);
+  const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
+  const pending = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
+  return members >= expected && pending === 0;
+}
+
+function serializeMyTeam(team) {
+  if (!team) return null;
+  const expectedSize = Math.max(2, Number(team.expectedSize) || 2);
+  const memberCount = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
+  const pendingCount = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
+  const isComplete = !!(team.isComplete || computeTeamComplete(team));
+  return {
+    _id: team._id,
+    chatId: team.teamChatId || team.chatId || null,
+    name: team.name || 'Team',
+    isComplete,
+    expectedSize,
+    memberCount,
+    pendingCount,
+    status: team.status || (isComplete ? 'active' : 'forming'),
+  };
+}
+
+async function addUserToEventChats(event, userId) {
+  if (event.chatId) {
+    await Chat.findByIdAndUpdate(event.chatId, { $addToSet: { participants: userId } });
+  }
+  if (event.announcementChatId) {
+    await Chat.findByIdAndUpdate(event.announcementChatId, {
+      $addToSet: { participants: userId },
+    });
+  }
+}
+
+/** Promote oldest waitlisted individual registration into an open seat. */
+async function promoteNextWaitlisted(event) {
+  if (!event) return null;
+  // 1) Reserve a seat atomically (fails if the event is already full)
+  const claimed = await claimActiveSeat(event._id);
+  if (!claimed) return null;
+
+  // 2) Atomically move the oldest waitlisted registration to active
+  let next = null;
+  try {
+    next = await CommunityEventRegistration.findOneAndUpdate(
+      { eventId: event._id, status: 'waitlisted', userId: { $ne: null } },
+      { $set: { status: 'active' } },
+      { sort: { createdAt: 1 }, new: true }
+    );
+  } catch (e) {
+    await releaseActiveSeat(event._id).catch(() => null);
+    throw e;
+  }
+
+  // 3) Nobody waiting — give the seat back
+  if (!next) {
+    const released = await releaseActiveSeat(event._id);
+    syncEventCounts(event, released);
+    return null;
+  }
+
+  // 4) Waitlist bookkeeping + chats
+  const afterWaitlist = await releaseWaitlistSlot(event._id);
+  syncEventCounts(event, afterWaitlist || claimed);
+  await addUserToEventChats(event, next.userId);
+
+  try {
+    const page = await loadPage(event.connectPageId);
+    const pageName = page?.name || 'community';
+    const body = `A spot opened — you're in for ${event.title}`;
+    await Notification.createNotification({
+      type: 'community_event_waitlist_promoted',
+      fromUser: event.createdBy,
+      toUser: next.userId,
+      metadata: {
+        kind: 'community_event_waitlist_promoted',
+        connectPageId: event.connectPageId.toString(),
+        eventId: event._id.toString(),
+        pageName,
+        eventTitle: event.title,
+        message: `A spot opened — you're in for ${event.title}`,
+      },
+    }).catch(() => null);
+    await sendNotificationToUser({
+      userId: next.userId.toString(),
+      title: "You're off the waitlist",
+      body,
+      data: {
+        type: 'community_event_waitlist_promoted',
+        connectPageId: event.connectPageId.toString(),
+        eventId: event._id.toString(),
+        fromUserId: event.createdBy.toString(),
+        pageName,
+        eventTitle: event.title,
+        kind: 'community_event_waitlist_promoted',
+      },
+    }).catch(() => null);
+  } catch (e) {
+    logger.warn('promoteNextWaitlisted notify failed:', e?.message);
+  }
+  return next;
+}
+
+function canJudgeCompetition(event, competition, userId, page = null) {
+  if (isEventHost(event, userId)) return true;
+  if (page && canManageCommunity(page, userId)) return true;
+  const uid = userId.toString();
+  return (competition.judgeIds || []).some((id) => id && id.toString() === uid);
+}
+
+const DEFAULT_PLACE_POINTS = [30, 20, 10];
+const MAX_CUSTOM_COLUMNS = 8;
+const RESERVED_COLUMN_IDS = new Set(['views', 'likes', 'creative', 'total', 'metric']);
+
+function newCustomColumnId() {
+  return `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function defaultPointsConfig() {
+  return {
+    places: 3,
+    placePoints: [...DEFAULT_PLACE_POINTS],
+    views: { enabled: true, method: 'absolute' },
+    likes: { enabled: true, method: 'absolute' },
+    creative: { enabled: false },
+    customColumns: [],
+  };
+}
+
+function readCustomScoresMap(raw) {
+  if (!raw) return {};
+  if (raw instanceof Map) {
+    return Object.fromEntries(raw.entries());
+  }
+  if (typeof raw === 'object') return { ...raw };
+  return {};
+}
+
+/** Sanitize host points-table config; returns { ok, value, error }. */
+function sanitizePointsConfigInput(raw) {
+  const base = defaultPointsConfig();
+  if (raw == null || typeof raw !== 'object') {
+    return { ok: true, value: base };
+  }
+  let places = Math.round(Number(raw.places != null ? raw.places : base.places));
+  if (!Number.isFinite(places)) places = 3;
+  places = Math.max(3, Math.min(20, places));
+
+  let placePoints = Array.isArray(raw.placePoints)
+    ? raw.placePoints.map((n) => Math.max(0, Number(n) || 0))
+    : [...base.placePoints];
+  while (placePoints.length < places) {
+    const last = placePoints.length ? placePoints[placePoints.length - 1] : 0;
+    placePoints.push(Math.max(0, Math.round(last / 2)));
+  }
+  placePoints = placePoints.slice(0, places);
+
+  const viewsMethod =
+    raw.views?.method === 'ratio' || raw.views?.method === 'absolute'
+      ? raw.views.method
+      : 'absolute';
+  const likesMethod =
+    raw.likes?.method === 'ratio' || raw.likes?.method === 'absolute'
+      ? raw.likes.method
+      : 'absolute';
+
+  const seenIds = new Set();
+  const customColumns = [];
+  const rawCols = Array.isArray(raw.customColumns) ? raw.customColumns : [];
+  for (const col of rawCols) {
+    if (!col || typeof col !== 'object') continue;
+    if (customColumns.length >= MAX_CUSTOM_COLUMNS) break;
+    let label = String(col.label || '').trim().slice(0, 40);
+    if (!label) continue;
+    let id = String(col.id || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_')
+      .slice(0, 40);
+    if (!id || RESERVED_COLUMN_IDS.has(id) || seenIds.has(id)) {
+      id = newCustomColumnId();
+    }
+    seenIds.add(id);
+    customColumns.push({
+      id,
+      label,
+      enabled: col.enabled !== undefined ? !!col.enabled : true,
+    });
+  }
+
+  const value = {
+    places,
+    placePoints,
+    views: {
+      enabled: raw.views?.enabled !== undefined ? !!raw.views.enabled : true,
+      method: viewsMethod,
+    },
+    likes: {
+      enabled: raw.likes?.enabled !== undefined ? !!raw.likes.enabled : true,
+      method: likesMethod,
+    },
+    creative: {
+      enabled: raw.creative?.enabled !== undefined ? !!raw.creative.enabled : false,
+    },
+    customColumns,
+  };
+
+  const anyCustomOn = customColumns.some((c) => c.enabled);
+  if (!value.views.enabled && !value.likes.enabled && !value.creative.enabled && !anyCustomOn) {
+    return {
+      ok: false,
+      error: 'Enable at least one points axis (views, likes, creative, or a custom column)',
+    };
+  }
+  return { ok: true, value };
+}
+
+/** Award place points for a sorted list of { id, value }; ties broken by secondary then id. */
+function awardAxisPlacePoints(entries, placePoints) {
+  const sorted = [...entries].sort((a, b) => {
+    if (b.value !== a.value) return b.value - a.value;
+    if ((b.secondary || 0) !== (a.secondary || 0)) return (b.secondary || 0) - (a.secondary || 0);
+    return String(a.id).localeCompare(String(b.id));
+  });
+  const ptsById = {};
+  sorted.forEach((entry, idx) => {
+    ptsById[entry.id] = idx < placePoints.length ? placePoints[idx] : 0;
+  });
+  return ptsById;
+}
+
+/**
+ * Build individual leaderboard rows (before team aggregation).
+ * Used by leaderboard + showcase so scoring stays in sync.
+ */
+function buildCompetitionRows({
+  competition,
+  submissions,
+  postById,
+  likeCounts,
+  scoresBySub,
+  includePostPreview = true,
+}) {
+  const scoringSystem = competition.scoringSystem === 'points_table' ? 'points_table' : 'legacy';
+  const rankMode = competition.rankMode || 'engagement';
+  const judgeWeight = Math.max(0, Math.min(100, Number(competition.judgeWeight) || 50));
+  const frozen = !!competition.frozen;
+  const pointsCfg = sanitizePointsConfigInput(competition.pointsConfig).value;
+
+  const rows = [];
+  for (const sub of submissions) {
+    const post = postById[sub.postId.toString()];
+    if (!post && includePostPreview) continue;
+    const likes = frozen
+      ? sub.snapshotLikes ?? 0
+      : likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
+    const views = frozen
+      ? sub.snapshotViews ?? 0
+      : post?.viewsCount || post?.views || 0;
+    const engagement = competition.rankBy === 'views' ? views : likes;
+    const judgeList = scoresBySub[sub._id.toString()] || [];
+    const judgeScore =
+      judgeList.length > 0
+        ? judgeList.reduce((a, b) => a + b, 0) / judgeList.length
+        : null;
+    const creativeScore =
+      sub.creativeScore != null && Number.isFinite(Number(sub.creativeScore))
+        ? Number(sub.creativeScore)
+        : null;
+    const customScores = readCustomScoresMap(sub.customScores);
+
+    const preview = post?.preview || {};
+    const row = {
+      submissionId: sub._id,
+      postId: sub.postId,
+      mode: sub.mode,
+      user: sub.userId,
+      userId: sub.userId?._id || sub.userId || null,
+      team: sub.teamId,
+      likes,
+      views,
+      engagement,
+      judgeScore,
+      judgeCount: judgeList.length,
+      creativeScore,
+      customScores,
+      metric: engagement,
+      viewPoints: 0,
+      likePoints: 0,
+      creativePoints: 0,
+      customColumnPoints: 0,
+      customBreakdown: [],
+      totalPoints: 0,
+    };
+    if (includePostPreview && post) {
+      row.post = {
+        _id: post._id,
+        type: post.type,
+        caption: post.caption,
+        thumbnailUrl: preview.thumbnailUrl || post.thumbnailUrl || post.imageUrl || '',
+        imageUrl: preview.imageUrl || post.imageUrl || '',
+        images: preview.images || post.images || [],
+      };
+    }
+    rows.push(row);
+  }
+
+  if (scoringSystem === 'points_table') {
+    const placePoints = pointsCfg.placePoints;
+    const sid = (r) => r.submissionId.toString();
+
+    if (pointsCfg.views.enabled) {
+      const viewEntries = rows.map((r) => ({
+        id: sid(r),
+        value:
+          pointsCfg.views.method === 'ratio'
+            ? r.views / Math.max(r.likes, 1)
+            : r.views,
+        secondary: r.views,
+      }));
+      const pts = awardAxisPlacePoints(viewEntries, placePoints);
+      rows.forEach((r) => {
+        r.viewPoints = pts[sid(r)] || 0;
+      });
+    }
+
+    if (pointsCfg.likes.enabled) {
+      const likeEntries = rows.map((r) => ({
+        id: sid(r),
+        value:
+          pointsCfg.likes.method === 'ratio'
+            ? r.likes / Math.max(r.views, 1)
+            : r.likes,
+        secondary: r.likes,
+      }));
+      const pts = awardAxisPlacePoints(likeEntries, placePoints);
+      rows.forEach((r) => {
+        r.likePoints = pts[sid(r)] || 0;
+      });
+    }
+
+    if (pointsCfg.creative.enabled) {
+      const creativeEntries = rows.map((r) => ({
+        id: sid(r),
+        value: r.creativeScore != null ? r.creativeScore : -1,
+        secondary: r.likes,
+      }));
+      const pts = awardAxisPlacePoints(creativeEntries, placePoints);
+      rows.forEach((r) => {
+        // Unscored creative entries get 0 (value -1 sorts last)
+        r.creativePoints = r.creativeScore != null ? pts[sid(r)] || 0 : 0;
+      });
+    }
+
+    const enabledCustom = (pointsCfg.customColumns || []).filter((c) => c && c.enabled && c.id);
+    for (const col of enabledCustom) {
+      const colEntries = rows.map((r) => {
+        const raw = r.customScores?.[col.id];
+        const score = raw != null && Number.isFinite(Number(raw)) ? Number(raw) : null;
+        return {
+          id: sid(r),
+          value: score != null ? score : -1,
+          secondary: r.likes,
+          score,
+        };
+      });
+      const pts = awardAxisPlacePoints(colEntries, placePoints);
+      rows.forEach((r, idx) => {
+        const score = colEntries[idx].score;
+        const points = score != null ? pts[sid(r)] || 0 : 0;
+        r.customBreakdown.push({
+          columnId: col.id,
+          label: col.label,
+          score,
+          points,
+        });
+        r.customColumnPoints += points;
+      });
+    }
+
+    rows.forEach((r) => {
+      r.totalPoints =
+        r.viewPoints + r.likePoints + r.creativePoints + (r.customColumnPoints || 0);
+      r.metric = r.totalPoints;
+    });
+  } else {
+    const maxEngagement = Math.max(...rows.map((r) => r.engagement), 1);
+    rows.forEach((row) => {
+      const engNorm = (row.engagement / maxEngagement) * 10;
+      const judgeNorm = row.judgeScore == null ? 0 : row.judgeScore;
+      if (rankMode === 'judges') {
+        row.metric = judgeNorm;
+      } else if (rankMode === 'hybrid') {
+        const w = judgeWeight / 100;
+        row.metric = engNorm * (1 - w) + judgeNorm * w;
+      } else {
+        row.metric = row.engagement;
+      }
+    });
+  }
+
+  return { rows, scoringSystem, rankMode, judgeWeight, pointsConfig: pointsCfg };
+}
+
+function emptyLeaderboardBucket(seed) {
+  return {
+    mode: seed.mode || 'individual',
+    team: seed.team || null,
+    user: seed.user || null,
+    userId: seed.userId || null,
+    submissions: [],
+    likes: 0,
+    views: 0,
+    engagement: 0,
+    judgeScore: null,
+    judgeCount: 0,
+    metric: 0,
+    viewPoints: 0,
+    likePoints: 0,
+    creativePoints: 0,
+    customColumnPoints: 0,
+    customBreakdown: [],
+    totalPoints: 0,
+    creativeScore: null,
+    customScores: {},
+    submissionId: null,
+    postId: null,
+    post: null,
+    _judgeSum: 0,
+    _judgeN: 0,
+  };
+}
+
+function absorbLeaderboardRow(bucket, row) {
+  bucket.submissions.push(row);
+  bucket.likes += row.likes || 0;
+  bucket.views += row.views || 0;
+  bucket.engagement += row.engagement || 0;
+  bucket.metric += row.metric || 0;
+  bucket.viewPoints += row.viewPoints || 0;
+  bucket.likePoints += row.likePoints || 0;
+  bucket.creativePoints += row.creativePoints || 0;
+  bucket.customColumnPoints += row.customColumnPoints || 0;
+  bucket.totalPoints += row.totalPoints || 0;
+  if (Array.isArray(row.customBreakdown) && row.customBreakdown.length) {
+    for (const part of row.customBreakdown) {
+      const existing = bucket.customBreakdown.find((p) => p.columnId === part.columnId);
+      if (existing) {
+        existing.points += part.points || 0;
+        if (part.score != null) {
+          existing.score =
+            existing.score == null ? part.score : Number(existing.score) + Number(part.score);
+        }
+      } else {
+        bucket.customBreakdown.push({ ...part });
+      }
+    }
+  }
+  if (row.judgeScore != null) {
+    bucket._judgeSum += row.judgeScore;
+    bucket._judgeN += 1;
+  }
+  bucket.judgeCount += row.judgeCount || 0;
+  if (!bucket.user && row.user) bucket.user = row.user;
+  if (!bucket.userId && row.userId) bucket.userId = row.userId;
+  if (!bucket.team && row.team) bucket.team = row.team;
+}
+
+function finalizeLeaderboardBucket(bucket, scoringSystem) {
+  bucket.judgeScore = bucket._judgeN > 0 ? bucket._judgeSum / bucket._judgeN : null;
+  if (scoringSystem === 'points_table') {
+    bucket.metric = bucket.totalPoints;
+  }
+  // Prefer strongest submission as the primary card for scoring / deep-links
+  const rankedSubs = [...bucket.submissions].sort((a, b) => {
+    const am = Number(a.totalPoints ?? a.metric) || 0;
+    const bm = Number(b.totalPoints ?? b.metric) || 0;
+    if (bm !== am) return bm - am;
+    return (b.engagement || 0) - (a.engagement || 0);
+  });
+  const primary = rankedSubs[0] || null;
+  bucket.submissionId = primary?.submissionId || null;
+  bucket.postId = primary?.postId || null;
+  bucket.post = primary?.post || null;
+  bucket.creativeScore = primary?.creativeScore ?? null;
+  bucket.customScores = primary?.customScores || {};
+  // Keep up to 5 recent/strong entries for the standings “entries” strip
+  bucket.entries = rankedSubs.slice(0, 5).map((s) => ({
+    submissionId: s.submissionId,
+    postId: s.postId,
+    likes: s.likes,
+    views: s.views,
+    metric: s.metric,
+    totalPoints: s.totalPoints,
+    creativeScore: s.creativeScore,
+    post: s.post || null,
+  }));
+  delete bucket._judgeSum;
+  delete bucket._judgeN;
+  return bucket;
+}
+
+function aggregateCompetitionLeaderboard(rows, scoringSystem) {
+  const teamBuckets = new Map();
+  const individualBuckets = new Map();
+  for (const row of rows) {
+    if (row.mode === 'team' && row.team?._id) {
+      const key = row.team._id.toString();
+      const bucket =
+        teamBuckets.get(key) ||
+        emptyLeaderboardBucket({ mode: 'team', team: row.team, user: row.user, userId: row.userId });
+      absorbLeaderboardRow(bucket, row);
+      teamBuckets.set(key, bucket);
+    } else {
+      const uid = (row.userId?._id || row.userId || row.user?._id || row.user || row.submissionId || '')
+        .toString();
+      const key = uid || `sub_${row.submissionId}`;
+      const bucket =
+        individualBuckets.get(key) ||
+        emptyLeaderboardBucket({
+          mode: 'individual',
+          user: row.user,
+          userId: row.userId || row.user?._id || row.user || null,
+        });
+      absorbLeaderboardRow(bucket, row);
+      individualBuckets.set(key, bucket);
+    }
+  }
+
+  const leaderboard = [
+    ...[...teamBuckets.values()].map((b) => finalizeLeaderboardBucket(b, scoringSystem)),
+    ...[...individualBuckets.values()].map((b) => finalizeLeaderboardBucket(b, scoringSystem)),
+  ].sort((a, b) => {
+    if (b.metric !== a.metric) return b.metric - a.metric;
+    if ((b.engagement || 0) !== (a.engagement || 0)) {
+      return (b.engagement || 0) - (a.engagement || 0);
+    }
+    return String(a.submissionId || a.team?._id || a.userId || '').localeCompare(
+      String(b.submissionId || b.team?._id || b.userId || '')
+    );
+  });
+  leaderboard.forEach((row, idx) => {
+    row.rank = idx + 1;
+  });
+  return leaderboard;
+}
+
+/**
+ * Staff / host ids for an event — used so hosts are not listed as competitors
+ * until they actually upload an entry.
+ */
+function collectEventHostIds(event) {
+  const ids = new Set();
+  if (!event) return ids;
+  const createdBy = (event.createdBy?._id || event.createdBy)?.toString?.();
+  if (createdBy) ids.add(createdBy);
+  for (const h of event.hostIds || []) {
+    const id = (h?._id || h)?.toString?.();
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * Annotate standings rows with host / community staff role for UI labels.
+ * Does not change ranking — only presentation metadata.
+ */
+function annotateLeaderboardBoardRoles(leaderboard, event, page) {
+  if (!Array.isArray(leaderboard)) return leaderboard;
+  for (const row of leaderboard) {
+    if (!row || row.mode === 'team') continue;
+    const uid = String(row.userId?._id || row.userId || row.user?._id || row.user || '');
+    if (!uid) continue;
+    if (isEventHost(event, uid)) {
+      row.boardRole = 'host';
+      continue;
+    }
+    const role = page ? resolveCommunityRole(page, uid) : null;
+    if (role === 'owner' || role === 'admin' || role === 'moderator') {
+      row.boardRole = role;
+    }
+  }
+  return leaderboard;
+}
+
+/**
+ * Put registered individuals + completed teams on the standings table even before
+ * they upload an entry — so names appear as soon as they join / the team fills.
+ * Event hosts are intentionally omitted here — they only appear after a real entry.
+ */
+function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] }, scoringSystem) {
+  const rows = Array.isArray(leaderboard) ? [...leaderboard] : [];
+  const byTeam = new Set();
+  const byUser = new Set();
+  for (const row of rows) {
+    if (row.mode === 'team' && row.team?._id) {
+      byTeam.add(String(row.team._id));
+    } else {
+      const uid = String(row.userId?._id || row.userId || row.user?._id || row.user || '');
+      if (uid) byUser.add(uid);
+    }
+  }
+
+  const teamMemberIds = new Set();
+  for (const team of teams) {
+    if (!team?._id) continue;
+    for (const mid of team.memberIds || []) {
+      if (mid) teamMemberIds.add(String(mid._id || mid));
+    }
+    if (team.captainId) teamMemberIds.add(String(team.captainId._id || team.captainId));
+    const tid = String(team._id);
+    if (byTeam.has(tid)) continue;
+    const bucket = emptyLeaderboardBucket({
+      mode: 'team',
+      team: {
+        _id: team._id,
+        name: team.name,
+        memberIds: team.memberIds,
+        captainId: team.captainId,
+        isComplete: true,
+      },
+    });
+    rows.push(finalizeLeaderboardBucket(bucket, scoringSystem));
+    byTeam.add(tid);
+  }
+
+  for (const user of individuals) {
+    if (!user) continue;
+    const uid = String(user._id || user);
+    if (!uid || byUser.has(uid) || teamMemberIds.has(uid)) continue;
+    const bucket = emptyLeaderboardBucket({
+      mode: 'individual',
+      user,
+      userId: user._id || user,
+    });
+    rows.push(finalizeLeaderboardBucket(bucket, scoringSystem));
+    byUser.add(uid);
+  }
+
+  rows.sort((a, b) => {
+    const aHas = (a.entries && a.entries.length) || a.submissionId ? 1 : 0;
+    const bHas = (b.entries && b.entries.length) || b.submissionId ? 1 : 0;
+    if (b.metric !== a.metric) return b.metric - a.metric;
+    if (bHas !== aHas) return bHas - aHas;
+    if ((b.engagement || 0) !== (a.engagement || 0)) {
+      return (b.engagement || 0) - (a.engagement || 0);
+    }
+    const aName =
+      a.mode === 'team'
+        ? a.team?.name || ''
+        : a.user?.fullName || a.user?.username || '';
+    const bName =
+      b.mode === 'team'
+        ? b.team?.name || ''
+        : b.user?.fullName || b.user?.username || '';
+    return String(aName).localeCompare(String(bName));
+  });
+  rows.forEach((row, idx) => {
+    row.rank = idx + 1;
+    row.onBoard = true;
+    row.awaitingEntry = !((row.entries && row.entries.length) || row.submissionId);
+  });
+  return rows;
+}
+
+/** Coerce legacy string allowedMedia ('both'|'all'|'post'|…) before mongoose array enum validation. */
+function sanitizeCompetitionDoc(competition) {
+  if (!competition) return competition;
+  competition.allowedMedia = normalizeAllowedMedia(competition.allowedMedia);
+  if (typeof competition.markModified === 'function') {
+    competition.markModified('allowedMedia');
+  }
+  if (!['engagement', 'judges', 'hybrid'].includes(competition.rankMode)) {
+    competition.rankMode = 'engagement';
+  }
+  if (competition.judgeWeight == null || Number.isNaN(Number(competition.judgeWeight))) {
+    competition.judgeWeight = 50;
+  }
+  if (!['legacy', 'points_table'].includes(competition.scoringSystem)) {
+    competition.scoringSystem = 'legacy';
+  }
+  const pts = sanitizePointsConfigInput(competition.pointsConfig);
+  competition.pointsConfig = pts.value;
+  if (typeof competition.markModified === 'function') {
+    competition.markModified('pointsConfig');
+  }
+  return competition;
+}
+
+// ─────────────────────────────────────────────
+// Find (member search)
+// ─────────────────────────────────────────────
+
+const searchCommunityMembers = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const q = (req.query.q || '').toString().trim();
+    const limit = Math.min(parseInt(req.query.limit, 10) || 20, 50);
+    const access = await assertCommunityMember(pageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+    if (!access.isMember && access.page.type === 'private') {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join this community to find members');
+    }
+
+    // Owner + role holders: a small, bounded set that is always eligible
+    const ownerId = ownerIdOf(access.page);
+    const staffIds = new Set();
+    if (ownerId) staffIds.add(ownerId);
+    (access.page.communityRoles || []).forEach((r) => {
+      const id = (r.userId?._id || r.userId)?.toString?.();
+      if (id) staffIds.add(id);
+    });
+    const staffObjectIds = [...staffIds].map((id) => new mongoose.Types.ObjectId(id));
+
+    // Never materialize the full member set — resolve only `limit` ids per request
+    const resolvedIds = [];
+    const seen = new Set();
+    const pushId = (id) => {
+      const key = id?.toString?.();
+      if (key && !seen.has(key) && resolvedIds.length < limit) {
+        seen.add(key);
+        resolvedIds.push(key);
+      }
+    };
+
+    if (!q) {
+      const recent = await ConnectFollow.find({ connectPageId: pageId, status: 'active' })
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .select('followerId')
+        .lean();
+      staffObjectIds.forEach(pushId);
+      recent.forEach((f) => pushId(f.followerId?._id || f.followerId));
+    } else {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const textFilter = { $or: [{ username: rx }, { fullName: rx }] };
+
+      const [staffMatches, candidates] = await Promise.all([
+        staffObjectIds.length
+          ? User.find({ _id: { $in: staffObjectIds }, ...textFilter })
+              .select('_id')
+              .lean()
+          : Promise.resolve([]),
+        User.find(textFilter).select('_id').limit(100).lean(),
+      ]);
+      staffMatches.forEach((u) => pushId(u._id));
+
+      if (candidates.length && resolvedIds.length < limit) {
+        const memberFollows = await ConnectFollow.find({
+          connectPageId: pageId,
+          status: 'active',
+          followerId: { $in: candidates.map((u) => u._id) },
+        })
+          .limit(limit)
+          .select('followerId')
+          .lean();
+        memberFollows.forEach((f) => pushId(f.followerId?._id || f.followerId));
+      }
+    }
+
+    const users = resolvedIds.length
+      ? await User.find({ _id: { $in: resolvedIds } })
+          .select('fullName username profilePic profilePicStorageKey')
+          .lean()
+      : [];
+    // Keep resolution order (staff first, then recent / matched members)
+    const orderIdx = new Map(resolvedIds.map((id, i) => [id, i]));
+    users.sort((a, b) => (orderIdx.get(a._id.toString()) ?? 0) - (orderIdx.get(b._id.toString()) ?? 0));
+
+    const roleByUser = {};
+    if (ownerId) roleByUser[ownerId] = 'owner';
+    (access.page.communityRoles || []).forEach((r) => {
+      const id = (r.userId?._id || r.userId)?.toString?.();
+      if (id) roleByUser[id] = r.role;
+    });
+
+    return sendSuccess(res, 200, 'Members', {
+      members: users.map((u) => ({
+        ...u,
+        communityRole: roleByUser[u._id.toString()] || 'member',
+      })),
+    });
+  } catch (error) {
+    logger.error('searchCommunityMembers error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to search members');
+  }
+};
+
+// ─────────────────────────────────────────────
+// Community roles
+// ─────────────────────────────────────────────
+
+const listCommunityRoles = async (req, res) => {
+  try {
+    const access = await assertCommunityMember(req.params.pageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+    const page = access.page;
+    const ownerId = ownerIdOf(page);
+    const owner = ownerId
+      ? await User.findById(ownerId).select('fullName username profilePic').lean()
+      : null;
+    const staffIds = (page.communityRoles || []).map((r) => r.userId);
+    const staffUsers = staffIds.length
+      ? await User.find({ _id: { $in: staffIds } }).select('fullName username profilePic').lean()
+      : [];
+    const byId = Object.fromEntries(staffUsers.map((u) => [u._id.toString(), u]));
+    return sendSuccess(res, 200, 'Community roles', {
+      owner,
+      myRole: resolveCommunityRole(page, req.user._id),
+      staff: (page.communityRoles || []).map((r) => ({
+        userId: r.userId,
+        role: r.role,
+        assignedBy: r.assignedBy,
+        createdAt: r.createdAt,
+        user: byId[(r.userId?._id || r.userId)?.toString?.()] || null,
+      })),
+    });
+  } catch (error) {
+    logger.error('listCommunityRoles error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list roles');
+  }
+};
+
+const assignCommunityRole = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const { userId, role } = req.body;
+    if (!['admin', 'moderator'].includes(role)) {
+      return sendError(res, 'VALIDATION_FAILED', 'role must be admin or moderator');
+    }
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid user ID');
+    }
+    const page = await loadPage(pageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+    if (!canManageCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only owner/admins can assign roles');
+    }
+    if (ownerIdOf(page) === userId.toString()) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Owner already has full control');
+    }
+    const follow = await ConnectFollow.findOne({
+      connectPageId: pageId,
+      followerId: userId,
+      status: 'active',
+    }).lean();
+    if (!follow) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'User must be a community member');
+    }
+    page.communityRoles = (page.communityRoles || []).filter(
+      (r) => (r.userId?._id || r.userId).toString() !== userId.toString()
+    );
+    page.communityRoles.push({
+      userId,
+      role,
+      assignedBy: req.user._id,
+      createdAt: new Date(),
+    });
+    page.markModified('communityRoles');
+    await page.save();
+    return sendSuccess(res, 200, 'Role assigned', {
+      staff: page.communityRoles,
+      myRole: resolveCommunityRole(page, req.user._id),
+    });
+  } catch (error) {
+    logger.error('assignCommunityRole error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to assign role');
+  }
+};
+
+const revokeCommunityRole = async (req, res) => {
+  try {
+    const { pageId, userId } = req.params;
+    const page = await loadPage(pageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+    if (!canManageCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only owner/admins can revoke roles');
+    }
+    page.communityRoles = (page.communityRoles || []).filter(
+      (r) => (r.userId?._id || r.userId).toString() !== userId.toString()
+    );
+    page.markModified('communityRoles');
+    await page.save();
+    return sendSuccess(res, 200, 'Role revoked', { staff: page.communityRoles });
+  } catch (error) {
+    logger.error('revokeCommunityRole error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to revoke role');
+  }
+};
+
+// ─────────────────────────────────────────────
+// Group chats
+// ─────────────────────────────────────────────
+
+/**
+ * Migrate legacy ConnectPage.chatRoomId into a default "General" CommunityGroupChat
+ * so the hub list is not empty while the old page group chat card still worked.
+ */
+async function ensureDefaultGeneralGroupChat(page) {
+  if (!page?._id || !page.chatRoomId) return null;
+
+  const existingDefault = await CommunityGroupChat.findOne({
+    connectPageId: page._id,
+    status: 'active',
+    $or: [{ isDefault: true }, { chatId: page.chatRoomId }],
+  });
+  if (existingDefault) {
+    if (!existingDefault.isDefault) {
+      existingDefault.isDefault = true;
+      await existingDefault.save();
+    }
+    return existingDefault;
+  }
+
+  const chat = await Chat.findById(page.chatRoomId).select('participants type').lean();
+  if (!chat) return null;
+
+  const ownerId = ownerIdOf(page);
+  const privacy =
+    page.type === 'private' || page.type === 'followers' ? 'request' : 'public';
+
+  try {
+    return await CommunityGroupChat.create({
+      connectPageId: page._id,
+      name: 'General',
+      description: 'Main community group chat',
+      privacy,
+      requireJoinProof: false,
+      proofPrompt: '',
+      chatId: page.chatRoomId,
+      createdBy: ownerId || page.userId,
+      memberCount: Array.isArray(chat.participants) ? chat.participants.length : 0,
+      isDefault: true,
+      status: 'active',
+    });
+  } catch (err) {
+    // Race: another request may have created it
+    if (err?.code === 11000) {
+      return CommunityGroupChat.findOne({
+        connectPageId: page._id,
+        chatId: page.chatRoomId,
+        status: 'active',
+      });
+    }
+    logger.warn('ensureDefaultGeneralGroupChat failed:', err?.message);
+    return null;
+  }
+}
+
+const listGroupChats = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const access = await assertCommunityMember(pageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+
+    await ensureDefaultGeneralGroupChat(access.page);
+
+    const groups = await CommunityGroupChat.find({
+      connectPageId: pageId,
+      status: 'active',
+    })
+      .sort({ isDefault: -1, createdAt: 1 })
+      .lean();
+
+    const memberships = await Chat.find({
+      _id: { $in: groups.map((g) => g.chatId).filter(Boolean) },
+      participants: req.user._id,
+    })
+      .select('_id')
+      .lean();
+    const memberOf = new Set(memberships.map((c) => c._id.toString()));
+
+    const pending = await CommunityGroupJoinRequest.find({
+      groupChatId: { $in: groups.map((g) => g._id) },
+      userId: req.user._id,
+      status: 'pending',
+    })
+      .select('groupChatId')
+      .lean();
+    const pendingSet = new Set(pending.map((p) => p.groupChatId.toString()));
+
+    return sendSuccess(res, 200, 'Group chats', {
+      groupChats: groups.map((g) => {
+        const inRoom = memberOf.has(g.chatId.toString());
+        // Public default/legacy rooms: community members can open (connect_page auto-joins)
+        const publicOpen =
+          access.isMember &&
+          g.privacy === 'public' &&
+          (g.isDefault || g.chatId?.toString() === access.page.chatRoomId?.toString());
+        return serializeGroupChat(g, {
+          isMember: inRoom || publicOpen,
+          joinRequestPending: pendingSet.has(g._id.toString()),
+          canManage: canManageCommunity(access.page, req.user._id),
+        });
+      }),
+    });
+  } catch (error) {
+    logger.error('listGroupChats error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list group chats');
+  }
+};
+
+const createGroupChat = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const {
+      name,
+      description = '',
+      privacy = 'public',
+      requireJoinProof = false,
+      proofPrompt = '',
+    } = req.body;
+
+    if (!name || !String(name).trim()) {
+      return sendError(res, 'VALIDATION_FAILED', 'Name is required');
+    }
+    if (!['public', 'request', 'invite'].includes(privacy)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid privacy');
+    }
+
+    const page = await loadPage(pageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+    if (!canManageCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only owner/admins can create group chats');
+    }
+
+    const ownerId = ownerIdOf(page);
+    const chat = await createChatRoom({
+      type: 'community_group',
+      title: String(name).trim(),
+      connectPageId: pageId,
+      participants: [ownerId, req.user._id].filter(Boolean),
+      ownerId,
+      relatedType: 'community_group_chat',
+    });
+
+    const group = await CommunityGroupChat.create({
+      connectPageId: pageId,
+      name: String(name).trim(),
+      description: String(description || '').slice(0, 500),
+      privacy,
+      requireJoinProof: privacy === 'request' ? !!requireJoinProof : false,
+      proofPrompt: String(proofPrompt || '').slice(0, 300),
+      chatId: chat._id,
+      createdBy: req.user._id,
+      memberCount: chat.participants.length,
+    });
+
+    chat.relatedEntity = { type: 'community_group_chat', refId: group._id };
+    await chat.save();
+
+    return sendSuccess(res, 201, 'Group chat created', {
+      groupChat: serializeGroupChat(group, { isMember: true, chatId: chat._id }),
+    });
+  } catch (error) {
+    logger.error('createGroupChat error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to create group chat');
+  }
+};
+
+const joinGroupChat = async (req, res) => {
+  try {
+    const { groupChatId } = req.params;
+    const { proofText = '', proofFileUrl = '' } = req.body || {};
+    const group = await CommunityGroupChat.findById(groupChatId);
+    if (!group || group.status !== 'active') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Group chat not found');
+    }
+
+    const access = await assertCommunityMember(group.connectPageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+    if (!access.isMember) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
+    }
+
+    const chat = await Chat.findById(group.chatId);
+    if (!chat) return sendError(res, 'RESOURCE_NOT_FOUND', 'Chat room missing');
+
+    const already = (chat.participants || []).some(
+      (p) => p && p.toString() === req.user._id.toString()
+    );
+    if (already) {
+      return sendSuccess(res, 200, 'Already a member', {
+        groupChat: serializeGroupChat(group, { isMember: true }),
+      });
+    }
+
+    if (group.privacy === 'invite') {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'This chat is invite only');
+    }
+
+    if (group.privacy === 'request') {
+      if (group.requireJoinProof && !String(proofText || proofFileUrl).trim()) {
+        return sendError(res, 'VALIDATION_FAILED', 'Proof is required for this chat');
+      }
+      const existing = await CommunityGroupJoinRequest.findOne({
+        groupChatId,
+        userId: req.user._id,
+        status: 'pending',
+      });
+      if (existing) {
+        return sendSuccess(res, 200, 'Join request already pending', {
+          joinRequestPending: true,
+        });
+      }
+      await CommunityGroupJoinRequest.create({
+        groupChatId,
+        connectPageId: group.connectPageId,
+        userId: req.user._id,
+        proofText: String(proofText || '').slice(0, 1000),
+        proofFileUrl: String(proofFileUrl || ''),
+        status: 'pending',
+      });
+
+      try {
+        const ownerId = ownerIdOf(access.page);
+        // Owner + admins + moderators all review join proofs
+        const staff = (access.page.communityRoles || [])
+          .filter((r) => r.role === 'admin' || r.role === 'moderator')
+          .map((r) => r.userId);
+        const notifyIds = [...new Set([ownerId, ...staff.map((s) => s.toString())].filter(Boolean))];
+        const actorName = req.user.fullName || req.user.username || 'Someone';
+        const body = `${actorName} requested to join ${group.name}`;
+        await Promise.all(
+          notifyIds.map(async (toUser) => {
+            await Notification.createNotification({
+              type: 'community_group_join',
+              fromUser: req.user._id,
+              toUser,
+              metadata: {
+                kind: 'community_group_join',
+                connectPageId: group.connectPageId.toString(),
+                groupChatId: group._id.toString(),
+                pageName: access.page.name,
+                groupName: group.name,
+                message: `requested to join ${group.name}`,
+              },
+            }).catch(() => null);
+            await sendNotificationToUser({
+              userId: toUser.toString(),
+              title: 'Group chat join request',
+              body,
+              data: {
+                type: 'community_group_join',
+                connectPageId: group.connectPageId.toString(),
+                groupChatId: group._id.toString(),
+                fromUserId: req.user._id.toString(),
+                pageName: access.page.name,
+                groupName: group.name,
+                kind: 'community_group_join',
+              },
+            }).catch(() => null);
+          })
+        );
+      } catch (e) {
+        logger.warn('joinGroupChat notify failed:', e?.message);
+      }
+
+      return sendSuccess(res, 200, 'Join request sent', { joinRequestPending: true });
+    }
+
+    chat.participants.push(req.user._id);
+    await chat.save();
+    group.memberCount = chat.participants.length;
+    await group.save();
+
+    return sendSuccess(res, 200, 'Joined group chat', {
+      groupChat: serializeGroupChat(group, { isMember: true }),
+    });
+  } catch (error) {
+    logger.error('joinGroupChat error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to join group chat');
+  }
+};
+
+const listGroupJoinRequests = async (req, res) => {
+  try {
+    const { groupChatId } = req.params;
+    const group = await CommunityGroupChat.findById(groupChatId);
+    if (!group) return sendError(res, 'RESOURCE_NOT_FOUND', 'Group chat not found');
+    const page = await loadPage(group.connectPageId);
+    if (!page || !canModerateCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+    const requests = await CommunityGroupJoinRequest.find({
+      groupChatId,
+      status: 'pending',
+    })
+      .populate('userId', 'fullName username profilePic')
+      .sort({ createdAt: -1 })
+      .lean();
+    return sendSuccess(res, 200, 'Join requests', { requests });
+  } catch (error) {
+    logger.error('listGroupJoinRequests error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list join requests');
+  }
+};
+
+const reviewGroupJoinRequest = async (req, res) => {
+  try {
+    const { requestId } = req.params;
+    const { action } = req.body;
+    if (!['accept', 'reject'].includes(action)) {
+      return sendError(res, 'VALIDATION_FAILED', 'action must be accept or reject');
+    }
+    const request = await CommunityGroupJoinRequest.findById(requestId);
+    if (!request || request.status !== 'pending') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Request not found');
+    }
+    const group = await CommunityGroupChat.findById(request.groupChatId);
+    const page = await loadPage(request.connectPageId);
+    if (!group || !page || !canModerateCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+
+    request.status = action === 'accept' ? 'accepted' : 'rejected';
+    request.reviewedBy = req.user._id;
+    request.reviewedAt = new Date();
+    await request.save();
+
+    if (action === 'accept') {
+      const chat = await Chat.findById(group.chatId);
+      if (chat) {
+        const exists = (chat.participants || []).some(
+          (p) => p && p.toString() === request.userId.toString()
+        );
+        if (!exists) {
+          chat.participants.push(request.userId);
+          await chat.save();
+          group.memberCount = chat.participants.length;
+          await group.save();
+        }
+      }
+      try {
+        const actorName = req.user.fullName || req.user.username || 'Someone';
+        const body = `${actorName} accepted your request to join ${group.name}`;
+        await Notification.createNotification({
+          type: 'community_group_join_approved',
+          fromUser: req.user._id,
+          toUser: request.userId,
+          metadata: {
+            kind: 'community_group_join',
+            connectPageId: group.connectPageId.toString(),
+            groupChatId: group._id.toString(),
+            pageName: page.name,
+            groupName: group.name,
+            message: `accepted your request to join ${group.name}`,
+          },
+        });
+        await sendNotificationToUser({
+          userId: request.userId.toString(),
+          title: 'Group chat request accepted',
+          body,
+          data: {
+            type: 'community_group_join_approved',
+            connectPageId: group.connectPageId.toString(),
+            groupChatId: group._id.toString(),
+            fromUserId: req.user._id.toString(),
+            pageName: page.name,
+            groupName: group.name,
+            kind: 'community_group_join',
+          },
+        });
+      } catch (_) {
+        /* non-critical */
+      }
+    }
+
+    return sendSuccess(res, 200, action === 'accept' ? 'Request accepted' : 'Request rejected', {
+      request,
+    });
+  } catch (error) {
+    logger.error('reviewGroupJoinRequest error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to review request');
+  }
+};
+
+const inviteToGroupChat = async (req, res) => {
+  try {
+    const { groupChatId } = req.params;
+    const { userId } = req.body;
+    if (!mongoose.Types.ObjectId.isValid(userId)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid user ID');
+    }
+    const group = await CommunityGroupChat.findById(groupChatId);
+    if (!group) return sendError(res, 'RESOURCE_NOT_FOUND', 'Group chat not found');
+    const page = await loadPage(group.connectPageId);
+    if (!page || !canModerateCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+    const access = await assertCommunityMember(group.connectPageId, userId);
+    if (!access.isMember) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Invitee must be a community member');
+    }
+    const chat = await Chat.findById(group.chatId);
+    if (!chat) return sendError(res, 'RESOURCE_NOT_FOUND', 'Chat missing');
+    const exists = (chat.participants || []).some((p) => p && p.toString() === userId.toString());
+    if (!exists) {
+      chat.participants.push(userId);
+      await chat.save();
+      group.memberCount = chat.participants.length;
+      await group.save();
+    }
+    return sendSuccess(res, 200, 'Member invited', {
+      groupChat: serializeGroupChat(group, { isMember: true }),
+    });
+  } catch (error) {
+    logger.error('inviteToGroupChat error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to invite');
+  }
+};
+
+// ─────────────────────────────────────────────
+// Events
+// ─────────────────────────────────────────────
+
+/**
+ * Global event feed: all public published events + any event the user
+ * has joined (registered / waitlisted / team), including members/private.
+ */
+const listEventsFeed = async (req, res) => {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const skip = (page - 1) * limit;
+    const uid = req.user._id;
+
+    const [myRegs, myTeams] = await Promise.all([
+      CommunityEventRegistration.find({
+        userId: uid,
+        status: { $in: ['active', 'waitlisted'] },
+      })
+        .select('eventId status')
+        .lean(),
+      CommunityEventTeam.find({
+        $or: [{ captainId: uid }, { memberIds: uid }],
+        status: { $ne: 'withdrawn' },
+      })
+        .select(
+          '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+        )
+        .lean(),
+    ]);
+
+    const joinedIds = [
+      ...new Set([
+        ...myRegs.map((r) => r.eventId.toString()),
+        ...myTeams.map((t) => t.eventId.toString()),
+      ]),
+    ]
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    const filter = {
+      status: { $nin: ['cancelled', 'draft'] },
+      $or: [{ visibility: 'public' }, ...(joinedIds.length ? [{ _id: { $in: joinedIds } }] : [])],
+    };
+
+    const [total, events] = await Promise.all([
+      CommunityEvent.countDocuments(filter),
+      CommunityEvent.find(filter).sort({ startsAt: 1 }).skip(skip).limit(limit).lean(),
+    ]);
+
+    const eventIds = events.map((e) => e._id);
+    const pageIds = [...new Set(events.map((e) => e.connectPageId.toString()))].filter(
+      (id) => mongoose.Types.ObjectId.isValid(id)
+    );
+
+    const [pages, competitions, teamRegs] = await Promise.all([
+      ConnectPage.find({ _id: { $in: pageIds } })
+        .select('name profileImage category status userId communityRoles')
+        .lean(),
+      eventIds.length
+        ? CommunityEventCompetition.find({ eventId: { $in: eventIds } }).lean()
+        : [],
+      // Team registrations for this user (regs above are userId-only)
+      CommunityEventRegistration.find({
+        eventId: { $in: eventIds },
+        status: { $in: ['active', 'waitlisted'] },
+        $or: [{ userId: uid }, { teamId: { $in: myTeams.map((t) => t._id) } }],
+      }).lean(),
+    ]);
+
+    const pageById = Object.fromEntries(pages.map((p) => [p._id.toString(), p]));
+    const competitionByEvent = Object.fromEntries(
+      competitions.map((c) => [c.eventId.toString(), c])
+    );
+    const teamByEvent = Object.fromEntries(
+      myTeams
+        .filter((t) => eventIds.some((id) => id.toString() === t.eventId.toString()))
+        .map((t) => [t.eventId.toString(), t])
+    );
+
+    const registeredEventIds = new Set();
+    const waitlistedEventIds = new Set();
+    const regStatusByEvent = {};
+    teamRegs.forEach((r) => {
+      const eid = r.eventId.toString();
+      if (r.userId && r.userId.toString() === uid.toString()) {
+        regStatusByEvent[eid] = r.status;
+        if (r.status === 'active') registeredEventIds.add(eid);
+        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+      }
+      const myTeam = teamByEvent[eid];
+      if (r.teamId && myTeam && myTeam._id.toString() === r.teamId.toString() && r.status === 'active') {
+        registeredEventIds.add(eid);
+        regStatusByEvent[eid] = 'active';
+      }
+    });
+    // Incomplete teams are forming — not yet registered / competition-eligible
+    Object.keys(teamByEvent).forEach((eid) => {
+      const team = teamByEvent[eid];
+      if (computeTeamComplete(team)) {
+        registeredEventIds.add(eid);
+        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      }
+    });
+
+    return sendSuccess(res, 200, 'Events feed', {
+      events: events.map((e) => {
+        const eid = e._id.toString();
+        const pageDoc = pageById[e.connectPageId.toString()] || null;
+        const competition = competitionByEvent[eid] || null;
+        const competitionOut = competition
+          ? (() => {
+              const allowedMedia = normalizeAllowedMedia(
+                competition.allowedMedia || e.allowedEntryMedia
+              );
+              const quota = normalizeEntryQuota(
+                {
+                  entryQuotaMode: competition.entryQuotaMode || e.entryQuotaMode,
+                  maxEntriesTotal: competition.maxEntriesTotal ?? e.maxEntriesTotal,
+                  maxEntriesByType: competition.maxEntriesByType || e.maxEntriesByType,
+                },
+                allowedMedia
+              );
+              return {
+                ...competition,
+                allowedMedia,
+                entryQuotaMode: quota.entryQuotaMode,
+                maxEntriesTotal: quota.maxEntriesTotal,
+                maxEntriesByType: quota.maxEntriesByType,
+              };
+            })()
+          : null;
+        return serializeEvent(e, {
+          isRegistered: registeredEventIds.has(eid),
+          isWaitlisted: waitlistedEventIds.has(eid),
+          registrationStatus: regStatusByEvent[eid] || null,
+          isFull: isEventFull(e),
+          canManage: pageDoc
+            ? canManageCommunity(pageDoc, uid) || isEventHost(e, uid)
+            : isEventHost(e, uid),
+          myTeam: serializeMyTeam(teamByEvent[eid]),
+          competition: competitionOut,
+          page: pageDoc
+            ? {
+                _id: pageDoc._id,
+                name: pageDoc.name,
+                profileImage: pageDoc.profileImage || '',
+                category: pageDoc.category,
+              }
+            : null,
+        });
+      }),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    logger.error('listEventsFeed error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list events');
+  }
+};
+
+const listEvents = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const access = await assertCommunityMember(pageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+
+    const filter = { connectPageId: pageId, status: { $ne: 'cancelled' } };
+    if (!access.isMember) {
+      filter.visibility = 'public';
+    }
+
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
+
+    const [total, events] = await Promise.all([
+      CommunityEvent.countDocuments(filter),
+      CommunityEvent.find(filter)
+        .sort({ startsAt: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .lean(),
+    ]);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const pagination = { page, limit, total, totalPages, hasMore: page * limit < total };
+    const eventIds = events.map((e) => e._id);
+
+    const myTeams = await CommunityEventTeam.find({
+      eventId: { $in: eventIds },
+      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+      status: { $ne: 'withdrawn' },
+    })
+      .select(
+        '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+      )
+      .lean();
+    const myRegs = await CommunityEventRegistration.find({
+      eventId: { $in: eventIds },
+      status: { $in: ['active', 'waitlisted'] },
+      $or: [{ userId: req.user._id }, { teamId: { $in: myTeams.map((t) => t._id) } }],
+    }).lean();
+    const teamByEvent = Object.fromEntries(myTeams.map((t) => [t.eventId.toString(), t]));
+
+    const competitions = eventIds.length
+      ? await CommunityEventCompetition.find({ eventId: { $in: eventIds } }).lean()
+      : [];
+    const competitionByEvent = Object.fromEntries(
+      competitions.map((c) => [c.eventId.toString(), c])
+    );
+
+    const registeredEventIds = new Set();
+    const waitlistedEventIds = new Set();
+    const regStatusByEvent = {};
+    myRegs.forEach((r) => {
+      const eid = r.eventId.toString();
+      if (r.userId && r.userId.toString() === req.user._id.toString()) {
+        regStatusByEvent[eid] = r.status;
+        if (r.status === 'active') registeredEventIds.add(eid);
+        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+      }
+      const myTeam = teamByEvent[eid];
+      if (
+        r.teamId &&
+        myTeam &&
+        myTeam._id.toString() === r.teamId.toString() &&
+        r.status === 'active' &&
+        computeTeamComplete(myTeam)
+      ) {
+        registeredEventIds.add(eid);
+        regStatusByEvent[eid] = 'active';
+      }
+    });
+    // Only completed teams count as registered / competition-eligible
+    Object.keys(teamByEvent).forEach((eid) => {
+      const team = teamByEvent[eid];
+      if (computeTeamComplete(team)) {
+        registeredEventIds.add(eid);
+        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+      }
+    });
+
+    return sendSuccess(res, 200, 'Events', {
+      events: events.map((e) => {
+        const eid = e._id.toString();
+        const competition = competitionByEvent[eid] || null;
+        const competitionOut = competition
+          ? (() => {
+              const allowedMedia = normalizeAllowedMedia(
+                competition.allowedMedia || e.allowedEntryMedia
+              );
+              const quota = normalizeEntryQuota(
+                {
+                  entryQuotaMode: competition.entryQuotaMode || e.entryQuotaMode,
+                  maxEntriesTotal: competition.maxEntriesTotal ?? e.maxEntriesTotal,
+                  maxEntriesByType: competition.maxEntriesByType || e.maxEntriesByType,
+                },
+                allowedMedia
+              );
+              return {
+                ...competition,
+                allowedMedia,
+                entryQuotaMode: quota.entryQuotaMode,
+                maxEntriesTotal: quota.maxEntriesTotal,
+                maxEntriesByType: quota.maxEntriesByType,
+              };
+            })()
+          : null;
+        return serializeEvent(e, {
+          isRegistered: registeredEventIds.has(eid),
+          isWaitlisted: waitlistedEventIds.has(eid),
+          registrationStatus: regStatusByEvent[eid] || null,
+          isFull: isEventFull(e),
+          canManage:
+            canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id),
+          myTeam: serializeMyTeam(teamByEvent[eid]),
+          competition: competitionOut,
+        });
+      }),
+      pagination,
+    });
+  } catch (error) {
+    logger.error('listEvents error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list events');
+  }
+};
+
+const createEvent = async (req, res) => {
+  try {
+    const { pageId } = req.params;
+    const page = await loadPage(pageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+    if (!canManageCommunity(page, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only owner/admins can create events');
+    }
+
+    const {
+      title,
+      description = '',
+      startsAt,
+      endsAt = null,
+      location = {},
+      coverImage = '',
+      maxParticipants = null,
+      teamSize = null,
+      visibility = 'members',
+      participationMode = 'individual',
+      allowedEntryMedia = 'all',
+      entryQuotaMode = 'total',
+      maxEntriesTotal = 1,
+      maxEntriesByType = undefined,
+      templateKey = null,
+      hostIds = [],
+      registrationOpen = true,
+    } = req.body;
+
+    if (!title || !startsAt) {
+      return sendError(res, 'VALIDATION_FAILED', 'title and startsAt are required');
+    }
+    if (!['individual', 'group', 'both'].includes(participationMode)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid participationMode');
+    }
+    if (!['public', 'members', 'private'].includes(visibility)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid visibility');
+    }
+    const teamCapacityError = validateTeamCapacity({
+      participationMode,
+      maxParticipants,
+      teamSize:
+        participationMode === 'individual'
+          ? null
+          : teamSize != null && teamSize !== ''
+            ? teamSize
+            : 2,
+    });
+    if (teamCapacityError) {
+      return sendError(res, 'VALIDATION_FAILED', teamCapacityError);
+    }
+    if (templateKey && !EVENT_TEMPLATE_KEYS.includes(templateKey)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid templateKey');
+    }
+    if (!isValidAllowedMediaInput(allowedEntryMedia)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
+      );
+    }
+    const resolvedEntryMedia = normalizeAllowedMedia(allowedEntryMedia);
+    if (resolvedEntryMedia.length === 0) {
+      return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
+    }
+    const resolvedQuota = normalizeEntryQuota(
+      { entryQuotaMode, maxEntriesTotal, maxEntriesByType },
+      resolvedEntryMedia
+    );
+
+    const ownerId = ownerIdOf(page);
+    const hosts = [
+      ...new Set(
+        [req.user._id.toString(), ownerId, ...(hostIds || []).map((h) => h.toString())].filter(
+          Boolean
+        )
+      ),
+    ].map((id) => new mongoose.Types.ObjectId(id));
+
+    const eventChat = await createChatRoom({
+      type: 'community_event',
+      title: `${String(title).trim()} · Event`,
+      connectPageId: pageId,
+      participants: hosts,
+      ownerId: req.user._id,
+      relatedType: 'community_event',
+    });
+
+    const announceChat = await createChatRoom({
+      type: 'community_event_announce',
+      title: `${String(title).trim()} · Announcements`,
+      connectPageId: pageId,
+      participants: hosts,
+      ownerId: req.user._id,
+      relatedType: 'community_event',
+    });
+
+    const event = await CommunityEvent.create({
+      connectPageId: pageId,
+      title: String(title).trim().slice(0, 120),
+      description: String(description || '').slice(0, 5000),
+      startsAt: new Date(startsAt),
+      endsAt: endsAt ? new Date(endsAt) : null,
+      location: {
+        address: location?.address || '',
+        coordinates: {
+          latitude: Number(location?.coordinates?.latitude) || 0,
+          longitude: Number(location?.coordinates?.longitude) || 0,
+        },
+      },
+      coverImage: coverImage || '',
+      maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+      teamSize:
+        participationMode === 'individual'
+          ? null
+          : Math.max(2, Math.min(50, Number(teamSize) || 2)),
+      visibility,
+      participationMode,
+      allowedEntryMedia: resolvedEntryMedia,
+      entryQuotaMode: resolvedQuota.entryQuotaMode,
+      maxEntriesTotal: resolvedQuota.maxEntriesTotal,
+      maxEntriesByType: resolvedQuota.maxEntriesByType,
+      templateKey: templateKey || undefined,
+      hostIds: hosts,
+      createdBy: req.user._id,
+      registrationOpen: registrationOpen !== false,
+      chatId: eventChat._id,
+      announcementChatId: announceChat._id,
+      status: 'published',
+      waitlistCount: 0,
+    });
+
+    eventChat.relatedEntity = { type: 'community_event', refId: event._id };
+    announceChat.relatedEntity = { type: 'community_event', refId: event._id };
+    await eventChat.save();
+    await announceChat.save();
+
+    // Host is in for individual/both events so they can open competitions without a second Register tap
+    if (event.participationMode !== 'group') {
+      try {
+        await CommunityEventRegistration.create({
+          eventId: event._id,
+          connectPageId: pageId,
+          mode: 'individual',
+          userId: req.user._id,
+          status: 'active',
+        });
+        event.participantCount = 1;
+        await event.save();
+      } catch (regErr) {
+        logger.warn('createEvent host auto-register skipped:', regErr?.message || regErr);
+      }
+    }
+
+    // Notify active community members (best-effort)
+    try {
+      const followerCursor = ConnectFollow.find({
+        connectPageId: pageId,
+        status: 'active',
+      })
+        .select('followerId')
+        .sort({ _id: 1 })
+        .lean()
+        .cursor();
+      const actorName = req.user.fullName || req.user.username || 'A host';
+      const body = `${actorName} published ${event.title}`;
+      await forEachInChunks(followerCursor, NOTIFY_CHUNK_SIZE, async (followers) => {
+        const recipientIds = [
+          ...new Set(
+            followers
+              .map((f) => (f.followerId?._id || f.followerId)?.toString())
+              .filter((id) => id && id !== req.user._id.toString())
+          ),
+        ];
+        await Promise.all(
+          recipientIds.map(async (toUser) => {
+            await Notification.createNotification({
+              type: 'community_event_published',
+              fromUser: req.user._id,
+              toUser,
+              metadata: {
+                kind: 'community_event_published',
+                connectPageId: pageId.toString(),
+                eventId: event._id.toString(),
+                pageName: page.name,
+                eventTitle: event.title,
+                message: `published ${event.title}`,
+              },
+            }).catch(() => null);
+            await sendNotificationToUser({
+              userId: toUser,
+              title: 'New community event',
+              body,
+              data: {
+                type: 'community_event_published',
+                connectPageId: pageId.toString(),
+                eventId: event._id.toString(),
+                fromUserId: req.user._id.toString(),
+                pageName: page.name,
+                eventTitle: event.title,
+                kind: 'community_event_published',
+              },
+            }).catch(() => null);
+          })
+        );
+      });
+    } catch (e) {
+      logger.warn('createEvent notify failed:', e?.message);
+    }
+
+    return sendSuccess(res, 201, 'Event created', { event: serializeEvent(event) });
+  } catch (error) {
+    logger.error('createEvent error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to create event');
+  }
+};
+
+const getEvent = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId).lean();
+    if (!event || event.status === 'cancelled') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    const access = await assertCommunityMember(event.connectPageId, req.user._id);
+    if (access.error) return sendError(res, access.error[0], access.error[1]);
+    if (event.visibility !== 'public' && !access.isMember) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Members only');
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId }).lean();
+    const myRegistration = await CommunityEventRegistration.findOne({
+      eventId,
+      userId: req.user._id,
+      status: { $in: ['active', 'waitlisted'] },
+    }).lean();
+    const myTeam = await CommunityEventTeam.findOne({
+      eventId,
+      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+      status: { $ne: 'withdrawn' },
+    }).lean();
+    const isRegistered =
+      !!(myRegistration && myRegistration.status === 'active') || !!myTeam;
+    const isWaitlisted = !!(myRegistration && myRegistration.status === 'waitlisted');
+
+    return sendSuccess(res, 200, 'Event', {
+      event: serializeEvent(event, {
+        canManage:
+          canManageCommunity(access.page, req.user._id) || isEventHost(event, req.user._id),
+        isRegistered,
+        isWaitlisted,
+        registrationStatus: myRegistration?.status || (myTeam ? 'active' : null),
+        isFull: isEventFull(event),
+        myTeam: myTeam || null,
+        competition: competition || null,
+      }),
+    });
+  } catch (error) {
+    logger.error('getEvent error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load event');
+  }
+};
+
+const updateEvent = async (req, res) => {
+  try {
+    const event = await CommunityEvent.findById(req.params.eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+    const fields = [
+      'title',
+      'description',
+      'startsAt',
+      'endsAt',
+      'coverImage',
+      'maxParticipants',
+      'teamSize',
+      'visibility',
+      'participationMode',
+      'allowedEntryMedia',
+      'entryQuotaMode',
+      'maxEntriesTotal',
+      'maxEntriesByType',
+      'templateKey',
+      'registrationOpen',
+      'status',
+    ];
+    for (const key of fields) {
+      if (req.body[key] !== undefined) {
+        if (key === 'startsAt' || key === 'endsAt') {
+          event[key] = req.body[key] ? new Date(req.body[key]) : null;
+        } else if (key === 'allowedEntryMedia') {
+          if (!isValidAllowedMediaInput(req.body[key])) {
+            return sendError(
+              res,
+              'VALIDATION_FAILED',
+              'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
+            );
+          }
+          const resolved = normalizeAllowedMedia(req.body[key]);
+          if (resolved.length === 0) {
+            return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
+          }
+          event[key] = resolved;
+        } else if (key === 'templateKey') {
+          if (req.body[key] && !EVENT_TEMPLATE_KEYS.includes(req.body[key])) {
+            return sendError(res, 'VALIDATION_FAILED', 'Invalid templateKey');
+          }
+          event[key] = req.body[key] || undefined;
+        } else if (key === 'maxParticipants') {
+          event.maxParticipants = req.body.maxParticipants
+            ? Number(req.body.maxParticipants)
+            : null;
+        } else if (key === 'teamSize') {
+          event.teamSize = req.body.teamSize ? Number(req.body.teamSize) : null;
+        } else if (
+          key === 'entryQuotaMode' ||
+          key === 'maxEntriesTotal' ||
+          key === 'maxEntriesByType'
+        ) {
+          // Applied together after the loop via normalizeEntryQuota
+        } else {
+          event[key] = req.body[key];
+        }
+      }
+    }
+    if (req.body.location) event.location = req.body.location;
+
+    if (event.participationMode === 'individual') {
+      event.teamSize = null;
+    } else if (!event.teamSize) {
+      event.teamSize = 2;
+    }
+
+    const teamCapacityError = validateTeamCapacity({
+      participationMode: event.participationMode,
+      maxParticipants: event.maxParticipants,
+      teamSize: event.teamSize,
+    });
+    if (teamCapacityError) {
+      return sendError(res, 'VALIDATION_FAILED', teamCapacityError);
+    }
+
+    if (
+      req.body.entryQuotaMode !== undefined ||
+      req.body.maxEntriesTotal !== undefined ||
+      req.body.maxEntriesByType !== undefined ||
+      req.body.allowedEntryMedia !== undefined
+    ) {
+      const quota = normalizeEntryQuota(
+        {
+          entryQuotaMode:
+            req.body.entryQuotaMode !== undefined
+              ? req.body.entryQuotaMode
+              : event.entryQuotaMode,
+          maxEntriesTotal:
+            req.body.maxEntriesTotal !== undefined
+              ? req.body.maxEntriesTotal
+              : event.maxEntriesTotal,
+          maxEntriesByType:
+            req.body.maxEntriesByType !== undefined
+              ? req.body.maxEntriesByType
+              : event.maxEntriesByType,
+        },
+        event.allowedEntryMedia
+      );
+      event.entryQuotaMode = quota.entryQuotaMode;
+      event.maxEntriesTotal = quota.maxEntriesTotal;
+      event.maxEntriesByType = quota.maxEntriesByType;
+    }
+
+    await event.save();
+
+    // Keep competition media + quota rules in sync when host changes event settings
+    if (
+      req.body.allowedEntryMedia !== undefined ||
+      req.body.entryQuotaMode !== undefined ||
+      req.body.maxEntriesTotal !== undefined ||
+      req.body.maxEntriesByType !== undefined
+    ) {
+      await CommunityEventCompetition.updateOne(
+        { eventId: event._id },
+        {
+          $set: {
+            allowedMedia: normalizeAllowedMedia(event.allowedEntryMedia),
+            entryQuotaMode: event.entryQuotaMode,
+            maxEntriesTotal: event.maxEntriesTotal,
+            maxEntriesByType: event.maxEntriesByType,
+          },
+        }
+      );
+    }
+
+    return sendSuccess(res, 200, 'Event updated', { event: serializeEvent(event) });
+  } catch (error) {
+    logger.error('updateEvent error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to update event');
+  }
+};
+
+const registerForEvent = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event || event.status === 'cancelled') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    if (!event.registrationOpen) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
+    }
+    const access = await assertCommunityMember(event.connectPageId, req.user._id);
+    if (!access.isMember) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
+    }
+    if (event.participationMode === 'group') {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event requires team registration');
+    }
+
+    const formingTeam = await CommunityEventTeam.findOne({
+      eventId,
+      status: { $ne: 'withdrawn' },
+      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+    }).select('isComplete expectedSize memberIds pendingInviteIds name');
+    if (formingTeam && !computeTeamComplete(formingTeam)) {
+      const expected = Math.max(2, Number(formingTeam.expectedSize) || 2);
+      const members = Array.isArray(formingTeam.memberIds) ? formingTeam.memberIds.length : 0;
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `You’re on team “${formingTeam.name || 'Team'}” (${members}/${expected}). Wait until everyone accepts — then the team can enter the competition.`
+      );
+    }
+
+    const existing = await CommunityEventRegistration.findOne({
+      eventId,
+      userId: req.user._id,
+      status: { $in: ['active', 'waitlisted'] },
+    });
+    if (existing) {
+      // Self-heal: ensure active registrants are on event chats even if a prior join missed it
+      if (existing.status === 'active') {
+        await addUserToEventChats(event, req.user._id);
+      }
+      return sendSuccess(res, 200, existing.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered', {
+        registration: existing,
+        isWaitlisted: existing.status === 'waitlisted',
+        isRegistered: existing.status === 'active',
+      });
+    }
+
+    // Reactivate a prior cancellation if a seat is free; otherwise waitlist
+    const prior = await CommunityEventRegistration.findOne({
+      eventId,
+      userId: req.user._id,
+      status: 'cancelled',
+    });
+
+    // Atomically claim a seat; if the event is full, claim a waitlist slot instead
+    let nextStatus = 'active';
+    let claimedEvent = await claimActiveSeat(event._id);
+    if (!claimedEvent) {
+      nextStatus = 'waitlisted';
+      claimedEvent = await claimWaitlistSlot(event._id);
+    }
+    const releaseClaim = () =>
+      (nextStatus === 'active' ? releaseActiveSeat(event._id) : releaseWaitlistSlot(event._id)).catch(
+        () => null
+      );
+
+    let registration;
+    try {
+      if (prior) {
+        prior.status = nextStatus;
+        prior.mode = 'individual';
+        await prior.save();
+        registration = prior;
+      } else {
+        registration = await CommunityEventRegistration.create({
+          eventId,
+          connectPageId: event.connectPageId,
+          mode: 'individual',
+          userId: req.user._id,
+          status: nextStatus,
+        });
+      }
+    } catch (regErr) {
+      await releaseClaim();
+      if (regErr && regErr.code === 11000) {
+        // Concurrent duplicate request — report the registration that won the race
+        const raced = await CommunityEventRegistration.findOne({
+          eventId,
+          userId: req.user._id,
+          status: { $in: ['active', 'waitlisted'] },
+        });
+        if (raced) {
+          return sendSuccess(
+            res,
+            200,
+            raced.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered',
+            {
+              registration: raced,
+              isWaitlisted: raced.status === 'waitlisted',
+              isRegistered: raced.status === 'active',
+            }
+          );
+        }
+      }
+      throw regErr;
+    }
+    syncEventCounts(event, claimedEvent);
+
+    if (nextStatus === 'active') {
+      await addUserToEventChats(event, req.user._id);
+      return sendSuccess(res, 201, 'Registered', {
+        registration,
+        isRegistered: true,
+        isWaitlisted: false,
+      });
+    }
+
+    return sendSuccess(res, 201, 'Added to waitlist', {
+      registration,
+      isRegistered: false,
+      isWaitlisted: true,
+    });
+  } catch (error) {
+    logger.error('registerForEvent error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to register');
+  }
+};
+
+const leaveEvent = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+
+    // Atomically cancel (returns the pre-update doc) so a double-leave can't double-decrement
+    const registration = await CommunityEventRegistration.findOneAndUpdate(
+      { eventId, userId: req.user._id, status: { $in: ['active', 'waitlisted'] } },
+      { $set: { status: 'cancelled' } },
+      { new: false }
+    );
+    if (!registration) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'You are not registered for this event');
+    }
+
+    const wasActive = registration.status === 'active';
+    const wasWaitlisted = registration.status === 'waitlisted';
+
+    if (wasActive) {
+      const released = await releaseActiveSeat(event._id);
+      syncEventCounts(event, released);
+      await promoteNextWaitlisted(event);
+    } else if (wasWaitlisted) {
+      const released = await releaseWaitlistSlot(event._id);
+      syncEventCounts(event, released);
+    }
+
+    return sendSuccess(res, 200, 'Left event', {
+      event: serializeEvent(event),
+    });
+  } catch (error) {
+    logger.error('leaveEvent error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to leave event');
+  }
+};
+
+const createEventTeam = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const { name, expectedSize, memberIds = [] } = req.body;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!event.registrationOpen) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
+    }
+    if (event.participationMode === 'individual') {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event is individual only');
+    }
+    const access = await assertCommunityMember(event.connectPageId, req.user._id);
+    if (!access.isMember) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
+    }
+
+    const requiredSize =
+      event.teamSize != null
+        ? Math.max(2, Math.min(50, Number(event.teamSize)))
+        : Math.max(2, Math.min(50, Number(expectedSize) || memberIds.length + 1 || 2));
+    const size = requiredSize;
+    if (
+      event.teamSize != null &&
+      expectedSize != null &&
+      expectedSize !== '' &&
+      Number(expectedSize) !== size
+    ) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `This event requires exactly ${size} members per team`
+      );
+    }
+
+    const inviteIds = [...new Set((memberIds || []).map((id) => id.toString()))].filter(
+      (id) => id !== req.user._id.toString()
+    );
+
+    if (inviteIds.length !== size - 1) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        `Invite exactly ${size - 1} teammate${size - 1 === 1 ? '' : 's'} so the full team of ${size} can form. The team is eligible for the competition only after everyone accepts.`
+      );
+    }
+
+    if (event.maxParticipants) {
+      const activeTeams = await CommunityEventTeam.countDocuments({
+        eventId,
+        status: { $in: ['forming', 'active'] },
+      });
+      const maxTeams = Math.floor(Number(event.maxParticipants) / size);
+      if (maxTeams > 0 && activeTeams >= maxTeams) {
+        return sendError(
+          res,
+          'BUSINESS_LIMIT_EXCEEDED',
+          `All team slots are full (${maxTeams} teams × ${size} members)`
+        );
+      }
+    }
+
+    for (const mid of inviteIds) {
+      const mAccess = await assertCommunityMember(event.connectPageId, mid);
+      if (!mAccess.isMember) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'Every teammate must be a community member with a Taatom account'
+        );
+      }
+    }
+
+    const teamChat = await createChatRoom({
+      type: 'community_event_team',
+      title: `${String(name || 'Team').trim()} · ${event.title}`,
+      connectPageId: event.connectPageId,
+      participants: [req.user._id],
+      ownerId: req.user._id,
+      relatedType: 'community_event_team',
+    });
+
+    const team = await CommunityEventTeam.create({
+      eventId,
+      connectPageId: event.connectPageId,
+      name: String(name || 'Team').trim().slice(0, 80),
+      captainId: req.user._id,
+      memberIds: [req.user._id],
+      expectedSize: size,
+      pendingInviteIds: inviteIds.map((id) => new mongoose.Types.ObjectId(id)),
+      isComplete: false,
+      teamChatId: teamChat._id,
+      status: 'forming',
+    });
+
+    teamChat.relatedEntity = { type: 'community_event_team', refId: team._id };
+    await teamChat.save();
+
+    try {
+      const actorName = req.user.fullName || req.user.username || 'Someone';
+      const body = `${actorName} invited you to join team ${team.name} for ${event.title}`;
+      await Promise.all(
+        inviteIds.map(async (toUser) => {
+          await Notification.createNotification({
+            type: 'community_event_team_invite',
+            fromUser: req.user._id,
+            toUser,
+            metadata: {
+              kind: 'community_event_team_invite',
+              connectPageId: event.connectPageId.toString(),
+              eventId: event._id.toString(),
+              teamId: team._id.toString(),
+              pageName: access.page.name,
+              eventTitle: event.title,
+              teamName: team.name,
+              message: `invited you to join team ${team.name} for ${event.title}`,
+            },
+          }).catch(() => null);
+          await sendNotificationToUser({
+            userId: toUser.toString(),
+            title: 'Event team invite',
+            body,
+            data: {
+              type: 'community_event_team_invite',
+              connectPageId: event.connectPageId.toString(),
+              eventId: event._id.toString(),
+              teamId: team._id.toString(),
+              fromUserId: req.user._id.toString(),
+              pageName: access.page.name,
+              eventTitle: event.title,
+              teamName: team.name,
+              kind: 'community_event_team_invite',
+            },
+          }).catch(() => null);
+        })
+      );
+    } catch (_) {
+      /* non-critical */
+    }
+
+    return sendSuccess(res, 201, 'Team created', { team });
+  } catch (error) {
+    logger.error('createEventTeam error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to create team');
+  }
+};
+
+const acceptTeamInvite = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+    const pending = (team.pendingInviteIds || []).some(
+      (id) => id && id.toString() === req.user._id.toString()
+    );
+    if (!pending) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No pending invite');
+    }
+
+    const access = await assertCommunityMember(team.connectPageId, req.user._id);
+    if (!access.isMember) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
+    }
+
+    team.pendingInviteIds = (team.pendingInviteIds || []).filter(
+      (id) => id.toString() !== req.user._id.toString()
+    );
+    if (!(team.memberIds || []).some((id) => id.toString() === req.user._id.toString())) {
+      team.memberIds.push(req.user._id);
+    }
+    // Full roster must accept before the team is competition-eligible
+    team.isComplete = computeTeamComplete(team);
+    if (team.isComplete) team.status = 'active';
+    else team.status = 'forming';
+    await team.save();
+
+    if (team.teamChatId) {
+      await Chat.findByIdAndUpdate(team.teamChatId, {
+        $addToSet: { participants: req.user._id },
+      });
+    }
+
+    if (team.isComplete) {
+      const existingReg = await CommunityEventRegistration.findOne({
+        eventId: team.eventId,
+        teamId: team._id,
+        status: 'active',
+      });
+      if (!existingReg) {
+        await CommunityEventRegistration.create({
+          eventId: team.eventId,
+          connectPageId: team.connectPageId,
+          mode: 'team',
+          teamId: team._id,
+          status: 'active',
+        });
+        await CommunityEvent.findByIdAndUpdate(team.eventId, {
+          $inc: { participantCount: 1 },
+        });
+      }
+      const event = await CommunityEvent.findById(team.eventId).select('chatId announcementChatId');
+      if (event?.chatId) {
+        await Chat.findByIdAndUpdate(event.chatId, {
+          $addToSet: { participants: { $each: team.memberIds } },
+        });
+      }
+      if (event?.announcementChatId) {
+        await Chat.findByIdAndUpdate(event.announcementChatId, {
+          $addToSet: { participants: { $each: team.memberIds } },
+        });
+      }
+    }
+
+    return sendSuccess(res, 200, 'Joined team', { team });
+  } catch (error) {
+    logger.error('acceptTeamInvite error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to accept invite');
+  }
+};
+
+const openEventHostDm = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const { hostUserId } = req.body;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!mongoose.Types.ObjectId.isValid(hostUserId)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid host');
+    }
+    if (!isEventHost(event, hostUserId)) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'User is not an event host');
+    }
+
+    const registered =
+      (await CommunityEventRegistration.exists({
+        eventId,
+        userId: req.user._id,
+        status: 'active',
+      })) ||
+      (await CommunityEventTeam.exists({
+        eventId,
+        $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+        status: { $ne: 'withdrawn' },
+      }));
+    if (!registered && !isEventHost(event, req.user._id)) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Register for the event first');
+    }
+
+    let chat = await Chat.findOne({
+      type: 'community_event_dm',
+      'relatedEntity.refId': event._id,
+      participants: { $all: [req.user._id, hostUserId], $size: 2 },
+    });
+    if (!chat) {
+      chat = await createChatRoom({
+        type: 'community_event_dm',
+        title: `${event.title} · Host chat`,
+        connectPageId: event.connectPageId,
+        participants: [req.user._id, hostUserId],
+        ownerId: hostUserId,
+        relatedType: 'community_event',
+        relatedId: event._id,
+      });
+    }
+
+    return sendSuccess(res, 200, 'Event DM ready', { chatId: chat._id });
+  } catch (error) {
+    logger.error('openEventHostDm error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to open host chat');
+  }
+};
+
+// ─────────────────────────────────────────────
+// Competition rankings
+// ─────────────────────────────────────────────
+
+const upsertCompetition = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can manage competition');
+    }
+
+    const {
+      enabled = true,
+      rankBy = 'likes',
+      rankMode = 'engagement',
+      judgeWeight = 50,
+      judgeIds,
+      allowedMedia,
+      entryQuotaMode,
+      maxEntriesTotal,
+      maxEntriesByType,
+      rulesText = '',
+      submissionsOpen = true,
+      startsAt = null,
+      endsAt = null,
+      frozen = false,
+      scoringSystem = 'legacy',
+      pointsConfig,
+    } = req.body;
+
+    if (!['likes', 'views'].includes(rankBy)) {
+      return sendError(res, 'VALIDATION_FAILED', 'rankBy must be likes or views');
+    }
+    if (!['engagement', 'judges', 'hybrid'].includes(rankMode)) {
+      return sendError(res, 'VALIDATION_FAILED', 'rankMode must be engagement, judges, or hybrid');
+    }
+    if (!['legacy', 'points_table'].includes(scoringSystem)) {
+      return sendError(res, 'VALIDATION_FAILED', 'scoringSystem must be legacy or points_table');
+    }
+    const resolvedJudgeWeight = Math.max(0, Math.min(100, Number(judgeWeight) || 50));
+    const pointsSanitized = sanitizePointsConfigInput(
+      pointsConfig !== undefined ? pointsConfig : defaultPointsConfig()
+    );
+    if (!pointsSanitized.ok) {
+      return sendError(res, 'VALIDATION_FAILED', pointsSanitized.error);
+    }
+    const mediaInput =
+      allowedMedia !== undefined ? allowedMedia : event.allowedEntryMedia || ALL_ENTRY_MEDIA;
+    if (!isValidAllowedMediaInput(mediaInput)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'allowedMedia must be a non-empty list of post, short, long_video, and/or other'
+      );
+    }
+    const resolvedMedia = normalizeAllowedMedia(mediaInput);
+    if (resolvedMedia.length === 0) {
+      return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
+    }
+    const resolvedJudgeIds = Array.isArray(judgeIds)
+      ? [...new Set(judgeIds.map((id) => String(id)).filter((id) => mongoose.Types.ObjectId.isValid(id)))]
+          .map((id) => new mongoose.Types.ObjectId(id))
+      : undefined;
+
+    let competition = await CommunityEventCompetition.findOne({ eventId });
+    const resolvedQuota = normalizeEntryQuota(
+      {
+        entryQuotaMode:
+          entryQuotaMode !== undefined
+            ? entryQuotaMode
+            : event.entryQuotaMode || competition?.entryQuotaMode,
+        maxEntriesTotal:
+          maxEntriesTotal !== undefined
+            ? maxEntriesTotal
+            : event.maxEntriesTotal ?? competition?.maxEntriesTotal,
+        maxEntriesByType:
+          maxEntriesByType !== undefined
+            ? maxEntriesByType
+            : event.maxEntriesByType || competition?.maxEntriesByType,
+      },
+      resolvedMedia
+    );
+    if (!competition) {
+      competition = await CommunityEventCompetition.create({
+        eventId,
+        connectPageId: event.connectPageId,
+        enabled: !!enabled,
+        rankBy,
+        rankMode,
+        judgeWeight: resolvedJudgeWeight,
+        scoringSystem,
+        pointsConfig: pointsSanitized.value,
+        judgeIds: resolvedJudgeIds || [],
+        allowedMedia: resolvedMedia,
+        entryQuotaMode: resolvedQuota.entryQuotaMode,
+        maxEntriesTotal: resolvedQuota.maxEntriesTotal,
+        maxEntriesByType: resolvedQuota.maxEntriesByType,
+        rulesText: String(rulesText || '').slice(0, 4000),
+        submissionsOpen: submissionsOpen !== false,
+        startsAt: startsAt ? new Date(startsAt) : null,
+        endsAt: endsAt ? new Date(endsAt) : null,
+        frozen: !!frozen,
+        createdBy: req.user._id,
+      });
+    } else {
+      competition.enabled = enabled !== undefined ? !!enabled : competition.enabled;
+      competition.rankBy = rankBy;
+      competition.rankMode = rankMode;
+      competition.judgeWeight = resolvedJudgeWeight;
+      competition.scoringSystem = scoringSystem;
+      if (pointsConfig !== undefined || scoringSystem === 'points_table') {
+        competition.pointsConfig = pointsSanitized.value;
+      }
+      if (resolvedJudgeIds !== undefined) competition.judgeIds = resolvedJudgeIds;
+      competition.allowedMedia = resolvedMedia;
+      competition.entryQuotaMode = resolvedQuota.entryQuotaMode;
+      competition.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
+      competition.maxEntriesByType = resolvedQuota.maxEntriesByType;
+      if (rulesText !== undefined) competition.rulesText = String(rulesText).slice(0, 4000);
+      if (submissionsOpen !== undefined) competition.submissionsOpen = !!submissionsOpen;
+      if (startsAt !== undefined) competition.startsAt = startsAt ? new Date(startsAt) : null;
+      if (endsAt !== undefined) competition.endsAt = endsAt ? new Date(endsAt) : null;
+      if (frozen !== undefined) competition.frozen = !!frozen;
+      sanitizeCompetitionDoc(competition);
+      await competition.save();
+    }
+
+    // Keep event quota fields aligned with competition
+    event.allowedEntryMedia = resolvedMedia;
+    event.entryQuotaMode = resolvedQuota.entryQuotaMode;
+    event.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
+    event.maxEntriesByType = resolvedQuota.maxEntriesByType;
+    await event.save();
+
+    if (competition.frozen) {
+      const active = await CommunityEventSubmission.find({
+        competitionId: competition._id,
+        status: 'active',
+      });
+      for (const sub of active) {
+        const post = await Post.findById(sub.postId).select('likesCount viewsCount views').lean();
+        if (!post) continue;
+        const likes =
+          typeof post.likesCount === 'number'
+            ? post.likesCount
+            : await Like.countDocuments({ post: post._id });
+        const views = post.viewsCount || post.views || 0;
+        sub.snapshotLikes = likes;
+        sub.snapshotViews = views;
+        await sub.save();
+      }
+    }
+
+    return sendSuccess(res, 200, 'Competition saved', { competition });
+  } catch (error) {
+    logger.error('upsertCompetition error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save competition');
+  }
+};
+
+/**
+ * Attaching an existing post/short/video is no longer allowed.
+ * Entries must be freshly uploaded with eventId so likes/views start at zero.
+ */
+const submitCompetitionEntry = async (req, res) => {
+  return sendError(
+    res,
+    'BUSINESS_INVALID_OPERATION',
+    'Event entries must be a new upload for this event — posts, shorts, and videos cannot reuse existing media. Upload from Event entries so counts start fresh.'
+  );
+};
+
+const removeCompetitionSubmission = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const { reason = '' } = req.body || {};
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canModerateCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can remove entries');
+    }
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+    });
+    if (!submission || submission.status !== 'active') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Submission not found');
+    }
+
+    submission.status = 'removed_by_host';
+    submission.removedBy = req.user._id;
+    submission.removedAt = new Date();
+    submission.removeReason = String(reason || '').slice(0, 500);
+    await submission.save();
+
+    try {
+      if (submission.postId) {
+        await Post.updateOne(
+          { _id: submission.postId, communityEventId: event._id },
+          {
+            $unset: {
+              communityEventId: 1,
+              connectPageId: 1,
+              communityEventTitle: 1,
+              communityPageName: 1,
+            },
+          }
+        );
+      }
+    } catch (e) {
+      logger.warn('Failed to clear community entry tags on post:', e?.message);
+    }
+
+    try {
+      if (submission.userId) {
+        const actorName = req.user.fullName || req.user.username || 'Someone';
+        const body = `${actorName} removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`;
+        await Notification.createNotification({
+          type: 'community_competition_removed',
+          fromUser: req.user._id,
+          toUser: submission.userId,
+          metadata: {
+            kind: 'community_competition_removed',
+            connectPageId: event.connectPageId.toString(),
+            eventId: event._id.toString(),
+            submissionId: submission._id.toString(),
+            eventTitle: event.title,
+            message: `removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`,
+          },
+        });
+        await sendNotificationToUser({
+          userId: submission.userId.toString(),
+          title: 'Competition entry removed',
+          body,
+          data: {
+            type: 'community_competition_removed',
+            connectPageId: event.connectPageId.toString(),
+            eventId: event._id.toString(),
+            submissionId: submission._id.toString(),
+            fromUserId: req.user._id.toString(),
+            eventTitle: event.title,
+            kind: 'community_competition_removed',
+          },
+        });
+      }
+    } catch (_) {
+      /* non-critical */
+    }
+
+    return sendSuccess(res, 200, 'Submission removed', {
+      submission,
+      note: 'Participant must upload a new post, short, or video for this event; previous like/view counts do not carry over.',
+    });
+  } catch (error) {
+    logger.error('removeCompetitionSubmission error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to remove submission');
+  }
+};
+
+/** Hosts, community staff, active registrants, or active/forming team members may browse entries. */
+async function canBrowseEventCompetitionEntries(event, page, userId) {
+  if (!userId) return false;
+  if (page && (canManageCommunity(page, userId) || canModerateCommunity(page, userId))) {
+    return true;
+  }
+  if (isEventHost(event, userId)) return true;
+  const registered = await CommunityEventRegistration.exists({
+    eventId: event._id,
+    userId,
+    status: 'active',
+  });
+  if (registered) return true;
+  const onTeam = await CommunityEventTeam.exists({
+    eventId: event._id,
+    status: { $in: ['forming', 'active'] },
+    $or: [{ captainId: userId }, { memberIds: userId }],
+  });
+  return !!onTeam;
+}
+
+/**
+ * Consolidated gallery of all active competition submissions (posts/shorts/videos)
+ * for an event — visible to hosts and joined participants.
+ */
+const getCompetitionEntries = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page) return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+
+    const allowed = await canBrowseEventCompetitionEntries(event, page, req.user._id);
+    if (!allowed) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Join this event to see participants’ entries'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true }).lean();
+    if (!competition) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+    }
+
+    const entriesPage = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const entriesLimit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 40));
+    const submissionFilter = { competitionId: competition._id, status: 'active' };
+
+    const [totalEntries, submissions] = await Promise.all([
+      CommunityEventSubmission.countDocuments(submissionFilter),
+      CommunityEventSubmission.find(submissionFilter)
+        .populate('userId', 'fullName username profilePic')
+        .populate('teamId', 'name memberIds captainId isComplete')
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((entriesPage - 1) * entriesLimit)
+        .limit(entriesLimit)
+        .lean(),
+    ]);
+
+    const postIds = submissions.map((s) => s.postId).filter(Boolean);
+    const posts = await Post.find({ _id: { $in: postIds } })
+      .select(
+        'type caption thumbnailUrl imageUrl images videoUrl storageKey storageKeys likesCount viewsCount views user createdAt'
+      )
+      .lean();
+    const previewList = await Promise.all(posts.map((p) => resolveCompetitionPostPreview(p)));
+    const postById = Object.fromEntries(
+      posts.map((p, i) => [p._id.toString(), previewList[i] || p])
+    );
+
+    const eventTitle = event.title || 'Event';
+    const pageName = page.name || 'Community';
+    const entries = submissions
+      .map((sub) => {
+        const post = postById[sub.postId?.toString()] || null;
+        if (!post) return null;
+        const user =
+          sub.userId && typeof sub.userId === 'object'
+            ? sub.userId
+            : null;
+        const team =
+          sub.teamId && typeof sub.teamId === 'object'
+            ? sub.teamId
+            : null;
+        return {
+          submissionId: sub._id,
+          mode: sub.mode,
+          createdAt: sub.createdAt,
+          postId: sub.postId,
+          entryMediaKind: sub.entryMediaKind || null,
+          post: {
+            ...post,
+            communityEventId: event._id,
+            connectPageId: event.connectPageId,
+            communityEventTitle: eventTitle,
+            communityPageName: pageName,
+            isCommunityEventEntry: true,
+          },
+          user,
+          team,
+          eventTitle,
+          pageName,
+          isCommunityEventEntry: true,
+          isMine:
+            !!(sub.userId && (sub.userId._id || sub.userId).toString() === req.user._id.toString()),
+        };
+      })
+      .filter(Boolean);
+
+    return sendSuccess(res, 200, 'Competition entries', {
+      competition: {
+        _id: competition._id,
+        enabled: competition.enabled,
+        submissionsOpen: competition.submissionsOpen,
+        allowedMedia: competition.allowedMedia,
+        scoringSystem: competition.scoringSystem || 'legacy',
+        frozen: !!competition.frozen,
+      },
+      event: { _id: event._id, title: eventTitle },
+      page: { _id: page._id, name: pageName },
+      entries,
+      total: totalEntries,
+      // `page` is already the community meta object above, so the page number lives in
+      // `pageNumber` / `pagination.page` to keep the existing response shape intact.
+      pageNumber: entriesPage,
+      limit: entriesLimit,
+      hasMore: entriesPage * entriesLimit < totalEntries,
+      pagination: {
+        page: entriesPage,
+        limit: entriesLimit,
+        total: totalEntries,
+        totalPages: Math.max(1, Math.ceil(totalEntries / entriesLimit)),
+        hasMore: entriesPage * entriesLimit < totalEntries,
+      },
+    });
+  } catch (error) {
+    logger.error('getCompetitionEntries error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load event entries');
+  }
+};
+
+const getCompetitionLeaderboard = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    let competition = await CommunityEventCompetition.findOne({ eventId });
+    if (!competition || !competition.enabled) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+    }
+
+    // Auto-freeze after competition endsAt so display stays but metrics stop changing
+    if (
+      !competition.frozen &&
+      competition.endsAt &&
+      new Date(competition.endsAt).getTime() <= Date.now()
+    ) {
+      // Atomic freeze: only the request that flips frozen false → true writes snapshots
+      const won = await CommunityEventCompetition.findOneAndUpdate(
+        { _id: competition._id, frozen: false, endsAt: { $lte: new Date() } },
+        { $set: { frozen: true, submissionsOpen: false } },
+        { new: true }
+      );
+      if (won) {
+        try {
+          const activeSubs = await CommunityEventSubmission.find({
+            competitionId: competition._id,
+            status: 'active',
+          })
+            .select('_id postId')
+            .lean();
+          const freezePostIds = activeSubs.map((s) => s.postId);
+          const freezePosts = await Post.find({ _id: { $in: freezePostIds } })
+            .select('likesCount viewsCount views')
+            .lean();
+          const freezePostById = Object.fromEntries(
+            freezePosts.map((p) => [p._id.toString(), p])
+          );
+          const freezeLikes = {};
+          const counts = await Like.aggregate([
+            { $match: { post: { $in: freezePostIds } } },
+            { $group: { _id: '$post', count: { $sum: 1 } } },
+          ]);
+          counts.forEach((c) => {
+            freezeLikes[c._id.toString()] = c.count;
+          });
+          const snapshotOps = activeSubs.map((sub) => {
+            const post = freezePostById[sub.postId.toString()];
+            return {
+              updateOne: {
+                filter: { _id: sub._id },
+                update: {
+                  $set: {
+                    snapshotLikes: freezeLikes[sub.postId.toString()] ?? post?.likesCount ?? 0,
+                    snapshotViews: post?.viewsCount || post?.views || 0,
+                  },
+                },
+              },
+            };
+          });
+          for (let i = 0; i < snapshotOps.length; i += 500) {
+            await CommunityEventSubmission.bulkWrite(snapshotOps.slice(i, i + 500), {
+              ordered: false,
+            });
+          }
+        } catch (freezeErr) {
+          logger.error('getCompetitionLeaderboard freeze snapshot failed:', freezeErr);
+        }
+      }
+      // Reload so every caller (winner or not) sees the frozen competition
+      competition = (await CommunityEventCompetition.findOne({ eventId })) || competition;
+    }
+
+    const competitionLean = competition.toObject ? competition.toObject() : competition;
+
+    const submissions = await CommunityEventSubmission.find({
+      competitionId: competition._id,
+      status: 'active',
+    })
+      .populate('userId', 'fullName username profilePic')
+      .populate('teamId', 'name memberIds captainId isComplete')
+      .lean();
+
+    const postIds = submissions.map((s) => s.postId);
+    const posts = await Post.find({ _id: { $in: postIds } })
+      .select(
+        'type caption thumbnailUrl imageUrl images videoUrl storageKey storageKeys likesCount viewsCount views user'
+      )
+      .lean();
+    const previewList = await Promise.all(posts.map((p) => resolveCompetitionPostPreview(p)));
+    const postById = Object.fromEntries(
+      posts.map((p, i) => [p._id.toString(), { ...p, preview: previewList[i] }])
+    );
+
+    const likeCounts = {};
+    if (!competitionLean.frozen) {
+      const counts = await Like.aggregate([
+        { $match: { post: { $in: postIds } } },
+        { $group: { _id: '$post', count: { $sum: 1 } } },
+      ]);
+      counts.forEach((c) => {
+        likeCounts[c._id.toString()] = c.count;
+      });
+    }
+
+    const subIds = submissions.map((s) => s._id);
+    const scores = await CommunityEventJudgeScore.find({
+      competitionId: competition._id,
+      submissionId: { $in: subIds },
+    }).lean();
+    const scoresBySub = {};
+    scores.forEach((s) => {
+      const key = s.submissionId.toString();
+      if (!scoresBySub[key]) scoresBySub[key] = [];
+      scoresBySub[key].push(s.score);
+    });
+
+    const { rows, scoringSystem, rankMode, judgeWeight, pointsConfig } = buildCompetitionRows({
+      competition: competitionLean,
+      submissions,
+      postById,
+      likeCounts,
+      scoresBySub,
+      includePostPreview: true,
+    });
+    let leaderboard = aggregateCompetitionLeaderboard(rows, scoringSystem);
+
+    // Roster: show names as soon as individuals register or a team fills completely.
+    // Load event (+ page) so we can exclude hosts from empty roster rows and label staff.
+    const event = await CommunityEvent.findById(eventId).lean();
+    const page = event?.connectPageId ? await loadPage(event.connectPageId) : null;
+    const hostIdSet = collectEventHostIds(event);
+
+    const [activeRegs, eventTeams] = await Promise.all([
+      CommunityEventRegistration.find({ eventId, status: 'active' })
+        .populate('userId', 'fullName username profilePic')
+        .lean(),
+      CommunityEventTeam.find({
+        eventId,
+        status: { $in: ['forming', 'active'] },
+      })
+        .select('name memberIds captainId isComplete expectedSize pendingInviteIds status')
+        .lean(),
+    ]);
+    const completeTeams = eventTeams.filter((t) => computeTeamComplete(t));
+    const individualUsers = [];
+    for (const reg of activeRegs) {
+      if (reg.mode === 'team' && reg.teamId) continue;
+      if (!reg.userId) continue;
+      const user = typeof reg.userId === 'object' ? reg.userId : { _id: reg.userId };
+      const uid = String(user._id || user);
+      // Hosts are auto-registered for event access — do not list them as competitors
+      // until they upload an entry (those already sit on `leaderboard` from submissions).
+      if (uid && hostIdSet.has(uid)) continue;
+      individualUsers.push(user);
+    }
+    // Also surface complete teams that registered via teamId-only docs
+    const teamIdsFromRegs = new Set(
+      activeRegs
+        .filter((r) => r.teamId)
+        .map((r) => String(r.teamId._id || r.teamId))
+    );
+    for (const team of completeTeams) {
+      teamIdsFromRegs.add(String(team._id));
+    }
+    const teamsForBoard = completeTeams.filter((t) => teamIdsFromRegs.has(String(t._id)));
+    // Prefer all complete teams (registration is created on complete; keep both paths)
+    const rosterTeams = teamsForBoard.length ? teamsForBoard : completeTeams;
+
+    leaderboard = mergeRosterIntoLeaderboard(
+      leaderboard,
+      { individuals: individualUsers, teams: rosterTeams },
+      scoringSystem
+    );
+    annotateLeaderboardBoardRoles(leaderboard, event, page);
+
+    // Cap the payload to top N, but always keep the requesting user's own row visible
+    const lbLimit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 100));
+    const totalCompetitors = leaderboard.length;
+    const myUid = req.user._id.toString();
+    const isMyRow = (row) => {
+      if (row.mode === 'team') {
+        const t = row.team || {};
+        const memberIds = (t.memberIds || []).map((m) => String(m?._id || m));
+        return memberIds.includes(myUid) || String(t.captainId?._id || t.captainId || '') === myUid;
+      }
+      return String(row.userId?._id || row.userId || row.user?._id || row.user || '') === myUid;
+    };
+    leaderboard.forEach((row) => {
+      if (isMyRow(row)) row.isMine = true;
+    });
+    const truncated = totalCompetitors > lbLimit;
+    if (truncated) {
+      const top = leaderboard.slice(0, lbLimit);
+      if (!top.some((row) => row.isMine)) {
+        const mine = leaderboard.slice(lbLimit).find((row) => row.isMine);
+        if (mine) {
+          mine.outsideTop = true;
+          top.push(mine);
+        }
+      }
+      leaderboard = top;
+    }
+
+    return sendSuccess(res, 200, 'Leaderboard', {
+      competition: {
+        ...competitionLean,
+        scoringSystem,
+        pointsConfig,
+      },
+      leaderboard,
+      totalCompetitors,
+      truncated,
+      rankBy: competitionLean.rankBy,
+      rankMode,
+      judgeWeight,
+      scoringSystem,
+      pointsConfig,
+      frozen: !!competitionLean.frozen,
+    });
+  } catch (error) {
+    logger.error('getCompetitionLeaderboard error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load leaderboard');
+  }
+};
+
+const scoreCompetitionSubmission = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const score = Number(req.body.score);
+    if (!Number.isFinite(score) || score < 1 || score > 10) {
+      return sendError(res, 'VALIDATION_FAILED', 'score must be between 1 and 10');
+    }
+
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+    const page = await loadPage(event.connectPageId);
+    if (!canJudgeCompetition(event, competition, req.user._id, page)) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only event hosts, community managers, or assigned judges can score entries'
+      );
+    }
+    // Allow scoring even after freeze/showcase so hosts can finalize hybrid ranks,
+    // then republish the showcase if needed.
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+      status: 'active',
+    });
+    if (!submission) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'That entry is no longer on the leaderboard');
+    }
+
+    const doc = await CommunityEventJudgeScore.findOneAndUpdate(
+      {
+        competitionId: competition._id,
+        submissionId: submission._id,
+        judgeId: req.user._id,
+      },
+      {
+        $set: {
+          score,
+          eventId: event._id,
+        },
+        $setOnInsert: {
+          competitionId: competition._id,
+          submissionId: submission._id,
+          judgeId: req.user._id,
+        },
+      },
+      { upsert: true, new: true }
+    );
+
+    // Classic comps historically defaulted to engagement ranking, so Pts ignored
+    // judge scores. Promote to judges mode once a host actually scores an entry.
+    let rankMode = competition.rankMode || 'engagement';
+    const scoringSystem = competition.scoringSystem || 'legacy';
+    if (
+      scoringSystem !== 'points_table' &&
+      rankMode !== 'judges' &&
+      rankMode !== 'hybrid'
+    ) {
+      competition.rankMode = 'judges';
+      await competition.save();
+      rankMode = 'judges';
+    }
+
+    return sendSuccess(res, 200, 'Score saved', {
+      score: doc,
+      rankMode,
+      scoringSystem,
+    });
+  } catch (error) {
+    logger.error('scoreCompetitionSubmission error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save score');
+  }
+};
+
+/** Host sets creative score (0–100) for points_table creative axis. */
+const setCompetitionCreativeScore = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const score = Number(req.body.score);
+    if (!Number.isFinite(score) || score < 0 || score > 100) {
+      return sendError(res, 'VALIDATION_FAILED', 'creative score must be between 0 and 100');
+    }
+
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only event hosts or community managers can set creative scores'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+      status: 'active',
+    });
+    if (!submission) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'That entry is no longer on the leaderboard');
+    }
+
+    submission.creativeScore = Math.round(score * 10) / 10;
+    await submission.save();
+
+    return sendSuccess(res, 200, 'Creative score saved', {
+      submissionId: submission._id,
+      creativeScore: submission.creativeScore,
+    });
+  } catch (error) {
+    logger.error('setCompetitionCreativeScore error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save creative score');
+  }
+};
+
+/**
+ * Host sets a score for a custom points-table column (absolute value, then ranked into placePoints).
+ * Allowed after freeze; republish showcase to refresh winners.
+ */
+const setCompetitionCustomScore = async (req, res) => {
+  try {
+    const { eventId, submissionId } = req.params;
+    const columnId = String(req.body.columnId || '').trim();
+    const score = Number(req.body.score);
+    if (!columnId) {
+      return sendError(res, 'VALIDATION_FAILED', 'columnId is required');
+    }
+    if (!Number.isFinite(score) || score < 0 || score > 99999) {
+      return sendError(res, 'VALIDATION_FAILED', 'score must be between 0 and 99999');
+    }
+
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only event hosts or community managers can set custom column scores'
+      );
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const ptsCfg = sanitizePointsConfigInput(competition.pointsConfig).value;
+    const col = (ptsCfg.customColumns || []).find((c) => c.id === columnId && c.enabled);
+    if (!col) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'That custom column is not enabled on this competition'
+      );
+    }
+
+    const submission = await CommunityEventSubmission.findOne({
+      _id: submissionId,
+      eventId,
+      status: 'active',
+    });
+    if (!submission) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'That entry is no longer on the leaderboard');
+    }
+
+    const nextScores = {
+      ...readCustomScoresMap(submission.customScores),
+      [columnId]: Math.round(score * 100) / 100,
+    };
+    submission.customScores = nextScores;
+    if (typeof submission.markModified === 'function') {
+      submission.markModified('customScores');
+    }
+    await submission.save();
+
+    return sendSuccess(res, 200, 'Custom column score saved', {
+      submissionId: submission._id,
+      columnId,
+      label: col.label,
+      score: nextScores[columnId],
+      customScores: nextScores,
+    });
+  } catch (error) {
+    logger.error('setCompetitionCustomScore error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save custom column score');
+  }
+};
+
+const publishCompetitionShowcase = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const limit = Math.min(Math.max(Number(req.body.limit) || 5, 1), 20);
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can publish showcase');
+    }
+
+    const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const submissions = await CommunityEventSubmission.find({
+      competitionId: competition._id,
+      status: 'active',
+    }).lean();
+    if (!submissions.length) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No active submissions to showcase');
+    }
+
+    const postIds = submissions.map((s) => s.postId);
+    const posts = await Post.find({ _id: { $in: postIds } })
+      .select('likesCount viewsCount views')
+      .lean();
+    const postById = Object.fromEntries(posts.map((p) => [p._id.toString(), p]));
+    const likeCounts = {};
+    const counts = await Like.aggregate([
+      { $match: { post: { $in: postIds } } },
+      { $group: { _id: '$post', count: { $sum: 1 } } },
+    ]);
+    counts.forEach((c) => {
+      likeCounts[c._id.toString()] = c.count;
+    });
+
+    const scores = await CommunityEventJudgeScore.find({
+      competitionId: competition._id,
+      submissionId: { $in: submissions.map((s) => s._id) },
+    }).lean();
+    const scoresBySub = {};
+    scores.forEach((s) => {
+      const key = s.submissionId.toString();
+      if (!scoresBySub[key]) scoresBySub[key] = [];
+      scoresBySub[key].push(s.score);
+    });
+
+    const competitionLean = competition.toObject ? competition.toObject() : competition;
+    const { rows, scoringSystem } = buildCompetitionRows({
+      competition: competitionLean,
+      submissions,
+      postById,
+      likeCounts,
+      scoresBySub,
+      includePostPreview: false,
+    });
+    const ranked = aggregateCompetitionLeaderboard(rows, scoringSystem);
+    const top = ranked.slice(0, limit).map((r, idx) => ({
+      submissionId: r.submissionId,
+      postId: r.postId,
+      userId: r.userId || r.user?._id || r.user || null,
+      rank: idx + 1,
+      metric: r.metric,
+      viewPoints: r.viewPoints || 0,
+      likePoints: r.likePoints || 0,
+      creativePoints: r.creativePoints || 0,
+      customColumnPoints: r.customColumnPoints || 0,
+      customBreakdown: Array.isArray(r.customBreakdown) ? r.customBreakdown : [],
+      totalPoints: r.totalPoints || 0,
+    }));
+
+    competition.showcase = {
+      publishedAt: new Date(),
+      entries: top,
+    };
+    if (!competition.frozen) {
+      competition.frozen = true;
+      competition.submissionsOpen = false;
+    }
+    sanitizeCompetitionDoc(competition);
+    await competition.save();
+
+    try {
+      const registrantCursor = CommunityEventRegistration.find({
+        eventId,
+        status: 'active',
+        userId: { $ne: null },
+      })
+        .select('userId')
+        .sort({ _id: 1 })
+        .lean()
+        .cursor();
+      const pageName = page.name || 'community';
+      const body = `Winners are up for ${event.title}`;
+      await forEachInChunks(registrantCursor, NOTIFY_CHUNK_SIZE, async (registrants) => {
+        await Promise.all(
+          registrants.map(async (reg) => {
+            if (!reg.userId) return;
+            await Notification.createNotification({
+              type: 'community_event_showcase_published',
+              fromUser: req.user._id,
+              toUser: reg.userId,
+              metadata: {
+                kind: 'community_event_showcase_published',
+                connectPageId: event.connectPageId.toString(),
+                eventId: event._id.toString(),
+                pageName,
+                eventTitle: event.title,
+                message: `published winners for ${event.title}`,
+              },
+            }).catch(() => null);
+            await sendNotificationToUser({
+              userId: reg.userId.toString(),
+              title: 'Event winners',
+              body,
+              data: {
+                type: 'community_event_showcase_published',
+                connectPageId: event.connectPageId.toString(),
+                eventId: event._id.toString(),
+                fromUserId: req.user._id.toString(),
+                pageName,
+                eventTitle: event.title,
+                kind: 'community_event_showcase_published',
+              },
+            }).catch(() => null);
+          })
+        );
+      });
+    } catch (e) {
+      logger.warn('showcase notify failed:', e?.message);
+    }
+
+    return sendSuccess(res, 200, 'Showcase published', {
+      showcase: competition.showcase,
+      competition,
+    });
+  } catch (error) {
+    logger.error('publishCompetitionShowcase error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to publish showcase');
+  }
+};
+
+const getCompetitionShowcase = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const competition = await CommunityEventCompetition.findOne({ eventId }).lean();
+    if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+    const showcase = competition.showcase || { publishedAt: null, entries: [] };
+    if (!showcase.publishedAt || !showcase.entries?.length) {
+      return sendSuccess(res, 200, 'Showcase', { showcase: { publishedAt: null, entries: [] } });
+    }
+
+    const postIds = showcase.entries.map((e) => e.postId).filter(Boolean);
+    const userIds = showcase.entries.map((e) => e.userId).filter(Boolean);
+    const [posts, users] = await Promise.all([
+      Post.find({ _id: { $in: postIds } })
+        .select('type caption thumbnailUrl imageUrl images storageKey storageKeys')
+        .lean(),
+      User.find({ _id: { $in: userIds } })
+        .select('fullName username profilePic')
+        .lean(),
+    ]);
+    const previews = await Promise.all(posts.map((p) => resolveCompetitionPostPreview(p)));
+    const postById = Object.fromEntries(
+      posts.map((p, i) => [p._id.toString(), previews[i] || p])
+    );
+    const userById = Object.fromEntries(users.map((u) => [u._id.toString(), u]));
+
+    return sendSuccess(res, 200, 'Showcase', {
+      showcase: {
+        publishedAt: showcase.publishedAt,
+        entries: showcase.entries.map((e) => ({
+          ...e,
+          post: postById[e.postId?.toString()] || null,
+          user: userById[e.userId?.toString()] || null,
+        })),
+      },
+    });
+  } catch (error) {
+    logger.error('getCompetitionShowcase error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load showcase');
+  }
+};
+
+module.exports = {
+  searchCommunityMembers,
+  listCommunityRoles,
+  assignCommunityRole,
+  revokeCommunityRole,
+  listGroupChats,
+  createGroupChat,
+  joinGroupChat,
+  listGroupJoinRequests,
+  reviewGroupJoinRequest,
+  inviteToGroupChat,
+  listEventsFeed,
+  listEvents,
+  createEvent,
+  getEvent,
+  updateEvent,
+  registerForEvent,
+  leaveEvent,
+  createEventTeam,
+  acceptTeamInvite,
+  openEventHostDm,
+  upsertCompetition,
+  submitCompetitionEntry,
+  removeCompetitionSubmission,
+  getCompetitionEntries,
+  getCompetitionLeaderboard,
+  scoreCompetitionSubmission,
+  setCompetitionCreativeScore,
+  setCompetitionCustomScore,
+  publishCompetitionShowcase,
+  getCompetitionShowcase,
+};

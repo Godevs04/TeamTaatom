@@ -117,6 +117,38 @@ const postSchema = new mongoose.Schema({
     required: false,
     default: undefined
   },
+  /**
+   * When this post is an active community-event competition entry.
+   * Set on submit / event long-video upload; cleared if host removes the entry.
+   */
+  communityEventId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'CommunityEvent',
+    required: false,
+    default: null,
+    index: true,
+  },
+  connectPageId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'ConnectPage',
+    required: false,
+    default: null,
+    index: true,
+  },
+  communityEventTitle: {
+    type: String,
+    trim: true,
+    maxlength: 200,
+    required: false,
+    default: null,
+  },
+  communityPageName: {
+    type: String,
+    trim: true,
+    maxlength: 120,
+    required: false,
+    default: null,
+  },
   createdByAdmin: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'SuperAdmin',

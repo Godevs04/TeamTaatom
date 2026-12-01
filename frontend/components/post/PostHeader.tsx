@@ -82,6 +82,31 @@ function PostHeader({ post, onMenuPress, onReportPress, showReportButton }: Post
               </View>
             );
           })()}
+
+          {(post.communityEventId || post.isCommunityEventEntry) ? (() => {
+            const subtitleBlue = isDark ? '#38BDF8' : '#1C73B4';
+            const label =
+              (post.communityEventTitle && post.communityEventTitle.trim()) ||
+              (post.communityPageName && post.communityPageName.trim()) ||
+              'Community event';
+            return (
+              <TouchableOpacity
+                style={styles.inlineSong}
+                activeOpacity={0.75}
+                onPress={() => {
+                  if (post.connectPageId) {
+                    router.push(`/connect/page/${post.connectPageId}` as any);
+                  }
+                }}
+                disabled={!post.connectPageId}
+              >
+                <Ionicons name="trophy-outline" size={12} color={subtitleBlue} />
+                <Text style={[styles.inlineSongText, { color: subtitleBlue }]} numberOfLines={1}>
+                  {label} · Event
+                </Text>
+              </TouchableOpacity>
+            );
+          })() : null}
           
           <PostLocation post={post} />
         </View>

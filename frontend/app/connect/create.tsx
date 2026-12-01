@@ -22,7 +22,14 @@ import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useTheme } from '../../context/ThemeContext';
 import { theme as themeConstants } from '../../constants/theme';
-import { createConnectPage, fetchCurrencyConfig, getCurrencySymbol, CurrencyConfig } from '../../services/connect';
+import {
+  createConnectPage,
+  fetchCurrencyConfig,
+  getCurrencySymbol,
+  getMyPages,
+  MAX_COMMUNITIES_PER_USER,
+  CurrencyConfig,
+} from '../../services/connect';
 import logger from '../../utils/logger';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SUBSCRIPTION_COMING_SOON } from '../../constants/featureFlags';
@@ -62,13 +69,15 @@ export default function CreateConnectPageScreen() {
   const router = useRouter();
   const [name, setName] = useState('');
   const [bio, setBio] = useState('');
-  const [category, setCategory] = useState<'connect' | 'community'>('connect');
+  const [category] = useState<'connect' | 'community'>('community');
   const [type, setType] = useState<'public' | 'followers' | 'private'>('public');
   const [websiteEnabled, setWebsiteEnabled] = useState(true);
   const [groupChatEnabled, setGroupChatEnabled] = useState(true);
   const [subscriptionEnabled, setSubscriptionEnabled] = useState(false);
   const [subscriptionPrice, setSubscriptionPrice] = useState('');
   const [creating, setCreating] = useState(false);
+  const [limitBlocked, setLimitBlocked] = useState(false);
+  const [checkingLimit, setCheckingLimit] = useState(true);
   const [profileImage, setProfileImage] = useState<{ uri: string; type?: string; name?: string } | null>(null);
   const [bannerImage, setBannerImage] = useState<{ uri: string; type?: string; name?: string } | null>(null);
   // Multi-currency
@@ -101,6 +110,39 @@ export default function CreateConnectPageScreen() {
       setCountryToCurrency(config.countryToCurrency);
     }).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        setCheckingLimit(true);
+        const mine = await getMyPages();
+        const owned =
+          typeof mine.ownedCount === 'number' ? mine.ownedCount : (mine.pages || []).length;
+        const max =
+          typeof mine.maxCommunities === 'number'
+            ? mine.maxCommunities
+            : MAX_COMMUNITIES_PER_USER;
+        const allowed =
+          typeof mine.canCreate === 'boolean' ? mine.canCreate : owned < max;
+        if (!cancelled && !allowed) {
+          setLimitBlocked(true);
+          Alert.alert(
+            'Limit reached',
+            `You can create up to ${max} communities (${owned}/${max}). Delete one to create another.`,
+            [{ text: 'OK', onPress: () => router.back() }]
+          );
+        }
+      } catch (err) {
+        logger.warn('Could not check community create limit:', err);
+      } finally {
+        if (!cancelled) setCheckingLimit(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const handleCountryChange = useCallback((countryCode: string) => {
     setSelectedCountry(countryCode);
@@ -178,6 +220,14 @@ export default function CreateConnectPageScreen() {
       }
     }
 
+    if (limitBlocked) {
+      Alert.alert(
+        'Limit reached',
+        `You can create up to ${MAX_COMMUNITIES_PER_USER} communities. Delete one to create another.`
+      );
+      return;
+    }
+
     try {
       setCreating(true);
       const response = await createConnectPage({
@@ -241,9 +291,13 @@ export default function CreateConnectPageScreen() {
           Create {isCommunity ? 'Community' : 'Connect'} Page
         </Text>
         <TouchableOpacity
-          style={[styles.createButton, { overflow: 'hidden' }, (creating || !name.trim()) && { opacity: 0.5 }]}
+          style={[
+            styles.createButton,
+            { overflow: 'hidden' },
+            (creating || checkingLimit || limitBlocked || !name.trim()) && { opacity: 0.5 },
+          ]}
+          disabled={creating || checkingLimit || limitBlocked || !name.trim()}
           onPress={handleCreate}
-          disabled={creating || !name.trim()}
           activeOpacity={0.7}
         >
           <LinearGradient

@@ -338,10 +338,66 @@ async function resolveLoginContext(req) {
   return { ip, device, location: '' };
 }
 
+const FOUNDER_COOKIE = 'founder_token';
+
+/**
+ * Cookie options for SuperAdmin session. Cross-origin admin ↔ API needs SameSite=None.
+ */
+const getFounderCookieOptions = (req) => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const origin = (req?.headers?.origin || '').toLowerCase();
+  const host = (req?.get?.('host') || '').toLowerCase();
+  const hostName = host.split(':')[0];
+  const crossSite = Boolean(origin && hostName && !origin.includes(hostName));
+
+  return {
+    httpOnly: true,
+    secure: isProduction || crossSite,
+    sameSite: crossSite ? 'none' : 'lax',
+    maxAge: 24 * 60 * 60 * 1000, // match SuperAdmin JWT 24h
+    path: '/',
+  };
+};
+
+/**
+ * Set SuperAdmin httpOnly session cookie (token is not returned to JS).
+ */
+const setFounderAuthToken = (res, token, req) => {
+  res.cookie(FOUNDER_COOKIE, token, getFounderCookieOptions(req));
+};
+
+/**
+ * Clear SuperAdmin session cookie.
+ */
+const clearFounderAuthToken = (res, req) => {
+  res.clearCookie(FOUNDER_COOKIE, {
+    ...getFounderCookieOptions(req),
+    maxAge: 0,
+  });
+};
+
+/**
+ * Read SuperAdmin token from cookie (preferred) or Authorization Bearer.
+ */
+const getFounderAuthToken = (req) => {
+  if (req.cookies && req.cookies[FOUNDER_COOKIE]) {
+    return req.cookies[FOUNDER_COOKIE];
+  }
+  const authHeader = req.header('Authorization');
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return authHeader.replace('Bearer ', '');
+  }
+  return null;
+};
+
 module.exports = {
   setAuthToken,
   clearAuthToken,
   getAuthToken,
+  setFounderAuthToken,
+  clearFounderAuthToken,
+  getFounderAuthToken,
+  FOUNDER_COOKIE,
   getClientIP,
   getLocationFromIP,
   resolveLoginContext,

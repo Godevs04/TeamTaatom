@@ -105,10 +105,22 @@ export function LandingNav() {
 
         <div className="relative z-10 flex items-center gap-2 pr-0.5">
           <Link
+            href="/features"
+            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
+          >
+            Features
+          </Link>
+          <Link
             href="/guides"
             className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
           >
             Guides
+          </Link>
+          <Link
+            href="/blog"
+            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
+          >
+            Blog
           </Link>
           <Link
             href="/auth/login"
@@ -146,8 +158,14 @@ export function LandingNav() {
               {s.label}
             </a>
           ))}
+          <Link href="/features" className="block py-2.5 text-sm font-medium" onClick={() => setOpen(false)}>
+            Features
+          </Link>
           <Link href="/guides" className="block py-2.5 text-sm font-medium" onClick={() => setOpen(false)}>
             Guides
+          </Link>
+          <Link href="/blog" className="block py-2.5 text-sm font-medium" onClick={() => setOpen(false)}>
+            Blog
           </Link>
           <Link href="/about" className="block py-2.5 text-sm font-medium" onClick={() => setOpen(false)}>
             About

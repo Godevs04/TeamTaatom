@@ -4,8 +4,9 @@ const cookie = require('cookie');
 const chatController = require('../controllers/chat.controller');
 const logger = require('../utils/logger');
 const { isOriginAllowed, normalizeOrigin } = require('../utils/corsOrigins');
+const { getJwtSecret } = require('../utils/jwtSecret');
+const { FOUNDER_COOKIE } = require('../utils/authHelpers');
 
-const JWT_SECRET = process.env.JWT_SECRET;
 const WS_PATH = process.env.WS_PATH || '/socket.io';
 // PRODUCTION-GRADE: Require WS_ALLOWED_ORIGIN in production, allow fallback only in development
 const isProduction = process.env.NODE_ENV === 'production';
@@ -14,6 +15,37 @@ if (isProduction && !WS_ALLOWED_ORIGIN) {
   throw new Error('WS_ALLOWED_ORIGIN environment variable is required for production');
 }
 const normalizedWsAllowedOrigin = normalizeOrigin(WS_ALLOWED_ORIGIN);
+
+async function attachRedisAdapter(ioInstance) {
+  try {
+    const { redisClient } = require('../utils/cache');
+    if (!redisClient || redisClient.status === 'end') {
+      logger.warn('Socket.IO Redis adapter skipped: Redis client unavailable');
+      return false;
+    }
+    const { createAdapter } = require('@socket.io/redis-adapter');
+    const pubClient = redisClient.duplicate();
+    const subClient = redisClient.duplicate();
+    await Promise.all([
+      pubClient.status === 'ready' ? Promise.resolve() : new Promise((resolve, reject) => {
+        pubClient.once('ready', resolve);
+        pubClient.once('error', reject);
+      }),
+      subClient.status === 'ready' ? Promise.resolve() : new Promise((resolve, reject) => {
+        subClient.once('ready', resolve);
+        subClient.once('error', reject);
+      }),
+    ]);
+    ioInstance.adapter(createAdapter(pubClient, subClient));
+    logger.info('Socket.IO Redis adapter attached (multi-instance ready)');
+    return true;
+  } catch (err) {
+    logger.warn('Socket.IO Redis adapter not attached; single-node fanout only', {
+      message: err?.message || String(err),
+    });
+    return false;
+  }
+}
 
 /**
  * Same allow-list the REST API's CORS middleware uses (app.js), plus
@@ -41,6 +73,9 @@ function setupSocket(server) {
       credentials: true,
     },
   });
+
+  // Multi-instance: share rooms/emits via Redis when available
+  void attachRedisAdapter(io);
 
   // Set global reference for other modules
   global.socketIO = io;
@@ -85,10 +120,11 @@ function setupSocket(server) {
       // mobile (which sends auth.token) keeps working exactly as before.
       if (!token && socket.handshake.headers?.cookie) {
         const parsed = cookie.parse(socket.handshake.headers.cookie);
-        token = parsed.authToken;
+        // Main web app uses authToken; SuperAdmin uses founder_token (httpOnly).
+        token = parsed.authToken || parsed[FOUNDER_COOKIE];
       }
       if (!token) return next(new Error('Auth required'));
-      const payload = jwt.verify(token, JWT_SECRET);
+      const payload = jwt.verify(token, getJwtSecret());
       socket.user = payload;
       socket.userId = payload.userId || payload._id || payload.id;
       socket.join(`user:${socket.userId}`);

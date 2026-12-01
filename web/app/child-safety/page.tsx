@@ -1,5 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { createMetadata } from "@/lib/seo";
+
+export const metadata = createMetadata({
+  title: "Child safety",
+  description:
+    "How Taatom protects young travelers, moderates content, and how parents or guardians can report concerns.",
+  path: "/child-safety",
+});
 
 export default function ChildSafetyPage() {
   return (

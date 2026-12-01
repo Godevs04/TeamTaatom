@@ -1127,6 +1127,26 @@ const createPost = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Validation failed', { validationErrors: errors.array() });
     }
 
+    const {
+      resolveEventCompetitionUploadContext,
+      communityFieldsFromEventCtx,
+      createEventCompetitionSubmission,
+    } = require('../utils/communityEventUpload');
+    const eventIdRaw = (req.body?.eventId || req.query?.eventId || '').toString().trim();
+    let eventCtx = null;
+    if (eventIdRaw) {
+      // Photo uploads default to 'post'; hosts can allow 'other' (score cards, etc.)
+      // via entryMediaKind on the same image upload path.
+      const rawKind = (req.body?.entryMediaKind || req.query?.entryMediaKind || 'post')
+        .toString()
+        .trim();
+      const mediaKind = rawKind === 'other' ? 'other' : 'post';
+      eventCtx = await resolveEventCompetitionUploadContext(eventIdRaw, req.user._id, mediaKind);
+      if (!eventCtx.ok) {
+        return sendError(res, eventCtx.error[0], eventCtx.error[1]);
+      }
+    }
+
     // Defensive guards: validate required media exists
     const files = req.files ? req.files.images : (req.file ? [req.file] : []);
     
@@ -1259,6 +1279,8 @@ const createPost = async (req, res) => {
       mentionUserIds.push(...mentionedUsers.map(u => u._id));
     }
 
+    const communityFields = eventCtx ? communityFieldsFromEventCtx(eventCtx) : {};
+
     // Create post with multiple images - ONLY store storage keys, NOT signed URLs
     const post = new Post({
       user: req.user._id,
@@ -1273,7 +1295,7 @@ const createPost = async (req, res) => {
       aspectRatio: ['16:9', 'full', '1.91:1', '1:1'].includes(aspectRatio) ? aspectRatio : '1:1',
       filter: ['vivid', 'warm', 'cool', 'bw'].includes(filter) ? filter : 'original',
       location: {
-        address: address || 'Unknown Location',
+        address: address || (eventCtx ? 'Event entry' : 'Unknown Location'),
         coordinates: {
           latitude: parseCoordinateOrZero(latitude),
           longitude: parseCoordinateOrZero(longitude)
@@ -1308,10 +1330,25 @@ const createPost = async (req, res) => {
         longitude: (detectedPlaceLongitude && detectedPlaceLongitude.toString().trim() && !isNaN(parseFloat(detectedPlaceLongitude))) ? parseFloat(detectedPlaceLongitude) : null,
         placeId: (detectedPlacePlaceId && detectedPlacePlaceId.trim()) || null,
         formattedAddress: (detectedPlaceFormattedAddress && detectedPlaceFormattedAddress.trim()) || null
-      } : undefined
+      } : undefined,
+      ...communityFields,
     });
 
     await post.save();
+
+    let eventSubmission = null;
+    if (eventCtx) {
+      try {
+        eventSubmission = await createEventCompetitionSubmission(
+          eventCtx,
+          req.user._id,
+          post._id
+        );
+      } catch (e) {
+        logger.error('Failed to create event competition submission for post:', e);
+        return sendError(res, 'SRV_6001', 'Post created but event entry failed. Ask the host for help.');
+      }
+    }
 
     // Create TripVisit for TripScore v2 (non-blocking)
     try {
@@ -1499,14 +1536,34 @@ const createPost = async (req, res) => {
     }
 
     // Return populated post with dynamically generated URLs
-    return sendSuccess(res, 201, 'Post created successfully', {
-      post: {
-        ...populatedPost,
-        isLiked: false,
-        likesCount: 0,
-        commentsCount: 0
+    if (eventCtx) {
+      populatedPost.communityEventId = eventCtx.event._id;
+      populatedPost.connectPageId = eventCtx.event.connectPageId;
+      populatedPost.communityEventTitle = communityFields.communityEventTitle;
+      populatedPost.communityPageName = communityFields.communityPageName;
+      populatedPost.isCommunityEventEntry = true;
+    }
+    return sendSuccess(
+      res,
+      201,
+      eventCtx ? 'Event post uploaded and entered' : 'Post created successfully',
+      {
+        post: {
+          ...populatedPost,
+          isLiked: false,
+          likesCount: 0,
+          commentsCount: 0,
+        },
+        eventEntry: !!eventCtx,
+        submission: eventSubmission
+          ? {
+              _id: eventSubmission._id,
+              eventId: eventSubmission.eventId,
+              status: eventSubmission.status,
+            }
+          : null,
       }
-    });
+    );
 
   } catch (error) {
     logger.error('Create post error:', error);
@@ -3888,6 +3945,20 @@ const createShort = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Validation failed', { validationErrors: errors.array() });
     }
 
+    const {
+      resolveEventCompetitionUploadContext,
+      communityFieldsFromEventCtx,
+      createEventCompetitionSubmission,
+    } = require('../utils/communityEventUpload');
+    const eventIdRaw = (req.body?.eventId || req.query?.eventId || '').toString().trim();
+    let eventCtx = null;
+    if (eventIdRaw) {
+      eventCtx = await resolveEventCompetitionUploadContext(eventIdRaw, req.user._id, 'short');
+      if (!eventCtx.ok) {
+        return sendError(res, eventCtx.error[0], eventCtx.error[1]);
+      }
+    }
+
     // Defensive guard: ensure this is a short creation request
     // (Backend already validates type='short' in Post model, but explicit check here for clarity)
     
@@ -4047,6 +4118,8 @@ const createShort = async (req, res) => {
       storageKeys.push(thumbnailStorageKey);
     }
     
+    const communityFields = eventCtx ? communityFieldsFromEventCtx(eventCtx) : {};
+
     // Build base post object
     const postData = {
       _id: shortId,
@@ -4062,7 +4135,7 @@ const createShort = async (req, res) => {
       tags: allHashtags,
       type: 'short',
       location: {
-        address: address || 'Unknown Location',
+        address: address || (eventCtx ? 'Event entry' : 'Unknown Location'),
         coordinates: {
           latitude: parseCoordinateOrZero(latitude),
           longitude: parseCoordinateOrZero(longitude)
@@ -4075,7 +4148,8 @@ const createShort = async (req, res) => {
       audioSource: audioSource || null,
       copyrightAccepted: finalCopyrightAccepted,
       copyrightAcceptedAt: finalCopyrightAcceptedAt ? new Date(finalCopyrightAcceptedAt) : null,
-      status: 'active'
+      status: 'active',
+      ...communityFields,
     };
     
     // CRITICAL: Only include song field if we actually want to save it
@@ -4098,6 +4172,20 @@ const createShort = async (req, res) => {
     const short = new Post(postData);
 
     await short.save();
+
+    let eventSubmission = null;
+    if (eventCtx) {
+      try {
+        eventSubmission = await createEventCompetitionSubmission(
+          eventCtx,
+          req.user._id,
+          short._id
+        );
+      } catch (e) {
+        logger.error('Failed to create event competition submission for short:', e);
+        return sendError(res, 'SRV_6001', 'Short created but event entry failed. Ask the host for help.');
+      }
+    }
 
     deleteCacheByPattern('posts:*');
     invalidateShortsFeedCache().catch(() => {});
@@ -4239,16 +4327,39 @@ const createShort = async (req, res) => {
       nsp.emitEvent('short:created', audience, { shortId: short._id });
     }
 
-    return sendSuccess(res, 202, 'Short uploaded successfully and is being processed', {
-      short: {
-        ...short.toObject(),
-        isLiked: false,
-        likesCount: 0,
-        commentsCount: 0,
-        // Raw MP4 is stored; HLS is still building. Clients must not treat this as final playable.
-        playbackReady: false,
+    const shortPayload = {
+      ...short.toObject(),
+      isLiked: false,
+      likesCount: 0,
+      commentsCount: 0,
+      // Raw MP4 is stored; HLS is still building. Clients must not treat this as final playable.
+      playbackReady: false,
+    };
+    if (eventCtx) {
+      shortPayload.communityEventId = eventCtx.event._id;
+      shortPayload.connectPageId = eventCtx.event.connectPageId;
+      shortPayload.communityEventTitle = communityFields.communityEventTitle;
+      shortPayload.communityPageName = communityFields.communityPageName;
+      shortPayload.isCommunityEventEntry = true;
+    }
+    return sendSuccess(
+      res,
+      202,
+      eventCtx
+        ? 'Event short uploaded and entered — processing'
+        : 'Short uploaded successfully and is being processed',
+      {
+        short: shortPayload,
+        eventEntry: !!eventCtx,
+        submission: eventSubmission
+          ? {
+              _id: eventSubmission._id,
+              eventId: eventSubmission.eventId,
+              status: eventSubmission.status,
+            }
+          : null,
       }
-    });
+    );
 
   } catch (error) {
     logger.error('Create short error:', error);

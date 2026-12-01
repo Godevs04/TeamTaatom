@@ -77,3 +77,8 @@ export function shouldShowFeedAdPlaceholder(): boolean {
 export function isAdSenseTestMode(): boolean {
   return isDevAppEnv();
 }
+
+/** Mid-article unit for public guides / blog posts. Empty → render nothing. */
+export function getAdSenseArticleSlot(): string {
+  return envString(process.env.NEXT_PUBLIC_ADSENSE_ARTICLE_SLOT, "");
+}

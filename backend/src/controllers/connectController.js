@@ -199,8 +199,10 @@ const resolvePageImages = async (page) => {
 // CRUD — Connect Pages
 // ─────────────────────────────────────────────
 
+const { evaluateCommunityCreateQuota } = require('../utils/communityLimits');
+
 /**
- * Create a new Connect page
+ * Create a new community (Connect page)
  * POST /api/v1/connect/create
  */
 const createPage = async (req, res) => {
@@ -209,23 +211,21 @@ const createPage = async (req, res) => {
     const { name, type, category, bio, features, subscriptionPrice, subscriptionCurrency, country, payoutInfo } = req.body;
     const { getCurrencyFromCountry, validatePrice } = require('../utils/currencyConfig');
 
-    // Ensure users can only create at most one Connect page
+    // Merged Community surface: users may host up to 3 non-archived communities.
+    // Host delete or SuperAdmin delete (archived) frees a slot so + can be used again.
+    const ownedActiveCount = await ConnectPage.countDocuments({
+      userId,
+      status: { $ne: 'archived' },
+    });
+    const createQuota = evaluateCommunityCreateQuota(ownedActiveCount);
+    if (!createQuota.canCreate) {
+      return sendError(res, 'BUSINESS_LIMIT_EXCEEDED', createQuota.blockedMessage);
+    }
+
     const targetCategory = category === 'community' ? 'community' : 'connect';
 
-    // Community pages may only be created by SuperAdmin routes; block regular users
-    if (targetCategory === 'community') {
-      return sendError(res, 'FORBIDDEN', 'Community pages can only be created by admins');
-    }
-
-    if (targetCategory === 'connect') {
-      const existingPage = await ConnectPage.findOne({ userId, category: 'connect', status: { $ne: 'archived' } });
-      if (existingPage) {
-        return sendError(res, 'BUSINESS_LIMIT_EXCEEDED', 'You can only create one Connect page');
-      }
-    }
-
     if (!name || name.trim().length < 3 || name.trim().length > 50) {
-      return sendError(res, 'VALIDATION_FAILED', 'Connect page name must be 3-50 characters');
+      return sendError(res, 'VALIDATION_FAILED', 'Community name must be 3-50 characters');
     }
 
     // Parse features (may come as JSON string from FormData)
@@ -274,7 +274,7 @@ const createPage = async (req, res) => {
     const pageData = {
       userId,
       name: name.trim(),
-      category: category === 'community' ? 'community' : 'connect',
+      category: targetCategory,
       type: type || 'public',
       bio: bio ? bio.trim() : '',
       profileImage: profileImageStorageKey,
@@ -353,15 +353,21 @@ const createPage = async (req, res) => {
 
     await page.save();
 
-    return sendSuccess(res, 201, 'Connect page created successfully', { page });
+    const afterCreate = evaluateCommunityCreateQuota(ownedActiveCount + 1);
+    return sendSuccess(res, 201, 'Community created successfully', {
+      page,
+      ownedCount: afterCreate.ownedCount,
+      maxCommunities: afterCreate.maxCommunities,
+      canCreate: afterCreate.canCreate,
+    });
   } catch (error) {
     logger.error('Error creating connect page:', error);
-    return sendError(res, 'SERVER_ERROR', 'Failed to create connect page');
+    return sendError(res, 'SERVER_ERROR', 'Failed to create community');
   }
 };
 
 /**
- * Get all pages created by current user
+ * Get all communities created by current user (excludes archived/deleted)
  * GET /api/v1/connect/my-pages
  */
 const getMyPages = async (req, res) => {
@@ -376,7 +382,13 @@ const getMyPages = async (req, res) => {
       await resolvePageImages(p);
     }
 
-    return sendSuccess(res, 200, 'My pages fetched', { pages });
+    const quota = evaluateCommunityCreateQuota(pages.length);
+    return sendSuccess(res, 200, 'My pages fetched', {
+      pages,
+      ownedCount: quota.ownedCount,
+      maxCommunities: quota.maxCommunities,
+      canCreate: quota.canCreate,
+    });
   } catch (error) {
     logger.error('Error fetching my pages:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to fetch pages');
@@ -752,91 +764,26 @@ const deletePage = async (req, res) => {
 // ─────────────────────────────────────────────
 
 /**
- * Get community pages (admin-created) for Community tab
- * GET /api/v1/connect/communities
+ * Shared discovery for Community hub — platform + user communities in one list.
+ * Rank: own → following → recent. Used by GET /communities and /connect-pages.
  */
-const getCommunities = async (req, res) => {
+const fetchUnifiedCommunities = async (req, res, successMessage) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 20;
     const skip = (page - 1) * limit;
 
-    const query = { isAdminPage: true, status: 'active' };
-    const [pages, total] = await Promise.all([
-      ConnectPage.find(query)
-        .populate('userId', 'username fullName profilePic')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .lean(),
-      ConnectPage.countDocuments(query)
-    ]);
-
-    // Resolve storage keys to signed URLs for images
-    for (const p of pages) {
-      await resolvePageImages(p);
-    }
-
-    // Check follow status for current user
-    const currentUserId = req.user?._id;
-    if (currentUserId) {
-      const follows = await ConnectFollow.find({
-        followerId: currentUserId,
-        connectPageId: { $in: pages.map(p => p._id) },
-        status: 'active'
-      }).select('connectPageId');
-      const followedIds = new Set(follows.map(f => f.connectPageId.toString()));
-      pages.forEach(p => {
-        p.isFollowing = followedIds.has(p._id.toString());
-        const ownerId = p.userId?._id?.toString?.() || (typeof p.userId === 'string' ? p.userId : p.userId?.toString?.());
-        const isOwner = ownerId === currentUserId.toString();
-        sanitizeConnectPageForViewer(p, { isOwner, isFollowing: !!p.isFollowing });
-      });
-    } else {
-      pages.forEach(p => sanitizeConnectPageForViewer(p, { isOwner: false, isFollowing: false }));
-    }
-
-    return sendSuccess(res, 200, 'Communities fetched', {
-      pages,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
-    });
-  } catch (error) {
-    logger.error('Error fetching communities:', error);
-    return sendError(res, 'SERVER_ERROR', 'Failed to fetch communities');
-  }
-};
-
-/**
- * Get user-created (non-admin) Connect pages for the Connect tab.
- * For authenticated viewers, every page they follow is ranked above every
- * page they don't, GLOBALLY across the whole collection — so a followed
- * entry that would otherwise land on page 5 by recency still appears in
- * batch 1. Pagination uses a stable two-key sort (isFollowing desc,
- * createdAt desc) so consecutive fetches don't re-shuffle items.
- * GET /api/v1/connect/connect-pages
- */
-const getConnectPages = async (req, res) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
-    const skip = (page - 1) * limit;
-
-    // Non-admin (community-built) pages only. Admin-created pages live on
-    // the Community tab via getCommunities.
-    const matchStage = { isAdminPage: { $ne: true }, status: 'active' };
+    // No isAdminPage split — Communities and Pages are the same Community surface.
+    const matchStage = { status: 'active' };
     const currentUserId = req.user?._id;
 
     let pages;
     let total;
     if (currentUserId) {
-      // Resolve the viewer's follow set first so the aggregation can rank
-      // the entire collection (not just the fetched batch) by it.
       const followDocs = await ConnectFollow.find({
         followerId: currentUserId,
         status: 'active'
       }).select('connectPageId').lean();
-      // Stringify both sides of the comparisons for robustness against
-      // ObjectId vs string mismatches across Mongo driver versions.
       const followedIdStrings = followDocs.map(f => f.connectPageId.toString());
       const currentUserIdString = currentUserId.toString();
 
@@ -848,9 +795,6 @@ const getConnectPages = async (req, res) => {
             isFollowing: { $in: [{ $toString: '$_id' }, followedIdStrings] }
           }
         },
-        // Sort: pages I created → pages I follow → everything else by recency.
-        // Without `isOwn` first, a user's own pages (which can't be followed)
-        // sank below every followed page and appeared "missing" to the user.
         { $sort: { isOwn: -1, isFollowing: -1, createdAt: -1, _id: -1 } },
         { $skip: skip },
         { $limit: limit }
@@ -861,20 +805,12 @@ const getConnectPages = async (req, res) => {
           ConnectPage.aggregate(aggPipeline),
           ConnectPage.countDocuments(matchStage)
         ]);
-
-        // aggregate() bypasses Mongoose schema population — populate the
-        // creator separately on the resulting plain documents.
         await ConnectPage.populate(pages, {
           path: 'userId',
           select: 'username fullName profilePic'
         });
       } catch (aggErr) {
-        // Defensive fallback: $toString / $in / $eq inside $addFields
-        // require MongoDB 4.0+. If we hit an older server (e.g. mirror,
-        // staging, version downgrade) the aggregation throws — fall back
-        // to recency-only sort and tag isFollowing/isOwn in JS so the
-        // client still gets a usable list rather than a 500.
-        logger.warn('Connect-pages aggregation failed, falling back to recency sort:', aggErr?.message || aggErr);
+        logger.warn('Communities aggregation failed, falling back to recency sort:', aggErr?.message || aggErr);
         [pages, total] = await Promise.all([
           ConnectPage.find(matchStage)
             .populate('userId', 'username fullName profilePic')
@@ -892,7 +828,6 @@ const getConnectPages = async (req, res) => {
         });
       }
     } else {
-      // Anonymous viewers have no follow set; recency-only ordering.
       [pages, total] = await Promise.all([
         ConnectPage.find(matchStage)
           .populate('userId', 'username fullName profilePic')
@@ -904,25 +839,41 @@ const getConnectPages = async (req, res) => {
       ]);
     }
 
-    // Resolve storage keys to signed URLs for images
     for (const p of pages) {
       await resolvePageImages(p);
       const ownerId = p.userId?._id?.toString?.() || (typeof p.userId === 'string' ? p.userId : p.userId?.toString?.());
       const isOwner = !!(currentUserId && ownerId === currentUserId.toString()) || !!p.isOwn;
+      p.isOwn = isOwner;
       sanitizeConnectPageForViewer(p, {
         isOwner,
         isFollowing: !!p.isFollowing,
       });
     }
 
-    return sendSuccess(res, 200, 'Connect pages fetched', {
+    return sendSuccess(res, 200, successMessage, {
       pages,
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) }
     });
   } catch (error) {
-    logger.error('Error fetching connect pages:', error);
-    return sendError(res, 'SERVER_ERROR', 'Failed to fetch connect pages');
+    logger.error('Error fetching communities:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to fetch communities');
   }
+};
+
+/**
+ * Get all communities (platform + user) for Community tab
+ * GET /api/v1/connect/communities
+ */
+const getCommunities = async (req, res) => {
+  return fetchUnifiedCommunities(req, res, 'Communities fetched');
+};
+
+/**
+ * Same unified Community list (legacy path kept for clients that still call it).
+ * GET /api/v1/connect/connect-pages
+ */
+const getConnectPages = async (req, res) => {
+  return fetchUnifiedCommunities(req, res, 'Connect pages fetched');
 };
 
 /**
@@ -961,7 +912,7 @@ const searchByName = async (req, res) => {
       await resolvePageImages(p);
     }
 
-    // Check follow status
+    // Check follow status + ownership (hide Follow on own pages in search)
     const currentUserId = req.user?._id;
     if (currentUserId) {
       const follows = await ConnectFollow.find({
@@ -970,8 +921,17 @@ const searchByName = async (req, res) => {
         status: 'active'
       }).select('connectPageId');
       const followedIds = new Set(follows.map(f => f.connectPageId.toString()));
+      const uid = currentUserId.toString();
       pages.forEach(p => {
         p.isFollowing = followedIds.has(p._id.toString());
+        const ownerId =
+          p.userId?._id?.toString?.() ||
+          (typeof p.userId === 'string' ? p.userId : p.userId?.toString?.());
+        p.isOwn = !!(ownerId && ownerId === uid);
+      });
+    } else {
+      pages.forEach(p => {
+        p.isOwn = false;
       });
     }
 
@@ -1256,9 +1216,14 @@ const followPage = async (req, res) => {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Connect page not found');
     }
 
-    // Can't follow your own page
+    // Own page: idempotent no-op (avoid 400 flash when UI briefly shows Follow)
     if (page.userId.toString() === followerId.toString()) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Cannot follow your own page');
+      return sendSuccess(res, 200, 'You own this page', {
+        status: 'owner',
+        isOwn: true,
+        isFollowing: false,
+        followRequestPending: false,
+      });
     }
 
     const wantsPending = page.type === 'private';
@@ -1268,7 +1233,11 @@ const followPage = async (req, res) => {
 
     if (existingFollow) {
       if (existingFollow.status === 'active') {
-        return sendError(res, 'RESOURCE_ALREADY_EXISTS', 'Already following this page');
+        return sendSuccess(res, 200, 'Already following this page', {
+          status: 'active',
+          followRequestPending: false,
+          isFollowing: true,
+        });
       }
       if (existingFollow.status === 'pending') {
         return sendSuccess(res, 200, 'Follow request already pending', {

@@ -372,7 +372,7 @@ router.patch('/change-password', changePassword)
  *       500:
  *         description: Internal server error
  */
-router.patch('/profile', upload.single('avatar'), updateProfile)
+router.patch('/profile', upload.single('avatar'), require('../middleware/validateUploadMagic').validateImageUploads, updateProfile)
 
 // Notifications endpoint
 /**
@@ -5122,7 +5122,8 @@ const communityUpload = multer({
 
 /**
  * GET /api/v1/superadmin/community-pages
- * List all community pages (isAdminPage: true)
+ * List platform + user communities (merged under Community admin)
+ * Query: origin=all|platform|user, status, search
  */
 router.get('/community-pages', authenticateSuperAdmin, async (req, res) => {
   try {
@@ -5130,9 +5131,14 @@ router.get('/community-pages', authenticateSuperAdmin, async (req, res) => {
     const limit = parseInt(req.query.limit) || 20
     const skip = (page - 1) * limit
     const status = req.query.status || 'all'
+    const origin = (req.query.origin || 'all').toLowerCase()
+    const search = String(req.query.search || '').trim()
 
-    const query = { isAdminPage: true }
+    const query = {}
+    if (origin === 'platform') query.isAdminPage = true
+    else if (origin === 'user') query.isAdminPage = { $ne: true }
     if (status !== 'all') query.status = status
+    if (search) query.name = { $regex: escapeRegex(search), $options: 'i' }
 
     const [pages, total] = await Promise.all([
       ConnectPage.find(query)
@@ -5184,174 +5190,99 @@ router.get('/community-pages', authenticateSuperAdmin, async (req, res) => {
 
 /**
  * POST /api/v1/superadmin/community-pages
- * Create a new community page (isAdminPage: true)
+ * Creation disabled — communities are created from the app only.
  */
-router.post('/community-pages', authenticateSuperAdmin, (req, res, next) => {
-  communityUpload(req, res, (err) => {
-    if (err) {
-      logger.error('Multer error on community page create:', err)
-      return sendError(res, 'VALIDATION_FAILED', `File upload error: ${err.message}`)
-    }
-    next()
-  })
-}, async (req, res) => {
-  try {
-    const adminUser = req.superAdmin
-    const { name, type, bio, features, subscriptionPrice, subscriptionCurrency } = req.body
-
-    if (!name || name.trim().length < 3 || name.trim().length > 50) {
-      return sendError(res, 'VALIDATION_FAILED', 'Page name must be 3-50 characters')
-    }
-
-    // Parse features
-    let parsedFeatures = features
-    if (typeof features === 'string') {
-      try { parsedFeatures = JSON.parse(features) } catch { parsedFeatures = {} }
-    }
-
-    let profileImageStorageKey = ''
-    let bannerImageStorageKey = ''
-
-    // Handle profile image
-    const profileFile = req.files?.profileImage?.[0]
-    if (profileFile) {
-      try {
-        const ext = profileFile.originalname?.split('.').pop() || 'jpg'
-        profileImageStorageKey = buildMediaKey({
-          type: 'connect',
-          userId: adminUser._id.toString(),
-          filename: profileFile.originalname || 'profile.jpg',
-          extension: ext
-        })
-        await uploadObject(profileFile.buffer, profileImageStorageKey, profileFile.mimetype)
-      } catch (err) {
-        logger.error('Community page profile image upload error:', err)
-      }
-    }
-
-    // Handle banner image
-    const bannerFile = req.files?.bannerImage?.[0]
-    if (bannerFile) {
-      try {
-        const ext = bannerFile.originalname?.split('.').pop() || 'jpg'
-        bannerImageStorageKey = buildMediaKey({
-          type: 'connect',
-          userId: adminUser._id.toString(),
-          filename: bannerFile.originalname || 'banner.jpg',
-          extension: ext
-        })
-        await uploadObject(bannerFile.buffer, bannerImageStorageKey, bannerFile.mimetype)
-      } catch (err) {
-        logger.error('Community page banner image upload error:', err)
-      }
-    }
-
-    // Handle buyItems parsing & image uploads
-    let parsedBuyItems = []
-    if (req.body.buyItems) {
-      try {
-        parsedBuyItems = JSON.parse(req.body.buyItems)
-      } catch (err) {
-        logger.warn('Failed to parse buyItems on create:', err)
-      }
-    }
-
-    if (Array.isArray(parsedBuyItems)) {
-      for (let i = 0; i < parsedBuyItems.length; i++) {
-        const itemFile = req.files?.[`buyItemImage_${i}`]?.[0]
-        if (itemFile) {
-          try {
-            const ext = itemFile.originalname?.split('.').pop() || 'jpg'
-            const storageKey = buildMediaKey({
-              type: 'connect',
-              userId: adminUser._id.toString(),
-              filename: itemFile.originalname || `item_${i}.jpg`,
-              extension: ext
-            })
-            await uploadObject(itemFile.buffer, storageKey, itemFile.mimetype)
-            parsedBuyItems[i].imageUrl = storageKey
-          } catch (err) {
-            logger.error(`Error uploading buyItemImage_${i} on create:`, err)
-          }
-        }
-      }
-    }
-
-    const pageData = {
-      userId: adminUser._id,
-      name: name.trim(),
-      type: type || 'public',
-      bio: bio ? bio.trim() : '',
-      profileImage: profileImageStorageKey,
-      bannerImage: bannerImageStorageKey,
-      isAdminPage: true,
-      category: 'community',
-      features: {
-        website: parsedFeatures?.website === true || parsedFeatures?.website === 'true' || false,
-        groupChat: parsedFeatures?.groupChat === true || parsedFeatures?.groupChat === 'true' || false,
-        subscription: parsedFeatures?.subscription === true || parsedFeatures?.subscription === 'true' || false
-      },
-      buyItems: parsedBuyItems
-    }
-
-    // Handle subscription pricing (auto-approved for admin pages)
-    if (pageData.features.subscription && subscriptionPrice) {
-      const price = parseFloat(subscriptionPrice)
-      if (price > 0) {
-        pageData.subscriptionPrice = price
-        pageData.subscriptionCurrency = subscriptionCurrency || 'INR'
-        pageData.subscriptionApproval = {
-          status: 'approved',
-          requestedPrice: price,
-          approvedAt: new Date(),
-          reviewedBy: adminUser._id,
-        }
-      }
-    }
-
-    const connectPage = new ConnectPage(pageData)
-
-    // Create group chat room if enabled
-    if (pageData.features.groupChat) {
-      await connectPage.save()
-      const { ownerAdminEntry } = require('../utils/connectGroupAdmins')
-      const chatRoom = new ChatModel({
-        participants: [adminUser._id],
-        type: 'connect_page',
-        connectPageId: connectPage._id,
-        messages: [],
-        status: 'open',
-        admins: [ownerAdminEntry(adminUser._id)],
-      })
-      await chatRoom.save()
-      connectPage.chatRoomId = chatRoom._id
-    }
-
-    await connectPage.save()
-
-    return sendSuccess(res, 201, 'Community page created', { page: connectPage })
-  } catch (error) {
-    logger.error('Error creating community page:', error?.message, error?.stack)
-    return sendError(res, 'SRV_6001', `Failed to create community page: ${error?.message || 'Unknown error'}`)
-  }
+router.post('/community-pages', authenticateSuperAdmin, async (_req, res) => {
+  return sendError(
+    res,
+    'BUSINESS_INVALID_OPERATION',
+    'Admin cannot create communities. Communities are created from the Taatom app.'
+  )
 })
+
+async function resolveCommunityOwnerUser({ ownerUsername, ownerUserId }) {
+  const mongoose = require('mongoose')
+  const User = require('../models/User')
+  if (ownerUserId && mongoose.Types.ObjectId.isValid(ownerUserId)) {
+    const byId = await User.findById(ownerUserId)
+    if (byId) return byId
+  }
+  const raw = String(ownerUsername || '').trim().replace(/^@/, '')
+  if (!raw) return null
+  const escaped = escapeRegex(raw)
+  return User.findOne({
+    $or: [
+      { username: new RegExp(`^${escaped}$`, 'i') },
+      { email: new RegExp(`^${escaped}$`, 'i') },
+    ],
+  })
+}
+
+async function ensureCommunityOwnerMembership(page, ownerUser) {
+  const ConnectFollow = require('../models/ConnectFollow')
+  const { ownerAdminEntry } = require('../utils/connectGroupAdmins')
+  await ConnectFollow.findOneAndUpdate(
+    { connectPageId: page._id, followerId: ownerUser._id },
+    {
+      $set: { status: 'active', followedAt: new Date() },
+      $unset: { archivedAt: '' },
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  )
+  if (page.chatRoomId) {
+    await ChatModel.findByIdAndUpdate(page.chatRoomId, {
+      $addToSet: { participants: ownerUser._id },
+      $set: { admins: [ownerAdminEntry(ownerUser._id)] },
+    })
+  }
+}
 
 /**
  * PUT /api/v1/superadmin/community-pages/:pageId
- * Update a community page
+ * Update a community page (any origin)
  */
-router.put('/community-pages/:pageId', authenticateSuperAdmin, communityUpload, async (req, res) => {
+router.put('/community-pages/:pageId', authenticateSuperAdmin, communityUpload, require('../middleware/validateUploadMagic').validateImageUploads, async (req, res) => {
   try {
     const { pageId } = req.params
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
-    const { name, type, bio, features, subscriptionPrice, subscriptionCurrency, status } = req.body
+    const {
+      name,
+      type,
+      bio,
+      features,
+      subscriptionPrice,
+      subscriptionCurrency,
+      status,
+      ownerUsername,
+      ownerUserId,
+    } = req.body
 
     if (name) page.name = name.trim()
     if (type) page.type = type
     if (bio !== undefined) page.bio = bio.trim()
     if (status) page.status = status
+
+    // Reassign host/owner to a real Taatom user (required for Spaces event create in app)
+    if (ownerUsername || ownerUserId) {
+      const ownerUser = await resolveCommunityOwnerUser({ ownerUsername, ownerUserId })
+      if (!ownerUser) {
+        return sendError(
+          res,
+          'VALIDATION_FAILED',
+          'Host not found — use an existing Taatom username/email'
+        )
+      }
+      page.userId = ownerUser._id
+      // Drop stale communityRole entry for the new owner (owner is always page.userId)
+      page.communityRoles = (page.communityRoles || []).filter(
+        (r) => (r.userId?._id || r.userId)?.toString() !== ownerUser._id.toString()
+      )
+      page.markModified('communityRoles')
+      await page.save()
+      await ensureCommunityOwnerMembership(page, ownerUser)
+    }
 
     // Parse and update features
     if (features) {
@@ -5445,21 +5376,224 @@ router.put('/community-pages/:pageId', authenticateSuperAdmin, communityUpload, 
 
 /**
  * DELETE /api/v1/superadmin/community-pages/:pageId
- * Archive (soft-delete) a community page
+ * Soft-delete any community (platform or user) with a required reason.
+ * Notifies host + co-admins and posts a system chat message.
+ * Body/query: { reason: string }
  */
 router.delete('/community-pages/:pageId', authenticateSuperAdmin, async (req, res) => {
   try {
     const { pageId } = req.params
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    const reason = req.body?.reason || req.query?.reason || ''
+    if (!String(reason).trim()) {
+      return sendError(res, 'VALIDATION_FAILED', 'A deletion reason is required')
+    }
 
-    page.status = 'archived'
-    await page.save()
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
-    return sendSuccess(res, 200, 'Community page archived')
+    const { adminDeleteCommunity } = require('../utils/adminCommunityModeration')
+    const result = await adminDeleteCommunity(page, reason)
+
+    return sendSuccess(res, 200, 'Community deleted', result)
   } catch (error) {
-    logger.error('Error archiving community page:', error)
-    return sendError(res, 'SRV_6001', 'Failed to archive community page')
+    if (error?.code === 'VALIDATION_FAILED') {
+      return sendError(res, 'VALIDATION_FAILED', error.message)
+    }
+    logger.error('Error deleting community page:', error)
+    return sendError(res, 'SRV_6001', 'Failed to delete community')
+  }
+})
+
+/**
+ * GET /api/v1/superadmin/community-pages/:pageId/members
+ * Members who joined (followers) + current host — for picking a host without typing usernames
+ */
+router.get('/community-pages/:pageId/members', authenticateSuperAdmin, async (req, res) => {
+  try {
+    const { pageId } = req.params
+    const ConnectFollow = require('../models/ConnectFollow')
+    const page = await ConnectPage.findById(pageId)
+      .populate('userId', 'username fullName profilePic email')
+      .select('_id name userId')
+      .lean()
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
+
+    const follows = await ConnectFollow.find({ connectPageId: pageId, status: 'active' })
+      .populate('followerId', 'username fullName profilePic email')
+      .sort({ followedAt: -1 })
+      .limit(200)
+      .lean()
+
+    const ownerId = (page.userId?._id || page.userId)?.toString?.() || null
+    const members = []
+    const seen = new Set()
+
+    if (page.userId && (page.userId._id || page.userId)) {
+      const u = page.userId._id ? page.userId : null
+      if (u?._id) {
+        seen.add(u._id.toString())
+        members.push({
+          _id: u._id,
+          username: u.username,
+          fullName: u.fullName,
+          profilePic: u.profilePic || '',
+          email: u.email || '',
+          isHost: true,
+          role: 'owner',
+        })
+      }
+    }
+
+    for (const f of follows) {
+      const u = f.followerId
+      if (!u?._id) continue
+      const id = u._id.toString()
+      if (seen.has(id)) continue
+      seen.add(id)
+      members.push({
+        _id: u._id,
+        username: u.username,
+        fullName: u.fullName,
+        profilePic: u.profilePic || '',
+        email: u.email || '',
+        isHost: ownerId === id,
+        role: 'member',
+      })
+    }
+
+    return sendSuccess(res, 200, 'Community members', {
+      pageId: page._id,
+      pageName: page.name,
+      ownerId,
+      members,
+    })
+  } catch (error) {
+    logger.error('Error listing community page members:', error)
+    return sendError(res, 'SRV_6001', 'Failed to list community members')
+  }
+})
+
+/**
+ * GET /api/v1/superadmin/community-pages/:pageId/events
+ * List community events for SuperAdmin moderation view
+ */
+router.get('/community-pages/:pageId/events', authenticateSuperAdmin, async (req, res) => {
+  try {
+    const { pageId } = req.params
+    const CommunityEvent = require('../models/CommunityEvent')
+    const CommunityEventCompetition = require('../models/CommunityEventCompetition')
+    const page = await ConnectPage.findById(pageId).select('_id name').lean()
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
+
+    const events = await CommunityEvent.find({ connectPageId: pageId }).sort({ startsAt: -1 }).lean()
+    const comps = events.length
+      ? await CommunityEventCompetition.find({ eventId: { $in: events.map((e) => e._id) } }).lean()
+      : []
+    const compByEvent = Object.fromEntries(comps.map((c) => [c.eventId.toString(), c]))
+
+    return sendSuccess(res, 200, 'Community events', {
+      pageId: page._id,
+      pageName: page.name,
+      events: events.map((e) => ({
+        _id: e._id,
+        title: e.title,
+        description: e.description || '',
+        startsAt: e.startsAt,
+        endsAt: e.endsAt,
+        location: e.location,
+        maxParticipants: e.maxParticipants,
+        visibility: e.visibility,
+        participationMode: e.participationMode,
+        registrationOpen: e.registrationOpen !== false,
+        participantCount: e.participantCount || 0,
+        status: e.status,
+        adminCancelReason: e.adminCancelReason || '',
+        adminCancelledAt: e.adminCancelledAt || null,
+        chatId: e.chatId,
+        announcementChatId: e.announcementChatId,
+        competition: compByEvent[e._id.toString()] || null,
+        createdAt: e.createdAt,
+      })),
+    })
+  } catch (error) {
+    logger.error('Error listing community page events:', error)
+    return sendError(res, 'SRV_6001', 'Failed to list community events')
+  }
+})
+
+/**
+ * POST /api/v1/superadmin/community-pages/:pageId/events
+ * Creation disabled — events are created from the app only.
+ */
+router.post('/community-pages/:pageId/events', authenticateSuperAdmin, async (_req, res) => {
+  return sendError(
+    res,
+    'BUSINESS_INVALID_OPERATION',
+    'Admin cannot create events. Events are created from the Taatom app.'
+  )
+})
+
+/**
+ * PATCH /api/v1/superadmin/community-pages/:pageId/events/:eventId
+ * Cancel (with required reason) or reopen registration for a community event.
+ * Cancelling notifies hosts + community co-admins and posts system chat messages.
+ */
+router.patch('/community-pages/:pageId/events/:eventId', authenticateSuperAdmin, async (req, res) => {
+  try {
+    const { pageId, eventId } = req.params
+    const CommunityEvent = require('../models/CommunityEvent')
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
+
+    const event = await CommunityEvent.findOne({ _id: eventId, connectPageId: pageId })
+    if (!event) return sendError(res, 'NOT_FOUND', 'Event not found')
+
+    if (req.body.status === 'cancelled') {
+      const reason = req.body.reason || ''
+      if (!String(reason).trim()) {
+        return sendError(res, 'VALIDATION_FAILED', 'A cancellation reason is required')
+      }
+      const { adminCancelEvent } = require('../utils/adminCommunityModeration')
+      const result = await adminCancelEvent(page, event, reason)
+      return sendSuccess(res, 200, 'Event cancelled', {
+        event: {
+          _id: event._id,
+          title: event.title,
+          status: event.status,
+          registrationOpen: event.registrationOpen !== false,
+        },
+        ...result,
+      })
+    }
+
+    if (req.body.status !== undefined) {
+      if (!['draft', 'published', 'cancelled'].includes(req.body.status)) {
+        return sendError(res, 'VALIDATION_FAILED', 'Invalid status')
+      }
+      event.status = req.body.status
+      if (req.body.status === 'published') {
+        event.adminCancelReason = ''
+        event.adminCancelledAt = null
+      }
+    }
+    if (req.body.registrationOpen !== undefined) {
+      event.registrationOpen = !!req.body.registrationOpen
+    }
+    await event.save()
+    return sendSuccess(res, 200, 'Event updated', {
+      event: {
+        _id: event._id,
+        title: event.title,
+        status: event.status,
+        registrationOpen: event.registrationOpen !== false,
+      },
+    })
+  } catch (error) {
+    if (error?.code === 'VALIDATION_FAILED') {
+      return sendError(res, 'VALIDATION_FAILED', error.message)
+    }
+    logger.error('Error updating community event (superadmin):', error)
+    return sendError(res, 'SRV_6001', 'Failed to update community event')
   }
 })
 
@@ -5470,11 +5604,11 @@ router.delete('/community-pages/:pageId', authenticateSuperAdmin, async (req, re
 router.get('/community-pages/:pageId/content', authenticateSuperAdmin, async (req, res) => {
   try {
     const { pageId } = req.params
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
+    const page = await ConnectPage.findById(pageId)
       .select('name features websiteContent subscriptionContent websiteBackground websiteTextColor subscriptionBackground subscriptionTextColor')
       .lean()
 
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
     // Resolve image URLs in content blocks
     for (const block of (page.websiteContent || [])) {
@@ -5532,11 +5666,11 @@ router.post('/community-pages/:pageId/upload-image', (req, res, next) => {
     }
     next()
   })
-}, async (req, res) => {
+}, require('../middleware/validateUploadMagic').validateImageUploads, async (req, res) => {
   try {
     const { pageId } = req.params
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
     const file = req.file
     if (!file) {
@@ -5578,8 +5712,8 @@ router.put('/community-pages/:pageId/content', authenticateSuperAdmin, async (re
       subscriptionTextColor,
     } = req.body
 
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
     if (websiteContent !== undefined) {
       if (!page.features.website) {
@@ -5626,8 +5760,8 @@ router.get('/community-pages/:pageId/orders', authenticateSuperAdmin, async (req
     const limitNum = Math.min(Math.max(parseInt(req.query.limit) || 20, 1), 100)
     const skip = (pageNum - 1) * limitNum
 
-    const page = await ConnectPage.findOne({ _id: pageId, isAdminPage: true })
-    if (!page) return sendError(res, 'NOT_FOUND', 'Community page not found')
+    const page = await ConnectPage.findById(pageId)
+    if (!page) return sendError(res, 'NOT_FOUND', 'Community not found')
 
     const [orders, total] = await Promise.all([
       Order.find({ connectPageId: pageId })

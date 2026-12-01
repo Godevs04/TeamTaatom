@@ -5,27 +5,36 @@ import { usePathname } from "next/navigation";
 import { getAdSenseClientId, isAdSenseEnabled } from "../../lib/adsense";
 
 /**
- * Pages allowed to load AdSense. Google's policy forbids ads on screens without
- * publisher content (login, legal, settings, empty/utility pages), so the loader
- * is limited to the home page (AdSense looks for its code there during review)
- * and pages that show real content. Manual ad units (feed / shorts / watch) live
- * only on these routes too.
+ * Pages allowed to load AdSense.
+ *
+ * Google Publisher Policies (inventory value) forbid ads on screens without
+ * publisher content, under construction, or used only for navigation/alerts.
+ * Do NOT load the script on the marketing homepage, auth, legal stubs, or
+ * empty utility screens — that is a common "low-value content" review fail.
+ *
+ * Eligible inventory = editorial + public UGC detail pages + logged-in feeds
+ * that actually render posts/videos as publisher content.
  */
 const AD_ELIGIBLE_PATTERNS = [
-  /^\/$/,
-  /^\/feed\/?$/,
-  /^\/shorts\/?$/,
-  /^\/watch(\/[^/]+)?\/?$/,
-  /^\/discover\/?$/,
+  // Long-form editorial (primary review surface)
+  /^\/guides\/?$/,
+  /^\/guides\/[^/]+\/?$/,
+  /^\/blog\/?$/,
+  /^\/blog\/[^/]+\/?$/,
+  /^\/features\/?$/,
+  /^\/about\/?$/,
+  // Public UGC that renders real place / trip / profile content
   /^\/locale\/?$/,
   /^\/locale\/[^/]+\/?$/,
   /^\/trip\/[^/]+\/?$/,
   /^\/profile\/[^/]+\/?$/,
   /^\/journeys\/[^/]+\/?$/,
   /^\/hashtag\/[^/]+\/?$/,
-  // Substantial editorial guides (AdSense inventory-value compliant)
-  /^\/guides\/?$/,
-  /^\/guides\/[^/]+\/?$/,
+  // Authenticated product surfaces that show user posts / videos
+  /^\/feed\/?$/,
+  /^\/shorts\/?$/,
+  /^\/watch(\/[^/]+)?\/?$/,
+  /^\/discover\/?$/,
 ];
 
 export function isAdEligiblePath(pathname: string | null | undefined): boolean {

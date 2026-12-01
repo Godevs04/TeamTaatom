@@ -4,9 +4,11 @@ const multer = require('multer');
 const { authMiddleware, optionalAuth } = require('../middleware/authMiddleware');
 const { commonValidations, handleValidationErrors } = require('../middleware/validation');
 const { endpointLimiters } = require('../middleware/rateLimit');
+const { validateImageUploads } = require('../middleware/validateUploadMagic');
 const connectController = require('../controllers/connectController');
 const subscriptionController = require('../controllers/subscriptionController');
 const payoutController = require('../controllers/payoutController');
+const communityController = require('../controllers/communityController');
 
 // Reusable param validators. Attaching at the route boundary stops bogus
 // ObjectIds before any controller logic runs (Mongoose silently returns null
@@ -14,6 +16,12 @@ const payoutController = require('../controllers/payoutController');
 // surface on aggregation pipelines).
 const validatePageId = [commonValidations.mongoId('pageId'), handleValidationErrors];
 const validateConnectPageId = [commonValidations.mongoId('connectPageId'), handleValidationErrors];
+const validateEventId = [commonValidations.mongoId('eventId'), handleValidationErrors];
+const validateGroupChatId = [commonValidations.mongoId('groupChatId'), handleValidationErrors];
+const validateRequestId = [commonValidations.mongoId('requestId'), handleValidationErrors];
+const validateTeamId = [commonValidations.mongoId('teamId'), handleValidationErrors];
+const validateSubmissionId = [commonValidations.mongoId('submissionId'), handleValidationErrors];
+const validateUserIdParam = [commonValidations.mongoId('userId'), handleValidationErrors];
 
 // Multer config for connect page image uploads
 const storage = multer.memoryStorage();
@@ -38,10 +46,10 @@ const connectUpload = upload.fields([
   { name: 'profileImage', maxCount: 1 },
   { name: 'bannerImage', maxCount: 1 },
 ]);
-router.post('/create', authMiddleware, connectUpload, connectController.createPage);
+router.post('/create', authMiddleware, connectUpload, validateImageUploads, connectController.createPage);
 router.get('/my-pages', authMiddleware, connectController.getMyPages);
 router.get('/page/:pageId', validatePageId, optionalAuth, connectController.getPageDetail);
-router.put('/page/:pageId', validatePageId, authMiddleware, connectUpload, connectController.updatePage);
+router.put('/page/:pageId', validatePageId, authMiddleware, connectUpload, validateImageUploads, connectController.updatePage);
 router.delete('/page/:pageId', validatePageId, authMiddleware, connectController.deletePage);
 
 // ─────────────────────────────────────────────
@@ -72,7 +80,7 @@ router.put('/page/:pageId/website', validatePageId, authMiddleware, connectContr
 router.get('/page/:pageId/website', validatePageId, optionalAuth, connectController.getWebsiteContent);
 router.put('/page/:pageId/subscription', validatePageId, authMiddleware, connectController.updateSubscriptionContent);
 router.get('/page/:pageId/subscription', validatePageId, optionalAuth, connectController.getSubscriptionContent);
-router.post('/page/:pageId/content-image', validatePageId, authMiddleware, upload.single('image'), connectController.uploadContentImage);
+router.post('/page/:pageId/content-image', validatePageId, authMiddleware, upload.single('image'), validateImageUploads, connectController.uploadContentImage);
 router.post('/page/:pageId/buy-order', validatePageId, authMiddleware, connectController.createBuyOrder);
 router.post('/page/:pageId/buy-verify', validatePageId, authMiddleware, connectController.verifyBuyOrder);
 router.get('/page/:pageId/orders', validatePageId, authMiddleware, connectController.getPageOrders);
@@ -110,5 +118,199 @@ router.get('/currency-config', (req, res) => {
 // ─────────────────────────────────────────────
 router.post('/page/:pageId/view', validatePageId, authMiddleware, connectController.recordView);
 router.get('/page/:pageId/analytics', validatePageId, authMiddleware, connectController.getPageAnalytics);
+
+// ─────────────────────────────────────────────
+// Community — Find, Roles, Group Chats, Events, Competitions
+// ─────────────────────────────────────────────
+router.get(
+  '/page/:pageId/members/search',
+  validatePageId,
+  authMiddleware,
+  communityController.searchCommunityMembers
+);
+router.get(
+  '/page/:pageId/roles',
+  validatePageId,
+  authMiddleware,
+  communityController.listCommunityRoles
+);
+router.post(
+  '/page/:pageId/roles',
+  validatePageId,
+  authMiddleware,
+  communityController.assignCommunityRole
+);
+router.delete(
+  '/page/:pageId/roles/:userId',
+  validatePageId,
+  validateUserIdParam,
+  authMiddleware,
+  communityController.revokeCommunityRole
+);
+
+router.get(
+  '/page/:pageId/group-chats',
+  validatePageId,
+  authMiddleware,
+  communityController.listGroupChats
+);
+router.post(
+  '/page/:pageId/group-chats',
+  validatePageId,
+  authMiddleware,
+  communityController.createGroupChat
+);
+router.post(
+  '/group-chats/:groupChatId/join',
+  validateGroupChatId,
+  authMiddleware,
+  communityController.joinGroupChat
+);
+router.post(
+  '/group-chats/:groupChatId/invite',
+  validateGroupChatId,
+  authMiddleware,
+  communityController.inviteToGroupChat
+);
+router.get(
+  '/group-chats/:groupChatId/join-requests',
+  validateGroupChatId,
+  authMiddleware,
+  communityController.listGroupJoinRequests
+);
+router.post(
+  '/group-join-requests/:requestId/review',
+  validateRequestId,
+  authMiddleware,
+  communityController.reviewGroupJoinRequest
+);
+
+router.get(
+  '/page/:pageId/events',
+  validatePageId,
+  authMiddleware,
+  communityController.listEvents
+);
+router.post(
+  '/page/:pageId/events',
+  validatePageId,
+  authMiddleware,
+  communityController.createEvent
+);
+/** Global feed: public events + events the caller has joined. Must be before /events/:eventId. */
+router.get('/events', authMiddleware, communityController.listEventsFeed);
+router.get(
+  '/events/:eventId',
+  validateEventId,
+  authMiddleware,
+  communityController.getEvent
+);
+router.patch(
+  '/events/:eventId',
+  validateEventId,
+  authMiddleware,
+  communityController.updateEvent
+);
+router.post(
+  '/events/:eventId/register',
+  validateEventId,
+  authMiddleware,
+  communityController.registerForEvent
+);
+router.delete(
+  '/events/:eventId/register',
+  validateEventId,
+  authMiddleware,
+  communityController.leaveEvent
+);
+router.post(
+  '/events/:eventId/teams',
+  validateEventId,
+  authMiddleware,
+  communityController.createEventTeam
+);
+router.post(
+  '/event-teams/:teamId/accept',
+  validateTeamId,
+  authMiddleware,
+  communityController.acceptTeamInvite
+);
+router.post(
+  '/events/:eventId/host-dm',
+  validateEventId,
+  authMiddleware,
+  communityController.openEventHostDm
+);
+
+router.post(
+  '/events/:eventId/competition',
+  validateEventId,
+  authMiddleware,
+  communityController.upsertCompetition
+);
+router.patch(
+  '/events/:eventId/competition',
+  validateEventId,
+  authMiddleware,
+  communityController.upsertCompetition
+);
+router.post(
+  '/events/:eventId/competition/submissions',
+  validateEventId,
+  authMiddleware,
+  communityController.submitCompetitionEntry
+);
+router.delete(
+  '/events/:eventId/competition/submissions/:submissionId',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.removeCompetitionSubmission
+);
+router.get(
+  '/events/:eventId/competition/entries',
+  validateEventId,
+  authMiddleware,
+  communityController.getCompetitionEntries
+);
+router.get(
+  '/events/:eventId/competition/leaderboard',
+  validateEventId,
+  authMiddleware,
+  communityController.getCompetitionLeaderboard
+);
+router.put(
+  '/events/:eventId/competition/submissions/:submissionId/score',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.scoreCompetitionSubmission
+);
+router.put(
+  '/events/:eventId/competition/submissions/:submissionId/creative-score',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.setCompetitionCreativeScore
+);
+router.put(
+  '/events/:eventId/competition/submissions/:submissionId/custom-score',
+  validateEventId,
+  validateSubmissionId,
+  authMiddleware,
+  communityController.setCompetitionCustomScore
+);
+router.post(
+  '/events/:eventId/competition/showcase',
+  validateEventId,
+  authMiddleware,
+  communityController.publishCompetitionShowcase
+);
+router.get(
+  '/events/:eventId/competition/showcase',
+  validateEventId,
+  authMiddleware,
+  communityController.getCompetitionShowcase
+);
 
 module.exports = router;
