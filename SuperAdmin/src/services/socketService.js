@@ -56,8 +56,10 @@ class SocketService {
       logger.debug('🔌 Attempting to connect socket...')
       this.isConnecting = true
       
-      // PRODUCTION-GRADE: Use environment variable, no hardcoded fallback
-      const apiUrl = import.meta.env.VITE_API_URL || '';
+      // Dev: same-origin (Vite proxies /socket.io). Prod: VITE_API_URL required.
+      const apiUrl = import.meta.env.DEV
+        ? window.location.origin
+        : (import.meta.env.VITE_API_URL || '');
       if (!apiUrl && import.meta.env.PROD) {
         logger.error('❌ VITE_API_URL is required for production!');
         throw new Error('VITE_API_URL environment variable is required for production builds');

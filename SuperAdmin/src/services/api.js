@@ -19,7 +19,11 @@ import {
 // - DEV = true when running "npm run dev" (development)
 // You DON'T need to (and can't) set these in .env file
 const isProduction = import.meta.env.PROD;
-const API_BASE_URL = import.meta.env.VITE_API_URL || (import.meta.env.DEV ? '' : 'http://localhost:3000');
+// Dev always uses same-origin relative URLs so CSP `connect-src 'self'` passes;
+// Vite proxies /api (and sockets) to VITE_API_URL. Never point the browser at a LAN IP in DEV.
+const API_BASE_URL = import.meta.env.DEV
+  ? ''
+  : (import.meta.env.VITE_API_URL || 'http://localhost:3000');
 
 // Debug logging to help diagnose environment variable issues
 if (isProduction) {

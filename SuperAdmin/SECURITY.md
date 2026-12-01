@@ -20,6 +20,7 @@
 
 - Do not commit `.env` or any file containing secrets.
 - `VITE_API_URL` is required for production builds; it is embedded at build time.
+- **Local dev:** the SPA uses same-origin `/api` + `/socket.io` (CSP `connect-src 'self'`). Vite proxies those to `VITE_API_URL` (default `http://localhost:3000`). Do not point the browser at a LAN IP in DEV — that fails CSP.
 - Backend must set `SUPERADMIN_URL` for CORS + cross-site cookies (`SameSite=None` when admin origin ≠ API host).
 - `JWT_SECRET` is required at boot — there is no hardcoded SuperAdmin JWT fallback.
 
