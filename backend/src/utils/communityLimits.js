@@ -38,8 +38,8 @@ function isTeamRosterComplete(team) {
 /**
  * Whether another competition entry is allowed under the quota.
  * @param {{ entryQuotaMode: 'total'|'per_type', maxEntriesTotal: number, maxEntriesByType: Record<string, number> }} quota
- * @param {string[]} existingKinds active entry kinds (post|short|long_video)
- * @param {'post'|'short'|'long_video'} mediaKind
+ * @param {string[]} existingKinds active entry kinds (post|short|long_video|other)
+ * @param {'post'|'short'|'long_video'|'other'} mediaKind
  */
 function evaluateEntryQuotaGate(quota, existingKinds, mediaKind) {
   const kinds = Array.isArray(existingKinds) ? existingKinds.filter(Boolean) : [];

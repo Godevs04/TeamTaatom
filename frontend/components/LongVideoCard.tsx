@@ -86,6 +86,11 @@ function LongVideoCard({ post }: LongVideoCardProps) {
           <Text style={[styles.title, { color: colors.title }]} numberOfLines={2}>
             {title}
           </Text>
+          {(post.communityEventId || post.isCommunityEventEntry) ? (
+            <Text style={[styles.channel, { color: isDark ? '#38BDF8' : '#1C73B4' }]} numberOfLines={1}>
+              {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
+            </Text>
+          ) : null}
           <Text style={[styles.channel, { color: colors.meta }]} numberOfLines={1}>
             {channel ? `${channel} · ` : ''}
             {viewsLabel}

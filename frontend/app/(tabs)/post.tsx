@@ -48,6 +48,7 @@ import { postSchema, shortSchema } from "../../utils/validation";
 import { getCurrentLocation, getAddressFromCoords } from "../../utils/locationUtils";
 import * as Location from 'expo-location';
 import { LocationDisclosureModal } from '../../components/ui/LocationDisclosureModal';
+import OptionPickerSheet from '../../components/ui/OptionPickerSheet';
 import { LocationExtractionService } from "../../services/locationExtraction";
 import { searchPlace } from "../../utils/placeDetection";
 import { createPost, createPostWithProgress, createShort, createShortWithProgress, getPosts, getShorts } from "../../services/posts";
@@ -89,6 +90,27 @@ import { Image as ExpoImage } from 'expo-image';
 import { calculateCoordinateDistance } from "../../components/PolylineRenderer";
 
 const logger = createLogger('PostScreen');
+
+const SPOT_TYPE_PICKER_OPTIONS = [
+  { value: '', label: 'None', icon: 'remove-circle-outline' as const, hint: 'Skip this field' },
+  { value: 'Beach', label: 'Beach', icon: 'sunny-outline' as const },
+  { value: 'Mountain', label: 'Mountain', icon: 'triangle-outline' as const },
+  { value: 'City', label: 'City', icon: 'business-outline' as const },
+  { value: 'Natural spots', label: 'Natural Spots', icon: 'leaf-outline' as const },
+  { value: 'Religious', label: 'Religious', icon: 'star-outline' as const },
+  { value: 'Cultural', label: 'Cultural', icon: 'library-outline' as const },
+  { value: 'General', label: 'General', icon: 'location-outline' as const },
+];
+
+const TRAVEL_INFO_PICKER_OPTIONS = [
+  { value: '', label: 'None', icon: 'remove-circle-outline' as const, hint: 'Skip this field' },
+  { value: 'Drivable', label: 'Drivable', icon: 'car-outline' as const },
+  { value: 'Hiking', label: 'Hiking', icon: 'walk-outline' as const },
+  { value: 'Water Transport', label: 'Water Transport', icon: 'boat-outline' as const },
+  { value: 'Flight', label: 'Flight', icon: 'airplane-outline' as const },
+  { value: 'Train', label: 'Train', icon: 'train-outline' as const },
+];
+
 
 const BLUE_ICON_GRADIENT = ['#38BDF8', '#2563EB'] as const;
 
@@ -394,6 +416,12 @@ export default function PostScreen() {
     : typeof params.eventId === 'string'
       ? params.eventId
       : '';
+  const entryKindParam = Array.isArray(params.entryKind)
+    ? String(params.entryKind[0] || '')
+    : typeof params.entryKind === 'string'
+      ? params.entryKind
+      : '';
+  const eventEntryMediaKind = entryKindParam === 'other' ? ('other' as const) : undefined;
   const eventScopedUpload = !!eventIdParam;
 
   const [permission, requestPermission] = useCameraPermissions();
@@ -2930,6 +2958,7 @@ export default function PostScreen() {
           formattedAddress: detectedPlaceData.formattedAddress,
         } : undefined,
         eventId: eventIdParam || undefined,
+        entryMediaKind: eventEntryMediaKind,
       }, (progress) => {
         // Update last progress time for watchdog
         uploadSessionRef.current.lastProgressTime = Date.now();
@@ -4587,15 +4616,14 @@ export default function PostScreen() {
                       <TouchableOpacity
                         style={{ 
                           backgroundColor: theme.colors.surface, 
-                          borderRadius: theme.borderRadius.lg, 
-                          borderWidth: 2, 
-                          borderColor: spotType ? theme.colors.primary : theme.colors.border,
-                          paddingHorizontal: theme.spacing.lg,
-                          paddingVertical: theme.spacing.md,
+                          borderRadius: 14, 
+                          borderWidth: StyleSheet.hairlineWidth * 2, 
+                          borderColor: spotType ? theme.colors.primary + '88' : theme.colors.border,
+                          paddingHorizontal: theme.spacing.md,
+                          paddingVertical: 14,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          ...theme.shadows.small
                         }}
                         onPress={() => setShowSpotTypePicker(true)}
                         activeOpacity={0.7}
@@ -4633,15 +4661,14 @@ export default function PostScreen() {
                       <TouchableOpacity
                         style={{ 
                           backgroundColor: theme.colors.surface, 
-                          borderRadius: theme.borderRadius.lg, 
-                          borderWidth: 2, 
-                          borderColor: travelInfo ? theme.colors.primary : theme.colors.border,
-                          paddingHorizontal: theme.spacing.lg,
-                          paddingVertical: theme.spacing.md,
+                          borderRadius: 14, 
+                          borderWidth: StyleSheet.hairlineWidth * 2, 
+                          borderColor: travelInfo ? theme.colors.primary + '88' : theme.colors.border,
+                          paddingHorizontal: theme.spacing.md,
+                          paddingVertical: 14,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          ...theme.shadows.small
                         }}
                         onPress={() => setShowTravelInfoPicker(true)}
                         activeOpacity={0.7}
@@ -5192,15 +5219,14 @@ export default function PostScreen() {
                       <TouchableOpacity
                         style={{
                           backgroundColor: theme.colors.surface,
-                          borderRadius: theme.borderRadius.lg,
-                          borderWidth: 2,
-                          borderColor: spotType ? theme.colors.primary : theme.colors.border,
-                          paddingHorizontal: theme.spacing.lg,
-                          paddingVertical: theme.spacing.md,
+                          borderRadius: 14,
+                          borderWidth: StyleSheet.hairlineWidth * 2,
+                          borderColor: spotType ? theme.colors.primary + '88' : theme.colors.border,
+                          paddingHorizontal: theme.spacing.md,
+                          paddingVertical: 14,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          ...theme.shadows.small
                         }}
                         onPress={() => setShowSpotTypePicker(true)}
                         activeOpacity={0.7}
@@ -5238,15 +5264,14 @@ export default function PostScreen() {
                       <TouchableOpacity
                         style={{ 
                           backgroundColor: theme.colors.surface, 
-                          borderRadius: theme.borderRadius.lg, 
-                          borderWidth: 2, 
-                          borderColor: travelInfo ? theme.colors.primary : theme.colors.border,
-                          paddingHorizontal: theme.spacing.lg,
-                          paddingVertical: theme.spacing.md,
+                          borderRadius: 14, 
+                          borderWidth: StyleSheet.hairlineWidth * 2, 
+                          borderColor: travelInfo ? theme.colors.primary + '88' : theme.colors.border,
+                          paddingHorizontal: theme.spacing.md,
+                          paddingVertical: 14,
                           flexDirection: 'row',
                           alignItems: 'center',
                           justifyContent: 'space-between',
-                          ...theme.shadows.small
                         }}
                         onPress={() => setShowTravelInfoPicker(true)}
                         activeOpacity={0.7}
@@ -5655,387 +5680,25 @@ export default function PostScreen() {
         }}
       />
 
-      {/* Spot Type Picker Modal - Compact Elegant UI */}
-      <Modal
+      {/* Spot / travel option sheets */}
+      <OptionPickerSheet
         visible={showSpotTypePicker}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowSpotTypePicker(false)}
-        statusBarTranslucent={true}
-      >
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
-          activeOpacity={1}
-          onPress={() => setShowSpotTypePicker(false)}
-        >
-          <TouchableOpacity 
-            activeOpacity={1} 
-            onPress={(e) => e.stopPropagation()}
-            style={{ width: '100%', marginBottom: 0 }}
-          >
-            <View style={{ 
-              borderTopLeftRadius: 24, 
-              borderTopRightRadius: 24,
-              overflow: 'hidden',
-              borderWidth: 1,
-              borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.45)',
-              maxHeight: '70%',
-              ...theme.shadows.large
-            }}>
-              <BlurView
-                intensity={80}
-                tint={mode === 'dark' ? 'dark' : 'light'}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: mode === 'dark' ? 'rgba(10, 18, 32, 0.75)' : 'rgba(255, 255, 255, 0.65)' }]} />
-              <LinearGradient
-                colors={
-                  mode === 'dark'
-                    ? ['rgba(255, 255, 255, 0.15)', 'rgba(255, 255, 255, 0.02)']
-                    : ['rgba(255, 255, 255, 0.6)', 'rgba(255, 255, 255, 0.1)']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.4, y: 0.4 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
-              {/* Drag Handle */}
-              <View style={{ 
-                alignSelf: 'center',
-                width: 36,
-                height: 3,
-                borderRadius: 2,
-                backgroundColor: theme.colors.border,
-                marginBottom: theme.spacing.md,
-                marginTop: theme.spacing.xs,
-                zIndex: 2,
-              }} />
-              
-              {/* Header */}
-              <View style={{ 
-                flexDirection: 'row', 
-                alignItems: 'center', 
-                justifyContent: 'space-between', 
-                paddingHorizontal: theme.spacing.md, 
-                marginBottom: theme.spacing.md
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  <View style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: theme.colors.primary + '15',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    marginRight: theme.spacing.sm
-                  }}>
-                    <Ionicons name="leaf" size={16} color={theme.colors.primary} />
-                  </View>
-                  <Text style={{
-                    fontSize: theme.typography.h3.fontSize,
-                    fontWeight: '600',
-                    color: theme.colors.text,
-                    letterSpacing: 0.2
-                  }}>
-                    Select Spot Type
-                  </Text>
-                </View>
-                <TouchableOpacity 
-                  onPress={() => setShowSpotTypePicker(false)}
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: theme.colors.surfaceSecondary,
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="close" size={16} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-              
-              {/* Options List */}
-              <ScrollView 
-                showsVerticalScrollIndicator={false}
-                style={{ paddingHorizontal: theme.spacing.md }}
-                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + theme.spacing.lg, theme.spacing.xl) }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-              >
-                {[
-                  { value: '', label: 'None', icon: 'remove-circle-outline' },
-                  { value: 'Beach', label: 'Beach', icon: 'sunny-outline' },
-                  { value: 'Mountain', label: 'Mountain', icon: 'triangle-outline' },
-                  { value: 'City', label: 'City', icon: 'business-outline' },
-                  { value: 'Natural spots', label: 'Natural Spots', icon: 'leaf-outline' },
-                  { value: 'Religious', label: 'Religious', icon: 'star-outline' },
-                  { value: 'Cultural', label: 'Cultural', icon: 'library-outline' },
-                  { value: 'General', label: 'General', icon: 'location-outline' }
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.value}
-                    style={{
-                      paddingHorizontal: theme.spacing.md,
-                      paddingVertical: theme.spacing.sm,
-                      marginBottom: theme.spacing.xs,
-                      borderRadius: theme.borderRadius.md,
-                      backgroundColor: spotType === item.value 
-                        ? theme.colors.primary + '15' 
-                        : theme.colors.surfaceSecondary,
-                      borderWidth: spotType === item.value ? 1.5 : 0,
-                      borderColor: spotType === item.value 
-                        ? theme.colors.primary 
-                        : 'transparent',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      minHeight: 44,
-                      ...(spotType === item.value && theme.shadows.small)
-                    }}
-                    onPress={() => {
-                      setSpotType(item.value);
-                      setShowSpotTypePicker(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: spotType === item.value 
-                          ? theme.colors.primary + '20'
-                          : theme.colors.background,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        marginRight: theme.spacing.sm
-                      }}>
-                        <Ionicons 
-                          name={item.icon as any} 
-                          size={18} 
-                          color={spotType === item.value ? theme.colors.primary : theme.colors.textSecondary}
-                        />
-                      </View>
-                      <Text style={{ 
-                        color: spotType === item.value ? theme.colors.primary : theme.colors.text, 
-                        fontSize: theme.typography.body.fontSize,
-                        fontWeight: spotType === item.value ? '600' : '500',
-                        letterSpacing: 0.1
-                      }}>
-                        {item.label}
-                      </Text>
-                    </View>
-                    {spotType === item.value && (
-                      <View style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        backgroundColor: theme.colors.primary,
-                        justifyContent: 'center',
-                        alignItems: 'center'
-                      }}>
-                        <Ionicons name="checkmark" size={14} color="white" />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
-
-      {/* Travel Info Picker Modal - Compact Elegant UI */}
-      <Modal
+        title="Select Spot Type"
+        headerIcon="leaf-outline"
+        options={SPOT_TYPE_PICKER_OPTIONS}
+        value={spotType}
+        onChange={setSpotType}
+        onClose={() => setShowSpotTypePicker(false)}
+      />
+      <OptionPickerSheet
         visible={showTravelInfoPicker}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowTravelInfoPicker(false)}
-        statusBarTranslucent={true}
-      >
-        <TouchableOpacity
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
-          activeOpacity={1}
-          onPress={() => setShowTravelInfoPicker(false)}
-        >
-          <TouchableOpacity 
-            activeOpacity={1} 
-            onPress={(e) => e.stopPropagation()}
-            style={{ width: '100%', marginBottom: 0 }}
-          >
-            <View style={{ 
-              borderTopLeftRadius: 24, 
-              borderTopRightRadius: 24,
-              overflow: 'hidden',
-              borderWidth: 1,
-              borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.12)' : 'rgba(255, 255, 255, 0.45)',
-              maxHeight: '70%',
-              ...theme.shadows.large
-            }}>
-              <BlurView
-                intensity={80}
-                tint={mode === 'dark' ? 'dark' : 'light'}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: mode === 'dark' ? 'rgba(10, 18, 32, 0.75)' : 'rgba(255, 255, 255, 0.65)' }]} />
-              <LinearGradient
-                colors={
-                  mode === 'dark'
-                    ? ['rgba(255, 255, 255, 0.15)', 'rgba(255, 255, 255, 0.02)']
-                    : ['rgba(255, 255, 255, 0.6)', 'rgba(255, 255, 255, 0.1)']
-                }
-                start={{ x: 0, y: 0 }}
-                end={{ x: 0.4, y: 0.4 }}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              />
-              {/* Drag Handle */}
-              <View style={{ 
-                alignSelf: 'center',
-                width: 36,
-                height: 3,
-                borderRadius: 2,
-                backgroundColor: theme.colors.border,
-                marginBottom: theme.spacing.md,
-                marginTop: theme.spacing.xs,
-                zIndex: 2,
-              }} />
-              
-              {/* Header */}
-              <View style={{ 
-                flexDirection: 'row', 
-                alignItems: 'center', 
-                justifyContent: 'space-between', 
-                paddingHorizontal: theme.spacing.md, 
-                marginBottom: theme.spacing.md
-              }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                  <View style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: theme.colors.primary + '15',
-                    justifyContent: 'center',
-                    alignItems: 'center',
-                    marginRight: theme.spacing.sm
-                  }}>
-                    <Ionicons name="car" size={16} color={theme.colors.primary} />
-                  </View>
-                  <Text style={{
-                    fontSize: theme.typography.h3.fontSize,
-                    fontWeight: '600',
-                    color: theme.colors.text,
-                    letterSpacing: 0.2
-                  }}>
-                    Select Travel Method
-                  </Text>
-                </View>
-                <TouchableOpacity 
-                  onPress={() => setShowTravelInfoPicker(false)}
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    backgroundColor: theme.colors.surfaceSecondary,
-                    justifyContent: 'center',
-                    alignItems: 'center'
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons name="close" size={16} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-              
-              {/* Options List */}
-              <ScrollView 
-                showsVerticalScrollIndicator={false}
-                style={{ paddingHorizontal: theme.spacing.md }}
-                contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + theme.spacing.lg, theme.spacing.xl) }}
-                keyboardShouldPersistTaps="handled"
-                keyboardDismissMode="on-drag"
-              >
-                {[
-                  { value: '', label: 'None', icon: 'remove-circle-outline' },
-                  { value: 'Drivable', label: 'Drivable', icon: 'car-outline' },
-                  { value: 'Hiking', label: 'Hiking', icon: 'walk-outline' },
-                  { value: 'Water Transport', label: 'Water Transport', icon: 'boat-outline' },
-                  { value: 'Flight', label: 'Flight', icon: 'airplane-outline' },
-                  { value: 'Train', label: 'Train', icon: 'train-outline' }
-                ].map((item) => (
-                  <TouchableOpacity
-                    key={item.value}
-                    style={{
-                      paddingHorizontal: theme.spacing.md,
-                      paddingVertical: theme.spacing.sm,
-                      marginBottom: theme.spacing.xs,
-                      borderRadius: theme.borderRadius.md,
-                      backgroundColor: travelInfo === item.value 
-                        ? theme.colors.primary + '15' 
-                        : theme.colors.surfaceSecondary,
-                      borderWidth: travelInfo === item.value ? 1.5 : 0,
-                      borderColor: travelInfo === item.value 
-                        ? theme.colors.primary 
-                        : 'transparent',
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      minHeight: 44,
-                      ...(travelInfo === item.value && theme.shadows.small)
-                    }}
-                    onPress={() => {
-                      setTravelInfo(item.value);
-                      setShowTravelInfoPicker(false);
-                    }}
-                    activeOpacity={0.7}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-                      <View style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        backgroundColor: travelInfo === item.value 
-                          ? theme.colors.primary + '20'
-                          : theme.colors.background,
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        marginRight: theme.spacing.sm
-                      }}>
-                        <Ionicons 
-                          name={item.icon as any} 
-                          size={18} 
-                          color={travelInfo === item.value ? theme.colors.primary : theme.colors.textSecondary}
-                        />
-                      </View>
-                      <Text style={{ 
-                        color: travelInfo === item.value ? theme.colors.primary : theme.colors.text, 
-                        fontSize: theme.typography.body.fontSize,
-                        fontWeight: travelInfo === item.value ? '600' : '500',
-                        letterSpacing: 0.1
-                      }}>
-                        {item.label}
-                      </Text>
-                    </View>
-                    {travelInfo === item.value && (
-                      <View style={{
-                        width: 20,
-                        height: 20,
-                        borderRadius: 10,
-                        backgroundColor: theme.colors.primary,
-                        justifyContent: 'center',
-                        alignItems: 'center'
-                      }}>
-                        <Ionicons name="checkmark" size={14} color="white" />
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-            </View>
-          </TouchableOpacity>
-        </TouchableOpacity>
-      </Modal>
+        title="Select Travel Method"
+        headerIcon="car-outline"
+        options={TRAVEL_INFO_PICKER_OPTIONS}
+        value={travelInfo}
+        onChange={setTravelInfo}
+        onClose={() => setShowTravelInfoPicker(false)}
+      />
 
       {/* Song Selector Modal */}
       {/* Audio Choice Modal for Shorts */}

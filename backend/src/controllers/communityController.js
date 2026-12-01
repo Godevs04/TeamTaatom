@@ -868,8 +868,47 @@ function aggregateCompetitionLeaderboard(rows, scoringSystem) {
 }
 
 /**
+ * Staff / host ids for an event — used so hosts are not listed as competitors
+ * until they actually upload an entry.
+ */
+function collectEventHostIds(event) {
+  const ids = new Set();
+  if (!event) return ids;
+  const createdBy = (event.createdBy?._id || event.createdBy)?.toString?.();
+  if (createdBy) ids.add(createdBy);
+  for (const h of event.hostIds || []) {
+    const id = (h?._id || h)?.toString?.();
+    if (id) ids.add(id);
+  }
+  return ids;
+}
+
+/**
+ * Annotate standings rows with host / community staff role for UI labels.
+ * Does not change ranking — only presentation metadata.
+ */
+function annotateLeaderboardBoardRoles(leaderboard, event, page) {
+  if (!Array.isArray(leaderboard)) return leaderboard;
+  for (const row of leaderboard) {
+    if (!row || row.mode === 'team') continue;
+    const uid = String(row.userId?._id || row.userId || row.user?._id || row.user || '');
+    if (!uid) continue;
+    if (isEventHost(event, uid)) {
+      row.boardRole = 'host';
+      continue;
+    }
+    const role = page ? resolveCommunityRole(page, uid) : null;
+    if (role === 'owner' || role === 'admin' || role === 'moderator') {
+      row.boardRole = role;
+    }
+  }
+  return leaderboard;
+}
+
+/**
  * Put registered individuals + completed teams on the standings table even before
  * they upload an entry — so names appear as soon as they join / the team fills.
+ * Event hosts are intentionally omitted here — they only appear after a real entry.
  */
 function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] }, scoringSystem) {
   const rows = Array.isArray(leaderboard) ? [...leaderboard] : [];
@@ -3260,7 +3299,12 @@ const getCompetitionLeaderboard = async (req, res) => {
     });
     let leaderboard = aggregateCompetitionLeaderboard(rows, scoringSystem);
 
-    // Roster: show names as soon as individuals register or a team fills completely
+    // Roster: show names as soon as individuals register or a team fills completely.
+    // Load event (+ page) so we can exclude hosts from empty roster rows and label staff.
+    const event = await CommunityEvent.findById(eventId).lean();
+    const page = event?.connectPageId ? await loadPage(event.connectPageId) : null;
+    const hostIdSet = collectEventHostIds(event);
+
     const [activeRegs, eventTeams] = await Promise.all([
       CommunityEventRegistration.find({ eventId, status: 'active' })
         .populate('userId', 'fullName username profilePic')
@@ -3277,9 +3321,12 @@ const getCompetitionLeaderboard = async (req, res) => {
     for (const reg of activeRegs) {
       if (reg.mode === 'team' && reg.teamId) continue;
       if (!reg.userId) continue;
-      individualUsers.push(
-        typeof reg.userId === 'object' ? reg.userId : { _id: reg.userId }
-      );
+      const user = typeof reg.userId === 'object' ? reg.userId : { _id: reg.userId };
+      const uid = String(user._id || user);
+      // Hosts are auto-registered for event access — do not list them as competitors
+      // until they upload an entry (those already sit on `leaderboard` from submissions).
+      if (uid && hostIdSet.has(uid)) continue;
+      individualUsers.push(user);
     }
     // Also surface complete teams that registered via teamId-only docs
     const teamIdsFromRegs = new Set(
@@ -3299,6 +3346,7 @@ const getCompetitionLeaderboard = async (req, res) => {
       { individuals: individualUsers, teams: rosterTeams },
       scoringSystem
     );
+    annotateLeaderboardBoardRoles(leaderboard, event, page);
 
     // Cap the payload to top N, but always keep the requesting user's own row visible
     const lbLimit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 100));
@@ -3402,7 +3450,25 @@ const scoreCompetitionSubmission = async (req, res) => {
       { upsert: true, new: true }
     );
 
-    return sendSuccess(res, 200, 'Score saved', { score: doc });
+    // Classic comps historically defaulted to engagement ranking, so Pts ignored
+    // judge scores. Promote to judges mode once a host actually scores an entry.
+    let rankMode = competition.rankMode || 'engagement';
+    const scoringSystem = competition.scoringSystem || 'legacy';
+    if (
+      scoringSystem !== 'points_table' &&
+      rankMode !== 'judges' &&
+      rankMode !== 'hybrid'
+    ) {
+      competition.rankMode = 'judges';
+      await competition.save();
+      rankMode = 'judges';
+    }
+
+    return sendSuccess(res, 200, 'Score saved', {
+      score: doc,
+      rankMode,
+      scoringSystem,
+    });
   } catch (error) {
     logger.error('scoreCompetitionSubmission error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to save score');

@@ -74,7 +74,7 @@ import { contentHref } from "../../lib/content-routes";
 import { useConfirm } from "@/context/confirm-context";
 type Tab = "chats" | "events" | "find";
 
-const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ["post", "short", "long_video"];
+const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ["post", "short", "long_video", "other"];
 const MAX_CUSTOM_COLUMNS = 8;
 
 const DEFAULT_POINTS_CONFIG: CompetitionPointsConfig = {
@@ -189,13 +189,13 @@ function normalizeAllowedMedia(
     const set = new Set(
       value.filter(
         (v): v is AllowedEntryMedia =>
-          v === "post" || v === "short" || v === "long_video"
+          v === "post" || v === "short" || v === "long_video" || v === "other"
       )
     );
     const resolved = ALL_ENTRY_MEDIA.filter((k) => set.has(k));
     return resolved.length ? resolved : [...ALL_ENTRY_MEDIA];
   }
-  if (value === "post" || value === "short" || value === "long_video") {
+  if (value === "post" || value === "short" || value === "long_video" || value === "other") {
     return [value];
   }
   return [...ALL_ENTRY_MEDIA];
@@ -233,6 +233,7 @@ function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
     post: "Posts",
     short: "Shorts",
     long_video: "Videos",
+    other: "Others",
   };
   return allowed.map((k) => labels[k]).join(" · ");
 }
@@ -241,6 +242,15 @@ function entryKindFromPostType(type?: string | null): AllowedEntryMedia {
   if (type === "short" || type === "reel") return "short";
   if (type === "long_video") return "long_video";
   return "post";
+}
+
+function entryKindOf(entry: {
+  entryMediaKind?: AllowedEntryMedia | null;
+  post?: { type?: string | null } | null;
+}): AllowedEntryMedia {
+  const k = entry.entryMediaKind;
+  if (k === "post" || k === "short" || k === "long_video" || k === "other") return k;
+  return entryKindFromPostType(entry.post?.type);
 }
 
 function formatEventQuotaLabel(
@@ -259,7 +269,14 @@ function formatEventQuotaLabel(
     return allowed
       .map((k) => {
         const n = Math.max(1, Math.min(20, Number(byType[k]) || 1));
-        const label = k === "long_video" ? "videos" : k === "short" ? "shorts" : "posts";
+        const label =
+          k === "long_video"
+            ? "videos"
+            : k === "short"
+              ? "shorts"
+              : k === "other"
+                ? "other"
+                : "posts";
         return `${n} ${label}`;
       })
       .join(", ");
@@ -289,7 +306,7 @@ function canUploadEntryKind(
   }
   const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
   const cap = Math.max(1, Math.min(20, Number(byType[kind]) || 1));
-  const used = myEntries.filter((e) => entryKindFromPostType(e.post?.type) === kind).length;
+  const used = myEntries.filter((e) => entryKindOf(e) === kind).length;
   return used < cap;
 }
 
@@ -340,6 +357,7 @@ type StandingsColumn = {
 function buildStandingsColumns(opts: {
   isPoints: boolean;
   pointsConfig?: CompetitionPointsConfig | null;
+  rankMode?: string | null;
 }): StandingsColumn[] {
   const cols: StandingsColumn[] = [];
   if (opts.isPoints) {
@@ -386,16 +404,35 @@ function buildStandingsColumns(opts: {
       label: "Views",
       value: (row) => Math.round(Number(row.views) || 0),
     });
+    cols.push({
+      key: "judge",
+      label: "Judge",
+      value: (row) =>
+        row.judgeScore != null && Number.isFinite(Number(row.judgeScore))
+          ? Math.round(Number(row.judgeScore) * 10) / 10
+          : "—",
+    });
   }
   cols.push({
     key: "pts",
     label: "Pts",
-    value: (row) =>
-      opts.isPoints
-        ? Math.round(Number(row.totalPoints ?? row.metric) || 0)
-        : typeof row.metric === "number"
-          ? Math.round(row.metric * 10) / 10
-          : Number(row.metric) || 0,
+    value: (row) => {
+      if (opts.isPoints) {
+        return Math.round(Number(row.totalPoints ?? row.metric) || 0);
+      }
+      if (
+        (opts.rankMode === "judges" || opts.rankMode === "hybrid") &&
+        row.judgeScore != null &&
+        Number.isFinite(Number(row.judgeScore))
+      ) {
+        if (opts.rankMode === "judges") {
+          return Math.round(Number(row.judgeScore) * 10) / 10;
+        }
+      }
+      return typeof row.metric === "number"
+        ? Math.round(row.metric * 10) / 10
+        : Number(row.metric) || 0;
+    },
   });
   return cols;
 }
@@ -472,10 +509,10 @@ export function CommunityHub({
   const [eventMaxEntriesTotal, setEventMaxEntriesTotal] = React.useState("1");
   const [eventMaxEntriesByType, setEventMaxEntriesByType] = React.useState<
     Record<AllowedEntryMedia, string>
-  >({ post: "1", short: "1", long_video: "1" });
+  >({ post: "1", short: "1", long_video: "1", other: "1" });
   const [eventRegistrationOpen, setEventRegistrationOpen] = React.useState(true);
   const [eventCompetitionEnabled, setEventCompetitionEnabled] = React.useState(true);
-  const [eventLegacyRankBy, setEventLegacyRankBy] = React.useState<"likes" | "views">("likes");
+  const [eventLegacyRankBy, setEventLegacyRankBy] = React.useState<"likes" | "views" | "judges">("judges");
   const [eventSubmissionsOpen, setEventSubmissionsOpen] = React.useState(true);
   const [showCreateEvent, setShowCreateEvent] = React.useState(false);
   const [createEventStep, setCreateEventStep] = React.useState<0 | 1 | 2>(0);
@@ -499,6 +536,9 @@ export function CommunityHub({
   const competitionLoadGen = React.useRef(0);
   const [boardScoringSystem, setBoardScoringSystem] = React.useState<"legacy" | "points_table">(
     "legacy"
+  );
+  const [boardRankMode, setBoardRankMode] = React.useState<"engagement" | "judges" | "hybrid">(
+    "engagement"
   );
   const [boardPointsConfig, setBoardPointsConfig] =
     React.useState<CompetitionPointsConfig | null>(null);
@@ -613,9 +653,9 @@ export function CommunityHub({
                   setEditingEventId(null);
                   setEventQuotaMode("total");
                   setEventMaxEntriesTotal("1");
-                  setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1" });
+                  setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                   setEventCompetitionEnabled(true);
-                  setEventLegacyRankBy("likes");
+                  setEventLegacyRankBy("judges");
                   setEventSubmissionsOpen(true);
                   setScoringSystemDraft("legacy");
                   setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
@@ -1133,7 +1173,7 @@ export function CommunityHub({
                       Allowed entries
                     </span>
                     <p className="mb-2 text-xs text-slate-500">
-                      Choose any mix — posts, shorts, and/or long videos
+                      Choose any mix — posts, shorts, videos, and/or others (score cards, etc.)
                     </p>
                     <div className="flex flex-wrap gap-3">
                       {(
@@ -1141,6 +1181,7 @@ export function CommunityHub({
                           { key: "post" as const, label: "Posts" },
                           { key: "short" as const, label: "Shorts" },
                           { key: "long_video" as const, label: "Videos" },
+                          { key: "other" as const, label: "Others" },
                         ] as const
                       ).map((opt) => (
                         <label
@@ -1214,14 +1255,16 @@ export function CommunityHub({
                           </p>
                         </label>
                       ) : (
-                        <div className="grid gap-2 sm:grid-cols-3">
+                        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                           {eventAllowedMedia.map((kind) => {
                             const label =
                               kind === "long_video"
                                 ? "Videos"
                                 : kind === "short"
                                   ? "Shorts"
-                                  : "Posts";
+                                  : kind === "other"
+                                    ? "Others"
+                                    : "Posts";
                             return (
                               <label key={`web-quota-${kind}`} className="block">
                                 <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
@@ -1306,6 +1349,7 @@ export function CommunityHub({
                           <div className="flex flex-wrap gap-2">
                             {(
                               [
+                                { key: "judges" as const, label: "Rank by judge scores" },
                                 { key: "likes" as const, label: "Rank by likes" },
                                 { key: "views" as const, label: "Rank by views" },
                               ] as const
@@ -1701,6 +1745,10 @@ export function CommunityHub({
                                 1,
                                 Math.min(20, Number(eventMaxEntriesByType.long_video) || 1)
                               ),
+                              other: Math.max(
+                                1,
+                                Math.min(20, Number(eventMaxEntriesByType.other) || 1)
+                              ),
                             },
                           };
                           const payload = {
@@ -1777,17 +1825,20 @@ export function CommunityHub({
                                 rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
                               });
                             } else {
+                              const rankByJudges = eventLegacyRankBy === "judges";
                               const rankBy = eventLegacyRankBy === "views" ? "views" : "likes";
                               await upsertEventCompetition(savedEventId, {
                                 enabled: true,
                                 scoringSystem: "legacy",
                                 rankBy,
-                                rankMode: "engagement",
+                                rankMode: rankByJudges ? "judges" : "engagement",
                                 judgeWeight: 50,
                                 allowedMedia,
                                 ...quota,
                                 submissionsOpen: eventSubmissionsOpen,
-                                rulesText: `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
+                                rulesText: rankByJudges
+                                  ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`
+                                  : `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
                               });
                             }
                           }
@@ -1804,10 +1855,10 @@ export function CommunityHub({
                           setEventAllowedMedia([...ALL_ENTRY_MEDIA]);
                           setEventQuotaMode("total");
                           setEventMaxEntriesTotal("1");
-                          setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1" });
+                          setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                           setEventRegistrationOpen(true);
                           setEventCompetitionEnabled(true);
-                          setEventLegacyRankBy("likes");
+                          setEventLegacyRankBy("judges");
                           setEventSubmissionsOpen(true);
                           setScoringSystemDraft("legacy");
                           setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
@@ -1834,9 +1885,9 @@ export function CommunityHub({
                         setCreateEventStep(0);
                         setEventQuotaMode("total");
                         setEventMaxEntriesTotal("1");
-                        setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1" });
+                        setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                         setEventCompetitionEnabled(true);
-                        setEventLegacyRankBy("likes");
+                        setEventLegacyRankBy("judges");
                         setEventSubmissionsOpen(true);
                         setScoringSystemDraft("legacy");
                         setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
@@ -1918,6 +1969,11 @@ export function CommunityHub({
                       setLeaderboard(res.leaderboard || []);
                       setBoardScoringSystem(
                         res.scoringSystem === "points_table" ? "points_table" : "legacy"
+                      );
+                      setBoardRankMode(
+                        res.rankMode === "judges" || res.rankMode === "hybrid"
+                          ? res.rankMode
+                          : "engagement"
                       );
                       setBoardPointsConfig(
                         res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
@@ -2541,6 +2597,7 @@ export function CommunityHub({
                             long_video: String(
                               Math.max(1, Math.min(20, Number(byType.long_video) || 1))
                             ),
+                            other: String(Math.max(1, Math.min(20, Number(byType.other) || 1))),
                           });
                         }
                         setEventRegistrationOpen(ev.registrationOpen !== false);
@@ -2555,7 +2612,12 @@ export function CommunityHub({
                           normalizePointsConfig(ev.competition?.pointsConfig)
                         );
                         setEventLegacyRankBy(
-                          ev.competition?.rankBy === "views" ? "views" : "likes"
+                          ev.competition?.rankMode === "judges" ||
+                            ev.competition?.rankMode === "hybrid"
+                            ? "judges"
+                            : ev.competition?.rankBy === "views"
+                              ? "views"
+                              : "likes"
                         );
                         setNewColumnLabel("");
                         setManageEventId(null);
@@ -2614,6 +2676,34 @@ export function CommunityHub({
 
                     {scoringSystemDraft === "legacy" ? (
                       <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="rounded-full text-xs"
+                          onClick={async () => {
+                            try {
+                              const ev = events.find((e) => e._id === manageEventId);
+                              const allowedMedia = normalizeAllowedMedia(
+                                ev?.allowedEntryMedia || ev?.competition?.allowedMedia
+                              );
+                              await upsertEventCompetition(manageEventId, {
+                                enabled: true,
+                                scoringSystem: "legacy",
+                                rankBy: "likes",
+                                rankMode: "judges",
+                                judgeWeight: 50,
+                                allowedMedia,
+                                submissionsOpen: true,
+                              });
+                              toast.success("Competition on — ranked by judge scores");
+                              await load();
+                            } catch (e) {
+                              toast.error(getFriendlyErrorMessage(e));
+                            }
+                          }}
+                        >
+                          Rank by judges
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"
@@ -3245,7 +3335,12 @@ export function CommunityHub({
                     !!activeEventId &&
                     allowed.includes("long_video") &&
                     canUploadEntryKind(activeEv, myEntries, "long_video");
-                  const atQuota = !showPost && !showShort && !showLong && myEntries.length > 0;
+                  const showOther =
+                    !!activeEventId &&
+                    allowed.includes("other") &&
+                    canUploadEntryKind(activeEv, myEntries, "other");
+                  const atQuota =
+                    !showPost && !showShort && !showLong && !showOther && myEntries.length > 0;
                   return (
                     <>
                       <div className="mb-3 flex flex-wrap gap-1.5">
@@ -3326,6 +3421,21 @@ export function CommunityHub({
                                 <span className="block text-sm font-extrabold">Upload video</span>
                                 <span className="block text-[11px] text-white/85">
                                   One long video · no creator approval
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0" />
+                            </Link>
+                          ) : null}
+                          {showOther ? (
+                            <Link
+                              href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}&entryKind=other`}
+                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            >
+                              <ImagePlus className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold">Upload other</span>
+                                <span className="block text-[11px] text-white/85">
+                                  Score cards, sheets, etc.
                                 </span>
                               </span>
                               <ChevronRight className="h-4 w-4 shrink-0" />
@@ -3449,11 +3559,13 @@ export function CommunityHub({
                       {eventEntries.map((entry) => {
                         const thumb = mediaThumbUri(entry.post);
                         const kind =
-                          entry.post?.type === "short"
-                            ? "Short"
-                            : entry.post?.type === "long_video"
-                              ? "Video"
-                              : "Post";
+                          entry.entryMediaKind === "other"
+                            ? "Other"
+                            : entry.post?.type === "short"
+                              ? "Short"
+                              : entry.post?.type === "long_video"
+                                ? "Video"
+                                : "Post";
                         const name =
                           entry.mode === "team"
                             ? entry.team?.name || "Team"
@@ -3602,6 +3714,7 @@ export function CommunityHub({
                     const columns = buildStandingsColumns({
                       isPoints,
                       pointsConfig: pointsCfg,
+                      rankMode: boardRankMode || activeEv?.competition?.rankMode,
                     });
                     const creativeEnabled = !!(
                       pointsCfg?.creative?.enabled ||
@@ -3618,6 +3731,11 @@ export function CommunityHub({
                       setLeaderboard(res.leaderboard || []);
                       setBoardScoringSystem(
                         res.scoringSystem === "points_table" ? "points_table" : "legacy"
+                      );
+                      setBoardRankMode(
+                        res.rankMode === "judges" || res.rankMode === "hybrid"
+                          ? res.rankMode
+                          : "engagement"
                       );
                       setBoardPointsConfig(
                         res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
@@ -3727,7 +3845,17 @@ export function CommunityHub({
                                             ) : null}
                                           </span>
                                           <span className="block text-[10px] text-slate-500">
-                                            {row.mode === "team" ? "Team" : "Individual"}
+                                            {row.mode === "team"
+                                              ? "Team"
+                                              : row.boardRole === "host"
+                                                ? "Host"
+                                                : row.boardRole === "owner"
+                                                  ? "Owner"
+                                                  : row.boardRole === "admin"
+                                                    ? "Admin"
+                                                    : row.boardRole === "moderator"
+                                                      ? "Moderator"
+                                                      : "Individual"}
                                           </span>
                                         </span>
                                       </div>
@@ -3906,17 +4034,26 @@ export function CommunityHub({
                                               aria-label="Score submission"
                                               onChange={async (e) => {
                                                 const score = Number(e.target.value);
-                                                if (!score || !activeEventId || !row.submissionId)
-                                                  return;
+                                                const sid = row.submissionId;
+                                                if (!score || !activeEventId || !sid) return;
                                                 try {
+                                                  setLeaderboard((prev) =>
+                                                    prev.map((r) =>
+                                                      r.submissionId === sid
+                                                        ? { ...r, judgeScore: score, metric: score }
+                                                        : r
+                                                    )
+                                                  );
+                                                  setBoardRankMode("judges");
                                                   await scoreCompetitionSubmission(
                                                     activeEventId,
-                                                    row.submissionId,
+                                                    sid,
                                                     score
                                                   );
                                                   await refreshBoard();
                                                   toast.success(`Scored ${score}/10`);
                                                 } catch (err) {
+                                                  await refreshBoard();
                                                   toast.error(getFriendlyErrorMessage(err));
                                                 } finally {
                                                   e.target.value = "";

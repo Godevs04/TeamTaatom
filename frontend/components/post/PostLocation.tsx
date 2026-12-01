@@ -21,6 +21,15 @@ export default function PostLocation({ post }: PostLocationProps) {
     return null;
   }
 
+  // Placeholder address stamped on event uploads — event chip in PostHeader owns that label.
+  const addr = post.location.address.trim();
+  if (
+    (post.communityEventId || post.isCommunityEventEntry) &&
+    (!addr || addr.toLowerCase() === 'event entry' || addr.toLowerCase() === 'unknown location')
+  ) {
+    return null;
+  }
+
   const handleLocationPress = async () => {
     if (isGeocoding) return;
 

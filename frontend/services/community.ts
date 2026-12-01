@@ -29,7 +29,7 @@ export type CommunityGroupChat = {
   canManage?: boolean;
 };
 
-export type AllowedEntryMedia = 'post' | 'short' | 'long_video';
+export type AllowedEntryMedia = 'post' | 'short' | 'long_video' | 'other';
 
 export type EventTemplateKey =
   | 'best_short'
@@ -52,7 +52,7 @@ export type CommunityEvent = {
   teamSize?: number | null;
   visibility?: string;
   participationMode: 'individual' | 'group' | 'both';
-  /** Multi-select: post | short | long_video. Legacy string 'all'|'both'|single kind still accepted on read. */
+  /** Multi-select: post | short | long_video | other. Legacy string 'all'|'both'|single kind still accepted on read. */
   allowedEntryMedia?: AllowedEntryMedia[] | AllowedEntryMedia | 'all' | 'both';
   /** total = shared cap; per_type = cap for each allowed media kind. */
   entryQuotaMode?: 'total' | 'per_type';
@@ -201,6 +201,8 @@ export type LeaderboardRow = {
   /** True when competitor is on the board from registration but has no entry yet */
   awaitingEntry?: boolean;
   onBoard?: boolean;
+  /** Host / community staff label when this competitor also runs the event */
+  boardRole?: 'host' | 'owner' | 'admin' | 'moderator' | null;
 };
 
 export const searchCommunityMembers = (pageId: string, q = '', limit = 20) =>
@@ -312,6 +314,8 @@ export type CompetitionEntry = {
   mode: 'individual' | 'team' | string;
   createdAt?: string;
   postId?: string;
+  /** Denormalized kind from submission (needed so 'other' ≠ photo post). */
+  entryMediaKind?: AllowedEntryMedia | null;
   post?: {
     _id?: string;
     type?: string;

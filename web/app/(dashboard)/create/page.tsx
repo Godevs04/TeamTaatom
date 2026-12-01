@@ -31,6 +31,19 @@ import {
   Sparkles,
   GripVertical,
   Music,
+  Sun,
+  Mountain,
+  Building2,
+  Leaf,
+  Star,
+  Library,
+  CircleMinus,
+  Car,
+  Footprints,
+  Ship,
+  Plane,
+  TrainFront,
+  type LucideIcon,
 } from "lucide-react";
 import { ImageCropModal } from "../../../components/create/image-crop-modal";
 import { useMentionAutocomplete } from "../../../hooks/useMentionAutocomplete";
@@ -72,25 +85,25 @@ type CreateDraft = {
 type ExifHint = { lat: number; lng: number; fileName: string };
 
 // Must match backend Post model enum: Beach, Mountain, City, Natural spots, Religious, Cultural, General
-const SPOT_TYPE_OPTIONS = [
-  { value: "", label: "None" },
-  { value: "Beach", label: "Beach" },
-  { value: "Mountain", label: "Mountain" },
-  { value: "City", label: "City" },
-  { value: "Natural spots", label: "Natural spots" },
-  { value: "Religious", label: "Religious" },
-  { value: "Cultural", label: "Cultural" },
-  { value: "General", label: "General" },
+const SPOT_TYPE_OPTIONS: { value: string; label: string; icon: LucideIcon; hint?: string }[] = [
+  { value: "", label: "None", icon: CircleMinus, hint: "Skip this field" },
+  { value: "Beach", label: "Beach", icon: Sun },
+  { value: "Mountain", label: "Mountain", icon: Mountain },
+  { value: "City", label: "City", icon: Building2 },
+  { value: "Natural spots", label: "Natural Spots", icon: Leaf },
+  { value: "Religious", label: "Religious", icon: Star },
+  { value: "Cultural", label: "Cultural", icon: Library },
+  { value: "General", label: "General", icon: MapPin },
 ];
 
 // Must match backend Post model enum: Drivable, Hiking, Water Transport, Flight, Train
-const TRAVEL_INFO_OPTIONS = [
-  { value: "", label: "None" },
-  { value: "Drivable", label: "Drivable" },
-  { value: "Hiking", label: "Hiking" },
-  { value: "Water Transport", label: "Water Transport" },
-  { value: "Flight", label: "Flight" },
-  { value: "Train", label: "Train" },
+const TRAVEL_INFO_OPTIONS: { value: string; label: string; icon: LucideIcon; hint?: string }[] = [
+  { value: "", label: "None", icon: CircleMinus, hint: "Skip this field" },
+  { value: "Drivable", label: "Drivable", icon: Car },
+  { value: "Hiking", label: "Hiking", icon: Footprints },
+  { value: "Water Transport", label: "Water Transport", icon: Ship },
+  { value: "Flight", label: "Flight", icon: Plane },
+  { value: "Train", label: "Train", icon: TrainFront },
 ];
 
 type CreateMode = "post" | "short";
@@ -113,6 +126,8 @@ export default function CreateTripPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const eventId = (searchParams.get("eventId") || "").trim();
+  const entryKind = (searchParams.get("entryKind") || "").trim();
+  const eventEntryMediaKind = entryKind === "other" ? "other" : undefined;
   const eventScoped = !!eventId;
   const { user, isLoading: authLoading } = useAuth();
   const [mode, setMode] = React.useState<CreateMode>("post");
@@ -346,6 +361,7 @@ export default function CreateTripPage() {
       fd.append("hasExifGps", usingExifGps ? "true" : "false");
       files.forEach((f) => fd.append("images", f));
       if (eventId) fd.append("eventId", eventId);
+      if (eventEntryMediaKind) fd.append("entryMediaKind", eventEntryMediaKind);
 
       const res = await createPost(fd, setProgress);
       const entered = !!res?.eventEntry || eventScoped;
@@ -1081,7 +1097,13 @@ export default function CreateTripPage() {
           {/* Spot type + travel */}
           <section className="grid gap-6 py-8 md:grid-cols-2 md:gap-8">
             <div className="grid gap-2">
-              <label className="text-sm font-semibold text-slate-900 dark:text-zinc-50">Spot type</label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-50">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Leaf className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                Spot type
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
               <div className="relative">
                 <button
                   type="button"
@@ -1089,34 +1111,78 @@ export default function CreateTripPage() {
                     setShowSpotTypeDropdown((v) => !v);
                     setShowTravelInfoDropdown(false);
                   }}
-                  className="flex w-full items-center justify-between rounded-2xl border border-slate-200/50 bg-white/45 backdrop-blur-sm px-4 py-3.5 text-sm shadow-sm transition-[border-color,box-shadow] hover:border-slate-300 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:hover:bg-zinc-900/50"
+                  className={`flex w-full items-center justify-between rounded-xl border bg-white/60 px-3.5 py-3 text-sm backdrop-blur-sm transition-[border-color,background-color] dark:bg-zinc-900/40 ${
+                    spotType
+                      ? "border-primary/40 hover:border-primary/60"
+                      : "border-slate-200/60 hover:border-slate-300 dark:border-zinc-700/50 dark:hover:border-zinc-600"
+                  }`}
                 >
-                  <span className={spotType ? "font-medium text-foreground" : "text-muted-foreground"}>
-                    {SPOT_TYPE_OPTIONS.find((o) => o.value === spotType)?.label ?? "Select spot type"}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {(() => {
+                      const selected = SPOT_TYPE_OPTIONS.find((o) => o.value === spotType);
+                      const Icon = selected?.icon ?? MapPin;
+                      return (
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                            spotType ? "bg-primary/15 text-primary" : "bg-slate-100 text-muted-foreground dark:bg-zinc-800"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                      );
+                    })()}
+                    <span className={spotType ? "truncate font-medium text-foreground" : "truncate text-muted-foreground"}>
+                      {SPOT_TYPE_OPTIONS.find((o) => o.value === spotType)?.label ?? "Select spot type"}
+                    </span>
                   </span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showSpotTypeDropdown ? "rotate-180" : ""} ${spotType ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
                 </button>
                 {showSpotTypeDropdown && (
                   <>
                     <div
-                      className="absolute z-30 mt-1.5 w-full max-h-56 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                      className="absolute z-30 mt-1.5 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-1 shadow-[0_12px_40px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900"
                       role="listbox"
                     >
-                      {SPOT_TYPE_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value || "none"}
-                          type="button"
-                          role="option"
-                          aria-selected={spotType === opt.value}
-                          onClick={() => {
-                            setSpotType(opt.value);
-                            setShowSpotTypeDropdown(false);
-                          }}
-                          className="w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800"
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                      {SPOT_TYPE_OPTIONS.map((opt) => {
+                        const selected = spotType === opt.value;
+                        const Icon = opt.icon;
+                        return (
+                          <button
+                            key={opt.value || "none"}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setSpotType(opt.value);
+                              setShowSpotTypeDropdown(false);
+                            }}
+                            className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors ${
+                              selected
+                                ? "bg-primary/10 text-primary"
+                                : "text-foreground hover:bg-slate-50 dark:hover:bg-zinc-800/80"
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                selected ? "bg-primary/15 text-primary" : "bg-slate-100 text-muted-foreground dark:bg-zinc-800"
+                              }`}
+                            >
+                              <Icon className="h-4 w-4" aria-hidden />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block truncate ${selected ? "font-semibold" : "font-medium"}`}>{opt.label}</span>
+                              {opt.hint ? <span className="block truncate text-[11px] text-muted-foreground">{opt.hint}</span> : null}
+                            </span>
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                selected ? "border-primary bg-primary text-white" : "border-slate-200 dark:border-zinc-600"
+                              }`}
+                            >
+                              {selected ? <Check className="h-3 w-3" aria-hidden /> : null}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <div className="fixed inset-0 z-20" aria-hidden onClick={() => setShowSpotTypeDropdown(false)} />
                   </>
@@ -1125,7 +1191,13 @@ export default function CreateTripPage() {
             </div>
 
             <div className="grid gap-2">
-              <label className="text-sm font-semibold text-slate-900 dark:text-zinc-50">Travel method</label>
+              <label className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-zinc-50">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Car className="h-3.5 w-3.5" aria-hidden />
+                </span>
+                Travel method
+                <span className="font-normal text-muted-foreground">(optional)</span>
+              </label>
               <div className="relative">
                 <button
                   type="button"
@@ -1133,34 +1205,78 @@ export default function CreateTripPage() {
                     setShowTravelInfoDropdown((v) => !v);
                     setShowSpotTypeDropdown(false);
                   }}
-                  className="flex w-full items-center justify-between rounded-2xl border border-slate-200/50 bg-white/45 backdrop-blur-sm px-4 py-3.5 text-sm shadow-sm transition-[border-color,box-shadow] hover:border-slate-300 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:hover:bg-zinc-900/50"
+                  className={`flex w-full items-center justify-between rounded-xl border bg-white/60 px-3.5 py-3 text-sm backdrop-blur-sm transition-[border-color,background-color] dark:bg-zinc-900/40 ${
+                    travelInfo
+                      ? "border-primary/40 hover:border-primary/60"
+                      : "border-slate-200/60 hover:border-slate-300 dark:border-zinc-700/50 dark:hover:border-zinc-600"
+                  }`}
                 >
-                  <span className={travelInfo ? "font-medium text-foreground" : "text-muted-foreground"}>
-                    {TRAVEL_INFO_OPTIONS.find((o) => o.value === travelInfo)?.label ?? "Select travel method"}
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    {(() => {
+                      const selected = TRAVEL_INFO_OPTIONS.find((o) => o.value === travelInfo);
+                      const Icon = selected?.icon ?? Car;
+                      return (
+                        <span
+                          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                            travelInfo ? "bg-primary/15 text-primary" : "bg-slate-100 text-muted-foreground dark:bg-zinc-800"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                      );
+                    })()}
+                    <span className={travelInfo ? "truncate font-medium text-foreground" : "truncate text-muted-foreground"}>
+                      {TRAVEL_INFO_OPTIONS.find((o) => o.value === travelInfo)?.label ?? "Select travel method"}
+                    </span>
                   </span>
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${showTravelInfoDropdown ? "rotate-180" : ""} ${travelInfo ? "text-primary" : "text-muted-foreground"}`} aria-hidden />
                 </button>
                 {showTravelInfoDropdown && (
                   <>
                     <div
-                      className="absolute z-30 mt-1.5 w-full max-h-56 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+                      className="absolute z-30 mt-1.5 w-full max-h-64 overflow-y-auto rounded-xl border border-slate-200/80 bg-white p-1 shadow-[0_12px_40px_rgba(15,23,42,0.12)] dark:border-zinc-700 dark:bg-zinc-900"
                       role="listbox"
                     >
-                      {TRAVEL_INFO_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value || "none"}
-                          type="button"
-                          role="option"
-                          aria-selected={travelInfo === opt.value}
-                          onClick={() => {
-                            setTravelInfo(opt.value);
-                            setShowTravelInfoDropdown(false);
-                          }}
-                          className="w-full px-4 py-2.5 text-left text-sm transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800"
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
+                      {TRAVEL_INFO_OPTIONS.map((opt) => {
+                        const selected = travelInfo === opt.value;
+                        const Icon = opt.icon;
+                        return (
+                          <button
+                            key={opt.value || "none"}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setTravelInfo(opt.value);
+                              setShowTravelInfoDropdown(false);
+                            }}
+                            className={`flex w-full items-center gap-3 rounded-lg px-2.5 py-2.5 text-left text-sm transition-colors ${
+                              selected
+                                ? "bg-primary/10 text-primary"
+                                : "text-foreground hover:bg-slate-50 dark:hover:bg-zinc-800/80"
+                            }`}
+                          >
+                            <span
+                              className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                                selected ? "bg-primary/15 text-primary" : "bg-slate-100 text-muted-foreground dark:bg-zinc-800"
+                              }`}
+                            >
+                              <Icon className="h-4 w-4" aria-hidden />
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className={`block truncate ${selected ? "font-semibold" : "font-medium"}`}>{opt.label}</span>
+                              {opt.hint ? <span className="block truncate text-[11px] text-muted-foreground">{opt.hint}</span> : null}
+                            </span>
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                selected ? "border-primary bg-primary text-white" : "border-slate-200 dark:border-zinc-600"
+                              }`}
+                            >
+                              {selected ? <Check className="h-3 w-3" aria-hidden /> : null}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     <div className="fixed inset-0 z-20" aria-hidden onClick={() => setShowTravelInfoDropdown(false)} />
                   </>

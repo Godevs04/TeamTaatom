@@ -54,6 +54,8 @@ export interface CreatePostData {
   };
   /** When set, creates a fresh event competition entry (likes/views start at 0). */
   eventId?: string;
+  /** Event entry kind when uploading images — use `other` for score cards etc. */
+  entryMediaKind?: 'post' | 'other';
 }
 
 export interface CreateShortData {
@@ -292,6 +294,7 @@ export const createPostWithProgress = async (
       formData.append('detectedPlaceFormattedAddress', data.detectedPlace.formattedAddress || '');
     }
     if (data.eventId) formData.append('eventId', data.eventId);
+    if (data.entryMediaKind) formData.append('entryMediaKind', data.entryMediaKind);
 
     const response = await api.post('/api/v1/posts', formData, {
       timeout: 300000, // 5 minutes timeout for uploading posts/images
@@ -396,6 +399,7 @@ export const createPost = async (data: CreatePostData): Promise<{ message: strin
       formData.append('detectedPlaceFormattedAddress', data.detectedPlace.formattedAddress || '');
     }
     if (data.eventId) formData.append('eventId', data.eventId);
+    if (data.entryMediaKind) formData.append('entryMediaKind', data.entryMediaKind);
 
     const response = await api.post('/api/v1/posts', formData, {
       timeout: 300000, // 5 minutes timeout for uploading posts/images

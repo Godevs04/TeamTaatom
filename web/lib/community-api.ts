@@ -43,7 +43,7 @@ export type CommunityJoinRequest = {
   } | null;
 };
 
-export type AllowedEntryMedia = "post" | "short" | "long_video";
+export type AllowedEntryMedia = "post" | "short" | "long_video" | "other";
 
 export type EventTemplateKey =
   | "best_short"
@@ -163,6 +163,8 @@ export type LeaderboardRow = {
   /** True when competitor is on the board from registration but has no entry yet */
   awaitingEntry?: boolean;
   onBoard?: boolean;
+  /** Host / community staff label when this competitor also runs the event */
+  boardRole?: "host" | "owner" | "admin" | "moderator" | null;
 };
 
 export type CommunityGroupChat = {
@@ -386,6 +388,7 @@ export type CompetitionEntry = {
   mode?: "individual" | "team" | string;
   createdAt?: string;
   postId?: string;
+  entryMediaKind?: AllowedEntryMedia | null;
   post?: {
     _id?: string;
     type?: string;
