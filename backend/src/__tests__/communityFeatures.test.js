@@ -156,9 +156,10 @@ describe('Team capacity on event create', () => {
 
 describe('Competition entry quotas', () => {
   test('normalizeAllowedMedia expands all / both', () => {
-    expect(normalizeAllowedMedia('all')).toEqual(['post', 'short', 'long_video']);
+    expect(normalizeAllowedMedia('all')).toEqual(['post', 'short', 'long_video', 'other']);
     expect(normalizeAllowedMedia(['short', 'post'])).toEqual(['post', 'short']);
     expect(normalizeAllowedMedia('long_video')).toEqual(['long_video']);
+    expect(normalizeAllowedMedia(['other'])).toEqual(['other']);
   });
 
   test('normalizeEntryQuota clamps and defaults', () => {
