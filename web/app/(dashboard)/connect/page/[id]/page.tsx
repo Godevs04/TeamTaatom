@@ -178,7 +178,11 @@ export default function ConnectPageDetailPage() {
     detailQ.data?.followRequestPending ?? page?.followRequestPending ?? false;
   const isPrivateLocked =
     detailQ.data?.isPrivateLocked ?? page?.isPrivateLocked ?? false;
-  const isCommunityPage = page?.category === "community" || page?.isAdminPage === true;
+  // Unified community surface — include legacy `connect` so Events/hub always mount.
+  const isCommunityPage =
+    page?.category === "community" ||
+    page?.category === "connect" ||
+    page?.isAdminPage === true;
 
   const communityRolesQ = useQuery({
     queryKey: ["community-roles", id],

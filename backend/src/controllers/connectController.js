@@ -222,7 +222,11 @@ const createPage = async (req, res) => {
       return sendError(res, 'BUSINESS_LIMIT_EXCEEDED', createQuota.blockedMessage);
     }
 
-    const targetCategory = category === 'community' ? 'community' : 'connect';
+    // Product is a unified community surface. Missing/legacy values must not
+    // silently become `connect` — that hid Events/CommunityHub for app creates
+    // that omitted `category` from FormData.
+    const targetCategory =
+      category === 'connect' ? 'connect' : 'community';
 
     if (!name || name.trim().length < 3 || name.trim().length > 50) {
       return sendError(res, 'VALIDATION_FAILED', 'Community name must be 3-50 characters');
@@ -448,6 +452,15 @@ const getPageDetail = async (req, res) => {
       page.followerCount = liveFollowerCount;
       ConnectPage.findByIdAndUpdate(pageId, { $set: { followerCount: liveFollowerCount } })
         .catch((e) => logger.warn('Failed to persist self-healed followerCount:', e));
+    }
+
+    // Self-heal legacy app creates that omitted FormData `category` and landed
+    // as `connect`, which hid Events/CommunityHub in prod binaries.
+    if (page.category === 'connect' && page.isAdminPage !== true) {
+      page.category = 'community';
+      ConnectPage.findByIdAndUpdate(pageId, { $set: { category: 'community' } }).catch((e) =>
+        logger.warn('Failed to persist self-healed connect category:', e)
+      );
     }
 
     // Check if current user is the owner

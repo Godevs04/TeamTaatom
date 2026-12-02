@@ -163,7 +163,7 @@ const ConnectPageSchema = new Schema({
   category: {
     type: String,
     enum: ['connect', 'community'],
-    default: 'connect'
+    default: 'community'
   },
   type: {
     type: String,

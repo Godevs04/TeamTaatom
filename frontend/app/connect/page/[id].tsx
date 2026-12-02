@@ -261,8 +261,12 @@ export default function ConnectPageDetailScreen() {
     }).catch(() => {});
   }, []);
 
-  // Category-based labels
-  const isCommunity = page?.category === 'community' || page?.isAdminPage === true;
+  // Unified community surface: Events/hub must show for all user pages.
+  // Legacy `category: 'connect'` pages (app create bug) still get the hub.
+  const isCommunity =
+    page?.category === 'community' ||
+    page?.category === 'connect' ||
+    page?.isAdminPage === true;
   const subLabel = isCommunity ? 'Premium content' : 'Subscription';
   const subPriceLabel = isCommunity ? 'Buy' : 'Subscription';
   const subButtonText = isCommunity ? 'Buy' : 'Subscribe';
@@ -1594,8 +1598,8 @@ export default function ConnectPageDetailScreen() {
           </View>
         )}
 
-        {/* Community hub: Group Chats · Events · Find */}
-        {!isPrivateLocked && (page.category === 'community' || page.isAdminPage) && (
+        {/* Community hub: Group Chats · Events · Find (all pages — legacy connect included) */}
+        {!isPrivateLocked && isCommunity && (
           <CommunityHub
             pageId={String(id)}
             canManage={!!isOwner}
@@ -1670,8 +1674,9 @@ export default function ConnectPageDetailScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Group Chat Section — hidden on community pages (CommunityHub Group Chats tab owns this) */}
-        {!isPrivateLocked &&
+        {/* Group Chat Section — disabled: CommunityHub Group Chats tab owns chat for all pages */}
+        {false &&
+          !isPrivateLocked &&
           page.features?.groupChat &&
           page.category !== 'community' &&
           !page.isAdminPage && (
