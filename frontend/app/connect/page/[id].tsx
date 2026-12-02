@@ -62,7 +62,11 @@ import {
   rejectGroupAdmin,
   demoteGroupAdmin,
   removeGroupMember,
+  acceptAdminChangeRequest,
+  rejectAdminChangeRequest,
+  type AdminChangeRequest,
 } from '../../../services/chat';
+import api from '../../../services/api';
 import {
   assignCommunityRole,
   listCommunityRoles,
@@ -89,6 +93,7 @@ import { resolveCashfreeEnvironment } from '../../../utils/cashfreeCheckout';
 import { SUBSCRIPTION_COMING_SOON } from '../../../constants/featureFlags';
 import { confirmDestructive, confirmConnectUnfollow } from '../../../utils/confirmDestructive';
 import { isCommunitySurface } from '../../../utils/communitySurface';
+import { getUserFromStorage } from '../../../services/auth';
 
 // The Cashfree SDK ships a Proxy that throws "package not linked" the moment
 // any method is called when the native module is absent (Expo Go, web). Gate
@@ -196,13 +201,24 @@ export default function ConnectPageDetailScreen() {
     optimistic_subscription_id,
     optimistic_amount,
     subscription_return,
+    tab,
+    eventId,
+    members,
   } = useLocalSearchParams<{
     id: string;
     optimistic_subscribed?: string;
     optimistic_subscription_id?: string;
     optimistic_amount?: string;
     subscription_return?: string;
+    tab?: string;
+    eventId?: string;
+    members?: string;
   }>();
+  const hubInitialTab =
+    tab === 'events' || tab === 'find' || tab === 'chats' ? tab : eventId ? 'events' : undefined;
+  const hubInitialEventId = typeof eventId === 'string' && eventId.trim() ? eventId.trim() : undefined;
+  const openMembersFromDeepLink =
+    members === '1' || members === 'true' || (Array.isArray(members) && members[0] === '1');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<ConnectPageType | null>(null);
   const [isOwner, setIsOwner] = useState(false);
@@ -215,6 +231,8 @@ export default function ConnectPageDetailScreen() {
   const [followersLoading, setFollowersLoading] = useState(false);
   const [myGroupRole, setMyGroupRole] = useState<'owner' | 'admin' | 'member' | 'pending_admin'>('member');
   const [membersChatRoomId, setMembersChatRoomId] = useState<string | null>(null);
+  const [pendingAdminChanges, setPendingAdminChanges] = useState<AdminChangeRequest[]>([]);
+  const [myUserId, setMyUserId] = useState<string | null>(null);
   const [communityStaffMap, setCommunityStaffMap] = useState<Record<string, 'admin' | 'moderator'>>({});
   const [myCommunityRole, setMyCommunityRole] = useState<string | null>(null);
   /** In-sheet feedback only — never nest Alert/CustomAlert Modals over Members (iOS touch lock). */
@@ -271,10 +289,12 @@ export default function ConnectPageDetailScreen() {
   const subscriberLabel = isCommunity ? 'Buyer' : 'Subscriber';
   const subscribersLabel = isCommunity ? 'Buyers' : 'Subscribers';
 
-  const loadPageDetail = useCallback(async () => {
+  const loadPageDetail = useCallback(async (opts?: { silent?: boolean }) => {
     if (!id) return;
+    const silent = !!opts?.silent;
     try {
-      setLoading(true);
+      // Avoid blanking the whole community page when returning from chat / group info.
+      if (!silent) setLoading(true);
       const response = await getPageDetail(id);
       setPage(response.page);
       setIsOwner(response.isOwner);
@@ -294,9 +314,9 @@ export default function ConnectPageDetailScreen() {
       recordPageView(id);
     } catch (error) {
       logger.error('Error loading page detail:', error);
-      Alert.alert('Error', 'Failed to load page details.');
+      if (!silent) Alert.alert('Error', 'Failed to load page details.');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [id]);
 
@@ -310,16 +330,27 @@ export default function ConnectPageDetailScreen() {
     }
   }, [id, isOwner]);
 
+  const hasLoadedPageRef = useRef(false);
+  const loadedPageIdRef = useRef<string | null>(null);
   useFocusEffect(
     useCallback(() => {
-      loadPageDetail();
+      if (loadedPageIdRef.current !== String(id || '')) {
+        hasLoadedPageRef.current = false;
+        loadedPageIdRef.current = String(id || '');
+      }
+      const silent = hasLoadedPageRef.current;
+      void (async () => {
+        await loadPageDetail({ silent });
+        // Only treat as loaded after a successful paint path (page set inside loadPageDetail).
+        hasLoadedPageRef.current = true;
+      })();
       // Clear any leftover Members modal / nested-alert lock if user navigated away mid-action
       return () => {
         setShowFollowers(false);
         setMembersFeedback(null);
         setMembersActionBusy(false);
       };
-    }, [loadPageDetail])
+    }, [loadPageDetail, id])
   );
 
   // Set up Cashfree payment callback for both subscription and one-time buy payments.
@@ -435,6 +466,11 @@ export default function ConnectPageDetailScreen() {
       });
     }
   }, [optimistic_subscribed, optimistic_subscription_id, optimistic_amount]);
+
+  // Co-admin nomination / decision deep links open Members for Accept/Reject.
+  useEffect(() => {
+    if (openMembersFromDeepLink) setShowFollowers(true);
+  }, [openMembersFromDeepLink, id]);
 
   // After Cashfree HTTPS return redirect opens the app again
   useEffect(() => {
@@ -872,20 +908,32 @@ export default function ConnectPageDetailScreen() {
   };
 
   const applyMembersResponse = async (response: Awaited<ReturnType<typeof getPageFollowers>>) => {
-    let list = (response.followers || []).filter(Boolean);
+    const list = (response.followers || []).filter(Boolean);
     const isCommunityPage = isCommunitySurface(page);
-    if (isCommunityPage) {
-      const creatorId = page && typeof page.userId === 'object' && page.userId ? page.userId._id : page?.userId;
-      if (creatorId) {
-        list = list.filter((m: any) => m._id.toString() !== creatorId.toString());
-      }
-    }
     setFollowers(list);
     setMyGroupRole(response.myGroupRole || (isOwner ? 'owner' : 'member'));
     const roomId = response.chatRoomId || page?.chatRoomId || null;
     setMembersChatRoomId(roomId ? String(roomId) : null);
+    if (!myUserId) {
+      try {
+        const user = await getUserFromStorage();
+        if (user?._id) setMyUserId(String(user._id));
+      } catch {
+        /* ignore */
+      }
+    }
     if (roomId && page && !page.chatRoomId) {
       setPage({ ...page, chatRoomId: String(roomId), features: { ...page.features, groupChat: true } });
+    }
+    if (!isCommunityPage && roomId) {
+      try {
+        const chatRes = await api.get(`/chat/room/${roomId}`);
+        setPendingAdminChanges(chatRes.data?.chat?.pendingAdminChangeRequests || []);
+      } catch {
+        setPendingAdminChanges([]);
+      }
+    } else {
+      setPendingAdminChanges([]);
     }
     if (isCommunityPage && page?._id) {
       try {
@@ -1217,9 +1265,9 @@ export default function ConnectPageDetailScreen() {
 
   const ownerName = typeof page.userId === 'object' && page.userId ? page.userId.fullName : '';
   const currSym = getCurrencySymbol(page.subscriptionCurrency || 'INR');
-  const normalCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
+  // followerCount = non-owner active follows; +1 includes the host.
+  const displayMemberCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
   const isCommunityPage = isCommunitySurface(page);
-  const displayMemberCount = isCommunityPage ? Math.max(0, normalCount - 1) : normalCount;
 
   return (
     <View
@@ -1579,7 +1627,7 @@ export default function ConnectPageDetailScreen() {
             <BlurView
               intensity={45}
               tint={isDark ? 'dark' : 'light'}
-              style={StyleSheet.absoluteFill}
+              style={[StyleSheet.absoluteFill, { pointerEvents: 'none' }]}
               {...(Platform.OS === 'android' ? { experimentalBlurMethod: 'dimezisBlurView' as const } : {})}
             />
             <Ionicons name="lock-closed-outline" size={48} color={isDark ? '#38BDF8' : '#1C73B4'} />
@@ -1593,6 +1641,37 @@ export default function ConnectPageDetailScreen() {
                   ? 'Request to join to see website, chat, and other content.'
                   : 'Follow this community to see website, chat, and other content.'}
             </Text>
+            {!followRequestPending ? (
+              <TouchableOpacity
+                onPress={handleFollowToggle}
+                disabled={followLoading}
+                activeOpacity={0.85}
+                style={{ marginTop: 16 }}
+              >
+                <LinearGradient
+                  colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#50C878', '#1C73B4']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                  style={{
+                    paddingHorizontal: 18,
+                    paddingVertical: 10,
+                    borderRadius: 999,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <Ionicons
+                    name={page.type === 'private' ? 'lock-closed-outline' : 'add-circle-outline'}
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 13 }}>
+                    {page.type === 'private' ? 'Request to Join' : 'Follow'}
+                  </Text>
+                </LinearGradient>
+              </TouchableOpacity>
+            ) : null}
           </View>
         )}
 
@@ -1603,6 +1682,10 @@ export default function ConnectPageDetailScreen() {
             canManage={!!isOwner}
             isMember={!!(isOwner || isFollowing)}
             isCommunity
+            communityName={page.name}
+            communityProfileImage={page.profileImage}
+            initialTab={hubInitialTab as 'chats' | 'events' | 'find' | undefined}
+            initialEventId={hubInitialEventId}
           />
         )}
 
@@ -2003,6 +2086,130 @@ export default function ConnectPageDetailScreen() {
               </View>
             ) : null}
 
+            {!isCommunitySurface(page) &&
+            pendingAdminChanges.length > 0 &&
+            (isOwner || myGroupRole === 'admin') ? (
+              <View style={{ paddingHorizontal: 16, paddingBottom: 10, gap: 8 }}>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 12, fontWeight: '700' }}>
+                  Pending host approvals
+                </Text>
+                {pendingAdminChanges.map((req) => {
+                  const chatId = membersChatRoomId || page?.chatRoomId || null;
+                  const label =
+                    req.type === 'send_permission'
+                      ? `Who can send → ${
+                          req.payload?.sendPermission === 'owner'
+                            ? 'only owner'
+                            : req.payload?.sendPermission === 'admins'
+                              ? 'only admins'
+                              : 'everyone'
+                        }`
+                      : `Remove ${req.payload?.targetName || 'member'}`;
+                  const canCancelOwn =
+                    !!chatId &&
+                    myGroupRole === 'admin' &&
+                    !!myUserId &&
+                    !!req.requestedBy &&
+                    String(req.requestedBy) === String(myUserId);
+                  return (
+                    <View
+                      key={req._id}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 10,
+                        paddingVertical: 8,
+                        paddingHorizontal: 10,
+                        borderRadius: 12,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
+                      }}
+                    >
+                      <Text style={{ flex: 1, color: theme.colors.text, fontSize: 13, fontWeight: '600' }}>
+                        {label}
+                      </Text>
+                      {isOwner && chatId ? (
+                        <>
+                          <TouchableOpacity
+                            disabled={membersActionBusy}
+                            onPress={async () => {
+                              setMembersActionBusy(true);
+                              try {
+                                await acceptAdminChangeRequest(chatId, req._id);
+                                await refreshMembersList();
+                                setMembersFeedback({ type: 'success', text: 'Change approved' });
+                              } catch (e: any) {
+                                setMembersFeedback({ type: 'error', text: e?.message || 'Failed to approve' });
+                                try {
+                                  await refreshMembersList();
+                                } catch {
+                                  /* keep */
+                                }
+                              } finally {
+                                setMembersActionBusy(false);
+                              }
+                            }}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="checkmark-circle" size={24} color={isDark ? '#50C878' : '#107C41'} />
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            disabled={membersActionBusy}
+                            onPress={() => {
+                              confirmDestructive(
+                                'Decline change?',
+                                'This co-admin request will be cancelled.',
+                                'Decline',
+                                async () => {
+                                  setMembersActionBusy(true);
+                                  try {
+                                    await rejectAdminChangeRequest(chatId, req._id);
+                                    await refreshMembersList();
+                                    setMembersFeedback({ type: 'success', text: 'Change declined' });
+                                  } catch (e: any) {
+                                    setMembersFeedback({ type: 'error', text: e?.message || 'Failed to decline' });
+                                    try {
+                                      await refreshMembersList();
+                                    } catch {
+                                      /* keep */
+                                    }
+                                  } finally {
+                                    setMembersActionBusy(false);
+                                  }
+                                }
+                              );
+                            }}
+                            hitSlop={8}
+                          >
+                            <Ionicons name="close-circle" size={24} color={theme.colors.error || '#EF4444'} />
+                          </TouchableOpacity>
+                        </>
+                      ) : canCancelOwn ? (
+                        <TouchableOpacity
+                          disabled={membersActionBusy}
+                          onPress={async () => {
+                            setMembersActionBusy(true);
+                            try {
+                              await rejectAdminChangeRequest(chatId, req._id);
+                              await refreshMembersList();
+                              setMembersFeedback({ type: 'success', text: 'Request cancelled' });
+                            } catch (e: any) {
+                              setMembersFeedback({ type: 'error', text: e?.message || 'Failed to cancel' });
+                            } finally {
+                              setMembersActionBusy(false);
+                            }
+                          }}
+                        >
+                          <Text style={{ color: theme.colors.error || '#EF4444', fontWeight: '700', fontSize: 12 }}>
+                            Cancel
+                          </Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+
             {followersLoading ? (
               <View style={styles.modalLoading}>
                 <LoadingGlobe size="large" color={theme.colors.primary} />
@@ -2151,14 +2358,27 @@ export default function ConnectPageDetailScreen() {
                     if (membersActionBusy || !chatId) return;
                     setMembersActionBusy(true);
                     try {
-                      await removeGroupMember(chatId, item._id);
-                      setFollowers((prev) => prev.filter((f) => f._id !== item._id));
-                      setMembersFeedback({
-                        type: 'success',
-                        text: `${item.fullName || item.username || 'Member'} was removed`,
-                      });
+                      const res = await removeGroupMember(chatId, item._id);
+                      if (res?.pending) {
+                        await refreshMembersList();
+                        setMembersFeedback({
+                          type: 'success',
+                          text: 'Removal requested — waiting for host approval',
+                        });
+                      } else {
+                        setFollowers((prev) => prev.filter((f) => f._id !== item._id));
+                        setMembersFeedback({
+                          type: 'success',
+                          text: `${item.fullName || item.username || 'Member'} was removed`,
+                        });
+                      }
                     } catch (e: any) {
                       setMembersFeedback({ type: 'error', text: e?.message || 'Failed to remove' });
+                      try {
+                        await refreshMembersList();
+                      } catch {
+                        /* keep */
+                      }
                     } finally {
                       setMembersActionBusy(false);
                     }
@@ -2187,10 +2407,13 @@ export default function ConnectPageDetailScreen() {
 
                   const confirmRemove = () => {
                     if (membersActionBusy) return;
+                    const needsHostApproval = !isCommunityPage && canManageAdmins && !isGroupOwner;
                     confirmDestructive(
-                      'Remove from group?',
-                      `${memberDisplayName} will be removed from the group chat.`,
-                      'Remove',
+                      needsHostApproval ? 'Request removal?' : 'Remove from group?',
+                      needsHostApproval
+                        ? `${memberDisplayName} stays until the host approves your removal request.`
+                        : `${memberDisplayName} will be removed from the group chat.`,
+                      needsHostApproval ? 'Request' : 'Remove',
                       doRemove
                     );
                   };
@@ -2312,6 +2535,11 @@ export default function ConnectPageDetailScreen() {
                                 setMembersFeedback({ type: 'success', text: 'Admin approved' });
                               } catch (e: any) {
                                 setMembersFeedback({ type: 'error', text: e?.message || 'Failed to accept' });
+                                try {
+                                  await refreshMembersList();
+                                } catch {
+                                  /* keep prior list */
+                                }
                               } finally {
                                 setMembersActionBusy(false);
                               }

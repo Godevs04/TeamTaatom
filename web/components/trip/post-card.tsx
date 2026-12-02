@@ -405,8 +405,11 @@ export function PostCard({
     <article className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-premium transition-shadow duration-200 hover:shadow-premium-hover border-premium dark:border-zinc-800/80 dark:bg-zinc-900/95">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
-        <Link href={`/profile/${post.user?._id}`} className="group flex items-center gap-4">
-          <div className="h-12 w-12 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/80 dark:bg-zinc-800 dark:ring-zinc-700/80">
+        <div className="flex min-w-0 items-center gap-4">
+          <Link
+            href={`/profile/${post.user?._id}`}
+            className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/80 dark:bg-zinc-800 dark:ring-zinc-700/80"
+          >
             {post.user?.profilePic ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -420,12 +423,22 @@ export function PostCard({
                 <span className="text-sm font-semibold text-primary/70">{avatarInitial}</span>
               </div>
             )}
-          </div>
-          <div className="leading-tight">
-            <div className="text-[15px] font-semibold text-slate-900 group-hover:underline dark:text-zinc-50">
+          </Link>
+          <div className="min-w-0 leading-tight">
+            <Link
+              href={`/profile/${post.user?._id}`}
+              className="block text-[15px] font-semibold text-slate-900 hover:underline dark:text-zinc-50"
+            >
               {displayName}
-            </div>
-            {isEventEntry ? (
+            </Link>
+            {isEventEntry && post.connectPageId ? (
+              <Link
+                href={`/connect/page/${post.connectPageId}?tab=events&eventId=${encodeURIComponent(String(post.communityEventId || ""))}`}
+                className="line-clamp-1 text-xs font-semibold leading-snug text-[#1C73B4] hover:underline dark:text-sky-400"
+              >
+                {eventHighlight} · Event
+              </Link>
+            ) : isEventEntry ? (
               <div className="line-clamp-1 text-xs font-semibold leading-snug text-[#1C73B4] dark:text-sky-400">
                 {eventHighlight} · Event
               </div>
@@ -436,7 +449,7 @@ export function PostCard({
               </div>
             ) : null}
           </div>
-        </Link>
+        </div>
         <div className="flex items-center gap-1">
           <Link
             href={isLongVideo ? `/watch/${post._id}` : `/trip/${post._id}`}

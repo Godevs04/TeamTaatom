@@ -210,7 +210,14 @@ export async function connectDemoteGroupAdmin(chatId: string, userId: string) {
 }
 
 export async function connectRemoveGroupMember(chatId: string, userId: string) {
-  await api.post(`/chat/room/${chatId}/members/remove`, { userId });
+  const res = await api.post(`/chat/room/${chatId}/members/remove`, { userId });
+  return res.data as {
+    pending?: boolean;
+    removedUserId?: string;
+    request?: AdminChangeRequest;
+    pendingAdminChangeRequests?: AdminChangeRequest[];
+    message?: string;
+  };
 }
 
 export async function connectLeaveGroupChat(chatId: string) {
@@ -219,12 +226,51 @@ export async function connectLeaveGroupChat(chatId: string) {
 
 export type GroupSendPermission = "everyone" | "admins" | "owner";
 
+export type AdminChangeRequest = {
+  _id: string;
+  type: "send_permission" | "remove_member";
+  payload: {
+    sendPermission?: GroupSendPermission | null;
+    targetUserId?: string | null;
+    targetName?: string;
+  };
+  requestedBy?: string | null;
+  status: "pending" | "accepted" | "rejected";
+  createdAt?: string | null;
+};
+
 export async function connectUpdateGroupSendPermission(
   chatId: string,
   sendPermission: GroupSendPermission,
 ) {
   const res = await api.patch(`/chat/room/${chatId}/send-permission`, { sendPermission });
-  return res.data as { sendPermission: GroupSendPermission };
+  return res.data as {
+    sendPermission: GroupSendPermission;
+    pending?: boolean;
+    request?: AdminChangeRequest;
+    pendingAdminChangeRequests?: AdminChangeRequest[];
+    message?: string;
+  };
+}
+
+export async function connectGetPendingAdminChanges(chatId: string) {
+  const res = await api.get(`/chat/room/${chatId}`);
+  const chat = (res.data as { chat?: { pendingAdminChangeRequests?: AdminChangeRequest[] } })?.chat;
+  return chat?.pendingAdminChangeRequests ?? [];
+}
+
+export async function connectAcceptAdminChangeRequest(chatId: string, requestId: string) {
+  const res = await api.post(`/chat/room/${chatId}/admin-changes/accept`, { requestId });
+  return res.data as {
+    sendPermission?: GroupSendPermission;
+    removedUserId?: string;
+    pendingAdminChangeRequests?: AdminChangeRequest[];
+  };
+}
+
+export async function connectRejectAdminChangeRequest(chatId: string, requestId: string) {
+  const res = await api.post(`/chat/room/${chatId}/admin-changes/reject`, { requestId });
+  return res.data as { pendingAdminChangeRequests?: AdminChangeRequest[] };
 }
 
 export async function connectGetPageAnalytics(pageId: string) {
@@ -325,7 +371,16 @@ export async function connectUploadContentImage(pageId: string, file: File) {
   const res = await api.post(`/connect/page/${pageId}/content-image`, form, {
     headers: { "Content-Type": undefined } as unknown as Record<string, string>,
   });
-  return res.data as { storageKey?: string; signedUrl?: string };
+  const payload = (res.data as { data?: { storageKey?: string; signedUrl?: string } } & {
+    storageKey?: string;
+    signedUrl?: string;
+  })?.data
+    ? (res.data as { data: { storageKey?: string; signedUrl?: string } }).data
+    : (res.data as { storageKey?: string; signedUrl?: string });
+  return {
+    storageKey: payload?.storageKey || "",
+    signedUrl: payload?.signedUrl || "",
+  };
 }
 
 export type GeoItem = { code: string; name: string };

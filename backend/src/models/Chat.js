@@ -123,6 +123,32 @@ const ChatSchema = new Schema({
     status: { type: String, enum: ['active', 'pending'], default: 'active' },
     createdAt: { type: Date, default: Date.now },
   }],
+  /**
+   * Co-admin management requests awaiting page-owner approval.
+   * Owner applies changes immediately; co-admins queue these instead.
+   */
+  adminChangeRequests: [{
+    type: {
+      type: String,
+      enum: ['send_permission', 'remove_member'],
+      required: true,
+    },
+    payload: {
+      sendPermission: {
+        type: String,
+        enum: ['everyone', 'admins', 'owner'],
+      },
+      targetUserId: { type: Types.ObjectId, ref: 'User', default: null },
+      targetName: { type: String, default: '' },
+    },
+    requestedBy: { type: Types.ObjectId, ref: 'User', required: true },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'rejected'],
+      default: 'pending',
+    },
+    createdAt: { type: Date, default: Date.now },
+  }],
   // Who may send messages in connect_page group chats
   sendPermission: {
     type: String,

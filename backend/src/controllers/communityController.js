@@ -187,6 +187,42 @@ const EVENT_TEMPLATE_KEYS = [
 ];
 
 const { validateTeamCapacity } = require('../utils/communityLimits');
+const { normalizeTimeZone } = require('../utils/timeZones');
+
+/** Turn a storage key into a signed URL; leave http(s) URLs unchanged. */
+async function resolveStoredMediaUrl(keyOrUrl, purpose = 'IMAGE') {
+  if (!keyOrUrl || typeof keyOrUrl !== 'string') return '';
+  if (/^https?:\/\//i.test(keyOrUrl)) return keyOrUrl;
+  try {
+    return (await generateSignedUrl(keyOrUrl, purpose)) || '';
+  } catch {
+    return '';
+  }
+}
+
+/** Persist only storage keys (or clear). Ignore signed/http preview echoes on update. */
+function normalizeCoverImageInput(value) {
+  if (value === null || value === undefined) return undefined;
+  if (value === '') return '';
+  if (typeof value !== 'string') return undefined;
+  if (/^https?:\/\//i.test(value)) return undefined;
+  return value.trim();
+}
+
+async function withResolvedEventMedia(serialized) {
+  if (!serialized || typeof serialized !== 'object') return serialized;
+  const out = { ...serialized };
+  if (out.coverImage) {
+    out.coverImage = await resolveStoredMediaUrl(out.coverImage, 'IMAGE');
+  }
+  if (out.page?.profileImage) {
+    out.page = {
+      ...out.page,
+      profileImage: await resolveStoredMediaUrl(out.page.profileImage, 'PROFILE'),
+    };
+  }
+  return out;
+}
 
 function serializeEvent(doc, extras = {}) {
   const o = doc.toObject ? doc.toObject() : { ...doc };
@@ -197,6 +233,7 @@ function serializeEvent(doc, extras = {}) {
     description: o.description || '',
     startsAt: o.startsAt,
     endsAt: o.endsAt,
+    timezone: normalizeTimeZone(o.timezone || 'UTC'),
     location: o.location || { address: '', coordinates: { latitude: 0, longitude: 0 } },
     coverImage: o.coverImage || '',
     maxParticipants: o.maxParticipants,
@@ -1738,8 +1775,8 @@ const listEventsFeed = async (req, res) => {
       }
     });
 
-    return sendSuccess(res, 200, 'Events feed', {
-      events: events.map((e) => {
+    const eventsOut = await Promise.all(
+      events.map(async (e) => {
         const eid = e._id.toString();
         const pageDoc = pageById[e.connectPageId.toString()] || null;
         const competition = competitionByEvent[eid] || null;
@@ -1765,26 +1802,32 @@ const listEventsFeed = async (req, res) => {
               };
             })()
           : null;
-        return serializeEvent(e, {
-          isRegistered: registeredEventIds.has(eid),
-          isWaitlisted: waitlistedEventIds.has(eid),
-          registrationStatus: regStatusByEvent[eid] || null,
-          isFull: isEventFull(e),
-          canManage: pageDoc
-            ? canManageCommunity(pageDoc, uid) || isEventHost(e, uid)
-            : isEventHost(e, uid),
-          myTeam: serializeMyTeam(teamByEvent[eid]),
-          competition: competitionOut,
-          page: pageDoc
-            ? {
-                _id: pageDoc._id,
-                name: pageDoc.name,
-                profileImage: pageDoc.profileImage || '',
-                category: pageDoc.category,
-              }
-            : null,
-        });
-      }),
+        return withResolvedEventMedia(
+          serializeEvent(e, {
+            isRegistered: registeredEventIds.has(eid),
+            isWaitlisted: waitlistedEventIds.has(eid),
+            registrationStatus: regStatusByEvent[eid] || null,
+            isFull: isEventFull(e),
+            canManage: pageDoc
+              ? canManageCommunity(pageDoc, uid) || isEventHost(e, uid)
+              : isEventHost(e, uid),
+            myTeam: serializeMyTeam(teamByEvent[eid]),
+            competition: competitionOut,
+            page: pageDoc
+              ? {
+                  _id: pageDoc._id,
+                  name: pageDoc.name,
+                  profileImage: pageDoc.profileImage || '',
+                  category: pageDoc.category,
+                }
+              : null,
+          })
+        );
+      })
+    );
+
+    return sendSuccess(res, 200, 'Events feed', {
+      events: eventsOut,
       pagination: {
         page,
         limit,
@@ -1878,8 +1921,8 @@ const listEvents = async (req, res) => {
       }
     });
 
-    return sendSuccess(res, 200, 'Events', {
-      events: events.map((e) => {
+    const eventsOut = await Promise.all(
+      events.map(async (e) => {
         const eid = e._id.toString();
         const competition = competitionByEvent[eid] || null;
         const competitionOut = competition
@@ -1904,17 +1947,23 @@ const listEvents = async (req, res) => {
               };
             })()
           : null;
-        return serializeEvent(e, {
-          isRegistered: registeredEventIds.has(eid),
-          isWaitlisted: waitlistedEventIds.has(eid),
-          registrationStatus: regStatusByEvent[eid] || null,
-          isFull: isEventFull(e),
-          canManage:
-            canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id),
-          myTeam: serializeMyTeam(teamByEvent[eid]),
-          competition: competitionOut,
-        });
-      }),
+        return withResolvedEventMedia(
+          serializeEvent(e, {
+            isRegistered: registeredEventIds.has(eid),
+            isWaitlisted: waitlistedEventIds.has(eid),
+            registrationStatus: regStatusByEvent[eid] || null,
+            isFull: isEventFull(e),
+            canManage:
+              canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id),
+            myTeam: serializeMyTeam(teamByEvent[eid]),
+            competition: competitionOut,
+          })
+        );
+      })
+    );
+
+    return sendSuccess(res, 200, 'Events', {
+      events: eventsOut,
       pagination,
     });
   } catch (error) {
@@ -1937,6 +1986,7 @@ const createEvent = async (req, res) => {
       description = '',
       startsAt,
       endsAt = null,
+      timezone = null,
       location = {},
       coverImage = '',
       maxParticipants = null,
@@ -2026,6 +2076,7 @@ const createEvent = async (req, res) => {
       description: String(description || '').slice(0, 5000),
       startsAt: new Date(startsAt),
       endsAt: endsAt ? new Date(endsAt) : null,
+      timezone: normalizeTimeZone(timezone || 'UTC'),
       location: {
         address: location?.address || '',
         coordinates: {
@@ -2033,7 +2084,7 @@ const createEvent = async (req, res) => {
           longitude: Number(location?.coordinates?.longitude) || 0,
         },
       },
-      coverImage: coverImage || '',
+      coverImage: normalizeCoverImageInput(coverImage) || '',
       maxParticipants: maxParticipants ? Number(maxParticipants) : null,
       teamSize:
         participationMode === 'individual'
@@ -2133,7 +2184,9 @@ const createEvent = async (req, res) => {
       logger.warn('createEvent notify failed:', e?.message);
     }
 
-    return sendSuccess(res, 201, 'Event created', { event: serializeEvent(event) });
+    return sendSuccess(res, 201, 'Event created', {
+      event: await withResolvedEventMedia(serializeEvent(event)),
+    });
   } catch (error) {
     logger.error('createEvent error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to create event');
@@ -2169,16 +2222,18 @@ const getEvent = async (req, res) => {
     const isWaitlisted = !!(myRegistration && myRegistration.status === 'waitlisted');
 
     return sendSuccess(res, 200, 'Event', {
-      event: serializeEvent(event, {
-        canManage:
-          canManageCommunity(access.page, req.user._id) || isEventHost(event, req.user._id),
-        isRegistered,
-        isWaitlisted,
-        registrationStatus: myRegistration?.status || (myTeam ? 'active' : null),
-        isFull: isEventFull(event),
-        myTeam: myTeam || null,
-        competition: competition || null,
-      }),
+      event: await withResolvedEventMedia(
+        serializeEvent(event, {
+          canManage:
+            canManageCommunity(access.page, req.user._id) || isEventHost(event, req.user._id),
+          isRegistered,
+          isWaitlisted,
+          registrationStatus: myRegistration?.status || (myTeam ? 'active' : null),
+          isFull: isEventFull(event),
+          myTeam: myTeam || null,
+          competition: competition || null,
+        })
+      ),
     });
   } catch (error) {
     logger.error('getEvent error:', error);
@@ -2199,6 +2254,7 @@ const updateEvent = async (req, res) => {
       'description',
       'startsAt',
       'endsAt',
+      'timezone',
       'coverImage',
       'maxParticipants',
       'teamSize',
@@ -2216,6 +2272,8 @@ const updateEvent = async (req, res) => {
       if (req.body[key] !== undefined) {
         if (key === 'startsAt' || key === 'endsAt') {
           event[key] = req.body[key] ? new Date(req.body[key]) : null;
+        } else if (key === 'timezone') {
+          event.timezone = normalizeTimeZone(req.body.timezone || event.timezone || 'UTC');
         } else if (key === 'allowedEntryMedia') {
           if (!isValidAllowedMediaInput(req.body[key])) {
             return sendError(
@@ -2240,6 +2298,9 @@ const updateEvent = async (req, res) => {
             : null;
         } else if (key === 'teamSize') {
           event.teamSize = req.body.teamSize ? Number(req.body.teamSize) : null;
+        } else if (key === 'coverImage') {
+          const nextCover = normalizeCoverImageInput(req.body.coverImage);
+          if (nextCover !== undefined) event.coverImage = nextCover;
         } else if (
           key === 'entryQuotaMode' ||
           key === 'maxEntriesTotal' ||
@@ -2318,7 +2379,9 @@ const updateEvent = async (req, res) => {
       );
     }
 
-    return sendSuccess(res, 200, 'Event updated', { event: serializeEvent(event) });
+    return sendSuccess(res, 200, 'Event updated', {
+      event: await withResolvedEventMedia(serializeEvent(event)),
+    });
   } catch (error) {
     logger.error('updateEvent error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to update event');

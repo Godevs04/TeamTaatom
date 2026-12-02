@@ -928,10 +928,36 @@ export default function UserProfileScreen() {
     }
   };
 
-  if (loading || !profile) {
+  if (loading) {
     return (
       <View style={{ flex: 1, backgroundColor: isDark ? '#000000' : '#F5F7FA', justifyContent: 'center', alignItems: 'center' }}>
         <LoadingGlobe size={36} color={isDark ? '#38BDF8' : '#1C73B4'} />
+      </View>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <View style={{ flex: 1, backgroundColor: isDark ? '#000000' : '#F5F7FA', justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
+        <Ionicons name="person-outline" size={40} color={isDark ? '#64748B' : '#94A3B8'} />
+        <Text style={{ marginTop: 12, color: isDark ? '#E2E8F0' : '#0F172A', fontWeight: '700', fontSize: 16 }}>
+          Profile unavailable
+        </Text>
+        <Text style={{ marginTop: 6, color: isDark ? '#94A3B8' : '#64748B', textAlign: 'center', fontSize: 13 }}>
+          This isn’t a user profile. Open Group info from the chat menu instead.
+        </Text>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{
+            marginTop: 18,
+            paddingHorizontal: 16,
+            paddingVertical: 10,
+            borderRadius: 999,
+            backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(28,115,180,0.12)',
+          }}
+        >
+          <Text style={{ color: isDark ? '#38BDF8' : '#1C73B4', fontWeight: '700' }}>Go back</Text>
+        </TouchableOpacity>
       </View>
     );
   }

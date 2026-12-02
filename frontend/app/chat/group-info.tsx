@@ -20,13 +20,18 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { getUserFromStorage } from '../../services/auth';
 import {
+  acceptAdminChangeRequest,
+  acceptGroupAdmin,
   demoteGroupAdmin,
   getRoomMuteStatus,
   leaveGroupChat,
   promoteGroupAdmin,
+  rejectAdminChangeRequest,
+  rejectGroupAdmin,
   removeGroupMember,
   toggleMuteRoom,
   updateGroupSendPermission,
+  type AdminChangeRequest,
   type GroupSendPermission,
 } from '../../services/chat';
 import { updateConnectPage } from '../../services/connect';
@@ -49,10 +54,13 @@ type Participant = {
 
 type GroupChat = {
   _id: string;
+  type?: string;
+  title?: string;
   participants: Participant[];
   myGroupRole?: GroupRole;
   sendPermission?: GroupSendPermission;
   canSendMessages?: boolean;
+  pendingAdminChangeRequests?: AdminChangeRequest[];
   connectPageId?: {
     _id: string;
     name?: string;
@@ -60,6 +68,13 @@ type GroupChat = {
     bio?: string;
   } | null;
 };
+
+const isCommunityRoomType = (type?: string | null) =>
+  type === 'community_group' ||
+  type === 'community_event' ||
+  type === 'community_event_team' ||
+  type === 'community_event_dm' ||
+  type === 'community_event_announce';
 
 const SEND_PERMISSION_OPTIONS: {
   value: GroupSendPermission;
@@ -127,6 +142,11 @@ export default function GroupInfoScreen() {
   const sendPermission: GroupSendPermission = chat?.sendPermission || 'everyone';
   const page = chat?.connectPageId;
   const pageId = page?._id;
+  const isCommunityRoom = isCommunityRoomType(chat?.type);
+  const isLegacyConnectGroup = chat?.type === 'connect_page';
+  const displayName = (chat?.title || page?.name || 'Group Chat').trim() || 'Group Chat';
+  /** Page name/avatar edits only apply to the legacy single connect_page room. */
+  const canEditCommunityPage = isOwner && isLegacyConnectGroup && !!pageId;
 
   const members = useMemo(() => {
     const list = (chat?.participants || []).filter((p) => p && p._id);
@@ -153,7 +173,7 @@ export default function GroupInfoScreen() {
       if (user?._id) setMyUserId(user._id);
       const nextChat = chatRes.data?.chat as GroupChat;
       setChat(nextChat || null);
-      setNameDraft(nextChat?.connectPageId?.name || '');
+      setNameDraft(nextChat?.title || nextChat?.connectPageId?.name || '');
       setIsMuted(!!muteRes?.muted);
     } catch (e: any) {
       logger.error('[GroupInfo] load failed', e);
@@ -178,7 +198,7 @@ export default function GroupInfoScreen() {
   };
 
   const pickAndUploadAvatar = async () => {
-    if (!isOwner || !pageId) return;
+    if (!canEditCommunityPage || !pageId) return;
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
@@ -211,7 +231,7 @@ export default function GroupInfoScreen() {
   };
 
   const saveName = async () => {
-    if (!isOwner || !pageId) return;
+    if (!canEditCommunityPage || !pageId) return;
     const next = nameDraft.trim();
     if (!next || next.length < 2) {
       Alert.alert('Invalid name', 'Group name must be at least 2 characters.');
@@ -245,6 +265,40 @@ export default function GroupInfoScreen() {
     }
   };
 
+  const handleAcceptAdmin = async (userId: string) => {
+    try {
+      setBusyId(userId);
+      await acceptGroupAdmin(chatId, userId);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.acceptAdmin'));
+      try {
+        await load();
+      } catch {
+        /* keep prior */
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRejectAdmin = async (userId: string) => {
+    try {
+      setBusyId(userId);
+      await rejectGroupAdmin(chatId, userId);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.rejectAdmin'));
+      try {
+        await load();
+      } catch {
+        /* keep prior */
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleDemote = async (userId: string) => {
     try {
       setBusyId(userId);
@@ -259,14 +313,20 @@ export default function GroupInfoScreen() {
 
   const handleRemove = (member: Participant) => {
     const name = member.fullName || member.username || 'this member';
+    const needsHostApproval = isAdmin && !isOwner && isLegacyConnectGroup;
     confirmDestructive(
-      'Remove member?',
-      `Remove ${name} from the group? They will also unfollow this community.`,
-      'Remove',
+      needsHostApproval ? 'Request removal?' : 'Remove member?',
+      needsHostApproval
+        ? `Ask the host to remove ${name}? They stay in the group until the host approves.`
+        : `Remove ${name} from the group? They will also unfollow this community.`,
+      needsHostApproval ? 'Request' : 'Remove',
       async () => {
         try {
           setBusyId(member._id);
-          await removeGroupMember(chatId, member._id);
+          const res = await removeGroupMember(chatId, member._id);
+          if (res?.pending) {
+            Alert.alert('Sent to host', 'Removal request is waiting for host approval.');
+          }
           await load();
         } catch (e: any) {
           // Avoid nested Alert over this screen (iOS touch lock).
@@ -279,10 +339,46 @@ export default function GroupInfoScreen() {
     );
   };
 
+  const handleAcceptChangeRequest = async (requestId: string) => {
+    try {
+      setBusyId(requestId);
+      await acceptAdminChangeRequest(chatId, requestId);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.acceptChange'));
+      try {
+        await load();
+      } catch {
+        /* keep prior */
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRejectChangeRequest = async (requestId: string) => {
+    try {
+      setBusyId(requestId);
+      await rejectAdminChangeRequest(chatId, requestId);
+      await load();
+    } catch (e: any) {
+      Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.rejectChange'));
+      try {
+        await load();
+      } catch {
+        /* keep prior */
+      }
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const handleLeave = () => {
     confirmDestructive(
       'Leave group?',
-      'You will leave this chat and unfollow the community. Continue?',
+      isCommunityRoom
+        ? 'You will leave this chat but stay in the community. Continue?'
+        : 'You will leave this chat and unfollow the community. Continue?',
       'Leave',
       async () => {
         try {
@@ -333,14 +429,27 @@ export default function GroupInfoScreen() {
     try {
       setBusyId('sendPermission');
       const result = await updateGroupSendPermission(chatId, next);
-      setChat((prev) =>
-        prev
-          ? {
-              ...prev,
-              sendPermission: result.sendPermission || next,
-            }
-          : prev
-      );
+      if (result?.pending) {
+        Alert.alert('Sent to host', 'Who-can-send change is waiting for host approval.');
+        setChat((prev) =>
+          prev
+            ? {
+                ...prev,
+                pendingAdminChangeRequests:
+                  result.pendingAdminChangeRequests || prev.pendingAdminChangeRequests,
+              }
+            : prev
+        );
+      } else {
+        setChat((prev) =>
+          prev
+            ? {
+                ...prev,
+                sendPermission: result.sendPermission || next,
+              }
+            : prev
+        );
+      }
     } catch (e: any) {
       Alert.alert('Error', sanitizeErrorForDisplay(e, 'chat.sendPermission'));
     } finally {
@@ -357,19 +466,37 @@ export default function GroupInfoScreen() {
       { label: 'View profile', onPress: () => openMemberProfile(member._id) },
     ];
 
-    if (isOwner && role === 'member') {
-      options.push({ label: 'Make group admin', onPress: () => handlePromote(member._id) });
+    // Admin nominate / approve is connect_page-only (chat.admins). Community staff use community roles.
+    if (!isCommunityRoom && isAdmin && role === 'member') {
+      options.push({
+        label: isOwner ? 'Make group admin' : 'Nominate as admin',
+        onPress: () => handlePromote(member._id),
+      });
     }
-    if (isOwner && (role === 'admin' || role === 'pending_admin')) {
+    if (!isCommunityRoom && isOwner && role === 'pending_admin') {
+      options.push({ label: 'Approve as admin', onPress: () => handleAcceptAdmin(member._id) });
+      options.push({
+        label: 'Reject nomination',
+        destructive: true,
+        onPress: () => {
+          const name = member.fullName || member.username || 'This member';
+          confirmDestructive(
+            'Reject admin nomination?',
+            `${name} will not become an admin.`,
+            'Reject',
+            () => handleRejectAdmin(member._id)
+          );
+        },
+      });
+    }
+    if (!isCommunityRoom && isOwner && role === 'admin') {
       options.push({
         label: 'Dismiss as admin',
         onPress: () => {
           const name = member.fullName || member.username || 'This member';
           confirmDestructive(
-            role === 'pending_admin' ? 'Cancel admin nomination?' : 'Dismiss as admin?',
-            role === 'pending_admin'
-              ? `${name}’s admin nomination will be withdrawn.`
-              : `${name} will no longer be an admin.`,
+            'Dismiss as admin?',
+            `${name} will no longer be an admin.`,
             'Dismiss',
             () => handleDemote(member._id)
           );
@@ -494,8 +621,8 @@ export default function GroupInfoScreen() {
           ListHeaderComponent={
             <View style={styles.headerBlock}>
               <TouchableOpacity
-                activeOpacity={isOwner ? 0.75 : 1}
-                disabled={!isOwner || avatarBusy}
+                activeOpacity={canEditCommunityPage ? 0.75 : 1}
+                disabled={!canEditCommunityPage || avatarBusy}
                 onPress={pickAndUploadAvatar}
                 style={styles.avatarWrap}
               >
@@ -506,7 +633,7 @@ export default function GroupInfoScreen() {
                     <Ionicons name="people" size={48} color={textSecondary} />
                   </View>
                 )}
-                {isOwner ? (
+                {canEditCommunityPage ? (
                   <View style={styles.cameraBadge}>
                     {avatarBusy ? (
                       <ActivityIndicator size="small" color="#fff" />
@@ -517,7 +644,7 @@ export default function GroupInfoScreen() {
                 ) : null}
               </TouchableOpacity>
 
-              {editingName && isOwner ? (
+              {editingName && canEditCommunityPage ? (
                 <View style={styles.nameEditRow}>
                   <TextInput
                     value={nameDraft}
@@ -546,20 +673,20 @@ export default function GroupInfoScreen() {
                       <Text style={styles.nameSaveText}>Save</Text>
                     )}
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => { setEditingName(false); setNameDraft(page?.name || ''); }}>
+                  <TouchableOpacity onPress={() => { setEditingName(false); setNameDraft(displayName); }}>
                     <Text style={{ color: textSecondary, fontWeight: '600' }}>Cancel</Text>
                   </TouchableOpacity>
                 </View>
               ) : (
                 <TouchableOpacity
-                  disabled={!isOwner}
-                  onPress={() => isOwner && setEditingName(true)}
+                  disabled={!canEditCommunityPage}
+                  onPress={() => canEditCommunityPage && setEditingName(true)}
                   style={styles.nameRow}
                 >
                   <Text style={[styles.groupName, { color: textPrimary }]} numberOfLines={2}>
-                    {page?.name || 'Group'}
+                    {displayName}
                   </Text>
-                  {isOwner ? (
+                  {canEditCommunityPage ? (
                     <Ionicons name="pencil" size={16} color={textSecondary} style={{ marginLeft: 8 }} />
                   ) : null}
                 </TouchableOpacity>
@@ -594,11 +721,86 @@ export default function GroupInfoScreen() {
                 ) : null}
               </View>
 
+              {isLegacyConnectGroup &&
+              ((chat?.pendingAdminChangeRequests || []).length > 0) &&
+              (isOwner || myRole === 'admin') ? (
+                <View style={[styles.settingsCard, { backgroundColor: surface, borderColor: border, marginBottom: 12 }]}>
+                  <Text style={[styles.settingsTitle, { color: textPrimary }]}>
+                    Pending host approvals
+                  </Text>
+                  <Text style={[styles.settingsHint, { color: textSecondary }]}>
+                    {isOwner
+                      ? 'Co-admin changes wait here until you approve'
+                      : 'Your change requests wait for the host'}
+                  </Text>
+                  {(chat?.pendingAdminChangeRequests || []).map((req) => {
+                    const label =
+                      req.type === 'send_permission'
+                        ? `Who can send → ${
+                            req.payload?.sendPermission === 'owner'
+                              ? 'only owner'
+                              : req.payload?.sendPermission === 'admins'
+                                ? 'only admins'
+                                : 'everyone'
+                          }`
+                        : `Remove ${req.payload?.targetName || 'member'}`;
+                    return (
+                      <View
+                        key={req._id}
+                        style={[styles.permRow, { borderColor: border, marginTop: 8 }]}
+                      >
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={[styles.permLabel, { color: textPrimary }]} numberOfLines={2}>
+                            {label}
+                          </Text>
+                        </View>
+                        {isOwner ? (
+                          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                            <TouchableOpacity
+                              onPress={() => void handleAcceptChangeRequest(req._id)}
+                              disabled={busyId === req._id}
+                              hitSlop={8}
+                            >
+                              <Ionicons name="checkmark-circle" size={26} color="#107C41" />
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                              onPress={() =>
+                                confirmDestructive(
+                                  'Decline change?',
+                                  'This co-admin request will be cancelled.',
+                                  'Decline',
+                                  () => handleRejectChangeRequest(req._id)
+                                )
+                              }
+                              disabled={busyId === req._id}
+                              hitSlop={8}
+                            >
+                              <Ionicons name="close-circle" size={26} color="#E53935" />
+                            </TouchableOpacity>
+                          </View>
+                        ) : req.requestedBy === myUserId ? (
+                          <TouchableOpacity
+                            onPress={() => void handleRejectChangeRequest(req._id)}
+                            disabled={busyId === req._id}
+                          >
+                            <Text style={{ color: '#E53935', fontWeight: '700', fontSize: 13 }}>
+                              Cancel
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
               <View style={[styles.settingsCard, { backgroundColor: surface, borderColor: border }]}>
                 <Text style={[styles.settingsTitle, { color: textPrimary }]}>Who can send messages</Text>
                 <Text style={[styles.settingsHint, { color: textSecondary }]}>
                   {isAdmin
-                    ? 'Choose who is allowed to post in this group chat'
+                    ? isOwner
+                      ? 'Choose who is allowed to post in this group chat'
+                      : 'Changes go to the host for approval before they apply'
                     : sendPermission === 'owner'
                       ? 'Only the owner can send messages'
                       : sendPermission === 'admins'

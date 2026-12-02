@@ -5,6 +5,8 @@ import {
   TouchableOpacity,
   StyleSheet,
   Platform,
+  Modal,
+  Pressable,
 } from 'react-native';
 import DateTimePicker, {
   DateTimePickerAndroid,
@@ -154,46 +156,55 @@ export default function DateTimeField({
         <Ionicons name="chevron-down" size={16} color={muted} />
       </TouchableOpacity>
 
-      {Platform.OS === 'ios' && iosOpen ? (
-        <View
-          style={[
-            styles.iosInline,
-            {
-              borderColor: hairline,
-              backgroundColor: isDark ? 'rgba(0,0,0,0.25)' : 'rgba(255,255,255,0.95)',
-            },
-          ]}
+      {/* Own Modal so the spinner never sits inside a parent ScrollView (blocks scroll). */}
+      {Platform.OS === 'ios' ? (
+        <Modal
+          visible={iosOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setIosOpen(false)}
         >
-          <View style={styles.sheetHeader}>
-            <TouchableOpacity
-              onPress={() => {
-                setIosOpen(false);
-              }}
+          <View style={styles.iosModalRoot}>
+            <Pressable style={styles.iosBackdrop} onPress={() => setIosOpen(false)} />
+            <View
+              style={[
+                styles.iosSheet,
+                {
+                  borderColor: hairline,
+                  backgroundColor: isDark ? '#121820' : '#FFFFFF',
+                },
+              ]}
             >
-              <Text style={{ color: muted, fontWeight: '600' }}>Cancel</Text>
-            </TouchableOpacity>
-            <Text style={[styles.sheetTitle, { color: ink }]}>{label}</Text>
-            <TouchableOpacity
-              onPress={() => {
-                onChange(iosDraft);
-                setIosOpen(false);
-              }}
-            >
-              <Text style={{ color: accent, fontWeight: '700' }}>Done</Text>
-            </TouchableOpacity>
+              <View style={styles.sheetHeader}>
+                <TouchableOpacity onPress={() => setIosOpen(false)} hitSlop={8}>
+                  <Text style={{ color: muted, fontWeight: '600' }}>Cancel</Text>
+                </TouchableOpacity>
+                <Text style={[styles.sheetTitle, { color: ink }]}>{label}</Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    onChange(iosDraft);
+                    setIosOpen(false);
+                  }}
+                  hitSlop={8}
+                >
+                  <Text style={{ color: accent, fontWeight: '700' }}>Done</Text>
+                </TouchableOpacity>
+              </View>
+              <DateTimePicker
+                value={iosDraft}
+                mode={mode === 'date' ? 'date' : 'datetime'}
+                display="spinner"
+                locale="en-US"
+                themeVariant={isDark ? 'dark' : 'light'}
+                minimumDate={minimumDate}
+                maximumDate={maximumDate}
+                onChange={(_: DateTimePickerEvent, selected?: Date) => {
+                  if (selected) setIosDraft(selected);
+                }}
+              />
+            </View>
           </View>
-          <DateTimePicker
-            value={iosDraft}
-            mode={mode === 'date' ? 'date' : 'datetime'}
-            display="spinner"
-            themeVariant={isDark ? 'dark' : 'light'}
-            minimumDate={minimumDate}
-            maximumDate={maximumDate}
-            onChange={(_: DateTimePickerEvent, selected?: Date) => {
-              if (selected) setIosDraft(selected);
-            }}
-          />
-        </View>
+        </Modal>
       ) : null}
     </View>
   );
@@ -233,12 +244,24 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
   },
-  iosInline: {
-    marginTop: 8,
-    borderWidth: 1,
-    borderRadius: 16,
+  iosModalRoot: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  iosBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+  },
+  iosSheet: {
+    borderTopLeftRadius: 18,
+    borderTopRightRadius: 18,
+    borderTopWidth: StyleSheet.hairlineWidth,
     paddingTop: 10,
-    paddingBottom: 4,
+    paddingBottom: 18,
     overflow: 'hidden',
   },
   sheetHeader: {

@@ -27,7 +27,13 @@ export type NotificationType =
   | "community_event_waitlist_promoted"
   | "community_event_showcase_published"
   | "community_admin_removed"
-  | "community_event_admin_cancelled";
+  | "community_event_admin_cancelled"
+  | "connect_admin_nomination"
+  | "connect_admin_accepted"
+  | "connect_admin_rejected"
+  | "connect_admin_change_request"
+  | "connect_admin_change_accepted"
+  | "connect_admin_change_rejected";
 
 export type Notification = {
   _id: string;

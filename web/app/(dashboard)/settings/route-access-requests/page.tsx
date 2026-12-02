@@ -191,33 +191,58 @@ export default function RouteAccessRequestsPage() {
                     key={request._id}
                     className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900/80 sm:flex-nowrap"
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
-                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                        {request.user?.profilePic ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={request.user.profilePic}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
+                    {request.user?._id ? (
+                      <Link
+                        href={`/profile/${request.user._id}`}
+                        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+                        aria-label={`Open ${request.user?.fullName || "user"} profile`}
+                      >
+                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                          {request.user?.profilePic ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={request.user.profilePic}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center">
+                              <User2 className="h-6 w-6 text-slate-400" />
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900 hover:underline dark:text-zinc-100">
+                            {request.user?.fullName || "Traveler"}
+                          </p>
+                          <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
+                            @{request.user?.username || "user"}
+                          </p>
+                          <p className="text-xs text-slate-400 dark:text-zinc-500">
+                            {formatRelativeDate(request.requestedAt)}
+                          </p>
+                        </div>
+                      </Link>
+                    ) : (
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                           <div className="flex h-full w-full items-center justify-center">
                             <User2 className="h-6 w-6 text-slate-400" />
                           </div>
-                        )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate font-medium text-slate-900 dark:text-zinc-100">
+                            {request.user?.fullName || "Traveler"}
+                          </p>
+                          <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
+                            @{request.user?.username || "user"}
+                          </p>
+                          <p className="text-xs text-slate-400 dark:text-zinc-500">
+                            {formatRelativeDate(request.requestedAt)}
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-medium text-slate-900 dark:text-zinc-100">
-                          {request.user?.fullName || "Traveler"}
-                        </p>
-                        <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
-                          @{request.user?.username || "user"}
-                        </p>
-                        <p className="text-xs text-slate-400 dark:text-zinc-500">
-                          {formatRelativeDate(request.requestedAt)}
-                        </p>
-                      </div>
-                    </div>
+                    )}
                     <div className="flex shrink-0 gap-2">
                       <Button
                         type="button"

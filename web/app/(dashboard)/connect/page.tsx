@@ -15,7 +15,6 @@ import {
   Compass,
   CalendarDays,
   Trophy,
-  MapPin,
   ChevronRight,
 } from "lucide-react";
 import { connectGetCommunities, connectGetMyPages, MAX_COMMUNITIES_PER_USER } from "@/lib/connect-api";
@@ -26,13 +25,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ConnectPage } from "@/types/connect";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { isCommunitySurface } from "@/lib/community-surface";
-
+import { getDeviceTimeZone, normalizeTimeZone } from "@/lib/time-zones";
 type TabType = "community" | "event" | "find";
 
 function memberCount(p: ConnectPage) {
-  const normal = Math.max(0, Math.floor((p.followerCount ?? 0) + 1));
-  return isCommunitySurface(p) ? Math.max(0, normal - 1) : normal;
+  // followerCount = non-owner active follows; +1 includes the host.
+  return Math.max(0, Math.floor((p.followerCount ?? 0) + 1));
 }
 
 function formatCountdown(startsAt: string): string | null {
@@ -47,14 +45,16 @@ function formatCountdown(startsAt: string): string | null {
   return `Starts in ${Math.round(hours / 24)}d`;
 }
 
-function formatWhen(startsAt: string) {
+function formatWhen(startsAt: string, timezone?: string | null) {
   try {
+    const tz = normalizeTimeZone(timezone || getDeviceTimeZone());
     return new Date(startsAt).toLocaleString(undefined, {
       weekday: "short",
       month: "short",
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
+      timeZone: tz,
     });
   } catch {
     return "";
@@ -88,9 +88,11 @@ function PageCard({ p }: { p: ConnectPage }) {
             <span>
               {memberCount(p)} {memberCount(p) === 1 ? "member" : "members"}
             </span>
-            {p.isFollowing && (
+            {p.isFollowing ? (
               <span className="font-medium text-primary">Following</span>
-            )}
+            ) : p.followRequestPending ? (
+              <span className="font-medium text-amber-600 dark:text-amber-400">Requested</span>
+            ) : null}
           </div>
         </CardContent>
       </Card>
@@ -101,46 +103,60 @@ function PageCard({ p }: { p: ConnectPage }) {
 function EventCard({ event }: { event: CommunityEvent }) {
   const pageId = String(event.connectPageId || event.page?._id || "");
   const starts = new Date(event.startsAt);
-  const day = Number.isFinite(starts.getTime()) ? String(starts.getDate()) : "—";
+  const evTz = normalizeTimeZone(event.timezone || getDeviceTimeZone());
+  const day = Number.isFinite(starts.getTime())
+    ? starts.toLocaleDateString(undefined, { timeZone: evTz, day: "numeric" })
+    : "—";
   const mon = Number.isFinite(starts.getTime())
-    ? starts.toLocaleString(undefined, { month: "short" }).toUpperCase()
+    ? starts.toLocaleDateString(undefined, { timeZone: evTz, month: "short" }).toUpperCase()
     : "";
   const countdown = formatCountdown(event.startsAt);
 
   return (
     <Link
-      href={pageId ? `/connect/page/${pageId}` : "/connect"}
+      href={
+        pageId
+          ? `/connect/page/${pageId}?tab=events&eventId=${encodeURIComponent(String(event._id))}`
+          : "/connect"
+      }
       className="block rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
     >
       <div className="flex items-start gap-3">
-        <div className="flex w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-amber-100 px-2 py-2.5 dark:bg-amber-500/15">
-          <span className="text-lg font-extrabold leading-none text-amber-800 dark:text-amber-300">
-            {day}
-          </span>
-          <span className="mt-0.5 text-[10px] font-bold tracking-wide text-amber-700 dark:text-amber-400">
-            {mon}
-          </span>
-        </div>
+        {(() => {
+          const rawUri = event.coverImage || event.page?.profileImage || "";
+          const profileUri = /^https?:\/\//i.test(rawUri) ? rawUri : "";
+          const initial = (event.page?.name || event.title || "?").trim().charAt(0).toUpperCase();
+          return (
+            <div className="flex w-14 shrink-0 flex-col items-center">
+              <div className="h-14 w-14 overflow-hidden rounded-2xl border border-slate-200/80 bg-sky-500/10 dark:border-zinc-700 dark:bg-sky-500/15">
+                {profileUri ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profileUri} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-primary">
+                    {initial}
+                  </div>
+                )}
+              </div>
+              <div className="-mt-2 inline-flex items-baseline gap-1 rounded-lg border border-amber-300/40 bg-white px-1.5 py-0.5 shadow-sm dark:border-amber-400/30 dark:bg-zinc-950">
+                <span className="text-xs font-extrabold leading-none text-amber-800 dark:text-amber-300">
+                  {day}
+                </span>
+                <span className="text-[9px] font-bold tracking-wide text-amber-700 dark:text-amber-400">
+                  {mon}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-semibold text-slate-900 dark:text-white">{event.title}</h3>
           <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-zinc-400">
-            {formatWhen(event.startsAt)}
+            {formatWhen(event.startsAt, event.timezone)}
             {event.location?.address ? ` · ${event.location.address}` : ""}
           </p>
           {event.page?.name ? (
-            <div className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-primary">
-              {event.page.profileImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={event.page.profileImage}
-                  alt=""
-                  className="h-4 w-4 rounded object-cover"
-                />
-              ) : (
-                <MapPin className="h-3.5 w-3.5" />
-              )}
-              <span className="truncate">{event.page.name}</span>
-            </div>
+            <p className="mt-1.5 truncate text-xs font-medium text-primary">{event.page.name}</p>
           ) : null}
           <div className="mt-2 flex flex-wrap gap-1.5">
             {event.isRegistered ? (

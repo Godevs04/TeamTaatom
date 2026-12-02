@@ -16,6 +16,7 @@ const { escapeRegex } = require('../utils/regexEscape');
 const Notification = require('../models/Notification');
 const { sendNotificationToUser } = require('../utils/sendNotification');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
+const { canManageCommunity } = require('../utils/communityRoles');
 
 /** Audience-restricted Connect page types (profile-like privacy). */
 const isAudienceRestrictedType = (type) => type === 'private' || type === 'followers';
@@ -795,9 +796,16 @@ const fetchUnifiedCommunities = async (req, res, successMessage) => {
     if (currentUserId) {
       const followDocs = await ConnectFollow.find({
         followerId: currentUserId,
-        status: 'active'
-      }).select('connectPageId').lean();
-      const followedIdStrings = followDocs.map(f => f.connectPageId.toString());
+        status: { $in: ['active', 'pending'] },
+      })
+        .select('connectPageId status')
+        .lean();
+      const followedIdStrings = followDocs
+        .filter((f) => f.status === 'active')
+        .map((f) => f.connectPageId.toString());
+      const pendingIdStrings = followDocs
+        .filter((f) => f.status === 'pending')
+        .map((f) => f.connectPageId.toString());
       const currentUserIdString = currentUserId.toString();
 
       const aggPipeline = [
@@ -805,7 +813,8 @@ const fetchUnifiedCommunities = async (req, res, successMessage) => {
         {
           $addFields: {
             isOwn: { $eq: [{ $toString: '$userId' }, currentUserIdString] },
-            isFollowing: { $in: [{ $toString: '$_id' }, followedIdStrings] }
+            isFollowing: { $in: [{ $toString: '$_id' }, followedIdStrings] },
+            followRequestPending: { $in: [{ $toString: '$_id' }, pendingIdStrings] },
           }
         },
         { $sort: { isOwn: -1, isFollowing: -1, createdAt: -1, _id: -1 } },
@@ -834,8 +843,10 @@ const fetchUnifiedCommunities = async (req, res, successMessage) => {
           ConnectPage.countDocuments(matchStage)
         ]);
         const followedIdSet = new Set(followedIdStrings);
+        const pendingIdSet = new Set(pendingIdStrings);
         pages.forEach((p) => {
           p.isFollowing = followedIdSet.has(p._id.toString());
+          p.followRequestPending = pendingIdSet.has(p._id.toString());
           const ownerId = p.userId?._id?.toString?.() || (typeof p.userId === 'string' ? p.userId : '');
           p.isOwn = ownerId === currentUserIdString;
         });
@@ -857,6 +868,7 @@ const fetchUnifiedCommunities = async (req, res, successMessage) => {
       const ownerId = p.userId?._id?.toString?.() || (typeof p.userId === 'string' ? p.userId : p.userId?.toString?.());
       const isOwner = !!(currentUserId && ownerId === currentUserId.toString()) || !!p.isOwn;
       p.isOwn = isOwner;
+      p.followRequestPending = !isOwner && !!p.followRequestPending && !p.isFollowing;
       sanitizeConnectPageForViewer(p, {
         isOwner,
         isFollowing: !!p.isFollowing,
@@ -906,7 +918,6 @@ const searchByName = async (req, res) => {
 
     const query = {
       status: 'active',
-      type: 'public',
       name: { $regex: escapeRegex(q.trim()), $options: 'i' }
     };
 
@@ -931,9 +942,14 @@ const searchByName = async (req, res) => {
       const follows = await ConnectFollow.find({
         followerId: currentUserId,
         connectPageId: { $in: pages.map(p => p._id) },
-        status: 'active'
-      }).select('connectPageId');
-      const followedIds = new Set(follows.map(f => f.connectPageId.toString()));
+        status: { $in: ['active', 'pending'] },
+      }).select('connectPageId status');
+      const followedIds = new Set(
+        follows.filter((f) => f.status === 'active').map((f) => f.connectPageId.toString())
+      );
+      const pendingIds = new Set(
+        follows.filter((f) => f.status === 'pending').map((f) => f.connectPageId.toString())
+      );
       const uid = currentUserId.toString();
       pages.forEach(p => {
         p.isFollowing = followedIds.has(p._id.toString());
@@ -941,10 +957,17 @@ const searchByName = async (req, res) => {
           p.userId?._id?.toString?.() ||
           (typeof p.userId === 'string' ? p.userId : p.userId?.toString?.());
         p.isOwn = !!(ownerId && ownerId === uid);
+        p.followRequestPending = !p.isOwn && pendingIds.has(p._id.toString()) && !p.isFollowing;
+        sanitizeConnectPageForViewer(p, {
+          isOwner: !!p.isOwn,
+          isFollowing: !!p.isFollowing,
+        });
       });
     } else {
       pages.forEach(p => {
         p.isOwn = false;
+        p.followRequestPending = false;
+        sanitizeConnectPageForViewer(p, { isOwner: false, isFollowing: false });
       });
     }
 
@@ -1906,8 +1929,9 @@ const getPageFollowers = async (req, res) => {
     }));
 
     let members = membersWithRole;
-    const isCommunity = connectPage.category === 'community' || connectPage.type === 'community';
-    if (page === 1 && creator && !isCommunity) {
+    // Always include the host/owner in Members (communities + connect pages).
+    // followerCount itself stays as non-owner follows; UI adds +1 for headcount.
+    if (page === 1 && creator) {
       const creatorId = creator._id.toString();
       members = members.filter(m => m._id.toString() !== creatorId);
       members.unshift({
@@ -1955,7 +1979,7 @@ const getPageFollowers = async (req, res) => {
       members = [...ownerRow, ...pendingMembers, ...rest];
     }
 
-    const finalTotal = (page === 1 && creator && !isCommunity) ? total + 1 : total;
+    const finalTotal = (page === 1 && creator) ? total + 1 : total;
     return sendSuccess(res, 200, 'Followers fetched', {
       followers: members,
       myGroupRole,
@@ -2377,12 +2401,16 @@ const uploadContentImage = async (req, res) => {
     const { pageId } = req.params;
     const userId = req.user._id;
 
-    const page = await ConnectPage.findById(pageId).select('userId');
+    const page = await ConnectPage.findById(pageId).select('userId communityRoles');
     if (!page) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Connect page not found');
     }
-    if (page.userId.toString() !== userId.toString()) {
-      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only the owner can upload images');
+    if (!canManageCommunity(page, userId)) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only owner/admins can upload images'
+      );
     }
 
     const file = req.file;

@@ -80,6 +80,8 @@ export type CommunityCompetition = {
   _id?: string;
   enabled?: boolean;
   submissionsOpen?: boolean;
+  startsAt?: string | null;
+  endsAt?: string | null;
   rankBy?: "likes" | "views" | string;
   rankMode?: "engagement" | "judges" | "hybrid";
   judgeWeight?: number;
@@ -186,6 +188,8 @@ export type CommunityEvent = {
   connectPageId?: string;
   title: string;
   startsAt: string;
+  /** IANA timezone for wall-clock display (e.g. Asia/Kolkata). */
+  timezone?: string | null;
   endsAt?: string | null;
   participationMode: "individual" | "group" | "both";
   /** Multi-select array; legacy string still accepted on read. */
@@ -207,6 +211,7 @@ export type CommunityEvent = {
   registrationOpen?: boolean;
   participantCount?: number;
   description?: string;
+  coverImage?: string;
   maxParticipants?: number | null;
   /** Required roster size for team / both events. */
   teamSize?: number | null;

@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lock, Trash2 } from "lucide-react";
 import { addComment, deleteComment, getPostById } from "../../lib/api";
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import type { Comment } from "../../types/post";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
 import { MentionSuggestions, mentionOptionId } from "../mention-suggestions";
+import { CaptionWithLinks } from "../caption-with-links";
 import { subscribeSocket, unsubscribeSocket } from "../../lib/socket";
 
 type PostCommentUpdate = { postId?: string };
@@ -205,33 +207,76 @@ export function TripComments({ postId }: { postId: string }) {
         <p className="text-sm text-muted-foreground">No comments yet.</p>
       ) : (
         <div className="space-y-3">
-          {comments.map((c) => (
-            <div key={c._id} className="flex items-start gap-3 rounded-2xl border bg-card p-4">
-              <div className="h-9 w-9 overflow-hidden rounded-full bg-muted">
+          {comments.map((c) => {
+            const profileId =
+              c.user && typeof c.user === "object" && c.user._id && c.user._id !== "unknown"
+                ? String(c.user._id)
+                : null;
+            const displayName = c.user?.fullName || c.user?.username || "User";
+            const avatar = (
+              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-muted">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={c.user?.profilePic || ""} alt={c.user?.fullName || "User"} className="h-full w-full object-cover" />
+                <img
+                  src={c.user?.profilePic || ""}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                />
               </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">{c.user?.fullName || c.user?.username || "User"}</span>
-                  <span className="text-xs text-muted-foreground">@{c.user?.username || ""}</span>
+            );
+            const nameBlock = (
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold hover:underline">{displayName}</span>
+                {c.user?.username ? (
+                  <span className="text-xs text-muted-foreground">@{c.user.username}</span>
+                ) : null}
+              </div>
+            );
+            return (
+              <div key={c._id} className="flex items-start gap-3 rounded-2xl border bg-card p-4">
+                {profileId ? (
+                  <Link
+                    href={`/profile/${profileId}`}
+                    className="shrink-0 rounded-full outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+                    aria-label={`Open ${displayName}'s profile`}
+                  >
+                    {avatar}
+                  </Link>
+                ) : (
+                  avatar
+                )}
+                <div className="min-w-0 flex-1">
+                  {profileId ? (
+                    <Link
+                      href={`/profile/${profileId}`}
+                      className="inline-flex max-w-full items-center gap-2 rounded-sm outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+                      aria-label={`Open ${displayName}'s profile`}
+                    >
+                      {nameBlock}
+                    </Link>
+                  ) : (
+                    nameBlock
+                  )}
+                  <CaptionWithLinks
+                    text={c.text}
+                    as="p"
+                    className="mt-1 text-sm text-foreground/90"
+                  />
                 </div>
-                <p className="mt-1 text-sm text-foreground/90">{c.text}</p>
+                {canDelete(c) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
+                    aria-label="Delete comment"
+                    disabled={del.isPending}
+                    onClick={() => handleDelete(c._id)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                )}
               </div>
-              {canDelete(c) && (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  aria-label="Delete comment"
-                  disabled={del.isPending}
-                  onClick={() => handleDelete(c._id)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

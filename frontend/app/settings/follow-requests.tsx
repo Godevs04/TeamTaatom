@@ -179,7 +179,16 @@ export default function FollowRequestsScreen() {
             {followRequests.map((request) => (
               <View key={request._id} style={[styles.requestItem, { backgroundColor: theme.colors.surface }]}>
                 <View style={styles.requestContent}>
-                  <View style={styles.userInfo}>
+                  <TouchableOpacity
+                    style={styles.userInfo}
+                    activeOpacity={0.7}
+                    disabled={!request.user?._id}
+                    onPress={() => {
+                      if (request.user?._id) router.push(`/profile/${request.user._id}`);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${request.user?.fullName || 'user'} profile`}
+                  >
                     <View style={styles.avatarContainer}>
                       <Ionicons name="person" size={24} color={theme.colors.textSecondary} />
                     </View>
@@ -194,7 +203,7 @@ export default function FollowRequestsScreen() {
                         {formatDate(request.requestedAt)}
                       </Text>
                     </View>
-                  </View>
+                  </TouchableOpacity>
                   
                   <View style={styles.actionButtons}>
                     <TouchableOpacity

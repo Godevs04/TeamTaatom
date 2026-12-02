@@ -13,6 +13,7 @@ import { updateFCMPushToken, saveExpoPushToken } from '../services/profile';
 import { fcmService } from '../services/fcm';
 import { registerForPushNotificationsAsync } from '../services/pushNotifications';
 import { contentRoute } from '../utils/contentRoutes';
+import { connectPagePath } from '../utils/connectRoutes';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { SettingsProvider } from '../context/SettingsContext';
 import { AlertProvider, useAlert } from '../context/AlertContext';
@@ -112,6 +113,12 @@ const CONNECT_NOTIFICATION_TYPES = new Set([
   'subscription_active',
   'connect_follow_request',
   'connect_follow_accepted',
+  'connect_admin_nomination',
+  'connect_admin_accepted',
+  'connect_admin_rejected',
+  'connect_admin_change_request',
+  'connect_admin_change_accepted',
+  'connect_admin_change_rejected',
   'community_group_join',
   'community_group_join_approved',
   'community_event_published',
@@ -162,16 +169,24 @@ function notificationTargetPath(data: Record<string, unknown> | undefined | null
     str(metadata?.connectPageId) ||
     (type && CONNECT_NOTIFICATION_TYPES.has(type) ? str(data.entityId) : null) ||
     (isConnectKind ? str(data.entityId) : null);
+  const eventId = str(data.eventId) || str(metadata?.eventId);
 
   if (chatWith) return `/chat/thread?userId=${encodeURIComponent(chatWith)}`;
   if (chatId) return `/chat/thread?chatId=${encodeURIComponent(chatId)}`;
 
   // Community join / subscription — before generic screen so a stale /home never wins
   if (connectPageId && ((type && CONNECT_NOTIFICATION_TYPES.has(type)) || isConnectKind)) {
-    return `/connect/page/${connectPageId}`;
+    const openMembers =
+      type === 'connect_admin_nomination' ||
+      type === 'connect_admin_accepted' ||
+      type === 'connect_admin_rejected' ||
+      type === 'connect_admin_change_request' ||
+      type === 'connect_admin_change_accepted' ||
+      type === 'connect_admin_change_rejected';
+    return connectPagePath(connectPageId, { eventId, members: openMembers });
   }
   if (connectPageId && type === 'follow_request') {
-    return `/connect/page/${connectPageId}`;
+    return connectPagePath(connectPageId, { eventId });
   }
 
   // Explicit deep link from server (already validated above that it isn't /home)

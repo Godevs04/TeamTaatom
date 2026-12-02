@@ -1,5 +1,13 @@
 import type { Notification } from "../types/notification";
 import { contentHref, contentNoun, refId } from "./content-routes";
+import { connectPagePath } from "./connect-routes";
+
+const notificationConnectHref = (n: Notification) => {
+  const connectPageId = n.metadata?.connectPageId || null;
+  if (!connectPageId) return null;
+  const eventId = (n.metadata as { eventId?: string } | undefined)?.eventId || null;
+  return connectPagePath(connectPageId, { eventId });
+};
 
 export type NotificationSection = { title: string; data: Notification[] };
 
@@ -73,10 +81,10 @@ export function getNotificationLink(n: Notification): { href: string; label: str
         label: `View ${contentNoun(postType)}`,
       };
     case "connect_follow_request":
-    case "connect_follow_accepted":
-      return connectPageId
-        ? { href: `/connect/page/${connectPageId}`, label: "Open community" }
-        : null;
+    case "connect_follow_accepted": {
+      const href = notificationConnectHref(n);
+      return href ? { href, label: "Open community" } : null;
+    }
     case "follow":
     case "follow_approved":
     case "follow_request_accepted":
@@ -89,7 +97,8 @@ export function getNotificationLink(n: Notification): { href: string; label: str
           n.metadata?.kind === "community_competition_removed") &&
         connectPageId
       ) {
-        return { href: `/connect/page/${connectPageId}`, label: "Open community" };
+        const href = notificationConnectHref(n) || `/connect/page/${connectPageId}`;
+        return { href, label: "Open community" };
       }
       if (fromId) return { href: `/profile/${fromId}`, label: "View profile" };
       return null;
@@ -97,7 +106,8 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "follow_request":
       // Connect join requests deep-link to the page; profile follows use the in-page modal
       if (isConnectFollow && connectPageId) {
-        return { href: `/connect/page/${connectPageId}`, label: "Open community" };
+        const href = notificationConnectHref(n) || `/connect/page/${connectPageId}`;
+        return { href, label: "Open community" };
       }
       return null;
     case "follow_request_rejected":
@@ -107,10 +117,23 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "route_access_request":
       return { href: "/settings/route-access-requests", label: "Review request" };
     case "subscription_active": {
-      return connectPageId ? { href: `/connect/page/${connectPageId}`, label: "Open page" } : null;
+      const href = notificationConnectHref(n);
+      return href ? { href, label: "Open page" } : null;
     }
     case "creator_program":
       return { href: "/creator-monetization", label: "Open Creator Dashboard" };
+    case "connect_admin_nomination":
+    case "connect_admin_accepted":
+    case "connect_admin_rejected":
+    case "connect_admin_change_request":
+    case "connect_admin_change_accepted":
+    case "connect_admin_change_rejected": {
+      if (!connectPageId) return null;
+      return {
+        href: connectPagePath(connectPageId, { members: true }),
+        label: "Open members",
+      };
+    }
     case "community_group_join":
     case "community_group_join_approved":
     case "community_event_published":
@@ -122,7 +145,8 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "community_event_showcase_published":
     case "community_admin_removed":
     case "community_event_admin_cancelled": {
-      return connectPageId ? { href: `/connect/page/${connectPageId}`, label: "Open community" } : null;
+      const href = notificationConnectHref(n);
+      return href ? { href, label: "Open community" } : null;
     }
     default:
       if (postId) {

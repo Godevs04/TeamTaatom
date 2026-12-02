@@ -3400,7 +3400,7 @@ export default function PostScreen() {
           : undefined,
         eventId: eventIdParam || undefined,
       };
-      
+        
       // Log data being sent for debugging
       if (__DEV__) {
         console.log('📤 [handleShort] Sending short data:', {

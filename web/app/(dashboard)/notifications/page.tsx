@@ -6,7 +6,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getNotifications, markAllNotificationsAsRead } from "../../../lib/api";
 import { groupNotificationsByTime, getNotificationLink, isCommentMention } from "../../../lib/notifications";
-import { contentNoun } from "../../../lib/content-routes";
+import { contentNoun, refId } from "../../../lib/content-routes";
 import { subscribeSocket, unsubscribeSocket } from "../../../lib/socket";
 import type { Notification, NotificationResponse, NotificationType } from "../../../types/notification";
 import { Button } from "../../../components/ui/button";
@@ -121,6 +121,18 @@ function actionCopy(n: Notification): string {
         `cancelled event "${eventTitle}"${reason ? `. Reason: ${reason}` : ""}`
       );
     }
+    case "connect_admin_nomination":
+      return `nominated a member as co-admin of ${pageName}`;
+    case "connect_admin_accepted":
+      return `approved a co-admin for ${pageName}`;
+    case "connect_admin_rejected":
+      return `declined a co-admin nomination for ${pageName}`;
+    case "connect_admin_change_request":
+      return `requested a change for ${pageName}`;
+    case "connect_admin_change_accepted":
+      return `approved your change for ${pageName}`;
+    case "connect_admin_change_rejected":
+      return `declined your change for ${pageName}`;
     case "creator_program":
       return n.metadata?.message || "updated Creator Monetization";
     default:
@@ -149,6 +161,8 @@ function TypeGlyph({ type }: { type?: NotificationType }) {
     case "route_access_approved":
     case "route_access_accepted":
     case "community_group_join_approved":
+    case "connect_admin_accepted":
+    case "connect_admin_change_accepted":
       return (
         <span className={cn(wrap, "bg-emerald-500")}>
           <UserCheck className="h-2.5 w-2.5" />
@@ -158,6 +172,8 @@ function TypeGlyph({ type }: { type?: NotificationType }) {
     case "follow_request":
     case "community_group_join":
     case "community_event_team_invite":
+    case "connect_admin_nomination":
+    case "connect_admin_change_request":
       return (
         <span className={cn(wrap, "bg-primary")}>
           <UserPlus className="h-2.5 w-2.5" />
@@ -197,6 +213,8 @@ function NotificationTime({ iso }: { iso?: string }) {
 function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest: (n: Notification) => void }) {
   const link = getNotificationLink(n);
   const fromUser = n.fromUser && typeof n.fromUser === "object" ? n.fromUser : null;
+  const fromId = refId(n.fromUser);
+  const profileHref = fromId ? `/profile/${fromId}` : null;
   const avatar = fromUser && "profilePic" in fromUser ? fromUser.profilePic : undefined;
   const postThumb =
     n.post && typeof n.post === "object"
@@ -206,109 +224,220 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
   const name = actorName(n);
   const unread = !n.isRead;
 
-  const row = (
-    <div
-      className={cn(
-        "group flex items-center gap-3 px-4 py-3 transition-colors",
-        unread
-          ? "bg-primary/[0.045] hover:bg-primary/[0.07] dark:bg-primary/10 dark:hover:bg-primary/[0.14]"
-          : "hover:bg-slate-50/90 dark:hover:bg-zinc-800/40"
-      )}
+  const handleTeamInvite = async () => {
+    const teamId = n.metadata?.teamId as string | undefined;
+    const pageId = n.metadata?.connectPageId as string | undefined;
+    try {
+      if (teamId) {
+        await acceptEventTeamInvite(teamId);
+        toast.success("Joined the event team");
+      }
+      if (pageId) {
+        const eventId = n.metadata?.eventId as string | undefined;
+        const qs = eventId ? `?tab=events&eventId=${encodeURIComponent(eventId)}` : "";
+        window.location.href = `/connect/page/${pageId}${qs}`;
+      }
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    }
+  };
+
+  const handleBodyActivate = () => {
+    if (n.type === "follow_request") {
+      onOpenRequest(n);
+      return;
+    }
+    if (n.type === "community_event_team_invite") {
+      void handleTeamInvite();
+      return;
+    }
+    if (link?.href) {
+      window.location.href = link.href;
+    }
+  };
+
+  const bodyIsButton =
+    n.type === "follow_request" || n.type === "community_event_team_invite" || !link?.href;
+
+  // Keep name and content as sibling targets — never nest <a> inside <a>.
+  const actionText = (() => {
+    if (
+      (n.type === "connect_admin_nomination" ||
+        n.type === "connect_admin_accepted" ||
+        n.type === "connect_admin_rejected" ||
+        n.type === "connect_admin_change_request" ||
+        n.type === "connect_admin_change_accepted" ||
+        n.type === "connect_admin_change_rejected") &&
+      n.metadata?.message
+    ) {
+      const full = String(n.metadata.message);
+      return full.startsWith(name) ? full.slice(name.length).replace(/^\s+/, "") : full;
+    }
+    if (n.type === "creator_program") {
+      return (
+        n.metadata?.message ||
+        "Creator Monetization was updated. Open Creator Dashboard for the current rules."
+      );
+    }
+    return actionCopy(n);
+  })();
+
+  const showActorName =
+    n.type !== "creator_program" &&
+    !(
+      (n.type === "connect_admin_nomination" ||
+        n.type === "connect_admin_accepted" ||
+        n.type === "connect_admin_rejected" ||
+        n.type === "connect_admin_change_request" ||
+        n.type === "connect_admin_change_accepted" ||
+        n.type === "connect_admin_change_rejected") &&
+      n.metadata?.message &&
+      !String(n.metadata.message).startsWith(name)
+    );
+
+  const avatarNode = (
+    <div className="relative h-11 w-11 shrink-0">
+      <div className="h-11 w-11 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/70 dark:bg-zinc-800 dark:ring-zinc-700/70">
+        {avatar ? (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img src={avatar} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-400 dark:text-zinc-500">
+            {name.trim().charAt(0).toUpperCase()}
+          </div>
+        )}
+      </div>
+      <span className="pointer-events-none absolute -bottom-0.5 -right-0.5">
+        <TypeGlyph type={n.type} />
+      </span>
+    </div>
+  );
+
+  const nameNode = showActorName ? (
+    profileHref ? (
+      <Link
+        href={profileHref}
+        className="font-semibold text-slate-900 hover:underline dark:text-zinc-50"
+      >
+        {name}
+      </Link>
+    ) : (
+      <span className="font-semibold text-slate-900 dark:text-zinc-50">{name}</span>
+    )
+  ) : null;
+
+  const actionNode = bodyIsButton ? (
+    <button
+      type="button"
+      onClick={handleBodyActivate}
+      className="inline text-left text-inherit"
     >
-      <div className="relative h-11 w-11 shrink-0">
-        <div className="h-11 w-11 overflow-hidden rounded-full bg-slate-100 ring-1 ring-slate-200/70 dark:bg-zinc-800 dark:ring-zinc-700/70">
-          {avatar ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={avatar} alt="" className="h-full w-full object-cover" />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-400 dark:text-zinc-500">
-              {name.trim().charAt(0).toUpperCase()}
-            </div>
-          )}
-        </div>
-        <span className="absolute -bottom-0.5 -right-0.5">
-          <TypeGlyph type={n.type} />
-        </span>
-      </div>
+      {actionText}
+    </button>
+  ) : (
+    <Link href={link!.href} className="text-inherit no-underline">
+      {actionText}
+    </Link>
+  );
 
-      <div className="min-w-0 flex-1">
-        <p className="text-[14px] leading-5 text-slate-600 dark:text-zinc-300">
-          {n.type === "creator_program" ? (
-            n.metadata?.message || "Creator Monetization was updated. Open Creator Dashboard for the current rules."
-          ) : (
-            <>
-              <span className="font-semibold text-slate-900 dark:text-zinc-50">{name}</span>{" "}
-              {actionCopy(n)}
-            </>
-          )}
-        </p>
-        <p className="mt-0.5 text-[12px] text-slate-400 dark:text-zinc-500">
-          <NotificationTime iso={n.createdAt} />
-        </p>
-      </div>
+  const timeNode = bodyIsButton ? (
+    <button
+      type="button"
+      onClick={handleBodyActivate}
+      className="mt-0.5 block text-left text-[12px] text-slate-400 dark:text-zinc-500"
+    >
+      <NotificationTime iso={n.createdAt} />
+    </button>
+  ) : (
+    <Link
+      href={link!.href}
+      className="mt-0.5 block text-[12px] text-slate-400 no-underline dark:text-zinc-500"
+    >
+      <NotificationTime iso={n.createdAt} />
+    </Link>
+  );
 
+  const trailing = (
+    <>
       {n.type === "follow_request" ? (
-        <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+        <button
+          type="button"
+          onClick={() => onOpenRequest(n)}
+          className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
+        >
           Review
-        </span>
+        </button>
       ) : null}
       {n.type === "community_event_team_invite" ? (
-        <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary">
+        <button
+          type="button"
+          onClick={() => void handleTeamInvite()}
+          className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
+        >
           Accept
-        </span>
+        </button>
       ) : null}
-
       {showPostThumb ? (
-        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200/60 dark:bg-zinc-800 dark:ring-zinc-700/60">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={postThumb} alt="" className="h-full w-full object-cover" />
-        </div>
+        bodyIsButton ? (
+          <button
+            type="button"
+            onClick={handleBodyActivate}
+            className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200/60 dark:bg-zinc-800 dark:ring-zinc-700/60"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={postThumb} alt="" className="h-full w-full object-cover" />
+          </button>
+        ) : (
+          <Link
+            href={link!.href}
+            className="h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 ring-1 ring-slate-200/60 dark:bg-zinc-800 dark:ring-zinc-700/60"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={postThumb} alt="" className="h-full w-full object-cover" />
+          </Link>
+        )
       ) : null}
-
       {unread ? (
         <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" />
       ) : (
         <span className="w-2 shrink-0" aria-hidden />
       )}
-    </div>
+    </>
   );
 
-  if (n.type === "follow_request") {
-    return (
-      <button type="button" onClick={() => onOpenRequest(n)} className="block w-full text-left">
-        {row}
-      </button>
-    );
-  }
-  if (n.type === "community_event_team_invite") {
-    return (
-      <button
-        type="button"
-        className="block w-full text-left"
-        onClick={async () => {
-          const teamId = n.metadata?.teamId as string | undefined;
-          const pageId = n.metadata?.connectPageId as string | undefined;
-          try {
-            if (teamId) {
-              await acceptEventTeamInvite(teamId);
-              toast.success("Joined the event team");
-            }
-            if (pageId) {
-              window.location.href = `/connect/page/${pageId}`;
-            }
-          } catch (e) {
-            toast.error(getFriendlyErrorMessage(e));
-          }
-        }}
-      >
-        {row}
-      </button>
-    );
-  }
-  if (link?.href) {
-    return <Link href={link.href}>{row}</Link>;
-  }
-  return row;
+  return (
+    <div
+      className={cn(
+        "group flex items-center gap-3 px-4 py-3 transition-colors",
+        unread
+          ? "bg-primary/[0.045] hover:bg-primary/[0.07] dark:bg-primary/10 dark:hover:bg-primary/[0.14]"
+          : "hover:bg-slate-50/90 dark:hover:bg-zinc-800/40",
+      )}
+    >
+      {profileHref ? (
+        <Link
+          href={profileHref}
+          className="shrink-0 rounded-full outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+          aria-label={`Open ${name}'s profile`}
+        >
+          {avatarNode}
+        </Link>
+      ) : (
+        avatarNode
+      )}
+
+      <div className="min-w-0 flex-1">
+        <div className="text-[14px] leading-5 text-slate-600 dark:text-zinc-300">
+          {nameNode}
+          {nameNode ? " " : null}
+          {actionNode}
+        </div>
+        {timeNode}
+      </div>
+
+      {trailing}
+    </div>
+  );
 }
 
 export default function NotificationsPage() {

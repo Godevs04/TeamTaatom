@@ -8,12 +8,14 @@ import {
 } from 'react-native';
 import LoadingGlobe from '../components/LoadingGlobe';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 
 interface FollowRequestPopupProps {
   visible: boolean;
   userName: string;
   userEmail: string;
+  userId?: string | null;
   /** Overrides the default “wants to follow you” copy (e.g. community join). */
   message?: string;
   onApprove: () => void;
@@ -26,6 +28,7 @@ export default function FollowRequestPopup({
   visible,
   userName,
   userEmail,
+  userId,
   message = 'wants to follow you',
   onApprove,
   onReject,
@@ -33,6 +36,13 @@ export default function FollowRequestPopup({
   loading = false
 }: FollowRequestPopupProps) {
   const { theme } = useTheme();
+  const router = useRouter();
+
+  const openProfile = () => {
+    if (!userId) return;
+    onCancel();
+    router.push(`/profile/${userId}`);
+  };
 
   return (
     <Modal
@@ -43,7 +53,14 @@ export default function FollowRequestPopup({
     >
       <View style={styles.overlay}>
         <View style={[styles.popup, { backgroundColor: theme.colors.surface }]}>
-          <View style={styles.header}>
+          <TouchableOpacity
+            style={styles.header}
+            activeOpacity={0.7}
+            disabled={!userId}
+            onPress={openProfile}
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${userName || 'user'} profile`}
+          >
             <View style={styles.avatarContainer}>
               <Ionicons name="person" size={24} color={theme.colors.textSecondary} />
             </View>
@@ -55,7 +72,7 @@ export default function FollowRequestPopup({
                 {userEmail}
               </Text>
             </View>
-          </View>
+          </TouchableOpacity>
 
           <Text style={[styles.message, { color: theme.colors.text }]}>
             {message}

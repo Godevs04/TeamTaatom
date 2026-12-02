@@ -10,6 +10,7 @@ import {
   Dimensions,
   Keyboard,
   KeyboardAvoidingView,
+  Alert,
 } from 'react-native';
 import LoadingGlobe from '../../components/LoadingGlobe';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -96,62 +97,113 @@ export default function ConnectSearchScreen() {
     }
   };
 
+  const [followBusyId, setFollowBusyId] = useState<string | null>(null);
+
   const handleFollowToggle = (pageItem: ConnectPageType) => {
     if (pageItem.isOwn) return;
+    if (followBusyId === pageItem._id) return;
     if (pageItem.isFollowing) {
       confirmConnectUnfollow(pageItem, () => runFollowToggle(pageItem));
+      return;
+    }
+    if (pageItem.followRequestPending) {
+      Alert.alert('Cancel join request?', 'Your request will be withdrawn.', [
+        { text: 'Keep request', style: 'cancel' },
+        {
+          text: 'Cancel request',
+          style: 'destructive',
+          onPress: () => void runFollowToggle(pageItem),
+        },
+      ]);
       return;
     }
     void runFollowToggle(pageItem);
   };
 
   const runFollowToggle = async (pageItem: ConnectPageType) => {
-    try {
-      const isCurrentlyFollowing = pageItem.isFollowing;
-      setResults(prev =>
-        prev.map(p =>
-          p._id === pageItem._id
-            ? {
-                ...p,
-                isFollowing: !isCurrentlyFollowing,
-                followerCount: p.followerCount + (isCurrentlyFollowing ? -1 : 1),
-              }
-            : p
-        )
+    const wasFollowing = !!pageItem.isFollowing;
+    const wasPending = !!pageItem.followRequestPending;
+    const wantsRequest = pageItem.type === 'private' && !wasFollowing && !wasPending;
+    const rollback = (list: ConnectPageType[]) =>
+      list.map((p) =>
+        p._id === pageItem._id
+          ? {
+              ...p,
+              isFollowing: pageItem.isFollowing,
+              followRequestPending: pageItem.followRequestPending,
+              followerCount: pageItem.followerCount,
+            }
+          : p
       );
 
-      if (isCurrentlyFollowing) {
+    setFollowBusyId(pageItem._id);
+    setResults((prev) =>
+      prev.map((p) => {
+        if (p._id !== pageItem._id) return p;
+        if (wasFollowing || wasPending) {
+          return {
+            ...p,
+            isFollowing: false,
+            followRequestPending: false,
+            followerCount: wasFollowing
+              ? Math.max(0, (p.followerCount || 0) - 1)
+              : pageItem.followerCount,
+          };
+        }
+        if (wantsRequest) {
+          return { ...p, isFollowing: false, followRequestPending: true };
+        }
+        return {
+          ...p,
+          isFollowing: true,
+          followRequestPending: false,
+          followerCount: (p.followerCount || 0) + 1,
+        };
+      })
+    );
+
+    try {
+      if (wasFollowing || wasPending) {
         await unfollowConnectPage(pageItem._id);
       } else {
         const result = await followConnectPage(pageItem._id);
         if (result?.isOwn) {
-          setResults(prev =>
-            prev.map(p =>
-              p._id === pageItem._id
-                ? {
-                    ...p,
-                    isFollowing: pageItem.isFollowing,
-                    followerCount: pageItem.followerCount,
-                    isOwn: true,
-                  }
-                : p
-            )
-          );
+          setResults(rollback);
+          return;
+        }
+        const pending = !!(result?.followRequestPending || result?.status === 'pending');
+        const following = !!(result?.isFollowing || result?.status === 'active');
+        setResults((prev) =>
+          prev.map((p) =>
+            p._id === pageItem._id
+              ? {
+                  ...p,
+                  isFollowing: following,
+                  followRequestPending: pending && !following,
+                  followerCount: following
+                    ? wantsRequest
+                      ? pageItem.followerCount + 1
+                      : p.followerCount
+                    : pageItem.followerCount,
+                }
+              : p
+          )
+        );
+        if (pending) {
+          Alert.alert('Join request sent', 'You’ll unlock this community after the owner accepts.');
         }
       }
     } catch (error: any) {
-      setResults(prev =>
-        prev.map(p =>
-          p._id === pageItem._id
-            ? {
-                ...p,
-                isFollowing: pageItem.isFollowing,
-                followerCount: pageItem.followerCount,
-              }
-            : p
-        )
-      );
+      setResults(rollback);
       logger.warn('Follow toggle failed:', error?.message || error);
+      Alert.alert(
+        'Follow',
+        typeof error?.message === 'string' && error.message.trim()
+          ? error.message
+          : 'Could not update follow. Please try again.'
+      );
+    } finally {
+      setFollowBusyId(null);
     }
   };
 
@@ -160,7 +212,9 @@ export default function ConnectSearchScreen() {
       page={item}
       onPress={() => router.push(`/connect/page/${item._id}`)}
       onFollowPress={() => handleFollowToggle(item)}
-      isFollowing={item.isFollowing}
+      isFollowing={!!item.isFollowing}
+      followRequestPending={!!item.followRequestPending}
+      followBusy={followBusyId === item._id}
       showFollowButton={!item.isOwn}
     />
   );

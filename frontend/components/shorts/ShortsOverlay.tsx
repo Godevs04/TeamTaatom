@@ -11,6 +11,8 @@ import { BlurView } from 'expo-blur';
 import ShortsActions from './ShortsActions';
 import { updatePost } from '../../services/posts';
 import AlertService from '../../services/alertService';
+import { useRouter } from 'expo-router';
+import { connectPagePath } from '../../utils/connectRoutes';
 
 interface ShortsOverlayProps {
   post: PostType;
@@ -62,6 +64,7 @@ const ShortsOverlay = ({
   onTouchEnd,
 }: ShortsOverlayProps) => {
   const { theme, isDark } = useTheme();
+  const router = useRouter();
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Absolute State Isolation: manage likes, counts, and interactive animations locally
@@ -297,18 +300,26 @@ const ShortsOverlay = ({
               )}
 
               {(post.communityEventId || post.isCommunityEventEntry) ? (
-                <View
+                <TouchableOpacity
                   style={[
                     styles.inlineBadge,
                     styles.locationBadge,
                     { backgroundColor: 'rgba(56, 189, 248, 0.12)', borderColor: 'rgba(56, 189, 248, 0.28)' },
                   ]}
+                  disabled={!post.connectPageId}
+                  onPress={() => {
+                    if (!post.connectPageId) return;
+                    router.push(
+                      connectPagePath(post.connectPageId, { eventId: post.communityEventId }) as any
+                    );
+                  }}
+                  activeOpacity={0.7}
                 >
                   <Ionicons name="trophy-outline" size={13} color="#38BDF8" />
                   <Text style={[styles.inlineBadgeText, styles.locationText, { color: '#38BDF8' }]} numberOfLines={1}>
                     {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
                   </Text>
-                </View>
+                </TouchableOpacity>
               ) : null}
 
               {/* Location Badge - Linked to interactive map */}

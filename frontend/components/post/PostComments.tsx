@@ -17,12 +17,14 @@ import {
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../context/ThemeContext';
 import { addComment } from '../../services/posts';
 import { getUserFromStorage } from '../../services/auth';
 import CustomAlert from '../CustomAlert';
+import HashtagMentionText from '../HashtagMentionText';
 import { confirmDestructive } from '../../utils/confirmDestructive';
 
 const { height: screenHeight } = Dimensions.get('window');
@@ -58,6 +60,7 @@ export default function PostComments({
   commentsDisabled = false,
 }: PostCommentsProps) {
   const { theme } = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const [newComment, setNewComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -228,6 +231,12 @@ export default function PostComments({
     }
   };
 
+  const openCommentProfile = (userId?: string | null) => {
+    if (!userId || userId === 'unknown') return;
+    onClose();
+    router.push(`/profile/${userId}`);
+  };
+
   const renderComment = ({ item }: { item: Comment }) => {
     // Handle case where user might be undefined or missing profilePic
     const commentUser = item.user || { 
@@ -235,20 +244,38 @@ export default function PostComments({
       fullName: 'Unknown User', 
       profilePic: null 
     };
+    const canOpenProfile = !!commentUser._id && commentUser._id !== 'unknown';
     return (
       <View style={styles.commentItem}>
-        {commentUser.profilePic ? (
-          <Image source={{ uri: commentUser.profilePic }} style={styles.commentAvatar} />
-        ) : (
-          <View style={[styles.commentAvatar, { backgroundColor: theme.colors.border, justifyContent: 'center', alignItems: 'center' }]}>
-            <Ionicons name="person" size={16} color={theme.colors.textSecondary} />
-          </View>
-        )}
+        <TouchableOpacity
+          onPress={() => openCommentProfile(commentUser._id)}
+          disabled={!canOpenProfile}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel={`Open ${commentUser.fullName || 'user'} profile`}
+        >
+          {commentUser.profilePic ? (
+            <Image source={{ uri: commentUser.profilePic }} style={styles.commentAvatar} />
+          ) : (
+            <View style={[styles.commentAvatar, { backgroundColor: theme.colors.border, justifyContent: 'center', alignItems: 'center' }]}>
+              <Ionicons name="person" size={16} color={theme.colors.textSecondary} />
+            </View>
+          )}
+        </TouchableOpacity>
         <View style={styles.commentContent}>
           <View style={styles.commentHeader}>
-            <Text style={[styles.commentUsername, { color: theme.colors.text }]}>
-              {commentUser.fullName || 'Unknown User'}
-            </Text>
+            <TouchableOpacity
+              onPress={() => openCommentProfile(commentUser._id)}
+              disabled={!canOpenProfile}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${commentUser.fullName || 'user'} profile`}
+            >
+              <Text style={[styles.commentUsername, { color: theme.colors.text }]}>
+                {commentUser.fullName || 'Unknown User'}
+              </Text>
+            </TouchableOpacity>
             <Text style={[styles.commentTime, { color: theme.colors.textPassive }]}>
               {new Date(item.createdAt).toLocaleDateString('en-US', {
                 month: 'short',
@@ -258,9 +285,10 @@ export default function PostComments({
               })}
             </Text>
           </View>
-          <Text style={[styles.commentText, { color: theme.colors.text }]}>
-            {item.text}
-          </Text>
+          <HashtagMentionText
+            text={item.text}
+            style={[styles.commentText, { color: theme.colors.text }]}
+          />
         </View>
         {currentUser && commentUser._id === currentUser._id && (
           <TouchableOpacity 

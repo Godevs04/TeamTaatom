@@ -1037,7 +1037,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
   }, [sortedMessages, otherUser, chatId]);
 
   const handleSend = async () => {
-    if (chatType === 'connect_page' && !canSendMessages) {
+    if (isRoomBasedChat(chatType) && !canSendMessages) {
       Alert.alert(
         'Messaging restricted',
         sendPermission === 'owner'
@@ -1552,18 +1552,18 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
         >
         <CloudChatConversationHeader
           title={
-            chatType === 'connect_page'
-              ? (connectPageId?.name || otherUser?.fullName || 'Group Chat')
+            isRoomBasedChat(chatType)
+              ? (otherUser?.fullName || connectPageId?.name || 'Group Chat')
               : (otherUser?.fullName || 'Chat')
           }
           username={
-            chatType === 'connect_page'
+            isRoomBasedChat(chatType)
               ? `${Array.isArray(participants) ? participants.filter((p: any) => p != null).length : 0} members`
               : (otherUser?.username ? `@${otherUser.username}` : undefined)
           }
           onBack={onClose}
           avatarUris={
-            chatType === 'connect_page'
+            isRoomBasedChat(chatType)
               ? (connectPageId?.profileImage
                   ? [connectPageId.profileImage]
                   : (otherUser?.profilePic ? [otherUser.profilePic] : []))
@@ -1573,17 +1573,17 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
           }
           typingText={isTyping ? 'typing…' : null}
           onTitlePress={() => {
-            if (chatType === 'connect_page' && chatId && router) {
+            if (isRoomBasedChat(chatType) && chatId && router) {
               router.push(`/chat/group-info?chatId=${chatId}`);
-            } else if (otherUser?._id && router) {
+            } else if (otherUser?._id && router && !otherUser?.isGroup) {
               router.push(`/profile/${otherUser._id}`);
             }
           }}
           rightAction={
             <ThreeDotMenu
-              iconName={chatType === 'connect_page' ? 'settings-outline' : 'ellipsis-vertical'}
+              iconName={isRoomBasedChat(chatType) ? 'settings-outline' : 'ellipsis-vertical'}
               items={
-                chatType === 'connect_page'
+                isRoomBasedChat(chatType)
                   ? [
                       {
                         label: 'Group info',
@@ -1906,9 +1906,21 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                   >
                     {isGroupChat && showSenderInfo && (resolvedSenderName || isOwn) ? (
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: 0, marginBottom: 2 }}>
-                        <Text style={[bubbleStyles.senderName, { marginLeft: 0 }]} numberOfLines={1}>
-                          {isOwn ? 'You' : resolvedSenderName}
-                        </Text>
+                        {isOwn || !senderId ? (
+                          <Text style={[bubbleStyles.senderName, { marginLeft: 0 }]} numberOfLines={1}>
+                            {isOwn ? 'You' : resolvedSenderName}
+                          </Text>
+                        ) : (
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={() => router.push(`/profile/${senderId}`)}
+                            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                          >
+                            <Text style={[bubbleStyles.senderName, { marginLeft: 0 }]} numberOfLines={1}>
+                              {resolvedSenderName}
+                            </Text>
+                          </TouchableOpacity>
+                        )}
                         {roleChip}
                       </View>
                     ) : isGroupChat && isOwn && isAdminSender ? (
@@ -2164,7 +2176,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
           />
         )}
 
-        {chatType === 'connect_page' && !canSendMessages ? (
+        {isRoomBasedChat(chatType) && !canSendMessages ? (
           <View
             style={{
               paddingHorizontal: 16,
@@ -2793,7 +2805,7 @@ export default function ChatThreadScreen() {
       connectPageId={activeChat?.connectPageId}
       participants={activeChat?.participants}
       canSendMessages={
-        activeChat?.type === 'connect_page'
+        isRoomBasedChat(activeChat?.type)
           ? activeChat?.canSendMessages !== false
           : true
       }
@@ -2818,7 +2830,7 @@ export default function ChatThreadScreen() {
         setActiveMessages(prev => prev.map((m: any) => {
           const msgId = normalizeId(m._id);
           if (!seenIds.includes(msgId)) return m;
-          const isGroup = activeChat?.type === 'connect_page';
+          const isGroup = isRoomBasedChat(activeChat?.type);
           if (isGroup) {
             const myId = normalizeId(activeChat?.me);
             const currentSeenBy = Array.isArray(m.seenBy) ? [...m.seenBy] : [];

@@ -39,6 +39,14 @@ const notificationSchema = new mongoose.Schema({
       // SuperAdmin moderation — community / event removed with reason
       'community_admin_removed',
       'community_event_admin_cancelled',
+      // Connect page co-admin nominations (owner + max 2)
+      'connect_admin_nomination',
+      'connect_admin_accepted',
+      'connect_admin_rejected',
+      // Co-admin settings / membership changes awaiting host approval
+      'connect_admin_change_request',
+      'connect_admin_change_accepted',
+      'connect_admin_change_rejected',
     ],
     required: true
   },
@@ -119,8 +127,11 @@ notificationSchema.statics.createNotification = async function(data) {
         .populate('comment', 'text')
         .lean();
 
-      io.of('/app').to(`user:${data.toUser}`).emit('notification', {
-        userId: data.toUser,
+      if (!populated) return;
+
+      const toUserId = String(data.toUser);
+      io.of('/app').to(`user:${toUserId}`).emit('notification', {
+        userId: toUserId,
         notification: {
           _id: populated._id,
           type: populated.type,

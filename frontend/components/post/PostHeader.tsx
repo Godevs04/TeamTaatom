@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { PostType } from '../../types/post';
 import PostLocation from './PostLocation';
 import { imageCacheManager } from '../../utils/imageCacheManager';
+import { connectPagePath } from '../../utils/connectRoutes';
 
 const DEFAULT_AVATAR = require('../../assets/avatars/male_avatar.png');
 
@@ -94,9 +95,12 @@ function PostHeader({ post, onMenuPress, onReportPress, showReportButton }: Post
                 style={styles.inlineSong}
                 activeOpacity={0.75}
                 onPress={() => {
-                  if (post.connectPageId) {
-                    router.push(`/connect/page/${post.connectPageId}` as any);
-                  }
+                  if (!post.connectPageId) return;
+                  router.push(
+                    connectPagePath(post.connectPageId, {
+                      eventId: post.communityEventId,
+                    }) as any
+                  );
                 }}
                 disabled={!post.connectPageId}
               >

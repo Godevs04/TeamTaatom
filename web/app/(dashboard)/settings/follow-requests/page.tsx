@@ -118,27 +118,53 @@ export default function FollowRequestsSettingsPage() {
                   key={req._id}
                   className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-zinc-700/80 dark:bg-zinc-800/50"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700">
-                      {u?.profilePic ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={u.profilePic}
-                          alt=""
-                          className="h-full w-full object-cover"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
+                  {requesterId ? (
+                    <Link
+                      href={`/profile/${requesterId}`}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-lg outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+                      aria-label={`Open ${u?.fullName ?? "user"} profile`}
+                    >
+                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700">
+                        {u?.profilePic ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={u.profilePic}
+                            alt=""
+                            className="h-full w-full object-cover"
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center">
+                            <User2 className="h-6 w-6 text-slate-400" />
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900 hover:underline dark:text-white">
+                          {u?.fullName ?? "User"}
+                        </p>
+                        <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+                          @{u?.username ?? "—"}
+                        </p>
+                      </div>
+                    </Link>
+                  ) : (
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-700">
                         <div className="flex h-full w-full items-center justify-center">
                           <User2 className="h-6 w-6 text-slate-400" />
                         </div>
-                      )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-slate-900 dark:text-white">
+                          {u?.fullName ?? "User"}
+                        </p>
+                        <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+                          @{u?.username ?? "—"}
+                        </p>
+                      </div>
                     </div>
-                    <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-900 dark:text-white">{u?.fullName ?? "User"}</p>
-                      <p className="truncate text-sm text-slate-500 dark:text-slate-400">@{u?.username ?? "—"}</p>
-                    </div>
-                  </div>
+                  )}
                   <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"

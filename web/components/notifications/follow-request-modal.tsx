@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { User2, X } from "lucide-react";
 import { approveFollowRequest, rejectFollowRequest } from "../../lib/api";
@@ -211,27 +212,47 @@ export function FollowRequestModal({
         </div>
 
         <div className="flex flex-col items-center gap-3 p-6 text-center">
-          <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-            {requester?.profilePic ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={requester.profilePic}
-                alt=""
-                className="h-full w-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <User2 className="h-8 w-8 text-slate-400" />
+          {requesterId ? (
+            <Link
+              href={`/profile/${requesterId}`}
+              onClick={onClose}
+              className="flex flex-col items-center gap-3 outline-none ring-offset-2 focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label={`Open ${name}'s profile`}
+            >
+              <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                {requester?.profilePic ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={requester.profilePic}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center">
+                    <User2 className="h-8 w-8 text-slate-400" />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-zinc-50">{name}</p>
-            {requester?.username && (
-              <p className="text-sm text-slate-500 dark:text-zinc-400">@{requester.username}</p>
-            )}
-          </div>
+              <div>
+                <p className="font-semibold text-slate-900 hover:underline dark:text-zinc-50">{name}</p>
+                {requester?.username && (
+                  <p className="text-sm text-slate-500 dark:text-zinc-400">@{requester.username}</p>
+                )}
+              </div>
+            </Link>
+          ) : (
+            <>
+              <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                <div className="flex h-full w-full items-center justify-center">
+                  <User2 className="h-8 w-8 text-slate-400" />
+                </div>
+              </div>
+              <div>
+                <p className="font-semibold text-slate-900 dark:text-zinc-50">{name}</p>
+              </div>
+            </>
+          )}
           <p className="text-sm text-slate-500 dark:text-zinc-400">
             {isConnect ? `requested to join ${pageName}` : "wants to follow you"}
           </p>

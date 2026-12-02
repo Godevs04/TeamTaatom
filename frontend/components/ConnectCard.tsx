@@ -17,7 +17,6 @@ import { optimizeCloudinaryUrl } from '../utils/imageCache';
 import { imageCacheManager } from '../utils/imageCacheManager';
 import CloudGlassSurface, { useCloudGlassTokens } from './cloud/CloudGlassSurface';
 import GradientText from './ui/GradientText';
-import { isCommunitySurface } from '../utils/communitySurface';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -35,6 +34,8 @@ interface ConnectCardProps {
   onPress: () => void;
   onFollowPress?: () => void;
   isFollowing?: boolean;
+  followRequestPending?: boolean;
+  followBusy?: boolean;
   showFollowButton?: boolean;
 }
 
@@ -43,6 +44,8 @@ export default function ConnectCard({
   onPress,
   onFollowPress,
   isFollowing = false,
+  followRequestPending = false,
+  followBusy = false,
   showFollowButton = true,
 }: ConnectCardProps) {
   const { theme } = useTheme();
@@ -60,9 +63,16 @@ export default function ConnectCard({
   const cardBgColor = glass.isDark ? 'rgba(25, 25, 25, 0.76)' : 'rgba(255, 255, 255, 0.88)';
   const cardShadowColor = glass.isDark ? '#000000' : '#1C73B4';
 
-  const normalCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
-  const isCommunityPage = isCommunitySurface(page);
-  const displayMemberCount = isCommunityPage ? Math.max(0, normalCount - 1) : normalCount;
+  // followerCount = non-owner active follows; +1 includes the host.
+  const displayMemberCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
+  const isPrivate = page.type === 'private';
+  const followLabel = isFollowing
+    ? 'Following'
+    : followRequestPending
+      ? 'Requested'
+      : isPrivate
+        ? 'Request'
+        : 'Follow';
 
   return (
     <TouchableOpacity onPress={onPress} activeOpacity={0.76} style={styles.touchable}>
@@ -150,14 +160,20 @@ export default function ConnectCard({
 
         {showFollowButton && onFollowPress ? (
           <TouchableOpacity
-            onPress={onFollowPress}
+            onPress={(e) => {
+              // Keep card navigation from racing the follow / join-request action.
+              (e as { stopPropagation?: () => void })?.stopPropagation?.();
+              if (followBusy) return;
+              onFollowPress();
+            }}
+            disabled={followBusy}
             activeOpacity={0.7}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             style={styles.followHit}
           >
-            {isFollowing ? (
+            {isFollowing || followRequestPending ? (
               <View style={[styles.followGhost, { backgroundColor: glass.isDark ? 'rgba(255,255,255,0.1)' : 'rgba(0, 0, 0, 0.06)' }]}>
-                <Text style={[styles.followButtonText, { color: glass.textPrimary }]}>Following</Text>
+                <Text style={[styles.followButtonText, { color: glass.textPrimary }]}>{followLabel}</Text>
               </View>
             ) : (
               <LinearGradient
@@ -166,7 +182,7 @@ export default function ConnectCard({
                 end={{ x: 1, y: 1 }}
                 style={styles.followFilled}
               >
-                <Text style={[styles.followButtonText, { color: '#FFFFFF' }]}>Follow</Text>
+                <Text style={[styles.followButtonText, { color: '#FFFFFF' }]}>{followLabel}</Text>
               </LinearGradient>
             )}
           </TouchableOpacity>

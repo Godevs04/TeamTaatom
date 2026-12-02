@@ -37,6 +37,7 @@ import {
   GeoItem,
 } from '../../services/connect';
 import { listEventsFeed, type CommunityEvent } from '../../services/community';
+import { getDeviceTimeZone, normalizeTimeZone } from '../../utils/timeZones';
 import { getUserFromStorage } from '../../services/auth';
 import { getPlaceSuggestions, getStateSuggestions } from '../../utils/locationUtils';
 import logger from '../../utils/logger';
@@ -79,14 +80,16 @@ function formatFeedEventCountdown(startsAt: string | Date): string | null {
   return `Starts in ${days}d`;
 }
 
-function formatFeedEventWhen(startsAt: string | Date): string {
+function formatFeedEventWhen(startsAt: string | Date, timezone?: string | null): string {
   try {
+    const tz = normalizeTimeZone(timezone || getDeviceTimeZone());
     return new Date(startsAt).toLocaleString(undefined, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       hour: 'numeric',
       minute: '2-digit',
+      timeZone: tz,
     });
   } catch {
     return '';
@@ -787,6 +790,8 @@ export default function ConnectHubScreen() {
   }, []);
 
   // Page follow toggle (Community → Pages & Communities cards)
+  const [followBusyId, setFollowBusyId] = useState<string | null>(null);
+
   const handlePageFollowToggle = (pageItem: ConnectPageType) => {
     // Never follow your own page — hide should cover this; guard for races.
     if (
@@ -795,46 +800,96 @@ export default function ConnectHubScreen() {
     ) {
       return;
     }
+    if (followBusyId === pageItem._id) return;
     if (pageItem.isFollowing) {
       confirmConnectUnfollow(pageItem, () => runPageFollowToggle(pageItem));
+      return;
+    }
+    if (pageItem.followRequestPending) {
+      Alert.alert('Cancel join request?', 'Your request will be withdrawn.', [
+        { text: 'Keep request', style: 'cancel' },
+        {
+          text: 'Cancel request',
+          style: 'destructive',
+          onPress: () => void runPageFollowToggle(pageItem),
+        },
+      ]);
       return;
     }
     void runPageFollowToggle(pageItem);
   };
 
   const runPageFollowToggle = async (pageItem: ConnectPageType) => {
-    const wasFollowing = pageItem.isFollowing;
-    const applyOptimistic = (list: ConnectPageType[]) =>
-      list.map((p) =>
-        p._id === pageItem._id
-          ? { ...p, isFollowing: !wasFollowing, followerCount: p.followerCount + (wasFollowing ? -1 : 1) }
-          : p
-      );
+    const wasFollowing = !!pageItem.isFollowing;
+    const wasPending = !!pageItem.followRequestPending;
+    const wantsRequest = pageItem.type === 'private' && !wasFollowing && !wasPending;
     const rollback = (list: ConnectPageType[]) =>
       list.map((p) =>
         p._id === pageItem._id
-          ? { ...p, isFollowing: pageItem.isFollowing, followerCount: pageItem.followerCount }
+          ? {
+              ...p,
+              isFollowing: pageItem.isFollowing,
+              followRequestPending: pageItem.followRequestPending,
+              followerCount: pageItem.followerCount,
+            }
           : p
       );
-    setCommunities(applyOptimistic);
+
+    setFollowBusyId(pageItem._id);
+    setCommunities((prev) =>
+      prev.map((p) => {
+        if (p._id !== pageItem._id) return p;
+        if (wasFollowing || wasPending) {
+          return {
+            ...p,
+            isFollowing: false,
+            followRequestPending: false,
+            followerCount: wasFollowing
+              ? Math.max(0, (p.followerCount || 0) - 1)
+              : pageItem.followerCount,
+          };
+        }
+        if (wantsRequest) {
+          return { ...p, isFollowing: false, followRequestPending: true };
+        }
+        return {
+          ...p,
+          isFollowing: true,
+          followRequestPending: false,
+          followerCount: (p.followerCount || 0) + 1,
+        };
+      })
+    );
+
     try {
-      if (wasFollowing) {
+      if (wasFollowing || wasPending) {
         await unfollowConnectPage(pageItem._id);
       } else {
         const result = await followConnectPage(pageItem._id);
-        // Own-page / already-following no-ops from API — keep UI truthful
         if (result?.isOwn) {
           setCommunities(rollback);
           return;
         }
-        if (result?.isFollowing === false && result?.status === 'pending') {
-          setCommunities((prev) =>
-            prev.map((p) =>
-              p._id === pageItem._id
-                ? { ...p, isFollowing: false, followerCount: pageItem.followerCount }
-                : p
-            )
-          );
+        const pending = !!(result?.followRequestPending || result?.status === 'pending');
+        const following = !!(result?.isFollowing || result?.status === 'active');
+        setCommunities((prev) =>
+          prev.map((p) =>
+            p._id === pageItem._id
+              ? {
+                  ...p,
+                  isFollowing: following,
+                  followRequestPending: pending && !following,
+                  followerCount: following
+                    ? wantsRequest
+                      ? pageItem.followerCount + 1
+                      : p.followerCount
+                    : pageItem.followerCount,
+                }
+              : p
+          )
+        );
+        if (pending) {
+          Alert.alert('Join request sent', 'You’ll unlock this community after the owner accepts.');
         }
       }
     } catch (error: any) {
@@ -845,6 +900,8 @@ export default function ConnectHubScreen() {
           : 'Could not update follow. Please try again.';
       logger.warn('Follow toggle failed:', msg);
       Alert.alert('Follow', msg);
+    } finally {
+      setFollowBusyId(null);
     }
   };
 
@@ -858,9 +915,12 @@ export default function ConnectHubScreen() {
   const renderFeedEventItem = ({ item }: { item: CommunityEvent }) => {
     const pageId = String(item.connectPageId || item.page?._id || '');
     const starts = new Date(item.startsAt);
-    const day = Number.isFinite(starts.getTime()) ? String(starts.getDate()) : '—';
+    const evTz = normalizeTimeZone(item.timezone || getDeviceTimeZone());
+    const day = Number.isFinite(starts.getTime())
+      ? starts.toLocaleDateString(undefined, { timeZone: evTz, day: 'numeric' })
+      : '—';
     const mon = Number.isFinite(starts.getTime())
-      ? starts.toLocaleString(undefined, { month: 'short' }).toUpperCase()
+      ? starts.toLocaleDateString(undefined, { timeZone: evTz, month: 'short' }).toUpperCase()
       : '';
     const countdown = formatFeedEventCountdown(item.startsAt);
     const ink = theme.colors.text;
@@ -871,7 +931,10 @@ export default function ConnectHubScreen() {
         activeOpacity={0.88}
         onPress={() => {
           if (!pageId) return;
-          router.push(`/connect/page/${pageId}`);
+          router.push({
+            pathname: '/connect/page/[id]',
+            params: { id: pageId, tab: 'events', eventId: String(item._id) },
+          });
         }}
         style={{
           marginBottom: 12,
@@ -888,56 +951,83 @@ export default function ConnectHubScreen() {
         }}
       >
         <View style={{ flexDirection: 'row', padding: 14, gap: 12 }}>
-          <View
-            style={{
-              width: 56,
-              borderRadius: 14,
-              backgroundColor: isDark ? 'rgba(251,191,36,0.16)' : '#FEF3C7',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingVertical: 10,
-            }}
-          >
-            <Text style={{ color: isDark ? '#FBBF24' : '#B45309', fontWeight: '800', fontSize: 18, lineHeight: 22 }}>
-              {day}
-            </Text>
-            <Text style={{ color: isDark ? '#FCD34D' : '#D97706', fontWeight: '700', fontSize: 10, letterSpacing: 0.4 }}>
-              {mon}
-            </Text>
-          </View>
+          {(() => {
+            const rawUri = item.coverImage || item.page?.profileImage || '';
+            const profileUri = /^https?:\/\//i.test(rawUri) ? rawUri : '';
+            const initial = (item.page?.name || item.title || '?').trim().charAt(0).toUpperCase();
+            return (
+              <View style={{ width: 56, alignItems: 'center' }}>
+                <View
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 16,
+                    overflow: 'hidden',
+                    backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(28,115,180,0.12)',
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
+                  }}
+                >
+                  {profileUri ? (
+                    <Image
+                      source={{ uri: optimizeMediaUrl(profileUri, { width: 160, height: 160 }) }}
+                      style={{ width: '100%', height: '100%' }}
+                    />
+                  ) : (
+                    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={{ color: accent, fontWeight: '800', fontSize: 22 }}>{initial}</Text>
+                    </View>
+                  )}
+                </View>
+                <View
+                  style={{
+                    marginTop: -9,
+                    flexDirection: 'row',
+                    alignItems: 'baseline',
+                    gap: 3,
+                    paddingHorizontal: 7,
+                    paddingVertical: 3,
+                    borderRadius: 9,
+                    backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                    borderWidth: StyleSheet.hairlineWidth,
+                    borderColor: isDark ? 'rgba(251,191,36,0.4)' : 'rgba(217,119,6,0.28)',
+                    shadowColor: '#0F172A',
+                    shadowOpacity: isDark ? 0.35 : 0.1,
+                    shadowRadius: 5,
+                    shadowOffset: { width: 0, height: 2 },
+                    elevation: 2,
+                  }}
+                >
+                  <Text style={{ color: isDark ? '#FBBF24' : '#B45309', fontWeight: '800', fontSize: 12, lineHeight: 14 }}>
+                    {day}
+                  </Text>
+                  <Text
+                    style={{
+                      color: isDark ? '#FCD34D' : '#D97706',
+                      fontWeight: '700',
+                      fontSize: 9,
+                      letterSpacing: 0.4,
+                      lineHeight: 11,
+                    }}
+                  >
+                    {mon}
+                  </Text>
+                </View>
+              </View>
+            );
+          })()}
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
             <Text style={{ color: ink, fontWeight: '800', fontSize: 16, letterSpacing: -0.2 }} numberOfLines={2}>
               {item.title}
             </Text>
             <Text style={{ color: muted, fontSize: 12 }} numberOfLines={1}>
-              {formatFeedEventWhen(item.startsAt)}
+              {formatFeedEventWhen(item.startsAt, item.timezone)}
               {item.location?.address ? ` · ${item.location.address}` : ''}
             </Text>
             {item.page?.name ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                {item.page.profileImage ? (
-                  <Image
-                    source={{ uri: optimizeMediaUrl(item.page.profileImage, { width: 160, height: 160 }) }}
-                    style={{ width: 18, height: 18, borderRadius: 6 }}
-                  />
-                ) : (
-                  <View
-                    style={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: 6,
-                      backgroundColor: isDark ? 'rgba(56,189,248,0.2)' : 'rgba(28,115,180,0.12)',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <Ionicons name="people" size={10} color={accent} />
-                  </View>
-                )}
-                <Text style={{ color: accent, fontSize: 12, fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                  {item.page.name}
-                </Text>
-              </View>
+              <Text style={{ color: accent, fontSize: 12, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>
+                {item.page.name}
+              </Text>
             ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
               {item.isRegistered ? (
@@ -1119,6 +1209,8 @@ export default function ConnectHubScreen() {
               onPress={() => router.push(`/connect/page/${item._id}`)}
               onFollowPress={() => handlePageFollowToggle(item)}
               isFollowing={!!item.isFollowing}
+              followRequestPending={!!item.followRequestPending}
+              followBusy={followBusyId === item._id}
               showFollowButton={!isOwned}
             />
           );
