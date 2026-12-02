@@ -7,7 +7,6 @@ import {
   StyleSheet,
   Platform,
   ScrollView,
-  type TextInput as TextInputType,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -139,7 +138,7 @@ export default function TimeZoneInlinePicker({
   const [internalOpen, setInternalOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const inputRef = useRef<TextInputType>(null);
+  const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   const open = openProp ?? internalOpen;
   const setOpen = (next: boolean) => {
