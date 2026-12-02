@@ -3977,11 +3977,36 @@ const createShort = async (req, res) => {
       return sendError(res, 'FILE_4002', 'Invalid video file. Please try uploading again.');
     }
 
-    const { caption, address, latitude, longitude, tags, songId, songStartTime, songEndTime, songVolume, spotType, travelInfo, audioSource, copyrightAccepted, copyrightAcceptedAt } = req.body;
+    const {
+      caption,
+      address,
+      latitude,
+      longitude,
+      tags,
+      songId,
+      songStartTime,
+      songEndTime,
+      songVolume,
+      spotType,
+      travelInfo,
+      audioSource,
+      copyrightAccepted,
+      copyrightAcceptedAt,
+      detectedPlaceName,
+      detectedPlaceCountry,
+      detectedPlaceCountryCode,
+      detectedPlaceCity,
+      detectedPlaceStateProvince,
+      detectedPlaceLatitude,
+      detectedPlaceLongitude,
+      detectedPlacePlaceId,
+      detectedPlaceFormattedAddress,
+    } = req.body;
     logger.info('createShort - Received data:', {
       hasSongId: !!songId,
       hasAudioSource: !!audioSource,
       hasCopyrightAccepted: !!copyrightAccepted,
+      hasDetectedPlace: !!(detectedPlaceName || detectedPlaceCountry || detectedPlaceCity),
     });
     
     // Copyright validation for shorts
@@ -4144,6 +4169,21 @@ const createShort = async (req, res) => {
       // TripScore metadata from user dropdowns
       spotType: spotType || null,
       travelInfo: travelInfo || null,
+      // Detected place (parity with photo posts — was previously dropped for shorts)
+      detectedPlace: (detectedPlaceName || detectedPlaceCountry || detectedPlaceCity ||
+                     detectedPlaceCountryCode || detectedPlaceStateProvince ||
+                     detectedPlaceLatitude || detectedPlaceLongitude ||
+                     detectedPlacePlaceId || detectedPlaceFormattedAddress) ? {
+        name: (detectedPlaceName && detectedPlaceName.trim()) || null,
+        country: (detectedPlaceCountry && detectedPlaceCountry.trim()) || null,
+        countryCode: (detectedPlaceCountryCode && detectedPlaceCountryCode.trim()) || null,
+        city: (detectedPlaceCity && detectedPlaceCity.trim()) || null,
+        stateProvince: (detectedPlaceStateProvince && detectedPlaceStateProvince.trim()) || null,
+        latitude: (detectedPlaceLatitude && detectedPlaceLatitude.toString().trim() && !isNaN(parseFloat(detectedPlaceLatitude))) ? parseFloat(detectedPlaceLatitude) : null,
+        longitude: (detectedPlaceLongitude && detectedPlaceLongitude.toString().trim() && !isNaN(parseFloat(detectedPlaceLongitude))) ? parseFloat(detectedPlaceLongitude) : null,
+        placeId: (detectedPlacePlaceId && detectedPlacePlaceId.trim()) || null,
+        formattedAddress: (detectedPlaceFormattedAddress && detectedPlaceFormattedAddress.trim()) || null
+      } : undefined,
       // Copyright compliance fields
       audioSource: audioSource || null,
       copyrightAccepted: finalCopyrightAccepted,

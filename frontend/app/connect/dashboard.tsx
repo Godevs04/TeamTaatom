@@ -411,7 +411,7 @@ export default function ConnectDashboardScreen() {
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const { pageId, category } = useLocalSearchParams<{ pageId: string; category?: string }>();
-  const isCommunity = category === 'community';
+  const isCommunity = category === 'community' || category === 'connect' || !category;
   const subscribersLabel = isCommunity ? 'Buyers' : 'Subscribers';
   const [loading, setLoading] = useState(true);
   const [analytics, setAnalytics] = useState<PageAnalyticsResponse | null>(null);

@@ -88,6 +88,7 @@ import {
 import { resolveCashfreeEnvironment } from '../../../utils/cashfreeCheckout';
 import { SUBSCRIPTION_COMING_SOON } from '../../../constants/featureFlags';
 import { confirmDestructive, confirmConnectUnfollow } from '../../../utils/confirmDestructive';
+import { isCommunitySurface } from '../../../utils/communitySurface';
 
 // The Cashfree SDK ships a Proxy that throws "package not linked" the moment
 // any method is called when the native module is absent (Expo Go, web). Gate
@@ -263,10 +264,7 @@ export default function ConnectPageDetailScreen() {
 
   // Unified community surface: Events/hub must show for all user pages.
   // Legacy `category: 'connect'` pages (app create bug) still get the hub.
-  const isCommunity =
-    page?.category === 'community' ||
-    page?.category === 'connect' ||
-    page?.isAdminPage === true;
+  const isCommunity = isCommunitySurface(page);
   const subLabel = isCommunity ? 'Premium content' : 'Subscription';
   const subPriceLabel = isCommunity ? 'Buy' : 'Subscription';
   const subButtonText = isCommunity ? 'Buy' : 'Subscribe';
@@ -875,7 +873,7 @@ export default function ConnectPageDetailScreen() {
 
   const applyMembersResponse = async (response: Awaited<ReturnType<typeof getPageFollowers>>) => {
     let list = (response.followers || []).filter(Boolean);
-    const isCommunityPage = (page?.type as string) === 'community' || page?.category === 'community';
+    const isCommunityPage = isCommunitySurface(page);
     if (isCommunityPage) {
       const creatorId = page && typeof page.userId === 'object' && page.userId ? page.userId._id : page?.userId;
       if (creatorId) {
@@ -1220,7 +1218,7 @@ export default function ConnectPageDetailScreen() {
   const ownerName = typeof page.userId === 'object' && page.userId ? page.userId.fullName : '';
   const currSym = getCurrencySymbol(page.subscriptionCurrency || 'INR');
   const normalCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
-  const isCommunityPage = (page.type as string) === 'community' || page.category === 'community';
+  const isCommunityPage = isCommunitySurface(page);
   const displayMemberCount = isCommunityPage ? Math.max(0, normalCount - 1) : normalCount;
 
   return (
@@ -1488,7 +1486,7 @@ export default function ConnectPageDetailScreen() {
                     borderWidth: 1,
                   }
                 ]}
-                onPress={() => router.push(`/connect/dashboard?pageId=${id}&category=${page.category || 'connect'}`)}
+                onPress={() => router.push(`/connect/dashboard?pageId=${id}&category=${isCommunity ? 'community' : (page.category || 'community')}`)}
                 activeOpacity={0.7}
               >
                 <Ionicons name="analytics-outline" size={16} color={isDark ? '#50C878' : '#107C41'} />

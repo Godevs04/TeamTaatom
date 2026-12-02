@@ -57,6 +57,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { isCommunitySurface } from "@/lib/community-surface";
 import { useConfirm, type ConfirmOptions } from "@/context/confirm-context";
 
 type Tab = "website" | "subscription" | "community" | "buy" | "shop";
@@ -179,10 +180,7 @@ export default function ConnectPageDetailPage() {
   const isPrivateLocked =
     detailQ.data?.isPrivateLocked ?? page?.isPrivateLocked ?? false;
   // Unified community surface — include legacy `connect` so Events/hub always mount.
-  const isCommunityPage =
-    page?.category === "community" ||
-    page?.category === "connect" ||
-    page?.isAdminPage === true;
+  const isCommunityPage = isCommunitySurface(page);
 
   const communityRolesQ = useQuery({
     queryKey: ["community-roles", id],

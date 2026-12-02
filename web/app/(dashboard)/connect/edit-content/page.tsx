@@ -28,7 +28,7 @@ export default function ConnectEditContentPage() {
   const pageId = searchParams.get("pageId") ?? "";
   const section = (searchParams.get("section") ?? "website") as "website" | "subscription";
   const category = searchParams.get("category") ?? "connect";
-  const isCommunity = category === "community";
+  const isCommunity = category === "community" || category === "connect" || !category;
 
   const [blocks, setBlocks] = React.useState<ContentBlock[]>([]);
   const [pageBackground, setPageBackground] = React.useState("");

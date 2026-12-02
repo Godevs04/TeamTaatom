@@ -1,4 +1,5 @@
 import { Alert } from 'react-native';
+import { isCommunitySurface } from './communitySurface';
 
 /**
  * Standard "Keep" / destructive-confirm dialog (same style as CommunityHub).
@@ -35,7 +36,7 @@ export function confirmConnectUnfollow(
   page: UnfollowablePage | null | undefined,
   onConfirm: () => void | Promise<void>
 ): void {
-  const isCommunity = page?.category === 'community' || page?.isAdminPage === true;
+  const isCommunity = isCommunitySurface(page);
   const hasChat = !!page?.chatRoomId || !!page?.features?.groupChat;
   if (isCommunity && hasChat) {
     confirmDestructive(

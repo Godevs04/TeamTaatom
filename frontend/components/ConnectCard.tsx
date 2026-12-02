@@ -17,6 +17,7 @@ import { optimizeCloudinaryUrl } from '../utils/imageCache';
 import { imageCacheManager } from '../utils/imageCacheManager';
 import CloudGlassSurface, { useCloudGlassTokens } from './cloud/CloudGlassSurface';
 import GradientText from './ui/GradientText';
+import { isCommunitySurface } from '../utils/communitySurface';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -60,7 +61,7 @@ export default function ConnectCard({
   const cardShadowColor = glass.isDark ? '#000000' : '#1C73B4';
 
   const normalCount = Math.max(0, Math.floor((page.followerCount || 0) + 1));
-  const isCommunityPage = (page.type as string) === 'community' || page.category === 'community';
+  const isCommunityPage = isCommunitySurface(page);
   const displayMemberCount = isCommunityPage ? Math.max(0, normalCount - 1) : normalCount;
 
   return (

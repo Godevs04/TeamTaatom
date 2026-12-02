@@ -26,13 +26,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { ConnectPage } from "@/types/connect";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { isCommunitySurface } from "@/lib/community-surface";
 
 type TabType = "community" | "event" | "find";
 
 function memberCount(p: ConnectPage) {
   const normal = Math.max(0, Math.floor((p.followerCount ?? 0) + 1));
-  const isCommunity = p.category === "community";
-  return isCommunity ? Math.max(0, normal - 1) : normal;
+  return isCommunitySurface(p) ? Math.max(0, normal - 1) : normal;
 }
 
 function formatCountdown(startsAt: string): string | null {
