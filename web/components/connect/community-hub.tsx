@@ -583,7 +583,6 @@ export function CommunityHub({
     ...DEFAULT_ALLOWED_ENTRY_MEDIA,
   ]);
   const [eventQuotaMode, setEventQuotaMode] = React.useState<"total" | "per_type">("per_type");
-  const [eventMaxEntriesTotal, setEventMaxEntriesTotal] = React.useState("1");
   const [eventMaxEntriesByType, setEventMaxEntriesByType] = React.useState<
     Record<AllowedEntryMedia, string>
   >({ post: "1", short: "1", long_video: "1", other: "1" });
@@ -844,7 +843,6 @@ export function CommunityHub({
                   setEventCoverCleared(false);
                   setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                   setEventQuotaMode("per_type");
-                  setEventMaxEntriesTotal("1");
                   setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                   setEventCompetitionEnabled(true);
                   setEventLegacyRankBy("judges");
@@ -2156,7 +2154,6 @@ export function CommunityHub({
                           setEventMode("individual");
                           setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                           setEventQuotaMode("per_type");
-                          setEventMaxEntriesTotal("1");
                           setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                           setEventRegistrationOpen(true);
                           setEventCompetitionEnabled(true);
@@ -2187,7 +2184,6 @@ export function CommunityHub({
                         setCreateEventStep(0);
                         setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                         setEventQuotaMode("per_type");
-                        setEventMaxEntriesTotal("1");
                         setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
                         setEventCompetitionEnabled(true);
                         setEventLegacyRankBy("judges");
@@ -2839,17 +2835,6 @@ export function CommunityHub({
                           )
                         );
                         setEventQuotaMode("per_type");
-                        setEventMaxEntriesTotal(
-                          String(
-                            Math.max(
-                              1,
-                              Math.min(
-                                20,
-                                Number(ev.competition?.maxEntriesTotal ?? ev.maxEntriesTotal) || 1
-                              )
-                            )
-                          )
-                        );
                         {
                           const byType =
                             ev.competition?.maxEntriesByType || ev.maxEntriesByType || {};

@@ -767,7 +767,7 @@ export default function ConnectPageDetailPage() {
                     };
                     const runAdminAction = async (
                       memberId: string,
-                      action: () => Promise<{ pending?: boolean; message?: string } | void>,
+                      action: () => Promise<{ pending?: boolean; message?: string } | Record<string, unknown> | void>,
                       okMsg: string,
                       confirmOptions?: ConfirmOptions,
                     ) => {
@@ -779,11 +779,12 @@ export default function ConnectPageDetailPage() {
                       setAdminActionBusyId(memberId);
                       try {
                         const res = await action();
-                        toast.success(
-                          res && typeof res === "object" && res.pending
-                            ? "Sent to host — waiting for approval"
-                            : okMsg,
-                        );
+                        const pending =
+                          !!res &&
+                          typeof res === "object" &&
+                          "pending" in res &&
+                          !!(res as { pending?: boolean }).pending;
+                        toast.success(pending ? "Sent to host — waiting for approval" : okMsg);
                         await refreshMembersAndPage();
                         await pendingAdminChangesQ.refetch();
                       } catch (e) {

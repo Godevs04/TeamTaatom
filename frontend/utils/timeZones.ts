@@ -307,9 +307,12 @@ export function listTimeZones(): string[] {
   if (cachedZones) return cachedZones;
   const set = new Set<string>(FALLBACK_TIME_ZONES);
   try {
-    const supported = (Intl as any).supportedValuesOf?.('timeZone');
+    const intlWithZones = Intl as typeof Intl & {
+      supportedValuesOf?: (key: string) => string[];
+    };
+    const supported = intlWithZones.supportedValuesOf?.('timeZone');
     if (Array.isArray(supported) && supported.length) {
-      for (const id of supported as string[]) set.add(id);
+      for (const id of supported) set.add(id);
     }
   } catch {
     /* ignore */
