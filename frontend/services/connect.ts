@@ -174,9 +174,14 @@ export interface GeoItem {
 export const createConnectPage = async (data: {
   name: string;
   type: 'public' | 'followers' | 'private';
+  /** Unified community surface — always send `community` from create UI. */
+  category?: 'connect' | 'community';
   bio?: string;
   features: { website: boolean; groupChat: boolean; subscription: boolean };
   subscriptionPrice?: number;
+  subscriptionCurrency?: string;
+  country?: string;
+  payoutInfo?: Record<string, unknown>;
   profileImage?: { uri: string; type?: string; name?: string } | null;
   bannerImage?: { uri: string; type?: string; name?: string } | null;
 }): Promise<{ page: ConnectPageType }> => {
@@ -184,12 +189,14 @@ export const createConnectPage = async (data: {
     const formData = new FormData();
     formData.append('name', data.name);
     formData.append('type', data.type);
+    // Critical: without this the API defaults to `connect` and Events/CommunityHub never mounts.
+    formData.append('category', data.category === 'connect' ? 'connect' : 'community');
     if (data.bio) formData.append('bio', data.bio);
     formData.append('features', JSON.stringify(data.features));
     if (data.subscriptionPrice) formData.append('subscriptionPrice', String(data.subscriptionPrice));
-    if ((data as any).subscriptionCurrency) formData.append('subscriptionCurrency', (data as any).subscriptionCurrency);
-    if ((data as any).country) formData.append('country', (data as any).country);
-    if ((data as any).payoutInfo) formData.append('payoutInfo', JSON.stringify((data as any).payoutInfo));
+    if (data.subscriptionCurrency) formData.append('subscriptionCurrency', data.subscriptionCurrency);
+    if (data.country) formData.append('country', data.country);
+    if (data.payoutInfo) formData.append('payoutInfo', JSON.stringify(data.payoutInfo));
 
     if (data.profileImage) {
       formData.append('profileImage', {

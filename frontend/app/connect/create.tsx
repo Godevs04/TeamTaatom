@@ -262,7 +262,7 @@ export default function CreateConnectPageScreen() {
         ) : undefined,
         profileImage,
         bannerImage,
-      } as any);
+      });
       router.replace(`/connect/page/${response.page._id}`);
     } catch (error: any) {
       logger.error('Error creating connect page:', error);
