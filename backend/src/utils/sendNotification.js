@@ -94,6 +94,36 @@ const resolveConnectPageId = (notificationData = {}) => {
   return null;
 };
 
+const resolveEventId = (notificationData = {}) => {
+  if (notificationData.eventId) return String(notificationData.eventId);
+  const meta = notificationData.metadata;
+  if (meta && typeof meta === 'object' && meta.eventId) return String(meta.eventId);
+  if (typeof meta === 'string') {
+    try {
+      const parsed = JSON.parse(meta);
+      if (parsed?.eventId) return String(parsed.eventId);
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+};
+
+/** Community page deep link; opens event detail and/or Members when requested. */
+const connectPageScreen = (connectPageId, opts = {}) => {
+  if (!connectPageId) return null;
+  const options =
+    typeof opts === 'string' || opts == null ? { eventId: opts } : opts;
+  const params = new URLSearchParams();
+  if (options.eventId) {
+    params.set('tab', 'events');
+    params.set('eventId', String(options.eventId));
+  }
+  if (options.members) params.set('members', '1');
+  const qs = params.toString();
+  return qs ? `/connect/page/${connectPageId}?${qs}` : `/connect/page/${connectPageId}`;
+};
+
 const isConnectPageFollowKind = (notificationData = {}) => {
   if (notificationData.kind === 'connect_page_follow') return true;
   const meta = notificationData.metadata;
@@ -122,6 +152,20 @@ const getScreenForType = (type, notificationData = {}) => {
     notificationData.senderId;
 
   const connectPageId = resolveConnectPageId({ ...notificationData, type });
+  const eventId = resolveEventId(notificationData);
+
+  // Co-admin nomination / settings change — open Members so host can Accept/Reject
+  if (
+    type === 'connect_admin_nomination' ||
+    type === 'connect_admin_accepted' ||
+    type === 'connect_admin_rejected' ||
+    type === 'connect_admin_change_request' ||
+    type === 'connect_admin_change_accepted' ||
+    type === 'connect_admin_change_rejected'
+  ) {
+    const screen = connectPageScreen(connectPageId, { members: true });
+    if (screen) return screen;
+  }
 
   // Community join / accept / group-event flows — never fall through to /home
   if (
@@ -141,7 +185,8 @@ const getScreenForType = (type, notificationData = {}) => {
     type === 'community_event_admin_cancelled' ||
     (isConnectPageFollowKind(notificationData) && connectPageId)
   ) {
-    if (connectPageId) return `/connect/page/${connectPageId}`;
+    const screen = connectPageScreen(connectPageId, { eventId });
+    if (screen) return screen;
   }
 
   if (POST_NOTIFICATION_TYPES.includes(type)) {
@@ -168,7 +213,7 @@ const getScreenForType = (type, notificationData = {}) => {
   // Profile follow requests open the in-app list so the owner can Approve/Decline.
   // Connect-page join requests already returned /connect/page/... above via kind/connectPageId.
   if (type === 'follow_request') {
-    if (connectPageId) return `/connect/page/${connectPageId}`;
+    if (connectPageId) return connectPageScreen(connectPageId, { eventId });
     return '/notifications';
   }
 
@@ -192,7 +237,7 @@ const getScreenForType = (type, notificationData = {}) => {
 
     case 'follow_request_accepted':
     case 'follow_request_rejected':
-      return connectPageId ? `/connect/page/${connectPageId}` : '/notifications';
+      return connectPageId ? connectPageScreen(connectPageId, { eventId }) : '/notifications';
 
     default:
       logger.warn(`Unknown notification type: ${type}`);

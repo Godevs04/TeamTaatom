@@ -3,6 +3,17 @@ import { NotificationResponse, MarkAsReadResponse } from '../types/notification'
 import logger from '../utils/logger';
 import { parseError } from '../utils/errorCodes';
 import { contentNoun, contentRoute, refId } from '../utils/contentRoutes';
+import { connectPagePath } from '../utils/connectRoutes';
+
+const notificationConnectPath = (notification: any) => {
+  const connectPageId =
+    notification.metadata?.connectPageId ||
+    notification.connectPageId ||
+    notification.entityId;
+  if (!connectPageId) return null;
+  const eventId = notification.metadata?.eventId || notification.eventId || null;
+  return connectPagePath(connectPageId, { eventId });
+};
 
 /** Route for a notification about a post, short or long video; null when the content is gone. */
 const notificationContentRoute = (notification: any, openComments: boolean) => {
@@ -121,16 +132,13 @@ export const handleNotificationClick = async (notification: any): Promise<{
 
       case 'connect_follow_request':
       case 'connect_follow_accepted': {
-        const connectPageId =
-          notification.metadata?.connectPageId ||
-          notification.connectPageId ||
-          notification.entityId;
-        if (connectPageId) {
+        const navigationPath = notificationConnectPath(notification);
+        if (navigationPath) {
           return {
             success: true,
             message: 'Opening community...',
             shouldNavigate: true,
-            navigationPath: `/connect/page/${connectPageId}`,
+            navigationPath,
           };
         }
         return {
@@ -149,7 +157,7 @@ export const handleNotificationClick = async (notification: any): Promise<{
             success: true,
             message: 'Opening community...',
             shouldNavigate: true,
-            navigationPath: `/connect/page/${connectPageId}`,
+            navigationPath: notificationConnectPath(notification) || `/connect/page/${connectPageId}`,
           };
         }
         // Match push deep link: profile follow requests open the inbox for Approve/Decline
@@ -170,7 +178,7 @@ export const handleNotificationClick = async (notification: any): Promise<{
             success: true,
             message: 'Opening community...',
             shouldNavigate: true,
-            navigationPath: `/connect/page/${connectPageId}`,
+            navigationPath: notificationConnectPath(notification) || `/connect/page/${connectPageId}`,
           };
         }
         // Navigate to approver's profile
@@ -212,16 +220,13 @@ export const handleNotificationClick = async (notification: any): Promise<{
         // Sent to the page owner when someone activates a paid subscription /
         // purchase on their Connect page. Tapping opens the page so they can
         // see the new subscriber list.
-        const connectPageId =
-          notification.metadata?.connectPageId ||
-          notification.connectPageId ||
-          notification.entityId;
-        if (connectPageId) {
+        const navigationPath = notificationConnectPath(notification);
+        if (navigationPath) {
           return {
             success: true,
             message: 'Opening your Connect page...',
             shouldNavigate: true,
-            navigationPath: `/connect/page/${connectPageId}`,
+            navigationPath,
           };
         }
         return {
@@ -240,6 +245,32 @@ export const handleNotificationClick = async (notification: any): Promise<{
           navigationPath: '/creator-monetization',
         };
 
+      case 'connect_admin_nomination':
+      case 'connect_admin_accepted':
+      case 'connect_admin_rejected':
+      case 'connect_admin_change_request':
+      case 'connect_admin_change_accepted':
+      case 'connect_admin_change_rejected': {
+        const connectPageId =
+          notification.metadata?.connectPageId ||
+          notification.connectPageId ||
+          notification.entityId;
+        if (connectPageId) {
+          return {
+            success: true,
+            message: 'Opening members...',
+            shouldNavigate: true,
+            navigationPath: connectPagePath(connectPageId, { members: true }),
+          };
+        }
+        return {
+          success: true,
+          message: 'This page is no longer available.',
+          shouldNavigate: false,
+          contentUnavailable: true,
+        };
+      }
+
       case 'community_group_join':
       case 'community_group_join_approved':
       case 'community_event_published':
@@ -251,16 +282,13 @@ export const handleNotificationClick = async (notification: any): Promise<{
       case 'community_event_showcase_published':
       case 'community_admin_removed':
       case 'community_event_admin_cancelled': {
-        const connectPageId =
-          notification.metadata?.connectPageId ||
-          notification.connectPageId ||
-          notification.entityId;
-        if (connectPageId) {
+        const navigationPath = notificationConnectPath(notification);
+        if (navigationPath) {
           return {
             success: true,
             message: 'Opening community...',
             shouldNavigate: true,
-            navigationPath: `/connect/page/${connectPageId}`,
+            navigationPath,
           };
         }
         return {

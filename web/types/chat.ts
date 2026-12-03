@@ -73,7 +73,17 @@ export type Chat = {
   unreadCount?: number;
   updatedAt?: string;
   createdAt?: string;
-  type?: "user_chat" | "admin_support" | "connect_page";
+  type?:
+    | "user_chat"
+    | "admin_support"
+    | "connect_page"
+    | "community_group"
+    | "community_event"
+    | "community_event_team"
+    | "community_event_dm"
+    | "community_event_announce";
+  /** Room display title (community / event chats). */
+  title?: string;
   connectPageId?: string | ConnectPageRef;
   /** Viewer's role in connect group chat */
   myGroupRole?: ChatGroupRole;
@@ -81,4 +91,17 @@ export type Chat = {
   sendPermission?: "everyone" | "admins" | "owner";
   /** Whether the current viewer may send messages */
   canSendMessages?: boolean;
+  /** Co-admin management changes waiting for host approval */
+  pendingAdminChangeRequests?: Array<{
+    _id: string;
+    type: "send_permission" | "remove_member";
+    payload: {
+      sendPermission?: "everyone" | "admins" | "owner" | null;
+      targetUserId?: string | null;
+      targetName?: string;
+    };
+    requestedBy?: string | null;
+    status: "pending" | "accepted" | "rejected";
+    createdAt?: string | null;
+  }>;
 };

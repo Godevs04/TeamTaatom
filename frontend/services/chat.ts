@@ -334,7 +334,13 @@ export const leaveGroupChat = async (chatId: string) => {
 export const removeGroupMember = async (chatId: string, userId: string) => {
   try {
     const response = await api.post(`/chat/room/${chatId}/members/remove`, { userId });
-    return response.data;
+    return response.data as {
+      pending?: boolean;
+      removedUserId?: string;
+      request?: AdminChangeRequest;
+      pendingAdminChangeRequests?: AdminChangeRequest[];
+      message?: string;
+    };
   } catch (error: any) {
     const parsedError = parseError(error);
     throw new Error(parsedError.userMessage);
@@ -343,14 +349,57 @@ export const removeGroupMember = async (chatId: string, userId: string) => {
 
 export type GroupSendPermission = 'everyone' | 'admins' | 'owner';
 
-/** Who can send messages in a connect group (owner/admin). */
+export type AdminChangeRequest = {
+  _id: string;
+  type: 'send_permission' | 'remove_member';
+  payload: {
+    sendPermission?: GroupSendPermission | null;
+    targetUserId?: string | null;
+    targetName?: string;
+  };
+  requestedBy?: string | null;
+  status: 'pending' | 'accepted' | 'rejected';
+  createdAt?: string | null;
+};
+
+/** Who can send messages in a connect group (owner immediate; co-admin → host approval). */
 export const updateGroupSendPermission = async (
   chatId: string,
   sendPermission: GroupSendPermission
 ) => {
   try {
     const response = await api.patch(`/chat/room/${chatId}/send-permission`, { sendPermission });
-    return response.data as { sendPermission: GroupSendPermission };
+    return response.data as {
+      sendPermission: GroupSendPermission;
+      pending?: boolean;
+      request?: AdminChangeRequest;
+      pendingAdminChangeRequests?: AdminChangeRequest[];
+      message?: string;
+    };
+  } catch (error: any) {
+    const parsedError = parseError(error);
+    throw new Error(parsedError.userMessage);
+  }
+};
+
+export const acceptAdminChangeRequest = async (chatId: string, requestId: string) => {
+  try {
+    const response = await api.post(`/chat/room/${chatId}/admin-changes/accept`, { requestId });
+    return response.data as {
+      sendPermission?: GroupSendPermission;
+      removedUserId?: string;
+      pendingAdminChangeRequests?: AdminChangeRequest[];
+    };
+  } catch (error: any) {
+    const parsedError = parseError(error);
+    throw new Error(parsedError.userMessage);
+  }
+};
+
+export const rejectAdminChangeRequest = async (chatId: string, requestId: string) => {
+  try {
+    const response = await api.post(`/chat/room/${chatId}/admin-changes/reject`, { requestId });
+    return response.data as { pendingAdminChangeRequests?: AdminChangeRequest[] };
   } catch (error: any) {
     const parsedError = parseError(error);
     throw new Error(parsedError.userMessage);

@@ -24,7 +24,7 @@ export default function ConnectCreatePage() {
   const [bio, setBio] = React.useState("");
   const [featWebsite, setFeatWebsite] = React.useState(true);
   const [featSubscription, setFeatSubscription] = React.useState(false);
-  const [featGroupChat, setFeatGroupChat] = React.useState(false);
+  const [featGroupChat, setFeatGroupChat] = React.useState(true);
   const [subscriptionPrice, setSubscriptionPrice] = React.useState("");
   const [profileFile, setProfileFile] = React.useState<File | null>(null);
   const [bannerFile, setBannerFile] = React.useState<File | null>(null);

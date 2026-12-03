@@ -55,6 +55,7 @@ import {
   CFSession,
 } from '../../utils/cashfreeShim';
 import { resolveCashfreeEnvironment } from '../../utils/cashfreeCheckout';
+import { isCommunitySurface } from '../../utils/communitySurface';
 import { SUBSCRIPTION_COMING_SOON } from '../../constants/featureFlags';
 import { logContentView } from '../../services/adCap';
 
@@ -162,7 +163,7 @@ export default function ContentPreviewScreen() {
   const isWebsite = section === 'website';
   const isSubscription = section === 'subscription';
   const isLocked = isSubscription && !isOwner && !subscriptionStatus?.isSubscribed;
-  const isCommunity = pageData?.category === 'community' || pageData?.isAdminPage === true;
+  const isCommunity = isCommunitySurface(pageData);
   const subLabel = isCommunity ? 'Buy' : 'Subscription';
   const subButtonText = isCommunity ? 'Buy' : 'Subscribe';
   const title = pageName

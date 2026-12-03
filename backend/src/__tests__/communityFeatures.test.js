@@ -39,6 +39,7 @@ const {
   normalizeEntryQuota,
   formatEntryQuotaLabel,
   clampEntryQuota,
+  assertEventSubmissionWindow,
 } = require('../utils/communityEventUpload');
 
 const {
@@ -216,6 +217,79 @@ describe('Competition entry quotas', () => {
   });
 });
 
+describe('Event submission window', () => {
+  const openCompetition = {
+    enabled: true,
+    submissionsOpen: true,
+    frozen: false,
+    startsAt: null,
+    endsAt: null,
+  };
+
+  test('blocks uploads before event.startsAt', () => {
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const result = assertEventSubmissionWindow(
+      {
+        status: 'published',
+        startsAt: new Date('2026-06-02T18:00:00.000Z'),
+        endsAt: null,
+      },
+      openCompetition,
+      now
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error[1]).toMatch(/has not started/i);
+  });
+
+  test('allows uploads after event.startsAt', () => {
+    const now = new Date('2026-06-02T19:00:00.000Z');
+    const result = assertEventSubmissionWindow(
+      {
+        status: 'published',
+        startsAt: new Date('2026-06-02T18:00:00.000Z'),
+        endsAt: null,
+      },
+      openCompetition,
+      now
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  test('blocks uploads after event.endsAt', () => {
+    const now = new Date('2026-06-03T12:00:00.000Z');
+    const result = assertEventSubmissionWindow(
+      {
+        status: 'published',
+        startsAt: new Date('2026-06-01T18:00:00.000Z'),
+        endsAt: new Date('2026-06-02T18:00:00.000Z'),
+      },
+      openCompetition,
+      now
+    );
+    expect(result.ok).toBe(false);
+    expect(result.error[1]).toMatch(/has ended/i);
+  });
+
+  test('blocks when submissions are closed or competition not started', () => {
+    const now = new Date('2026-06-02T19:00:00.000Z');
+    const event = {
+      status: 'published',
+      startsAt: new Date('2026-06-01T18:00:00.000Z'),
+      endsAt: null,
+    };
+    expect(
+      assertEventSubmissionWindow(event, { ...openCompetition, submissionsOpen: false }, now).ok
+    ).toBe(false);
+    expect(
+      assertEventSubmissionWindow(
+        event,
+        { ...openCompetition, startsAt: new Date('2026-06-03T00:00:00.000Z') },
+        now
+      ).ok
+    ).toBe(false);
+  });
+});
+
 describe('Admin moderation recipients + required reason', () => {
   beforeEach(() => {
     mockCreateNotification.mockClear();
@@ -343,7 +417,7 @@ describe('Admin moderation recipients + required reason', () => {
 });
 
 describe('Notification model includes admin moderation types', () => {
-  test('enum lists community_admin_removed and community_event_admin_cancelled', () => {
+  test('enum lists community_admin_removed, community_event_admin_cancelled, and co-admin types', () => {
     const fs = require('fs');
     const path = require('path');
     const src = fs.readFileSync(
@@ -352,5 +426,30 @@ describe('Notification model includes admin moderation types', () => {
     );
     expect(src).toMatch(/community_admin_removed/);
     expect(src).toMatch(/community_event_admin_cancelled/);
+    expect(src).toMatch(/connect_admin_nomination/);
+    expect(src).toMatch(/connect_admin_accepted/);
+    expect(src).toMatch(/connect_admin_rejected/);
+    expect(src).toMatch(/connect_admin_change_request/);
+    expect(src).toMatch(/connect_admin_change_accepted/);
+    expect(src).toMatch(/connect_admin_change_rejected/);
+  });
+});
+
+describe('Co-admin management requires host approval', () => {
+  test('Chat model queues send_permission and remove_member change requests', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const chatSrc = fs.readFileSync(path.join(__dirname, '../models/Chat.js'), 'utf8');
+    const controllerSrc = fs.readFileSync(
+      path.join(__dirname, '../controllers/chat.controller.js'),
+      'utf8'
+    );
+    expect(chatSrc).toMatch(/adminChangeRequests/);
+    expect(chatSrc).toMatch(/send_permission/);
+    expect(chatSrc).toMatch(/remove_member/);
+    expect(controllerSrc).toMatch(/queueAdminChangeRequest/);
+    expect(controllerSrc).toMatch(/acceptAdminChangeRequest/);
+    expect(controllerSrc).toMatch(/rejectAdminChangeRequest/);
+    expect(controllerSrc).toMatch(/waiting for host approval/);
   });
 });

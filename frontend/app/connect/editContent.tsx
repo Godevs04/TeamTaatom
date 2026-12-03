@@ -51,7 +51,7 @@ export default function EditContentScreen() {
   const [pageTextColor, setPageTextColor] = useState<string>('');
   const [colorPickerOpen, setColorPickerOpen] = useState<'bg' | 'text' | null>(null);
 
-  const isCommunity = category === 'community';
+  const isCommunity = category === 'community' || category === 'connect' || !category;
   const sectionTitle = section === 'website' ? 'Website' : (isCommunity ? 'Buy' : 'Subscription');
 
   useEffect(() => {

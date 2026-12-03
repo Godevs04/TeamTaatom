@@ -14,7 +14,9 @@ import {
   deleteChatMessage,
 } from "../../../../../lib/api";
 import {
+  connectAcceptAdminChangeRequest,
   connectLeaveGroupChat,
+  connectRejectAdminChangeRequest,
   connectUpdateGroupSendPermission,
   type GroupSendPermission,
 } from "../../../../../lib/connect-api";
@@ -62,6 +64,7 @@ export default function GroupChatRoomPage() {
   const [headerMenuOpen, setHeaderMenuOpen] = React.useState(false);
   const [leaveBusy, setLeaveBusy] = React.useState(false);
   const [permBusy, setPermBusy] = React.useState(false);
+  const [changeBusyId, setChangeBusyId] = React.useState<string | null>(null);
   const typingClearTimeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: chatData } = useQuery({
@@ -255,44 +258,75 @@ export default function GroupChatRoomPage() {
     chat?.connectPageId && typeof chat.connectPageId === "object"
       ? (chat.connectPageId as ConnectPageRef)
       : null;
-  const groupName = connectPage?.name ?? "Group Chat";
+  const isCommunityRoom =
+    chat?.type === "community_group" ||
+    chat?.type === "community_event" ||
+    chat?.type === "community_event_team" ||
+    chat?.type === "community_event_dm" ||
+    chat?.type === "community_event_announce";
+  const groupName = (chat?.title || connectPage?.name || "Group Chat").trim() || "Group Chat";
   const groupImage = connectPage?.profileImage;
   const connectPageId =
     connectPage && typeof connectPage === "object" && "_id" in connectPage
       ? (connectPage as ConnectPageRef)._id
       : null;
   const myGroupRole = chat?.myGroupRole ?? "member";
+  const isGroupOwner = myGroupRole === "owner";
   const canLeave = myGroupRole !== "owner";
   const canManageSendPermission = myGroupRole === "owner" || myGroupRole === "admin";
   const sendPermission = (chat?.sendPermission ?? "everyone") as GroupSendPermission;
   const canSendMessages = chat?.canSendMessages !== false;
+  const pendingChanges = chat?.pendingAdminChangeRequests ?? [];
+  const showPendingChanges =
+    chat?.type === "connect_page" &&
+    pendingChanges.length > 0 &&
+    (myGroupRole === "owner" || myGroupRole === "admin");
 
   const handleSendPermission = async (next: GroupSendPermission) => {
     if (!roomId || permBusy || next === sendPermission) return;
     const rank: Record<GroupSendPermission, number> = { everyone: 0, admins: 1, owner: 2 };
     if (rank[next] > rank[sendPermission]) {
       const ok = await confirm({
-        title: next === "owner" ? "Only owner can send?" : "Only admins can send?",
-        description:
-          next === "owner"
+        title: !isGroupOwner
+          ? next === "owner"
+            ? "Request only owner can send?"
+            : "Request only admins can send?"
+          : next === "owner"
+            ? "Only owner can send?"
+            : "Only admins can send?",
+        description: !isGroupOwner
+          ? "This change waits for host approval before it applies."
+          : next === "owner"
             ? "Admins and members will no longer be able to send messages in this group."
             : "Regular members will no longer be able to send messages in this group.",
-        confirmText: "Restrict",
+        confirmText: !isGroupOwner ? "Request" : "Restrict",
         cancelText: "Cancel",
         variant: "warning",
+      });
+      if (!ok) return;
+    } else if (!isGroupOwner) {
+      const ok = await confirm({
+        title: "Request send permission change?",
+        description: "This change waits for host approval before it applies.",
+        confirmText: "Request",
+        cancelText: "Cancel",
       });
       if (!ok) return;
     }
     setPermBusy(true);
     try {
-      await connectUpdateGroupSendPermission(roomId, next);
-      toast.success(
-        next === "owner"
-          ? "Only owner can send messages"
-          : next === "admins"
-            ? "Only admins can send messages"
-            : "Everyone can send messages",
-      );
+      const res = await connectUpdateGroupSendPermission(roomId, next);
+      if (res?.pending) {
+        toast.success("Sent to host — waiting for approval");
+      } else {
+        toast.success(
+          next === "owner"
+            ? "Only owner can send messages"
+            : next === "admins"
+              ? "Only admins can send messages"
+              : "Everyone can send messages",
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["chat-room", roomId] });
       setHeaderMenuOpen(false);
     } catch (e) {
@@ -302,11 +336,47 @@ export default function GroupChatRoomPage() {
     }
   };
 
+  const handleAdminChange = async (
+    requestId: string,
+    action: "accept" | "reject",
+  ) => {
+    if (!roomId || changeBusyId) return;
+    if (action === "reject") {
+      const ok = await confirm({
+        title: isGroupOwner ? "Decline change?" : "Cancel request?",
+        description: isGroupOwner
+          ? "This co-admin request will be cancelled."
+          : "Your pending change request will be withdrawn.",
+        confirmText: isGroupOwner ? "Decline" : "Cancel request",
+        cancelText: "Keep",
+        variant: "destructive",
+      });
+      if (!ok) return;
+    }
+    setChangeBusyId(requestId);
+    try {
+      if (action === "accept") {
+        await connectAcceptAdminChangeRequest(roomId, requestId);
+        toast.success("Change approved");
+      } else {
+        await connectRejectAdminChangeRequest(roomId, requestId);
+        toast.success(isGroupOwner ? "Change declined" : "Request cancelled");
+      }
+      queryClient.invalidateQueries({ queryKey: ["chat-room", roomId] });
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setChangeBusyId(null);
+    }
+  };
+
   const handleLeaveGroup = async () => {
     if (!roomId || leaveBusy) return;
     const ok = await confirm({
       title: "Leave group?",
-      description: "You will leave this chat and unfollow the community.",
+      description: isCommunityRoom
+        ? "You will leave this chat but stay in the community."
+        : "You will leave this chat and unfollow the community.",
       confirmText: "Leave",
       variant: "destructive",
     });
@@ -390,6 +460,11 @@ export default function GroupChatRoomPage() {
                   <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                     Who can send
                   </p>
+                  {!isGroupOwner ? (
+                    <p className="mb-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                      Changes need host approval
+                    </p>
+                  ) : null}
                   {(
                     [
                       ["everyone", "Everyone"],
@@ -429,6 +504,72 @@ export default function GroupChatRoomPage() {
           )}
         </div>
       </div>
+
+      {showPendingChanges ? (
+        <div className="border-b border-amber-200/70 bg-amber-50/80 px-4 py-3 dark:border-amber-500/20 dark:bg-amber-950/30">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+            Pending host approvals
+          </p>
+          <div className="space-y-2">
+            {pendingChanges.map((req) => {
+              const label =
+                req.type === "send_permission"
+                  ? `Who can send → ${
+                      req.payload?.sendPermission === "owner"
+                        ? "only owner"
+                        : req.payload?.sendPermission === "admins"
+                          ? "only admins"
+                          : "everyone"
+                    }`
+                  : `Remove ${req.payload?.targetName || "member"}`;
+              const canCancelOwn =
+                !isGroupOwner && req.requestedBy === myId;
+              return (
+                <div
+                  key={req._id}
+                  className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-2 dark:bg-zinc-900/60"
+                >
+                  <p className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-zinc-100">
+                    {label}
+                  </p>
+                  {isGroupOwner ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-emerald-700"
+                        disabled={!!changeBusyId}
+                        onClick={() => void handleAdminChange(req._id, "accept")}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive"
+                        disabled={!!changeBusyId}
+                        onClick={() => void handleAdminChange(req._id, "reject")}
+                      >
+                        Decline
+                      </Button>
+                    </>
+                  ) : canCancelOwn ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      disabled={!!changeBusyId}
+                      onClick={() => void handleAdminChange(req._id, "reject")}
+                    >
+                      Cancel
+                    </Button>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
 
       {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -529,16 +670,33 @@ export default function GroupChatRoomPage() {
                   </div>
                 )}
                 {!isMe && (
-                  <div className="mr-2 mt-1 h-7 w-7 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                    {senderPic ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={senderPic} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-400 dark:text-zinc-500">
-                        {senderName?.slice(0, 1)?.toUpperCase() || "?"}
-                      </div>
-                    )}
-                  </div>
+                  senderId ? (
+                    <Link
+                      href={`/profile/${senderId}`}
+                      className="mr-2 mt-1 h-7 w-7 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800"
+                      aria-label={`Open ${senderName || "user"} profile`}
+                    >
+                      {senderPic ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={senderPic} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-400 dark:text-zinc-500">
+                          {senderName?.slice(0, 1)?.toUpperCase() || "?"}
+                        </div>
+                      )}
+                    </Link>
+                  ) : (
+                    <div className="mr-2 mt-1 h-7 w-7 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
+                      {senderPic ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img src={senderPic} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-[10px] font-bold text-slate-400 dark:text-zinc-500">
+                          {senderName?.slice(0, 1)?.toUpperCase() || "?"}
+                        </div>
+                      )}
+                    </div>
+                  )
                 )}
                 <div
                   className={`max-w-[min(80%,360px)] rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 ${
@@ -555,7 +713,16 @@ export default function GroupChatRoomPage() {
                 >
                   {!isMe && senderName && !isDeleted && (
                     <div className="mb-0.5 flex items-center gap-1.5">
-                      <p className="text-xs font-semibold text-primary">{senderName}</p>
+                      {senderId ? (
+                        <Link
+                          href={`/profile/${senderId}`}
+                          className="text-xs font-semibold text-primary hover:underline"
+                        >
+                          {senderName}
+                        </Link>
+                      ) : (
+                        <p className="text-xs font-semibold text-primary">{senderName}</p>
+                      )}
                       {isAdminSender ? (
                         <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-400">
                           {senderGroupRole === "owner" ? "Owner" : "Admin"}

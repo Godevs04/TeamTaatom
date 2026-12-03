@@ -537,7 +537,11 @@ export const uploadContentImage = async (pageId: string, imageUri: string): Prom
       timeout: 120000, // 2 minutes timeout for content image upload
       headers: { 'Content-Type': 'multipart/form-data' },
     });
-    return response.data;
+    const payload = response.data?.data || response.data || {};
+    return {
+      storageKey: payload.storageKey || '',
+      signedUrl: payload.signedUrl || '',
+    };
   } catch (error: any) {
     const parsedError = parseError(error);
     throw new Error(parsedError.userMessage);

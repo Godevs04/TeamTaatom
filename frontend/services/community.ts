@@ -45,6 +45,8 @@ export type CommunityEvent = {
   description?: string;
   startsAt: string;
   endsAt?: string | null;
+  /** IANA timezone for wall-clock display (e.g. Asia/Kolkata). */
+  timezone?: string | null;
   location?: { address?: string; coordinates?: { latitude?: number; longitude?: number } };
   coverImage?: string;
   maxParticipants?: number | null;

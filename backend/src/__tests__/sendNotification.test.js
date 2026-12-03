@@ -103,6 +103,35 @@ describe('getScreenForType', () => {
     }
   });
 
+  it('opens event pushes on the event detail deep link when eventId is present', () => {
+    const pageId = '658428800000000000000099';
+    const eventId = '6584288000000000000000aa';
+    expect(getScreenForType('community_event_showcase_published', {
+      connectPageId: pageId,
+      eventId,
+    })).toBe(`/connect/page/${pageId}?tab=events&eventId=${eventId}`);
+    expect(getScreenForType('community_event_published', {
+      connectPageId: pageId,
+      metadata: { eventId },
+    })).toBe(`/connect/page/${pageId}?tab=events&eventId=${eventId}`);
+  });
+
+  it('opens co-admin nomination pushes on Members', () => {
+    const pageId = '658428800000000000000099';
+    expect(getScreenForType('connect_admin_nomination', { connectPageId: pageId }))
+      .toBe(`/connect/page/${pageId}?members=1`);
+    expect(getScreenForType('connect_admin_accepted', { connectPageId: pageId }))
+      .toBe(`/connect/page/${pageId}?members=1`);
+    expect(getScreenForType('connect_admin_rejected', {
+      connectPageId: pageId,
+      metadata: { connectPageId: pageId },
+    })).toBe(`/connect/page/${pageId}?members=1`);
+    expect(getScreenForType('connect_admin_change_request', { connectPageId: pageId }))
+      .toBe(`/connect/page/${pageId}?members=1`);
+    expect(getScreenForType('connect_admin_change_accepted', { connectPageId: pageId }))
+      .toBe(`/connect/page/${pageId}?members=1`);
+  });
+
   it('opens profile follow requests in the notifications inbox', () => {
     expect(getScreenForType('follow_request', { fromUserId: SENDER_ID })).toBe('/notifications');
   });

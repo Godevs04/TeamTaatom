@@ -3314,6 +3314,19 @@ export default function PostScreen() {
           source: source,
           fromCamera: isFromCameraFlow,
           audioSource: audioSource,
+          detectedPlace: detectedPlaceData
+            ? {
+                name: detectedPlaceData.name,
+                country: detectedPlaceData.country,
+                countryCode: detectedPlaceData.countryCode,
+                city: detectedPlaceData.city,
+                stateProvince: detectedPlaceData.stateProvince,
+                latitude: detectedPlaceData.latitude,
+                longitude: detectedPlaceData.longitude,
+                placeId: detectedPlaceData.placeId,
+                formattedAddress: detectedPlaceData.formattedAddress,
+              }
+            : undefined,
           eventId: eventIdParam || undefined,
         });
         setShowCopyrightModal(true);
@@ -3372,9 +3385,22 @@ export default function PostScreen() {
         audioSource: audioSource,
         copyrightAccepted: true, // Auto-accepted for taatom_library
         copyrightAcceptedAt: new Date().toISOString(),
+        detectedPlace: detectedPlaceData
+          ? {
+              name: detectedPlaceData.name,
+              country: detectedPlaceData.country,
+              countryCode: detectedPlaceData.countryCode,
+              city: detectedPlaceData.city,
+              stateProvince: detectedPlaceData.stateProvince,
+              latitude: detectedPlaceData.latitude,
+              longitude: detectedPlaceData.longitude,
+              placeId: detectedPlaceData.placeId,
+              formattedAddress: detectedPlaceData.formattedAddress,
+            }
+          : undefined,
         eventId: eventIdParam || undefined,
       };
-      
+        
       // Log data being sent for debugging
       if (__DEV__) {
         console.log('📤 [handleShort] Sending short data:', {

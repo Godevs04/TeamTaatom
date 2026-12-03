@@ -23,6 +23,16 @@ const CommunityEventSchema = new Schema(
     },
     startsAt: { type: Date, required: true, index: true },
     endsAt: { type: Date, default: null },
+    /**
+     * IANA timezone for wall-clock display (e.g. Asia/Kolkata).
+     * startsAt/endsAt remain UTC instants; clients format with this zone.
+     */
+    timezone: {
+      type: String,
+      default: 'UTC',
+      trim: true,
+      maxlength: 64,
+    },
     location: {
       address: { type: String, default: '' },
       coordinates: {

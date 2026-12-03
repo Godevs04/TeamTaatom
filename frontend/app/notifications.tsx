@@ -208,13 +208,20 @@ export default function NotificationsScreen() {
   }, [loadNotifications]);
 
   // Real-time: prepend new notifications as they arrive via socket
+  // Server emits { userId, notification } — unwrap before list insert.
   useEffect(() => {
     const onNotification = (payload: any) => {
-      if (!payload) return;
-      setNotifications(prev => {
-        // Avoid duplicates
-        if (prev.some(n => n._id && payload._id && n._id === payload._id)) return prev;
-        return [payload as Notification, ...prev];
+      const incoming = (payload?.notification ?? payload) as Notification | undefined;
+      if (!incoming?._id) return;
+      setNotifications((prev) => {
+        if (prev.some((n) => n._id === incoming._id)) return prev;
+        const withCreatedAt: Notification = {
+          ...incoming,
+          createdAt: incoming.createdAt || new Date().toISOString(),
+          updatedAt: incoming.updatedAt || incoming.createdAt || new Date().toISOString(),
+          isRead: incoming.isRead ?? false,
+        };
+        return [withCreatedAt, ...prev];
       });
     };
     socketService.subscribe('notification', onNotification);
@@ -526,20 +533,25 @@ export default function NotificationsScreen() {
     const lastWeekStart = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
     const lastMonthStart = new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000);
 
-    const todayNotifications = notifications.filter(n => new Date(n.createdAt).getTime() >= todayStart.getTime());
+    const createdMs = (n: Notification) => {
+      const t = n?.createdAt ? new Date(n.createdAt).getTime() : NaN;
+      // Realtime payloads without createdAt still belong in Today
+      return Number.isFinite(t) ? t : Date.now();
+    };
+    const todayNotifications = notifications.filter(n => createdMs(n) >= todayStart.getTime());
     const yesterdayNotifications = notifications.filter(n => {
-      const t = new Date(n.createdAt).getTime();
+      const t = createdMs(n);
       return t >= yesterdayStart.getTime() && t < todayStart.getTime();
     });
     const lastWeekNotifications = notifications.filter(n => {
-      const t = new Date(n.createdAt).getTime();
+      const t = createdMs(n);
       return t >= lastWeekStart.getTime() && t < yesterdayStart.getTime();
     });
     const lastMonthNotifications = notifications.filter(n => {
-      const t = new Date(n.createdAt).getTime();
+      const t = createdMs(n);
       return t >= lastMonthStart.getTime() && t < lastWeekStart.getTime();
     });
-    const olderNotifications = notifications.filter(n => new Date(n.createdAt).getTime() < lastMonthStart.getTime());
+    const olderNotifications = notifications.filter(n => createdMs(n) < lastMonthStart.getTime());
 
     const sections: NotificationSection[] = [];
     if (todayNotifications.length > 0) sections.push({ title: 'Today', data: todayNotifications });
@@ -564,17 +576,23 @@ export default function NotificationsScreen() {
       case 'community_group_join':
       case 'community_event_published':
       case 'community_event_team_invite':
+      case 'connect_admin_nomination':
+      case 'connect_admin_change_request':
         return '#007AFF'; // Blue color for follows and requests
       case 'follow_request_accepted':
       case 'route_access_approved':
       case 'route_access_accepted':
       case 'community_group_join_approved':
+      case 'connect_admin_accepted':
+      case 'connect_admin_change_accepted':
         return '#34C759'; // Green for accepted/approved
       case 'follow_request_rejected':
       case 'route_access_rejected':
       case 'community_competition_removed':
       case 'community_admin_removed':
       case 'community_event_admin_cancelled':
+      case 'connect_admin_rejected':
+      case 'connect_admin_change_rejected':
         return '#8E8E93'; // Grey for rejected / admin removals
       case 'subscription_active':
         return '#34C759'; // Green for paid activations — distinct from social events
@@ -596,6 +614,8 @@ export default function NotificationsScreen() {
       case 'follow_request':
       case 'community_group_join':
       case 'community_event_team_invite':
+      case 'connect_admin_nomination':
+      case 'connect_admin_change_request':
         return 'person-add-outline';
       case 'community_event_published':
         return 'calendar-outline';
@@ -603,6 +623,8 @@ export default function NotificationsScreen() {
       case 'route_access_approved':
       case 'route_access_accepted':
       case 'community_group_join_approved':
+      case 'connect_admin_accepted':
+      case 'connect_admin_change_accepted':
         return 'checkmark-circle';
       case 'follow_request_accepted':
         return 'checkmark-circle';
@@ -611,6 +633,8 @@ export default function NotificationsScreen() {
       case 'community_competition_removed':
       case 'community_admin_removed':
       case 'community_event_admin_cancelled':
+      case 'connect_admin_rejected':
+      case 'connect_admin_change_rejected':
         return 'close-circle';
       case 'route_access_request':
         return 'map-outline';
@@ -652,21 +676,22 @@ export default function NotificationsScreen() {
           ? `${userName} accepted your request to join ${pageName}`
           : `${userName} approved your follow request`;
       case 'follow_request_accepted':
+        // Lead with actor name so name tap can open their profile
         return isConnect
-          ? `You accepted ${userName}'s request to join ${pageName}`
-          : `You accepted ${userName}'s follow request`;
+          ? `${userName} — you accepted their request to join ${pageName}`
+          : `${userName} — you accepted their follow request`;
       case 'follow_request_rejected':
         return isConnect
-          ? `You declined ${userName}'s request to join ${pageName}`
-          : `You declined ${userName}'s follow request`;
+          ? `${userName} — you declined their request to join ${pageName}`
+          : `${userName} — you declined their follow request`;
       case 'route_access_request':
         return `${userName} requested access to view your traveling routes`;
       case 'route_access_approved':
         return `${userName} approved your request to view their traveling routes`;
       case 'route_access_accepted':
-        return `You approved ${userName}'s route access request`;
+        return `${userName} — you approved their route access request`;
       case 'route_access_rejected':
-        return `You declined ${userName}'s route access request`;
+        return `${userName} — you declined their route access request`;
       case 'subscription_active': {
         const pageName = metadata?.connectPageName as string | undefined;
         const verb = metadata?.isCommunity ? 'purchased' : 'subscribed to';
@@ -745,6 +770,30 @@ export default function NotificationsScreen() {
           ? `${userName} ${metadata.message}`
           : `Taatom Admin cancelled "${eventTitle}"${reason ? `. Reason: ${reason}` : ''}`;
       }
+      case 'connect_admin_nomination':
+      case 'connect_admin_accepted':
+      case 'connect_admin_rejected':
+      case 'connect_admin_change_request':
+      case 'connect_admin_change_accepted':
+      case 'connect_admin_change_rejected':
+        // Prefer push-matched body stored on metadata.message
+        if (metadata?.message) return String(metadata.message);
+        if (type === 'connect_admin_nomination') {
+          return `${userName} nominated a member as co-admin of ${pageName}`;
+        }
+        if (type === 'connect_admin_accepted') {
+          return `${userName} approved a co-admin for ${pageName}`;
+        }
+        if (type === 'connect_admin_rejected') {
+          return `${userName} declined a co-admin nomination for ${pageName}`;
+        }
+        if (type === 'connect_admin_change_request') {
+          return `${userName} requested a change for ${pageName}`;
+        }
+        if (type === 'connect_admin_change_accepted') {
+          return `${userName} approved your change for ${pageName}`;
+        }
+        return `${userName} declined your change for ${pageName}`;
       default:
         return 'You have a new notification';
     }
@@ -775,6 +824,41 @@ export default function NotificationsScreen() {
     }
   };
 
+  const openActorProfile = (notification: Notification) => {
+    const fromId = notification.fromUser?._id;
+    if (!fromId) return;
+    router.push(`/profile/${fromId}`);
+  };
+
+  const renderNotificationMessage = (item: Notification) => {
+    const full = getNotificationMessage(item);
+    const userName = item.fromUser?.fullName || 'Someone';
+    const fromId = item.fromUser?._id;
+    const messageColor = mode === 'dark' ? '#FFFFFF' : '#1C1C1E';
+    const canOpenProfile = !!fromId && full.startsWith(userName);
+    const rest = canOpenProfile ? full.slice(userName.length).replace(/^\s+/, '') : null;
+
+    if (canOpenProfile) {
+      return (
+        <Text style={[styles.notificationMessage, { color: messageColor }]}>
+          <Text
+            onPress={() => openActorProfile(item)}
+            style={{ fontWeight: '700', color: messageColor }}
+          >
+            {userName}
+          </Text>
+          {rest ? ` ${rest}` : ''}
+        </Text>
+      );
+    }
+
+    return (
+      <Text style={[styles.notificationMessage, { color: messageColor }]}>
+        {full}
+      </Text>
+    );
+  };
+
   const renderNotificationItem = ({ item }: { item: Notification }) => (
     <TouchableOpacity
       style={[
@@ -793,40 +877,49 @@ export default function NotificationsScreen() {
       <View style={styles.notificationContent}>
         <View style={styles.notificationLeft}>
           <View style={styles.avatarContainer}>
-            {item.fromUser?.profilePic ? (
-              <Image
-                source={{ uri: resolvePhotoUrl(item.fromUser.profilePic) }}
-                style={[
-                  styles.avatar,
-                  { borderColor: mode === 'dark' ? '#3A3A3C' : '#E5E5E7' }
-                ]}
-                onError={(error) => {
-                  if (__DEV__) {
-                    logger.warn('Profile image failed to load:', {
-                      userId: item.fromUser?._id,
-                      url: item.fromUser?.profilePic?.substring(0, 80),
-                      // RN 0.88 types nativeEvent.error as a string (older versions passed an object).
-                      error: String((error?.nativeEvent?.error as any)?.message ?? error?.nativeEvent?.error ?? 'Unknown')
-                    });
-                  }
-                }}
-                defaultSource={require('../assets/avatars/male_avatar.png')}
-              />
-            ) : (
-              <View style={[
-                styles.avatarPlaceholder,
-                { 
-                  backgroundColor: mode === 'dark' ? '#3A3A3C' : '#F2F2F7',
-                  borderColor: mode === 'dark' ? '#3A3A3C' : '#E5E5E7'
-                }
-              ]}>
-                <Ionicons 
-                  name="person" 
-                  size={24} 
-                  color={mode === 'dark' ? '#8E8E93' : '#8E8E93'} 
+            <TouchableOpacity
+              onPress={() => openActorProfile(item)}
+              disabled={!item.fromUser?._id}
+              activeOpacity={0.7}
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+            >
+              {item.fromUser?.profilePic ? (
+                <Image
+                  source={{ uri: resolvePhotoUrl(item.fromUser.profilePic) }}
+                  style={[
+                    styles.avatar,
+                    { borderColor: mode === 'dark' ? '#3A3A3C' : '#E5E5E7' }
+                  ]}
+                  onError={(error) => {
+                    if (__DEV__) {
+                      logger.warn('Profile image failed to load:', {
+                        userId: item.fromUser?._id,
+                        url: item.fromUser?.profilePic?.substring(0, 80),
+                        // RN 0.88 types nativeEvent.error as a string (older versions passed an object).
+                        error: String((error?.nativeEvent?.error as any)?.message ?? error?.nativeEvent?.error ?? 'Unknown')
+                      });
+                    }
+                  }}
+                  defaultSource={require('../assets/avatars/male_avatar.png')}
                 />
-              </View>
-            )}
+              ) : (
+                <View style={[
+                  styles.avatarPlaceholder,
+                  { 
+                    backgroundColor: mode === 'dark' ? '#3A3A3C' : '#F2F2F7',
+                    borderColor: mode === 'dark' ? '#3A3A3C' : '#E5E5E7'
+                  }
+                ]}>
+                  <Ionicons 
+                    name="person" 
+                    size={24} 
+                    color={mode === 'dark' ? '#8E8E93' : '#8E8E93'} 
+                  />
+                </View>
+              )}
+            </TouchableOpacity>
             
             <View style={[
               styles.notificationIcon, 
@@ -834,7 +927,7 @@ export default function NotificationsScreen() {
                 backgroundColor: getNotificationIconColor(item.type),
                 borderColor: mode === 'dark' ? '#1C1C1E' : '#FFFFFF'
               }
-            ]}>
+            ]} pointerEvents="none">
               <Ionicons
                 name={getNotificationIcon(item.type) as any}
                 size={12}
@@ -845,12 +938,7 @@ export default function NotificationsScreen() {
         </View>
 
         <View style={styles.notificationText}>
-          <Text style={[
-            styles.notificationMessage, 
-            { color: mode === 'dark' ? '#FFFFFF' : '#1C1C1E' }
-          ]}>
-            {getNotificationMessage(item)}
-          </Text>
+          {renderNotificationMessage(item)}
           <Text style={[
             styles.notificationTime, 
             { color: mode === 'dark' ? '#8E8E93' : '#8E8E93' }
@@ -1015,7 +1103,7 @@ export default function NotificationsScreen() {
         <View style={styles.listWrapper}>
           <SectionList
             sections={sections}
-            keyExtractor={(item) => item._id}
+            keyExtractor={(item) => item._id || String(item.createdAt)}
             renderItem={({ item }) => (
               <View style={styles.notificationItemWrapper}>
                 {renderNotificationItem({ item })}
@@ -1047,6 +1135,7 @@ export default function NotificationsScreen() {
         visible={followRequestPopup.visible}
         userName={followRequestPopup.notification?.fromUser?.fullName || ''}
         userEmail={followRequestPopup.notification?.fromUser?.email || ''}
+        userId={followRequestPopup.notification?.fromUser?._id || null}
         message={
           isConnectPageFollowNotification(followRequestPopup.notification)
             ? `requested to join ${followRequestPopup.notification?.metadata?.pageName || 'this community'}`

@@ -586,10 +586,11 @@ exports.getChatByRoomId = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Invalid chat ID');
     }
 
+    // Messages are loaded via GET /chat/room/:id/messages — keep this endpoint light
+    // so group-info / header open quickly (selecting +messages caused long hangs).
     let chat = await Chat.findById(chatId)
       .populate('participants', 'fullName username profilePic profilePicStorageKey')
-      .populate('connectPageId', 'name profileImage followerCount')
-      .select('+messages')
+      .populate('connectPageId', 'name profileImage followerCount userId communityRoles')
       .lean();
 
     if (!chat) {
@@ -598,6 +599,7 @@ exports.getChatByRoomId = async (req, res) => {
 
     // Filter out null participants (e.g. admin-created pages with SuperAdmin userId)
     chat.participants = (chat.participants || []).filter(p => p != null);
+    chat.messages = [];
 
     // Verify the requesting user is a participant. Connect group chats require
     // owner or *active* ConnectFollow — no auto-join (private pending must not bypass).
@@ -679,7 +681,6 @@ exports.getChatByRoomId = async (req, res) => {
       normalizeSendPermission,
       canRoleSendMessages,
     } = require('../utils/connectGroupAdmins');
-    const isGroupChat = chat.type === 'connect_page' || isCommunityChatType(chat.type);
     if (chat.type === 'connect_page') {
       const ConnectPage = require('../models/ConnectPage');
       const pageId = chat.connectPageId?._id || chat.connectPageId;
@@ -702,54 +703,51 @@ exports.getChatByRoomId = async (req, res) => {
           : resolveGroupRole(chat.admins || [], userId);
       chat.sendPermission = normalizeSendPermission(chat.sendPermission);
       chat.canSendMessages = canRoleSendMessages(chat.sendPermission, chat.myGroupRole);
+      chat.pendingAdminChangeRequests = (chat.adminChangeRequests || [])
+        .filter((r) => r.status === 'pending')
+        .map((r) => ({
+          _id: r._id?.toString?.() || String(r._id),
+          type: r.type,
+          payload: {
+            sendPermission: r.payload?.sendPermission || null,
+            targetUserId: r.payload?.targetUserId
+              ? String(r.payload.targetUserId._id || r.payload.targetUserId)
+              : null,
+            targetName: r.payload?.targetName || '',
+          },
+          requestedBy: r.requestedBy
+            ? String(r.requestedBy._id || r.requestedBy)
+            : null,
+          status: 'pending',
+          createdAt: r.createdAt || null,
+        }));
     } else if (isCommunityChatType(chat.type)) {
-      // Community rooms: everyone who can open can send (moderation via roles elsewhere)
+      const { canManageCommunity, ownerIdOf, resolveCommunityRole } = require('../utils/communityRoles');
+      const pageDoc =
+        chat.connectPageId && typeof chat.connectPageId === 'object'
+          ? chat.connectPageId
+          : null;
+      const pageOwnerId = pageDoc ? ownerIdOf(pageDoc) : null;
+      const staffRole = pageDoc ? resolveCommunityRole(pageDoc, userId) : null;
+      const isPageOwner =
+        !!(pageOwnerId && pageOwnerId.toString() === userId.toString()) || staffRole === 'owner';
+      const isStaff = isPageOwner || canManageCommunity(pageDoc, userId);
       chat.sendPermission = 'everyone';
       chat.canSendMessages = true;
-      chat.myGroupRole = 'member';
+      chat.myGroupRole = isPageOwner ? 'owner' : isStaff ? 'admin' : 'member';
       if (Array.isArray(chat.participants)) {
-        chat.participants = chat.participants.map((p) => ({
-          ...(typeof p === 'object' && p ? p : { _id: p }),
-          groupRole: 'member',
-        }));
+        chat.participants = chat.participants.map((p) => {
+          const pId = (p?._id || p)?.toString?.() || '';
+          let groupRole = 'member';
+          if (pageOwnerId && pId === pageOwnerId.toString()) groupRole = 'owner';
+          else if (pageDoc && canManageCommunity(pageDoc, pId)) groupRole = 'admin';
+          return {
+            ...(typeof p === 'object' && p ? p : { _id: p }),
+            groupRole,
+          };
+        });
       }
     }
-
-    // Build participants map for sender info in group chat messages
-    const participantsMap = {};
-    if (isGroupChat && chat.participants) {
-      for (const p of chat.participants) {
-        const pId = (p._id || p).toString();
-        participantsMap[pId] = {
-          fullName: p.fullName || '',
-          profilePic: p.profilePic || '',
-          groupRole: p.groupRole || 'member',
-        };
-      }
-    }
-
-    // Format messages
-    const rawMessages = chat.messages || [];
-    chat.messages = rawMessages.map((msg) => {
-      const senderId = msg.sender ? (msg.sender._id ? msg.sender._id.toString() : msg.sender.toString()) : null;
-      const formatted = {
-        _id: msg._id ? msg._id.toString() : null,
-        sender: senderId,
-        text: msg.text || '',
-        timestamp: msg.timestamp || new Date(),
-        seen: typeof msg.seen === 'boolean' ? msg.seen : false,
-        isSystem: !!msg.isSystem,
-      };
-      // Include sender info and seenBy for group chats
-      if (isGroupChat) {
-        const senderInfo = participantsMap[senderId] || {};
-        formatted.senderName = senderInfo.fullName || '';
-        formatted.senderProfilePic = senderInfo.profilePic || '';
-        formatted.senderGroupRole = senderInfo.groupRole || 'member';
-        formatted.seenBy = Array.isArray(msg.seenBy) ? msg.seenBy.map(id => id.toString()) : [];
-      }
-      return formatted;
-    });
 
     // Prefer room title for community chats (not a 1:1 peer)
     if (isCommunityChatType(chat.type) && chat.title) {
@@ -761,7 +759,11 @@ exports.getChatByRoomId = async (req, res) => {
       }
     }
 
-    logger.info('✅ [getChatByRoomId] Returning chat', { chatId: chat._id.toString(), type: chat.type, messageCount: chat.messages.length });
+    logger.info('✅ [getChatByRoomId] Returning chat', {
+      chatId: chat._id.toString(),
+      type: chat.type,
+      participantCount: (chat.participants || []).length,
+    });
     return sendSuccess(res, 200, 'Chat fetched successfully', { chat });
   } catch (error) {
     logger.error('Error in getChatByRoomId:', error);
@@ -2463,18 +2465,27 @@ const loadConnectGroupChat = async (chatId, userId) => {
     resolveGroupRole,
   } = require('../utils/connectGroupAdmins');
   const ConnectPage = require('../models/ConnectPage');
+  const { isCommunityChatType, canManageCommunity, ownerIdOf, resolveCommunityRole } = require('../utils/communityRoles');
 
   const chat = await Chat.findById(chatId);
-  if (!chat || chat.type !== 'connect_page') {
+  if (!chat) {
     return { error: ['RESOURCE_NOT_FOUND', 'Group chat not found'] };
   }
 
-  const page = await ConnectPage.findById(chat.connectPageId).select('userId name').lean();
+  const isLegacyConnectGroup = chat.type === 'connect_page';
+  const isCommunityRoom = isCommunityChatType(chat.type);
+  if (!isLegacyConnectGroup && !isCommunityRoom) {
+    return { error: ['RESOURCE_NOT_FOUND', 'Group chat not found'] };
+  }
+
+  const page = await ConnectPage.findById(chat.connectPageId)
+    .select('userId name communityRoles')
+    .lean();
   if (!page) {
     return { error: ['RESOURCE_NOT_FOUND', 'Connect page not found'] };
   }
 
-  const ownerId = page.userId?._id || page.userId;
+  const ownerId = ownerIdOf(page) || page.userId?._id || page.userId;
   const isPageOwner = !!(ownerId && ownerId.toString() === userId.toString());
   let isParticipant = (chat.participants || []).some(
     (p) => p && p.toString() === userId.toString()
@@ -2490,16 +2501,28 @@ const loadConnectGroupChat = async (chatId, userId) => {
     return { error: ['BUSINESS_INSUFFICIENT_PERMISSIONS', 'You are not a participant of this chat'] };
   }
 
-  if (!Array.isArray(chat.admins)) chat.admins = [];
-  if (ensureOwnerAdmin(chat, ownerId)) {
-    await chat.save();
+  if (isLegacyConnectGroup) {
+    if (!Array.isArray(chat.admins)) chat.admins = [];
+    if (ensureOwnerAdmin(chat, ownerId)) {
+      await chat.save();
+    }
   }
+
+  const staffRole = resolveCommunityRole(page, userId);
+  const myRole = isPageOwner
+    ? 'owner'
+    : isLegacyConnectGroup
+      ? resolveGroupRole(chat.admins, userId)
+      : canManageCommunity(page, userId) || staffRole === 'admin'
+        ? 'admin'
+        : 'member';
 
   return {
     chat,
     page,
-    myRole: isPageOwner ? 'owner' : resolveGroupRole(chat.admins, userId),
+    myRole,
     findAdminEntry,
+    isCommunityRoom,
   };
 };
 
@@ -2555,6 +2578,53 @@ const saveChatAndEmitSystem = async (chat) => {
   emitLastSystemMessage(chat);
 };
 
+/** In-app + push for Connect page co-admin changes (non-fatal). */
+const notifyConnectAdminChange = async ({
+  type,
+  fromUserId,
+  toUserId,
+  page,
+  chatId,
+  title,
+  body,
+}) => {
+  if (!toUserId || !fromUserId || !page?._id) return;
+  if (String(toUserId) === String(fromUserId)) return;
+  const Notification = require('../models/Notification');
+  const pageId = page._id.toString();
+  const pageName = page.name || 'community';
+  try {
+    await Notification.createNotification({
+      type,
+      fromUser: fromUserId,
+      toUser: toUserId,
+      metadata: {
+        connectPageId: pageId,
+        pageName,
+        chatId: chatId ? String(chatId) : undefined,
+        kind: 'connect_admin',
+        // Keep in-app copy identical to push body
+        message: body,
+      },
+    });
+    await sendNotificationToUser({
+      userId: toUserId.toString(),
+      title,
+      body,
+      data: {
+        type,
+        connectPageId: pageId,
+        pageName,
+        chatId: chatId ? String(chatId) : undefined,
+        fromUserId: fromUserId.toString(),
+        kind: 'connect_admin',
+      },
+    });
+  } catch (notifyErr) {
+    logger.warn('Connect admin notify failed (non-fatal):', notifyErr?.message || notifyErr);
+  }
+};
+
 /**
  * Owner → active co-admin; Co-admin → pending nomination
  * POST /api/v1/chat/room/:chatId/admins/promote
@@ -2571,7 +2641,14 @@ exports.promoteGroupAdmin = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole, findAdminEntry } = loaded;
+    const { chat, page, myRole, findAdminEntry, isCommunityRoom } = loaded;
+    if (isCommunityRoom || chat.type !== 'connect_page') {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Use community roles for community chats'
+      );
+    }
     const { MAX_CO_ADMINS, countActiveCoAdmins } = require('../utils/connectGroupAdmins');
 
     if (myRole !== 'owner' && myRole !== 'admin') {
@@ -2615,8 +2692,14 @@ exports.promoteGroupAdmin = async (req, res) => {
     }
 
     const User = require('../models/User');
-    const targetUser = await User.findById(targetUserId).select('fullName username').lean();
+    const [targetUser, actorUser] = await Promise.all([
+      User.findById(targetUserId).select('fullName username').lean(),
+      User.findById(actorId).select('fullName username').lean(),
+    ]);
     const targetName = targetUser?.fullName || targetUser?.username || 'Member';
+    const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+    const pageName = page?.name || 'community';
+    const ownerId = page?.userId?._id || page?.userId;
 
     if (myRole === 'owner') {
       chat.admins.push({
@@ -2628,6 +2711,15 @@ exports.promoteGroupAdmin = async (req, res) => {
       });
       await appendSystemMessage(chat, actorId, `${targetName} is now an admin`);
       await saveChatAndEmitSystem(chat);
+      await notifyConnectAdminChange({
+        type: 'connect_admin_accepted',
+        fromUserId: actorId,
+        toUserId: targetUserId,
+        page,
+        chatId: chat._id,
+        title: 'You are now a co-admin',
+        body: `${actorName} made you a co-admin of ${pageName}`,
+      });
       return sendSuccess(res, 200, 'Member promoted to admin', {
         groupRole: 'admin',
         admins: chat.admins,
@@ -2644,6 +2736,17 @@ exports.promoteGroupAdmin = async (req, res) => {
     });
     await appendSystemMessage(chat, actorId, `${targetName} was nominated as admin (awaiting owner approval)`);
     await saveChatAndEmitSystem(chat);
+    if (ownerId) {
+      await notifyConnectAdminChange({
+        type: 'connect_admin_nomination',
+        fromUserId: actorId,
+        toUserId: ownerId,
+        page,
+        chatId: chat._id,
+        title: 'Co-admin nomination',
+        body: `${actorName} nominated ${targetName} as co-admin of ${pageName}`,
+      });
+    }
     return sendSuccess(res, 200, 'Admin nomination sent', {
       groupRole: 'pending_admin',
       admins: chat.admins,
@@ -2670,7 +2773,14 @@ exports.acceptGroupAdmin = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole, findAdminEntry } = loaded;
+    const { chat, page, myRole, findAdminEntry, isCommunityRoom } = loaded;
+    if (isCommunityRoom || chat.type !== 'connect_page') {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Use community roles for community chats'
+      );
+    }
     const { MAX_CO_ADMINS, countActiveCoAdmins } = require('../utils/connectGroupAdmins');
 
     if (myRole !== 'owner') {
@@ -2686,15 +2796,42 @@ exports.acceptGroupAdmin = async (req, res) => {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This group already has 2 co-admins');
     }
 
+    const nominatorId = entry.promotedBy;
     entry.status = 'active';
     entry.createdAt = new Date();
     chat.markModified('admins');
 
     const User = require('../models/User');
-    const targetUser = await User.findById(targetUserId).select('fullName username').lean();
+    const [targetUser, actorUser] = await Promise.all([
+      User.findById(targetUserId).select('fullName username').lean(),
+      User.findById(actorId).select('fullName username').lean(),
+    ]);
     const targetName = targetUser?.fullName || targetUser?.username || 'Member';
+    const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+    const pageName = page?.name || 'community';
     await appendSystemMessage(chat, actorId, `${targetName} is now an admin`);
     await saveChatAndEmitSystem(chat);
+
+    await notifyConnectAdminChange({
+      type: 'connect_admin_accepted',
+      fromUserId: actorId,
+      toUserId: targetUserId,
+      page,
+      chatId: chat._id,
+      title: 'You are now a co-admin',
+      body: `${actorName} approved you as co-admin of ${pageName}`,
+    });
+    if (nominatorId && String(nominatorId) !== String(targetUserId) && String(nominatorId) !== String(actorId)) {
+      await notifyConnectAdminChange({
+        type: 'connect_admin_accepted',
+        fromUserId: actorId,
+        toUserId: nominatorId,
+        page,
+        chatId: chat._id,
+        title: 'Co-admin approved',
+        body: `${actorName} approved ${targetName} as co-admin of ${pageName}`,
+      });
+    }
 
     return sendSuccess(res, 200, 'Admin nomination accepted', {
       groupRole: 'admin',
@@ -2722,7 +2859,14 @@ exports.rejectGroupAdmin = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole, findAdminEntry } = loaded;
+    const { chat, page, myRole, findAdminEntry, isCommunityRoom } = loaded;
+    if (isCommunityRoom || chat.type !== 'connect_page') {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Use community roles for community chats'
+      );
+    }
 
     const entry = findAdminEntry(chat.admins, targetUserId);
     if (!entry || entry.status !== 'pending') {
@@ -2740,6 +2884,23 @@ exports.rejectGroupAdmin = async (req, res) => {
     );
     chat.markModified('admins');
     await chat.save();
+
+    // Owner rejection notifies the nominee; nominator cancel is silent for the nominee.
+    if (myRole === 'owner') {
+      const User = require('../models/User');
+      const actorUser = await User.findById(actorId).select('fullName username').lean();
+      const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+      const pageName = page?.name || 'community';
+      await notifyConnectAdminChange({
+        type: 'connect_admin_rejected',
+        fromUserId: actorId,
+        toUserId: targetUserId,
+        page,
+        chatId: chat._id,
+        title: 'Co-admin nomination declined',
+        body: `${actorName} declined your co-admin nomination for ${pageName}`,
+      });
+    }
 
     return sendSuccess(res, 200, 'Admin nomination rejected');
   } catch (error) {
@@ -2764,7 +2925,14 @@ exports.demoteGroupAdmin = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole, findAdminEntry } = loaded;
+    const { chat, myRole, findAdminEntry, isCommunityRoom } = loaded;
+    if (isCommunityRoom || chat.type !== 'connect_page') {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Use community roles for community chats'
+      );
+    }
 
     if (myRole !== 'owner') {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only the page owner can demote admins');
@@ -2811,13 +2979,20 @@ exports.leaveGroupChat = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, page, myRole } = loaded;
+    const { chat, page, myRole, isCommunityRoom } = loaded;
 
-    if (myRole === 'owner') {
+    if (myRole === 'owner' && !isCommunityRoom) {
       return sendError(
         res,
         'BUSINESS_INVALID_OPERATION',
         'Page owners cannot leave the group. Transfer ownership or archive the community instead.'
+      );
+    }
+    if (myRole === 'owner' && isCommunityRoom) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Community owners cannot leave this chat. Archive or remove the chat instead.'
       );
     }
 
@@ -2840,25 +3015,40 @@ exports.leaveGroupChat = async (req, res) => {
     await appendSystemMessage(chat, actorId, `${actorName} left`);
     await saveChatAndEmitSystem(chat);
 
-    await ConnectFollow.deleteOne({
-      followerId: actorId,
-      connectPageId: pageId,
-    });
-
-    try {
-      const liveCount = await ConnectFollow.countDocuments({
+    if (isCommunityRoom) {
+      // Leave this chat only — stay a community member / follower.
+      try {
+        const CommunityGroupChat = require('../models/CommunityGroupChat');
+        if (chat.relatedEntity?.refId) {
+          await CommunityGroupChat.findByIdAndUpdate(chat.relatedEntity.refId, {
+            $set: { memberCount: Math.max(0, (chat.participants || []).length) },
+          });
+        }
+      } catch (syncErr) {
+        logger.warn('leaveGroupChat community memberCount sync failed:', syncErr?.message);
+      }
+    } else {
+      await ConnectFollow.deleteOne({
+        followerId: actorId,
         connectPageId: pageId,
-        status: 'active',
       });
-      await ConnectPage.findByIdAndUpdate(pageId, { $set: { followerCount: liveCount } });
-    } catch (syncErr) {
-      logger.warn('leaveGroupChat followerCount sync failed:', syncErr?.message);
+
+      try {
+        const liveCount = await ConnectFollow.countDocuments({
+          connectPageId: pageId,
+          status: 'active',
+        });
+        await ConnectPage.findByIdAndUpdate(pageId, { $set: { followerCount: liveCount } });
+      } catch (syncErr) {
+        logger.warn('leaveGroupChat followerCount sync failed:', syncErr?.message);
+      }
     }
 
     return sendSuccess(res, 200, 'Left the group', {
       chatId,
       pageId: pageId?.toString?.() || pageId,
       pageName: page?.name || '',
+      leftCommunity: !isCommunityRoom,
     });
   } catch (error) {
     logger.error('Error leaving group chat:', error);
@@ -2866,8 +3056,157 @@ exports.leaveGroupChat = async (req, res) => {
   }
 };
 
+const ensureConnectPageAdminChat = (loaded) => {
+  const { chat, isCommunityRoom } = loaded;
+  if (isCommunityRoom || chat.type !== 'connect_page') {
+    return ['BUSINESS_INVALID_OPERATION', 'Use community roles for community chats'];
+  }
+  return null;
+};
+
+const pendingAdminChangeRequests = (chat) =>
+  (chat.adminChangeRequests || []).filter((r) => r.status === 'pending');
+
+const serializeAdminChangeRequest = (reqDoc) => ({
+  _id: reqDoc._id?.toString?.() || String(reqDoc._id),
+  type: reqDoc.type,
+  payload: {
+    sendPermission: reqDoc.payload?.sendPermission || null,
+    targetUserId: reqDoc.payload?.targetUserId
+      ? String(reqDoc.payload.targetUserId._id || reqDoc.payload.targetUserId)
+      : null,
+    targetName: reqDoc.payload?.targetName || '',
+  },
+  requestedBy: reqDoc.requestedBy
+    ? String(reqDoc.requestedBy._id || reqDoc.requestedBy)
+    : null,
+  status: reqDoc.status || 'pending',
+  createdAt: reqDoc.createdAt || null,
+});
+
+const applySendPermissionChange = async (chat, actorId, next) => {
+  const { normalizeSendPermission } = require('../utils/connectGroupAdmins');
+  const normalized = normalizeSendPermission(next);
+  chat.sendPermission = normalized;
+  const label =
+    normalized === 'owner'
+      ? 'Only the owner can send messages'
+      : normalized === 'admins'
+        ? 'Only admins can send messages'
+        : 'Everyone can send messages';
+  await appendSystemMessage(chat, actorId, label);
+  await saveChatAndEmitSystem(chat);
+  try {
+    const io = getSocketInstance();
+    if (io && io.of('/app')) {
+      const nsp = io.of('/app');
+      const chatIdStr = chat._id.toString();
+      for (const p of chat.participants || []) {
+        const pid = (p?._id || p)?.toString?.();
+        if (!pid) continue;
+        nsp.to(`user:${pid}`).emit('chat:update', {
+          chatId: chatIdStr,
+          sendPermission: normalized,
+        });
+      }
+    }
+  } catch (socketErr) {
+    logger.warn('applySendPermissionChange socket notify failed:', socketErr?.message);
+  }
+  return normalized;
+};
+
+const applyRemoveMemberChange = async (chat, actorId, targetUserId, targetNameHint) => {
+  const ConnectFollow = require('../models/ConnectFollow');
+  const User = require('../models/User');
+  const pageId = chat.connectPageId;
+  const targetUser = await User.findById(targetUserId).select('fullName username').lean();
+  const targetName =
+    targetNameHint || targetUser?.fullName || targetUser?.username || 'Member';
+
+  chat.participants = (chat.participants || []).filter(
+    (p) => p && p.toString() !== targetUserId.toString()
+  );
+  chat.admins = (chat.admins || []).filter(
+    (a) => (a.userId?._id || a.userId)?.toString() !== targetUserId.toString()
+  );
+  chat.markModified('participants');
+  chat.markModified('admins');
+  await appendSystemMessage(chat, actorId, `${targetName} was removed`);
+  await saveChatAndEmitSystem(chat);
+
+  await ConnectFollow.deleteOne({
+    followerId: targetUserId,
+    connectPageId: pageId,
+  });
+
+  try {
+    const ConnectPage = require('../models/ConnectPage');
+    const liveCount = await ConnectFollow.countDocuments({
+      connectPageId: pageId,
+      status: 'active',
+    });
+    await ConnectPage.findByIdAndUpdate(pageId, { $set: { followerCount: liveCount } });
+  } catch (syncErr) {
+    logger.warn('applyRemoveMemberChange followerCount sync failed:', syncErr?.message);
+  }
+
+  return { removedUserId: targetUserId, targetName };
+};
+
+const queueAdminChangeRequest = async ({
+  chat,
+  page,
+  actorId,
+  actorName,
+  type,
+  payload,
+  title,
+  body,
+}) => {
+  if (!Array.isArray(chat.adminChangeRequests)) chat.adminChangeRequests = [];
+  // Dedup identical pending requests from same actor
+  const exists = chat.adminChangeRequests.find((r) => {
+    if (r.status !== 'pending' || r.type !== type) return false;
+    if (String(r.requestedBy) !== String(actorId)) return false;
+    if (type === 'send_permission') {
+      return r.payload?.sendPermission === payload.sendPermission;
+    }
+    return String(r.payload?.targetUserId || '') === String(payload.targetUserId || '');
+  });
+  if (exists) {
+    return { request: exists, created: false };
+  }
+
+  chat.adminChangeRequests.push({
+    type,
+    payload,
+    requestedBy: actorId,
+    status: 'pending',
+    createdAt: new Date(),
+  });
+  chat.markModified('adminChangeRequests');
+  await chat.save();
+  const request = chat.adminChangeRequests[chat.adminChangeRequests.length - 1];
+
+  const ownerId = page?.userId?._id || page?.userId;
+  if (ownerId) {
+    await notifyConnectAdminChange({
+      type: 'connect_admin_change_request',
+      fromUserId: actorId,
+      toUserId: ownerId,
+      page,
+      chatId: chat._id,
+      title,
+      body,
+    });
+  }
+
+  return { request, created: true, actorName };
+};
+
 /**
- * Remove a member from a connect group (admin/owner). Also unfollows them from the page.
+ * Remove a member from a connect group (owner immediate; co-admin → host approval).
  * POST /api/v1/chat/room/:chatId/members/remove  { userId }
  */
 exports.removeGroupMember = async (req, res) => {
@@ -2886,7 +3225,9 @@ exports.removeGroupMember = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole, findAdminEntry } = loaded;
+    const typeErr = ensureConnectPageAdminChat(loaded);
+    if (typeErr) return sendError(res, typeErr[0], typeErr[1]);
+    const { chat, page, myRole, findAdminEntry } = loaded;
 
     if (myRole !== 'owner' && myRole !== 'admin') {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only admins can remove members');
@@ -2896,7 +3237,7 @@ exports.removeGroupMember = async (req, res) => {
     if (targetEntry?.role === 'owner') {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Cannot remove the page owner');
     }
-    // Co-admins may only remove regular members (not other admins)
+    // Co-admins may only request removal of regular members (not other admins)
     if (myRole === 'admin' && targetEntry && (targetEntry.role === 'admin' || targetEntry.status === 'pending')) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only the owner can remove admins');
     }
@@ -2916,39 +3257,43 @@ exports.removeGroupMember = async (req, res) => {
     }
 
     const User = require('../models/User');
-    const targetUser = await User.findById(targetUserId).select('fullName username').lean();
+    const [targetUser, actorUser] = await Promise.all([
+      User.findById(targetUserId).select('fullName username').lean(),
+      User.findById(actorId).select('fullName username').lean(),
+    ]);
     const targetName = targetUser?.fullName || targetUser?.username || 'Member';
+    const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+    const pageName = page?.name || 'community';
 
-    chat.participants = (chat.participants || []).filter(
-      (p) => p && p.toString() !== targetUserId.toString()
-    );
-    chat.admins = (chat.admins || []).filter(
-      (a) => (a.userId?._id || a.userId)?.toString() !== targetUserId.toString()
-    );
-    chat.markModified('participants');
-    chat.markModified('admins');
-    await appendSystemMessage(chat, actorId, `${targetName} was removed`);
-    await saveChatAndEmitSystem(chat);
-
-    await ConnectFollow.deleteOne({
-      followerId: targetUserId,
-      connectPageId: pageId,
-    });
-
-    try {
-      const ConnectPage = require('../models/ConnectPage');
-      const liveCount = await ConnectFollow.countDocuments({
-        connectPageId: pageId,
-        status: 'active',
+    // Co-admin → request host approval instead of removing immediately
+    if (myRole === 'admin') {
+      const { request, created } = await queueAdminChangeRequest({
+        chat,
+        page,
+        actorId,
+        actorName,
+        type: 'remove_member',
+        payload: { targetUserId, targetName },
+        title: 'Member removal request',
+        body: `${actorName} requested to remove ${targetName} from ${pageName}`,
       });
-      await ConnectPage.findByIdAndUpdate(pageId, { $set: { followerCount: liveCount } });
-    } catch (syncErr) {
-      logger.warn('removeGroupMember followerCount sync failed:', syncErr?.message);
+      return sendSuccess(
+        res,
+        200,
+        created ? 'Removal requested — waiting for host approval' : 'Removal already pending host approval',
+        {
+          pending: true,
+          request: serializeAdminChangeRequest(request),
+          pendingAdminChangeRequests: pendingAdminChangeRequests(chat).map(serializeAdminChangeRequest),
+        }
+      );
     }
 
+    const result = await applyRemoveMemberChange(chat, actorId, targetUserId, targetName);
     return sendSuccess(res, 200, 'Member removed', {
-      removedUserId: targetUserId,
+      removedUserId: result.removedUserId,
       chatId,
+      pending: false,
     });
   } catch (error) {
     logger.error('Error removing group member:', error);
@@ -2958,7 +3303,7 @@ exports.removeGroupMember = async (req, res) => {
 
 /**
  * Set who can send messages in a connect group chat.
- * Owner or active co-admin. Values: everyone | admins | owner
+ * Owner applies immediately; co-admin requests host approval.
  * PATCH /api/v1/chat/room/:chatId/send-permission  { sendPermission }
  */
 exports.updateGroupSendPermission = async (req, res) => {
@@ -2979,7 +3324,9 @@ exports.updateGroupSendPermission = async (req, res) => {
 
     const loaded = await loadConnectGroupChat(chatId, actorId);
     if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
-    const { chat, myRole } = loaded;
+    const typeErr = ensureConnectPageAdminChat(loaded);
+    if (typeErr) return sendError(res, typeErr[0], typeErr[1]);
+    const { chat, page, myRole } = loaded;
 
     if (myRole !== 'owner' && myRole !== 'admin') {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only admins can change who can send messages');
@@ -2987,41 +3334,228 @@ exports.updateGroupSendPermission = async (req, res) => {
 
     const prev = normalizeSendPermission(chat.sendPermission);
     if (prev === next) {
-      return sendSuccess(res, 200, 'Send permission unchanged', { sendPermission: next });
+      return sendSuccess(res, 200, 'Send permission unchanged', {
+        sendPermission: next,
+        pending: false,
+      });
     }
 
-    chat.sendPermission = next;
-    const label =
-      next === 'owner'
-        ? 'Only the owner can send messages'
-        : next === 'admins'
-          ? 'Only admins can send messages'
-          : 'Everyone can send messages';
-    await appendSystemMessage(chat, actorId, label);
-    await saveChatAndEmitSystem(chat);
-
-    // Notify participants so clients can lock/unlock the composer
-    try {
-      const io = getSocketInstance();
-      if (io && io.of('/app')) {
-        const nsp = io.of('/app');
-        const chatIdStr = chat._id.toString();
-        for (const p of chat.participants || []) {
-          const pid = (p?._id || p)?.toString();
-          if (!pid) continue;
-          nsp.to(`user:${pid}`).emit('chat:update', {
-            chatId: chatIdStr,
-            sendPermission: next,
-          });
+    if (myRole === 'admin') {
+      const User = require('../models/User');
+      const actorUser = await User.findById(actorId).select('fullName username').lean();
+      const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+      const pageName = page?.name || 'community';
+      const nextLabel =
+        next === 'owner' ? 'only owner' : next === 'admins' ? 'only admins' : 'everyone';
+      const { request, created } = await queueAdminChangeRequest({
+        chat,
+        page,
+        actorId,
+        actorName,
+        type: 'send_permission',
+        payload: { sendPermission: next },
+        title: 'Chat setting change request',
+        body: `${actorName} requested who can send in ${pageName} → ${nextLabel}`,
+      });
+      return sendSuccess(
+        res,
+        200,
+        created
+          ? 'Send permission change requested — waiting for host approval'
+          : 'Send permission change already pending host approval',
+        {
+          pending: true,
+          sendPermission: prev,
+          request: serializeAdminChangeRequest(request),
+          pendingAdminChangeRequests: pendingAdminChangeRequests(chat).map(serializeAdminChangeRequest),
         }
-      }
-    } catch (socketErr) {
-      logger.warn('updateGroupSendPermission socket notify failed:', socketErr?.message);
+      );
     }
 
-    return sendSuccess(res, 200, 'Send permission updated', { sendPermission: next });
+    const applied = await applySendPermissionChange(chat, actorId, next);
+    return sendSuccess(res, 200, 'Send permission updated', {
+      sendPermission: applied,
+      pending: false,
+    });
   } catch (error) {
     logger.error('Error updating group send permission:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to update send permission');
+  }
+};
+
+/**
+ * Owner accepts a co-admin management change request.
+ * POST /api/v1/chat/room/:chatId/admin-changes/accept  { requestId }
+ */
+exports.acceptAdminChangeRequest = async (req, res) => {
+  try {
+    const actorId = req.user._id;
+    const { chatId } = req.params;
+    const { requestId } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(chatId) || !mongoose.Types.ObjectId.isValid(requestId)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid chat or request ID');
+    }
+
+    const loaded = await loadConnectGroupChat(chatId, actorId);
+    if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
+    const typeErr = ensureConnectPageAdminChat(loaded);
+    if (typeErr) return sendError(res, typeErr[0], typeErr[1]);
+    const { chat, page, myRole } = loaded;
+
+    if (myRole !== 'owner') {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only the page owner can approve change requests');
+    }
+
+    const request = (chat.adminChangeRequests || []).find(
+      (r) => String(r._id) === String(requestId) && r.status === 'pending'
+    );
+    if (!request) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'No pending change request found');
+    }
+
+    const User = require('../models/User');
+    const actorUser = await User.findById(actorId).select('fullName username').lean();
+    const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+    const pageName = page?.name || 'community';
+    const requesterId = request.requestedBy;
+
+    if (request.type === 'send_permission') {
+      const applied = await applySendPermissionChange(
+        chat,
+        actorId,
+        request.payload?.sendPermission
+      );
+      request.status = 'accepted';
+      chat.markModified('adminChangeRequests');
+      await chat.save();
+      if (requesterId) {
+        await notifyConnectAdminChange({
+          type: 'connect_admin_change_accepted',
+          fromUserId: actorId,
+          toUserId: requesterId,
+          page,
+          chatId: chat._id,
+          title: 'Change approved',
+          body: `${actorName} approved your send-permission change for ${pageName}`,
+        });
+      }
+      return sendSuccess(res, 200, 'Change request approved', {
+        sendPermission: applied,
+        pendingAdminChangeRequests: pendingAdminChangeRequests(chat).map(serializeAdminChangeRequest),
+      });
+    }
+
+    if (request.type === 'remove_member') {
+      const targetUserId = request.payload?.targetUserId;
+      if (!targetUserId) {
+        return sendError(res, 'VALIDATION_FAILED', 'Remove request is missing a target member');
+      }
+      const result = await applyRemoveMemberChange(
+        chat,
+        actorId,
+        targetUserId,
+        request.payload?.targetName
+      );
+      request.status = 'accepted';
+      // Drop any other pending remove requests for the same member
+      chat.adminChangeRequests = (chat.adminChangeRequests || []).map((r) => {
+        if (
+          r.status === 'pending' &&
+          r.type === 'remove_member' &&
+          String(r.payload?.targetUserId || '') === String(targetUserId)
+        ) {
+          r.status = 'accepted';
+        }
+        return r;
+      });
+      chat.markModified('adminChangeRequests');
+      await chat.save();
+      if (requesterId) {
+        await notifyConnectAdminChange({
+          type: 'connect_admin_change_accepted',
+          fromUserId: actorId,
+          toUserId: requesterId,
+          page,
+          chatId: chat._id,
+          title: 'Change approved',
+          body: `${actorName} approved removing ${result.targetName} from ${pageName}`,
+        });
+      }
+      return sendSuccess(res, 200, 'Member removal approved', {
+        removedUserId: result.removedUserId,
+        pendingAdminChangeRequests: pendingAdminChangeRequests(chat).map(serializeAdminChangeRequest),
+      });
+    }
+
+    return sendError(res, 'VALIDATION_FAILED', 'Unknown change request type');
+  } catch (error) {
+    logger.error('Error accepting admin change request:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to approve change request');
+  }
+};
+
+/**
+ * Owner rejects a co-admin management change request (or requester cancels).
+ * POST /api/v1/chat/room/:chatId/admin-changes/reject  { requestId }
+ */
+exports.rejectAdminChangeRequest = async (req, res) => {
+  try {
+    const actorId = req.user._id;
+    const { chatId } = req.params;
+    const { requestId } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(chatId) || !mongoose.Types.ObjectId.isValid(requestId)) {
+      return sendError(res, 'VALIDATION_FAILED', 'Invalid chat or request ID');
+    }
+
+    const loaded = await loadConnectGroupChat(chatId, actorId);
+    if (loaded.error) return sendError(res, loaded.error[0], loaded.error[1]);
+    const typeErr = ensureConnectPageAdminChat(loaded);
+    if (typeErr) return sendError(res, typeErr[0], typeErr[1]);
+    const { chat, page, myRole } = loaded;
+
+    const request = (chat.adminChangeRequests || []).find(
+      (r) => String(r._id) === String(requestId) && r.status === 'pending'
+    );
+    if (!request) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'No pending change request found');
+    }
+
+    const isRequester = String(request.requestedBy) === String(actorId);
+    if (myRole !== 'owner' && !isRequester) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only the owner or requester can cancel this change request'
+      );
+    }
+
+    request.status = 'rejected';
+    chat.markModified('adminChangeRequests');
+    await chat.save();
+
+    if (myRole === 'owner' && request.requestedBy && String(request.requestedBy) !== String(actorId)) {
+      const User = require('../models/User');
+      const actorUser = await User.findById(actorId).select('fullName username').lean();
+      const actorName = actorUser?.fullName || actorUser?.username || 'Someone';
+      const pageName = page?.name || 'community';
+      await notifyConnectAdminChange({
+        type: 'connect_admin_change_rejected',
+        fromUserId: actorId,
+        toUserId: request.requestedBy,
+        page,
+        chatId: chat._id,
+        title: 'Change declined',
+        body: `${actorName} declined your change request for ${pageName}`,
+      });
+    }
+
+    return sendSuccess(res, 200, 'Change request rejected', {
+      pendingAdminChangeRequests: pendingAdminChangeRequests(chat).map(serializeAdminChangeRequest),
+    });
+  } catch (error) {
+    logger.error('Error rejecting admin change request:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to reject change request');
   }
 };

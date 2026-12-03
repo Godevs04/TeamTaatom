@@ -31,6 +31,7 @@ import { trackPostView } from '../../services/analytics';
 import { realtimePostsService } from '../../services/realtimePosts';
 import { formatViewCount } from '../../utils/numberFormat';
 import PostComments from '../../components/post/PostComments';
+import HashtagMentionText from '../../components/HashtagMentionText';
 import ShareModal from '../../components/ShareModal';
 import { savedEvents, normalizeId } from '../../utils/savedEvents';
 import { createLogger } from '../../utils/logger';
@@ -1273,33 +1274,57 @@ export default function WatchDetailScreen() {
               <>
                 {previewComments.map((item) => {
                   const user = item.user || {};
+                  const userId =
+                    typeof user._id === 'string' && user._id && user._id !== 'unknown'
+                      ? user._id
+                      : null;
+                  const openProfile = () => {
+                    if (userId) router.push(`/profile/${userId}`);
+                  };
                   return (
                     <View key={item._id} style={styles.commentRow}>
-                      {user.profilePic ? (
-                        <Image source={{ uri: user.profilePic }} style={styles.commentAvatar} />
-                      ) : (
-                        <View
-                          style={[
-                            styles.commentAvatar,
-                            styles.avatarFallback,
-                            { backgroundColor: colors.actionBg },
-                          ]}
-                        >
-                          <Ionicons name="person" size={12} color={colors.accent} />
-                        </View>
-                      )}
+                      <Pressable
+                        onPress={openProfile}
+                        disabled={!userId}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open ${user.fullName || 'user'} profile`}
+                      >
+                        {user.profilePic ? (
+                          <Image source={{ uri: user.profilePic }} style={styles.commentAvatar} />
+                        ) : (
+                          <View
+                            style={[
+                              styles.commentAvatar,
+                              styles.avatarFallback,
+                              { backgroundColor: colors.actionBg },
+                            ]}
+                          >
+                            <Ionicons name="person" size={12} color={colors.accent} />
+                          </View>
+                        )}
+                      </Pressable>
                       <View style={styles.commentBody}>
                         <View style={styles.commentTop}>
-                          <Text style={[styles.commentName, { color: colors.text }]} numberOfLines={1}>
-                            {user.fullName || 'Traveler'}
-                          </Text>
+                          <Pressable
+                            onPress={openProfile}
+                            disabled={!userId}
+                            hitSlop={6}
+                            style={{ flexShrink: 1 }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Open ${user.fullName || 'user'} profile`}
+                          >
+                            <Text style={[styles.commentName, { color: colors.text }]} numberOfLines={1}>
+                              {user.fullName || 'Traveler'}
+                            </Text>
+                          </Pressable>
                           <Text style={[styles.commentTime, { color: colors.meta }]}>
                             {formatCommentTime(item.createdAt)}
                           </Text>
                         </View>
-                        <Text style={[styles.commentText, { color: colors.text }]} numberOfLines={3}>
-                          {item.text}
-                        </Text>
+                        <HashtagMentionText
+                          text={item.text}
+                          style={[styles.commentText, { color: colors.text }]}
+                        />
                       </View>
                     </View>
                   );

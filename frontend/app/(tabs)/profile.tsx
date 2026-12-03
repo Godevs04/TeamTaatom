@@ -873,9 +873,12 @@ export default function ProfileScreen() {
   }, [updateSubscriptionStatus]);
 
   // Real-time notification badge: increment count when a new notification arrives via socket
+  // Server emits { userId, notification } — only count when a real notification id is present.
   useEffect(() => {
-    const onNotification = () => {
-      setUnreadCount(prev => prev + 1);
+    const onNotification = (payload: any) => {
+      const incoming = payload?.notification ?? payload;
+      if (!incoming?._id) return;
+      setUnreadCount((prev) => prev + 1);
     };
     socketService.subscribe('notification', onNotification);
     return () => {

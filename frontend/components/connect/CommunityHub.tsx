@@ -12,6 +12,7 @@ import {
   Platform,
   Image,
   Alert,
+  Keyboard,
   KeyboardAvoidingView,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -21,6 +22,18 @@ import { useRouter } from 'expo-router';
 import { confirmDestructive } from '../../utils/confirmDestructive';
 import { useTheme } from '../../context/ThemeContext';
 import DateTimeField from '../ui/DateTimeField';
+import TimeZoneInlinePicker from '../ui/TimeZoneInlinePicker';
+import {
+  formatEventDateTime,
+  formatEventTimeOnly,
+  getDeviceTimeZone,
+  getTimeZoneOffsetLabel,
+  getTimeZoneShortName,
+  normalizeTimeZone,
+  pickerDateToUtc,
+  timeZoneCityLabel,
+  utcToPickerDate,
+} from '../../utils/timeZones';
 import {
   AllowedEntryMedia,
   CommunityEvent,
@@ -33,6 +46,7 @@ import {
   getCompetitionLeaderboard,
   inviteToGroupChat,
   joinGroupChat,
+  getCommunityEvent,
   listCommunityEvents,
   listGroupChats,
   listGroupJoinRequests,
@@ -58,8 +72,13 @@ import {
   LeaderboardRow,
 } from '../../services/community';
 import { contentRoute } from '../../utils/contentRoutes';
+import { optimizeMediaUrl } from '../../utils/optimizeMediaUrl';
+import { uploadContentImage } from '../../services/connect';
+import * as ImagePicker from 'expo-image-picker';
 
 const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ['post', 'short', 'long_video', 'other'];
+/** New events default to Others only — host opts into posts/shorts/videos. */
+const DEFAULT_ALLOWED_ENTRY_MEDIA: AllowedEntryMedia[] = ['other'];
 const MAX_CUSTOM_COLUMNS = 8;
 
 const DEFAULT_POINTS_CONFIG: CompetitionPointsConfig = {
@@ -483,6 +502,46 @@ function canUploadEntryKind(
   return used < cap;
 }
 
+/** When entry upload buttons may appear (schedule + competition window). */
+function getEventSubmissionGate(
+  ev: CommunityEvent | null | undefined
+): 'open' | 'not_started' | 'ended' | 'closed' | 'cancelled' | 'unavailable' {
+  if (!ev) return 'unavailable';
+  if (ev.status === 'cancelled') return 'cancelled';
+  const comp = ev.competition;
+  if (comp && comp.enabled === false) return 'unavailable';
+  if (comp && (comp.submissionsOpen === false || comp.frozen)) return 'closed';
+  const now = Date.now();
+  const startMs = ev.startsAt ? new Date(ev.startsAt).getTime() : NaN;
+  if (Number.isFinite(startMs) && now < startMs) return 'not_started';
+  const endMs = ev.endsAt ? new Date(ev.endsAt).getTime() : NaN;
+  if (Number.isFinite(endMs) && now > endMs) return 'ended';
+  const cStart = comp?.startsAt ? new Date(comp.startsAt).getTime() : NaN;
+  if (Number.isFinite(cStart) && now < cStart) return 'not_started';
+  const cEnd = comp?.endsAt ? new Date(comp.endsAt).getTime() : NaN;
+  if (Number.isFinite(cEnd) && now > cEnd) return 'ended';
+  return 'open';
+}
+
+function eventSubmissionGateMessage(
+  gate: ReturnType<typeof getEventSubmissionGate>
+): string | null {
+  switch (gate) {
+    case 'not_started':
+      return 'Uploads open when the event starts. You can browse entries meanwhile.';
+    case 'ended':
+      return 'This event has ended — uploads are closed.';
+    case 'closed':
+      return 'Submissions are closed for this event.';
+    case 'cancelled':
+      return 'This event was cancelled — uploads are closed.';
+    case 'unavailable':
+      return 'Entry uploads are not available for this event.';
+    default:
+      return null;
+  }
+}
+
 function defaultEventStart(): Date {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -498,6 +557,12 @@ type Props = {
   canManage: boolean;
   isMember: boolean;
   isCommunity: boolean;
+  communityName?: string;
+  communityProfileImage?: string;
+  /** Open Events tab immediately (deep link). */
+  initialTab?: TabKey;
+  /** Open this event's detail/competition modal after events load. */
+  initialEventId?: string;
 };
 
 type StaffRow = {
@@ -524,10 +589,22 @@ function privacyIcon(privacy: string): keyof typeof Ionicons.glyphMap {
   return 'globe-outline';
 }
 
-export default function CommunityHub({ pageId, canManage, isMember, isCommunity }: Props) {
+export default function CommunityHub({
+  pageId,
+  canManage,
+  isMember,
+  isCommunity,
+  communityName,
+  communityProfileImage,
+  initialTab,
+  initialEventId,
+}: Props) {
   const { theme, isDark } = useTheme();
   const router = useRouter();
-  const [tab, setTab] = useState<TabKey>('chats');
+  const [tab, setTab] = useState<TabKey>(
+    initialEventId ? 'events' : initialTab === 'events' || initialTab === 'find' ? initialTab : 'chats'
+  );
+  const deepLinkEventHandled = useRef(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [myRole, setMyRole] = useState<CommunityRole>(canManage ? 'owner' : null);
@@ -552,14 +629,25 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   const [eventTitle, setEventTitle] = useState('');
   const [eventDescription, setEventDescription] = useState('');
   const [eventStarts, setEventStarts] = useState<Date>(defaultEventStart());
+  const [eventTimeZone, setEventTimeZone] = useState<string>(getDeviceTimeZone());
+  const [showTimeZonePicker, setShowTimeZonePicker] = useState(false); // inline expand in create form
   const [eventEnds, setEventEnds] = useState<Date | null>(null);
   const [eventLocation, setEventLocation] = useState('');
+  /** Storage key for a new/changed event cover; null = leave unchanged on edit. */
+  const [eventCoverStorageKey, setEventCoverStorageKey] = useState<string | null>(null);
+  /** Local or signed preview URL for the cover picker. */
+  const [eventCoverPreviewUri, setEventCoverPreviewUri] = useState<string>('');
+  const [eventCoverUploading, setEventCoverUploading] = useState(false);
+  /** True when host cleared a custom cover (fall back to community profile). */
+  const [eventCoverCleared, setEventCoverCleared] = useState(false);
   const [eventMaxParticipants, setEventMaxParticipants] = useState('');
   const [eventTeamSize, setEventTeamSize] = useState('2');
   const [eventVisibility, setEventVisibility] = useState<'public' | 'members' | 'private'>('members');
   const [eventMode, setEventMode] = useState<'individual' | 'group' | 'both'>('individual');
-  const [eventAllowedMedia, setEventAllowedMedia] = useState<AllowedEntryMedia[]>([...ALL_ENTRY_MEDIA]);
-  const [eventQuotaMode, setEventQuotaMode] = useState<'total' | 'per_type'>('total');
+  const [eventAllowedMedia, setEventAllowedMedia] = useState<AllowedEntryMedia[]>([
+    ...DEFAULT_ALLOWED_ENTRY_MEDIA,
+  ]);
+  const [eventQuotaMode, setEventQuotaMode] = useState<'total' | 'per_type'>('per_type');
   const [eventMaxEntriesTotal, setEventMaxEntriesTotal] = useState('1');
   const [eventMaxEntriesByType, setEventMaxEntriesByType] = useState<
     Record<AllowedEntryMedia, string>
@@ -583,6 +671,32 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   const [registeringEventId, setRegisteringEventId] = useState<string | null>(null);
   const [createEventFeedback, setCreateEventFeedback] = useState<string | null>(null);
   const competitionLoadGen = useRef(0);
+  const createEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const manageEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const [keyboardPad, setKeyboardPad] = useState(0);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = Keyboard.addListener(showEvt, (e) => {
+      // Leave room above the sticky wizard footer / home indicator.
+      setKeyboardPad(Math.max(0, e.endCoordinates.height - 24));
+    });
+    const onHide = Keyboard.addListener(hideEvt, () => setKeyboardPad(0));
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
+
+  const ensureInputVisible = useCallback((which: 'create' | 'manage' = 'create') => {
+    const ref = which === 'manage' ? manageEventScrollRef : createEventScrollRef;
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        ref.current?.scrollToEnd({ animated: true });
+      }, Platform.OS === 'ios' ? 80 : 120);
+    });
+  }, []);
   const [boardScoringSystem, setBoardScoringSystem] = useState<'legacy' | 'points_table'>('legacy');
   const [boardRankMode, setBoardRankMode] = useState<'engagement' | 'judges' | 'hybrid'>('engagement');
   const [boardPointsConfig, setBoardPointsConfig] = useState<CompetitionPointsConfig | null>(null);
@@ -617,9 +731,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   const ink = theme.colors.text;
   const accent = theme.colors.primary;
 
-  const loadTab = useCallback(async () => {
+  const groupChatsRef = useRef(groupChats);
+  const eventsRef = useRef(events);
+  const membersRef = useRef(members);
+  groupChatsRef.current = groupChats;
+  eventsRef.current = events;
+  membersRef.current = members;
+
+  const loadTab = useCallback(async (opts?: { forceSpinner?: boolean }) => {
     if (!isCommunity) return;
-    setLoading(true);
+    const hasCached =
+      (tab === 'chats' && groupChatsRef.current.length > 0) ||
+      (tab === 'events' && eventsRef.current.length > 0) ||
+      (tab === 'find' && membersRef.current.length > 0);
+    // Keep list visible when returning from chat / soft refresh.
+    if (opts?.forceSpinner || !hasCached) setLoading(true);
     setError(null);
     try {
       if (tab === 'chats') {
@@ -640,7 +766,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   }, [isCommunity, pageId, tab, findQuery]);
 
   useEffect(() => {
-    loadTab();
+    void loadTab();
   }, [loadTab]);
 
   const refreshRoles = useCallback(async () => {
@@ -719,15 +845,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
     setEditingEventId(null);
     setEventTitle('');
     setEventDescription('');
+    setEventTimeZone(getDeviceTimeZone());
     setEventStarts(defaultEventStart());
     setEventEnds(null);
+    setShowTimeZonePicker(false);
     setEventLocation('');
+    setEventCoverStorageKey(null);
+    setEventCoverPreviewUri('');
+    setEventCoverUploading(false);
+    setEventCoverCleared(false);
     setEventMaxParticipants('');
     setEventTeamSize('2');
     setEventVisibility('members');
     setEventMode('individual');
-    setEventAllowedMedia([...ALL_ENTRY_MEDIA]);
-    setEventQuotaMode('total');
+    setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
+    setEventQuotaMode('per_type');
     setEventMaxEntriesTotal('1');
     setEventMaxEntriesByType({ post: '1', short: '1', long_video: '1', other: '1' });
     setEventRegistrationOpen(true);
@@ -742,6 +874,52 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   const openCreateEvent = () => {
     resetEventForm();
     setCreateEventOpen(true);
+  };
+
+  const pickEventCoverImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert('Permission needed', 'Allow photo library access to set an event image.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets?.[0]?.uri) return;
+      const localUri = result.assets[0].uri;
+      setEventCoverPreviewUri(localUri);
+      setEventCoverUploading(true);
+      setCreateEventFeedback(null);
+      try {
+        const up = await uploadContentImage(pageId, localUri);
+        const key = up?.storageKey;
+        if (!key) throw new Error('Upload did not return a storage key');
+        setEventCoverStorageKey(key);
+        setEventCoverCleared(false);
+        if (up.signedUrl) setEventCoverPreviewUri(up.signedUrl);
+      } catch (e: any) {
+        setEventCoverPreviewUri('');
+        setEventCoverStorageKey(null);
+        const msg = e?.message || 'Failed to upload event image';
+        setCreateEventFeedback(msg);
+        Alert.alert('Upload failed', msg);
+      } finally {
+        setEventCoverUploading(false);
+      }
+    } catch (e: any) {
+      Alert.alert('Error', e?.message || 'Could not open photo library');
+    }
+  };
+
+  const clearEventCoverImage = () => {
+    setEventCoverStorageKey(null);
+    setEventCoverPreviewUri('');
+    setEventCoverCleared(true);
   };
 
   const syncCompetitionFormFromEvent = (ev: CommunityEvent) => {
@@ -765,9 +943,17 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
     setEditingEventId(ev._id);
     setEventTitle(ev.title || '');
     setEventDescription(ev.description || '');
-    setEventStarts(ev.startsAt ? new Date(ev.startsAt) : defaultEventStart());
-    setEventEnds(ev.endsAt ? new Date(ev.endsAt) : null);
+    const tz = normalizeTimeZone(ev.timezone || getDeviceTimeZone());
+    setEventTimeZone(tz);
+    setEventStarts(ev.startsAt ? utcToPickerDate(ev.startsAt, tz) : defaultEventStart());
+    setEventEnds(ev.endsAt ? utcToPickerDate(ev.endsAt, tz) : null);
     setEventLocation(ev.location?.address || '');
+    setEventCoverStorageKey(null);
+    setEventCoverCleared(false);
+    setEventCoverUploading(false);
+    setEventCoverPreviewUri(
+      ev.coverImage && /^https?:\/\//i.test(ev.coverImage) ? ev.coverImage : ''
+    );
     setEventMaxParticipants(ev.maxParticipants != null ? String(ev.maxParticipants) : '');
     setEventTeamSize(ev.teamSize != null ? String(ev.teamSize) : '2');
     setEventVisibility((ev.visibility as 'public' | 'members' | 'private') || 'members');
@@ -775,11 +961,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
     setEventAllowedMedia(
       normalizeAllowedMedia(ev.competition?.allowedMedia || ev.allowedEntryMedia)
     );
-    const quotaMode =
-      ev.competition?.entryQuotaMode === 'per_type' || ev.entryQuotaMode === 'per_type'
-        ? 'per_type'
-        : 'total';
-    setEventQuotaMode(quotaMode);
+    setEventQuotaMode('per_type');
     setEventMaxEntriesTotal(
       String(
         Math.max(
@@ -801,26 +983,30 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
   };
 
   const buildEntryQuotaPayload = () => {
-    const maxEntriesTotal = Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1));
     const maxEntriesByType = {
       post: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.post) || 1)),
       short: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.short) || 1)),
       long_video: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.long_video) || 1)),
       other: Math.max(1, Math.min(20, Number(eventMaxEntriesByType.other) || 1)),
     };
+    // Always per selected type — "whole count" UI was removed.
+    const maxEntriesTotal = Math.max(
+      1,
+      eventAllowedMedia.reduce((sum, k) => sum + (maxEntriesByType[k] || 1), 0)
+    );
     return {
-      entryQuotaMode: eventQuotaMode,
+      entryQuotaMode: 'per_type' as const,
       maxEntriesTotal,
       maxEntriesByType,
     };
   };
 
   const formatEntryQuotaHint = () => {
-    if (eventQuotaMode === 'per_type') {
-      return eventAllowedMedia
-        .map((k) => {
-          const n = Math.max(1, Math.min(20, Number(eventMaxEntriesByType[k]) || 1));
-          const label =
+    if (!eventAllowedMedia.length) return 'Select at least one entry type';
+    return eventAllowedMedia
+      .map((k) => {
+        const n = Math.max(1, Math.min(20, Number(eventMaxEntriesByType[k]) || 1));
+        const label =
           k === 'long_video'
             ? 'videos'
             : k === 'short'
@@ -828,12 +1014,9 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               : k === 'other'
                 ? 'other'
                 : 'posts';
-          return `${n} ${label}`;
-        })
-        .join(', ');
-    }
-    const n = Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1));
-    return `${n} entr${n === 1 ? 'y' : 'ies'} total (any allowed type)`;
+        return `${n} ${label}`;
+      })
+      .join(', ');
   };
 
   const applyEventCompetitionSettings = async (eventId: string) => {
@@ -914,16 +1097,20 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
     }
     try {
       setLoading(true);
-      if (eventEnds && eventEnds.getTime() < eventStarts.getTime()) {
+      const quota = buildEntryQuotaPayload();
+      const tz = normalizeTimeZone(eventTimeZone);
+      const startsUtc = pickerDateToUtc(eventStarts, tz);
+      const endsUtc = eventEnds ? pickerDateToUtc(eventEnds, tz) : null;
+      if (endsUtc && endsUtc.getTime() < startsUtc.getTime()) {
         setError('End time must be after the start time');
         return;
       }
-      const quota = buildEntryQuotaPayload();
       const payload: Record<string, unknown> = {
         title: eventTitle.trim(),
         description: eventDescription.trim(),
-        startsAt: eventStarts.toISOString(),
-        endsAt: eventEnds ? eventEnds.toISOString() : null,
+        startsAt: startsUtc.toISOString(),
+        endsAt: endsUtc ? endsUtc.toISOString() : null,
+        timezone: tz,
         location: { address: eventLocation.trim() },
         maxParticipants: maxNum,
         teamSize: needsTeam ? teamSizeNum : null,
@@ -933,6 +1120,11 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
         ...quota,
         registrationOpen: eventRegistrationOpen,
       };
+      if (eventCoverStorageKey) {
+        payload.coverImage = eventCoverStorageKey;
+      } else if (eventCoverCleared) {
+        payload.coverImage = '';
+      }
       let savedEventId = editingEventId;
       if (editingEventId) {
         const updated = await updateCommunityEvent(editingEventId, payload);
@@ -992,6 +1184,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
 
   const openEventCompetition = async (eventId: string) => {
     const gen = ++competitionLoadGen.current;
+    setTab('events');
     setEventDetailId(eventId);
     setCompetitionFeedback(null);
     setManageEventId(null);
@@ -1017,6 +1210,47 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
       if (competitionLoadGen.current === gen) setBoardLoading(false);
     }
   };
+
+  useEffect(() => {
+    deepLinkEventHandled.current = false;
+  }, [initialEventId]);
+
+  // Deep link: /connect/page/:id?tab=events&eventId=…
+  useEffect(() => {
+    if (!initialEventId || deepLinkEventHandled.current || !isCommunity) return;
+    if (tab !== 'events') {
+      setTab('events');
+      return;
+    }
+    if (loading) return;
+
+    let cancelled = false;
+    (async () => {
+      const eid = String(initialEventId);
+      try {
+        const res = await getCommunityEvent(eid);
+        if (cancelled) return;
+        if (res?.event) {
+          setEvents((prev) =>
+            prev.some((e) => String(e._id) === String(res.event._id))
+              ? prev
+              : [res.event, ...prev]
+          );
+        }
+      } catch {
+        /* still open modal — board/entries may load by id */
+      }
+      if (cancelled) return;
+      deepLinkEventHandled.current = true;
+      await openEventCompetition(eid);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // intentionally omit openEventCompetition — one-shot deep link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialEventId, isCommunity, tab, loading]);
 
   const openEntryMedia = (post?: CompetitionEntry['post'] | null) => {
     const id = post?._id ? String(post._id) : '';
@@ -1370,11 +1604,14 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
 
         {error ? <Text style={[styles.error, { color: theme.colors.error }]}>{error}</Text> : null}
 
-        {loading ? (
+        {loading &&
+        ((tab === 'chats' && groupChats.length === 0) ||
+          (tab === 'events' && events.length === 0) ||
+          (tab === 'find' && members.length === 0)) ? (
           <ActivityIndicator style={{ marginVertical: 28 }} color={accent} />
         ) : null}
 
-        {!loading && tab === 'chats' ? (
+        {!(loading && groupChats.length === 0) && tab === 'chats' ? (
           <View style={styles.list}>
             {groupChats.length === 0 ? (
               <EmptyState
@@ -1490,7 +1727,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
           </View>
         ) : null}
 
-        {!loading && tab === 'events' ? (
+        {!(loading && events.length === 0) && tab === 'events' ? (
           <View style={styles.list}>
             {events.length === 0 ? (
               <EmptyState
@@ -1508,14 +1745,16 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 keyExtractor={(ev) => String(ev._id)}
                 style={{ maxHeight: 640 }}
                 renderItem={({ item: ev }) => {
+                const evTz = normalizeTimeZone(ev.timezone || getDeviceTimeZone());
                 const starts = new Date(ev.startsAt);
-                const dayNum = starts.toLocaleDateString(undefined, { day: 'numeric' });
-                const monthShort = starts.toLocaleDateString(undefined, { month: 'short' }).toUpperCase();
-                const timeLabel = starts.toLocaleString(undefined, {
-                  weekday: 'short',
-                  hour: 'numeric',
-                  minute: '2-digit',
+                const dayNum = starts.toLocaleDateString(undefined, {
+                  timeZone: evTz,
+                  day: 'numeric',
                 });
+                const monthShort = starts
+                  .toLocaleDateString(undefined, { timeZone: evTz, month: 'short' })
+                  .toUpperCase();
+                const timeLabel = formatEventTimeOnly(ev.startsAt, evTz);
                 const competitionOn = !!ev.competition?.enabled;
                 const regOpen = ev.registrationOpen !== false && ev.status !== 'cancelled';
                 const isWaitlisted = !!ev.isWaitlisted;
@@ -1569,21 +1808,72 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     ]}
                   >
                     <View style={styles.eventHero}>
-                      <LinearGradient
-                        colors={
-                          isDark
-                            ? ['rgba(245,158,11,0.22)', 'rgba(234,88,12,0.1)']
-                            : ['rgba(254,243,199,0.95)', 'rgba(253,230,138,0.55)']
-                        }
-                        style={styles.dateBlock}
-                      >
-                        <Text style={[styles.dateDay, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-                          {dayNum}
-                        </Text>
-                        <Text style={[styles.dateMonth, { color: isDark ? '#FBBF24' : '#B45309' }]}>
-                          {monthShort}
-                        </Text>
-                      </LinearGradient>
+                      {(() => {
+                        const rawUri = ev.coverImage || communityProfileImage || '';
+                        const profileUri = /^https?:\/\//i.test(rawUri) ? rawUri : '';
+                        const initial = (communityName || ev.title || '?').trim().charAt(0).toUpperCase();
+                        return (
+                          <View style={styles.eventProfileRail}>
+                            <View
+                              style={[
+                                styles.eventProfileAvatar,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(56,189,248,0.18)'
+                                    : 'rgba(28,115,180,0.12)',
+                                  borderColor: isDark
+                                    ? 'rgba(255,255,255,0.14)'
+                                    : 'rgba(15,23,42,0.08)',
+                                },
+                              ]}
+                            >
+                              {profileUri ? (
+                                <Image
+                                  source={{
+                                    uri: optimizeMediaUrl(profileUri, { width: 160, height: 160 }),
+                                  }}
+                                  style={styles.eventProfileImage}
+                                />
+                              ) : (
+                                <Text
+                                  style={{
+                                    color: isDark ? '#38BDF8' : '#1C73B4',
+                                    fontWeight: '800',
+                                    fontSize: 22,
+                                  }}
+                                >
+                                  {initial}
+                                </Text>
+                              )}
+                            </View>
+                            <View
+                              style={[
+                                styles.eventDateChip,
+                                {
+                                  backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
+                                  borderColor: isDark
+                                    ? 'rgba(251,191,36,0.4)'
+                                    : 'rgba(217,119,6,0.28)',
+                                },
+                              ]}
+                            >
+                              <Text
+                                style={[styles.eventDateChipDay, { color: isDark ? '#FBBF24' : '#B45309' }]}
+                              >
+                                {dayNum}
+                              </Text>
+                              <Text
+                                style={[
+                                  styles.eventDateChipMonth,
+                                  { color: isDark ? '#FCD34D' : '#D97706' },
+                                ]}
+                              >
+                                {monthShort}
+                              </Text>
+                            </View>
+                          </View>
+                        );
+                      })()}
 
                       <View style={styles.eventHeroBody}>
                         <View style={styles.eventTitleRow}>
@@ -1624,6 +1914,13 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                           {countdown ? `  ·  ${countdown}` : ''}
                           {ev.waitlistCount ? `  ·  ${ev.waitlistCount} waitlisted` : ''}
                         </Text>
+                        <View style={styles.eventLocRow}>
+                          <Ionicons name="globe-outline" size={13} color={muted} />
+                          <Text style={[styles.eventWhen, { color: muted, marginTop: 0 }]} numberOfLines={1}>
+                            Event timezone: {timeZoneCityLabel(evTz)} · {getTimeZoneShortName(evTz)} (
+                            {getTimeZoneOffsetLabel(evTz)})
+                          </Text>
+                        </View>
                         <Text style={[styles.eventWhen, { color: muted, marginTop: 2 }]} numberOfLines={1}>
                           Members can join
                           {ev.visibility === 'public'
@@ -2101,7 +2398,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
           </View>
         ) : null}
 
-        {!loading && tab === 'find' ? (
+        {!(loading && members.length === 0) && tab === 'find' ? (
           <View style={styles.list}>
             {canManageStaff && staff.length > 0 ? (
               <View style={{ marginBottom: 10 }}>
@@ -2154,10 +2451,10 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 placeholder="Search members by name"
                 placeholderTextColor={muted}
                 style={[styles.searchInput, { color: ink }]}
-                onSubmitEditing={loadTab}
+                onSubmitEditing={() => void loadTab()}
                 returnKeyType="search"
               />
-              <TouchableOpacity onPress={loadTab} hitSlop={8}>
+              <TouchableOpacity onPress={() => void loadTab()} hitSlop={8}>
                 <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
               </TouchableOpacity>
             </View>
@@ -2269,11 +2566,13 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
 
       {/* Create chat modal */}
       <Modal visible={createChatOpen} transparent animationType="fade" onRequestClose={() => setCreateChatOpen(false)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setCreateChatOpen(false)}>
+        <View style={styles.modalOverlay}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+            style={styles.modalBackdropHit}
+            onPress={() => setCreateChatOpen(false)}
+            accessibilityLabel="Close"
+          />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
             <View style={styles.modalHeaderRow}>
               <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>New group chat</Text>
               <TouchableOpacity
@@ -2332,32 +2631,38 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
             <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: accent }]} onPress={handleCreateChat}>
               <Text style={styles.primaryBtnText}>Create chat</Text>
             </TouchableOpacity>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
-      {/* Create / edit event modal */}
+      {/* Create / edit event modal — only closes via X or successful save */}
       <Modal
         visible={createEventOpen}
         transparent
         animationType="fade"
         onRequestClose={() => {
-          setCreateEventOpen(false);
-          resetEventForm();
+          // Android back: dismiss keyboard only — don't abandon the draft.
+          Keyboard.dismiss();
         }}
       >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => {
-            setCreateEventOpen(false);
-            resetEventForm();
-          }}
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
-          <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '88%' }]}
-            onPress={(e) => e.stopPropagation()}
-          >
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+          <View style={styles.modalOverlay}>
+            <Pressable
+              style={styles.modalBackdropHit}
+              onPress={Keyboard.dismiss}
+              accessibilityLabel="Dismiss keyboard"
+            />
+            <View
+              style={[
+                styles.modalCard,
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                 <LinearGradient
                   colors={isDark ? ['rgba(245,158,11,0.28)', 'rgba(234,88,12,0.16)'] : ['#FEF3C7', '#FDE68A']}
@@ -2381,6 +2686,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 </View>
                 <TouchableOpacity
                   onPress={() => {
+                    Keyboard.dismiss();
                     setCreateEventOpen(false);
                     resetEventForm();
                   }}
@@ -2452,6 +2758,21 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 })}
               </View>
 
+              <ScrollView
+                ref={createEventScrollRef}
+                style={styles.modalScroll}
+                contentContainerStyle={[
+                  styles.modalScrollContent,
+                  { paddingBottom: 28 + (createEventOpen ? keyboardPad : 0) },
+                ]}
+                showsVerticalScrollIndicator
+                keyboardShouldPersistTaps="always"
+                keyboardDismissMode="on-drag"
+                automaticallyAdjustKeyboardInsets
+                nestedScrollEnabled
+                bounces
+                scrollEventThrottle={16}
+              >
               {createEventStep === 0 ? (
               <>
               <View
@@ -2464,6 +2785,87 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 ]}
               >
                 <Text style={[styles.formSectionTitle, { color: muted }]}>Basics</Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+                  <TouchableOpacity
+                    onPress={pickEventCoverImage}
+                    disabled={eventCoverUploading || loading}
+                    activeOpacity={0.85}
+                    style={{
+                      width: 72,
+                      height: 72,
+                      borderRadius: 18,
+                      overflow: 'hidden',
+                      borderWidth: StyleSheet.hairlineWidth,
+                      borderColor: hairline,
+                      backgroundColor: isDark ? 'rgba(56,189,248,0.16)' : 'rgba(28,115,180,0.1)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {eventCoverPreviewUri ||
+                    (!eventCoverCleared && communityProfileImage && /^https?:\/\//i.test(communityProfileImage)) ? (
+                      <Image
+                        source={{
+                          uri: optimizeMediaUrl(
+                            eventCoverPreviewUri || communityProfileImage || '',
+                            { width: 160, height: 160 }
+                          ),
+                        }}
+                        style={{ width: '100%', height: '100%' }}
+                      />
+                    ) : (
+                      <Ionicons name="image-outline" size={26} color={muted} />
+                    )}
+                    {eventCoverUploading ? (
+                      <View
+                        style={{
+                          ...StyleSheet.absoluteFill,
+                          backgroundColor: 'rgba(15,23,42,0.45)',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <ActivityIndicator color="#fff" />
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                  <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+                    <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>Event image</Text>
+                    <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                      Optional. Defaults to the community profile photo if you skip this.
+                    </Text>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      <TouchableOpacity
+                        onPress={pickEventCoverImage}
+                        disabled={eventCoverUploading || loading}
+                        style={{
+                          paddingHorizontal: 10,
+                          paddingVertical: 6,
+                          borderRadius: 999,
+                          backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(28,115,180,0.1)',
+                        }}
+                      >
+                        <Text style={{ color: isDark ? '#38BDF8' : '#1C73B4', fontWeight: '700', fontSize: 12 }}>
+                          {eventCoverPreviewUri ? 'Change' : 'Upload'}
+                        </Text>
+                      </TouchableOpacity>
+                      {eventCoverPreviewUri || eventCoverStorageKey ? (
+                        <TouchableOpacity
+                          onPress={clearEventCoverImage}
+                          disabled={eventCoverUploading || loading}
+                          style={{
+                            paddingHorizontal: 10,
+                            paddingVertical: 6,
+                            borderRadius: 999,
+                            backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                          }}
+                        >
+                          <Text style={{ color: muted, fontWeight: '700', fontSize: 12 }}>Use community photo</Text>
+                        </TouchableOpacity>
+                      ) : null}
+                    </View>
+                  </View>
+                </View>
                 <TextInput
                   value={eventTitle}
                   onChangeText={setEventTitle}
@@ -2518,6 +2920,24 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   minimumDate={eventStarts}
                   placeholder="Select end date & time"
                 />
+                <TimeZoneInlinePicker
+                  value={eventTimeZone}
+                  onChange={setEventTimeZone}
+                  open={showTimeZonePicker}
+                  onOpenChange={setShowTimeZonePicker}
+                />
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 16 }}>
+                  Preview:{' '}
+                  <Text style={{ color: ink, fontWeight: '700' }}>
+                    {formatEventDateTime(
+                      pickerDateToUtc(eventStarts, eventTimeZone),
+                      eventTimeZone
+                    )}
+                  </Text>
+                </Text>
+                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                  Event times use this timezone (12-hour). Hosts can change it anytime after create.
+                </Text>
                 <TextInput
                   value={eventLocation}
                   onChangeText={setEventLocation}
@@ -2538,8 +2958,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               >
                 <Text style={[styles.formSectionTitle, { color: muted }]}>Capacity</Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
-                  Total people who can register. For teams, this must match members per team ×
-                  number of teams.
+                  Total people who can register. Leave blank for unlimited. For teams, this must
+                  match members per team × number of teams.
                 </Text>
                 <View style={styles.capacityRow}>
                   <TouchableOpacity
@@ -2552,12 +2972,26 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     <Ionicons name="remove" size={18} color={ink} />
                   </TouchableOpacity>
                   <View style={{ flex: 1, alignItems: 'center' }}>
-                    <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
-                      {eventMaxParticipants.trim()
-                        ? eventMaxParticipants.trim()
-                        : 'Unlimited'}
-                    </Text>
-                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                    <TextInput
+                      value={eventMaxParticipants}
+                      onChangeText={(t) => {
+                        const cleaned = t.replace(/[^\d]/g, '');
+                        setEventMaxParticipants(cleaned);
+                      }}
+                      keyboardType="number-pad"
+                      placeholder="Unlimited"
+                      placeholderTextColor={muted}
+                      style={[
+                        styles.capacityInput,
+                        {
+                          color: ink,
+                          borderColor: hairline,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)',
+                        },
+                      ]}
+                      onFocus={() => ensureInputVisible('create')}
+                    />
+                    <Text style={{ color: muted, fontSize: 11, marginTop: 4 }}>
                       Max participants
                     </Text>
                   </View>
@@ -2640,9 +3074,10 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   Allowed entries
                 </Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
-                  Tap to allow any mix — posts, shorts, videos, and/or others (score cards, etc.)
+                  Defaults to Others. Tap a type to allow it, then set how many of that type each
+                  member can upload.
                 </Text>
-                <View style={[styles.choiceGrid, { flexWrap: 'wrap' }]}>
+                <View style={[styles.choiceGrid, styles.choiceGridWrap]}>
                   {(
                     [
                       { key: 'post' as const, label: 'Posts', hint: 'Feed photos', icon: 'image-outline' as const },
@@ -2652,6 +3087,10 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     ] as const
                   ).map((opt) => {
                     const active = eventAllowedMedia.includes(opt.key);
+                    const limit = Math.max(
+                      1,
+                      Math.min(20, Number(eventMaxEntriesByType[opt.key]) || 1)
+                    );
                     return (
                       <TouchableOpacity
                         key={opt.key}
@@ -2670,156 +3109,80 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                           {
                             flexBasis: '46%',
                             flexGrow: 1,
-                            borderColor: active ? accent : hairline,
+                            position: 'relative',
+                            borderColor: active
+                              ? isDark
+                                ? 'rgba(34,197,94,0.55)'
+                                : 'rgba(22,163,74,0.45)'
+                              : hairline,
                             backgroundColor: active
                               ? isDark
-                                ? 'rgba(56,189,248,0.14)'
-                                : 'rgba(28,115,180,0.08)'
+                                ? 'rgba(34,197,94,0.12)'
+                                : 'rgba(34,197,94,0.08)'
                               : 'transparent',
                           },
                         ]}
                       >
-                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
-                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                        {active ? (
+                          <View style={styles.allowedTick}>
+                            <Ionicons name="checkmark" size={11} color="#fff" />
+                          </View>
+                        ) : null}
+                        <Ionicons
+                          name={opt.icon}
+                          size={16}
+                          color={active ? (isDark ? '#4ADE80' : '#16A34A') : muted}
+                        />
+                        <Text
+                          style={{
+                            color: active ? (isDark ? '#86EFAC' : '#15803D') : ink,
+                            fontWeight: '700',
+                            fontSize: 12,
+                          }}
+                        >
                           {opt.label}
                         </Text>
                         <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                        {active ? (
+                          <View
+                            style={styles.perTypeStepper}
+                            onStartShouldSetResponder={() => true}
+                          >
+                            <TouchableOpacity
+                              hitSlop={6}
+                              onPress={() =>
+                                setEventMaxEntriesByType((prev) => ({
+                                  ...prev,
+                                  [opt.key]: String(Math.max(1, limit - 1)),
+                                }))
+                              }
+                              style={[styles.perTypeStepBtn, { borderColor: hairline }]}
+                            >
+                              <Ionicons name="remove" size={14} color={ink} />
+                            </TouchableOpacity>
+                            <Text style={{ color: ink, fontWeight: '800', fontSize: 13, minWidth: 18, textAlign: 'center' }}>
+                              {limit}
+                            </Text>
+                            <TouchableOpacity
+                              hitSlop={6}
+                              onPress={() =>
+                                setEventMaxEntriesByType((prev) => ({
+                                  ...prev,
+                                  [opt.key]: String(Math.min(20, limit + 1)),
+                                }))
+                              }
+                              style={[styles.perTypeStepBtn, { borderColor: hairline }]}
+                            >
+                              <Ionicons name="add" size={14} color={ink} />
+                            </TouchableOpacity>
+                          </View>
+                        ) : null}
                       </TouchableOpacity>
                     );
                   })}
                 </View>
-
-                <Text style={[styles.formSectionTitle, { color: muted, marginTop: 12 }]}>
-                  Entry limits
-                </Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
-                  Cap how many entries each person (or team) can upload — one total count, or a
-                  limit per type.
-                </Text>
-                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                  {(
-                    [
-                      { key: 'total' as const, label: 'Whole count' },
-                      { key: 'per_type' as const, label: 'Per type' },
-                    ] as const
-                  ).map((opt) => {
-                    const on = eventQuotaMode === opt.key;
-                    return (
-                      <TouchableOpacity
-                        key={opt.key}
-                        onPress={() => setEventQuotaMode(opt.key)}
-                        style={{
-                          flex: 1,
-                          paddingVertical: 10,
-                          borderRadius: 12,
-                          borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: on ? accent : hairline,
-                          backgroundColor: on
-                            ? isDark
-                              ? 'rgba(56,189,248,0.14)'
-                              : 'rgba(28,115,180,0.08)'
-                            : 'transparent',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <Text style={{ color: on ? accent : ink, fontWeight: '700', fontSize: 13 }}>
-                          {opt.label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-                {eventQuotaMode === 'total' ? (
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <TouchableOpacity
-                      style={[styles.capacityBtn, { borderColor: hairline }]}
-                      onPress={() =>
-                        setEventMaxEntriesTotal(String(Math.max(1, (Number(eventMaxEntriesTotal) || 1) - 1)))
-                      }
-                    >
-                      <Ionicons name="remove" size={18} color={ink} />
-                    </TouchableOpacity>
-                    <View style={{ flex: 1, alignItems: 'center' }}>
-                      <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
-                        {Math.max(1, Math.min(20, Number(eventMaxEntriesTotal) || 1))}
-                      </Text>
-                      <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
-                        Max entries (any allowed type)
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      style={[styles.capacityBtn, { borderColor: hairline }]}
-                      onPress={() =>
-                        setEventMaxEntriesTotal(
-                          String(Math.min(20, (Number(eventMaxEntriesTotal) || 1) + 1))
-                        )
-                      }
-                    >
-                      <Ionicons name="add" size={18} color={ink} />
-                    </TouchableOpacity>
-                  </View>
-                ) : (
-                  <View style={{ gap: 8 }}>
-                    {eventAllowedMedia.map((kind) => {
-                      const label =
-                        MEDIA_KIND_LABEL[kind] || kind;
-                      const value = Math.max(
-                        1,
-                        Math.min(20, Number(eventMaxEntriesByType[kind]) || 1)
-                      );
-                      return (
-                        <View
-                          key={`quota-${kind}`}
-                          style={{
-                            flexDirection: 'row',
-                            alignItems: 'center',
-                            gap: 10,
-                            paddingVertical: 4,
-                          }}
-                        >
-                          <Text style={{ flex: 1, color: ink, fontWeight: '600', fontSize: 13 }}>
-                            {label}
-                          </Text>
-                          <TouchableOpacity
-                            style={[styles.capacityBtn, { borderColor: hairline }]}
-                            onPress={() =>
-                              setEventMaxEntriesByType((prev) => ({
-                                ...prev,
-                                [kind]: String(Math.max(1, value - 1)),
-                              }))
-                            }
-                          >
-                            <Ionicons name="remove" size={16} color={ink} />
-                          </TouchableOpacity>
-                          <Text
-                            style={{
-                              width: 28,
-                              textAlign: 'center',
-                              color: ink,
-                              fontWeight: '800',
-                              fontSize: 16,
-                            }}
-                          >
-                            {value}
-                          </Text>
-                          <TouchableOpacity
-                            style={[styles.capacityBtn, { borderColor: hairline }]}
-                            onPress={() =>
-                              setEventMaxEntriesByType((prev) => ({
-                                ...prev,
-                                [kind]: String(Math.min(20, value + 1)),
-                              }))
-                            }
-                          >
-                            <Ionicons name="add" size={16} color={ink} />
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    })}
-                  </View>
-                )}
                 <Text style={{ color: muted, fontSize: 11, marginTop: 8 }}>
-                  {formatEntryQuotaHint()}
+                  Per type · {formatEntryQuotaHint()}
                 </Text>
 
                 <Text style={[styles.formSectionTitle, { color: muted, marginTop: 12 }]}>
@@ -2884,10 +3247,32 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         <Ionicons name="remove" size={18} color={ink} />
                       </TouchableOpacity>
                       <View style={{ flex: 1, alignItems: 'center' }}>
-                        <Text style={{ color: ink, fontWeight: '800', fontSize: 18 }}>
-                          {Math.max(2, Number(eventTeamSize) || 2)}
-                        </Text>
-                        <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                        <TextInput
+                          value={eventTeamSize}
+                          onChangeText={(t) => {
+                            const cleaned = t.replace(/[^\d]/g, '');
+                            setEventTeamSize(cleaned);
+                          }}
+                          onBlur={() => {
+                            const n = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
+                            setEventTeamSize(String(n));
+                          }}
+                          keyboardType="number-pad"
+                          placeholder="2"
+                          placeholderTextColor={muted}
+                          style={[
+                            styles.capacityInput,
+                            {
+                              color: ink,
+                              borderColor: hairline,
+                              backgroundColor: isDark
+                                ? 'rgba(255,255,255,0.04)'
+                                : 'rgba(15,23,42,0.03)',
+                            },
+                          ]}
+                          onFocus={() => ensureInputVisible('create')}
+                        />
+                        <Text style={{ color: muted, fontSize: 11, marginTop: 4 }}>
                           People per team
                         </Text>
                       </View>
@@ -2946,35 +3331,9 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   </View>
                 ) : null}
 
-                <TouchableOpacity
-                  onPress={() => setEventRegistrationOpen((v) => !v)}
-                  style={[
-                    styles.regToggle,
-                    {
-                      borderColor: hairline,
-                      backgroundColor: eventRegistrationOpen
-                        ? isDark
-                          ? 'rgba(80,200,120,0.12)'
-                          : 'rgba(16,124,65,0.08)'
-                        : 'transparent',
-                      marginTop: 12,
-                    },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
-                      Registration open
-                    </Text>
-                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
-                      Community members can sign up now
-                    </Text>
-                  </View>
-                  <Ionicons
-                    name={eventRegistrationOpen ? 'toggle' : 'toggle-outline'}
-                    size={34}
-                    color={eventRegistrationOpen ? (isDark ? '#7DDEA3' : '#107C41') : muted}
-                  />
-                </TouchableOpacity>
+                <Text style={{ color: muted, fontSize: 11, marginTop: 10, lineHeight: 15 }}>
+                  Registration stays open after create. Close it anytime from Manage event.
+                </Text>
               </View>
               </>
               ) : null}
@@ -3010,10 +3369,10 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
-                      Enable competition
+                      Enable scoring system
                     </Text>
                     <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
-                      Leaderboard, entries gallery, and scoring
+                      Leaderboard, entries gallery, and ranking
                     </Text>
                   </View>
                   <Ionicons
@@ -3031,7 +3390,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     <View style={{ flexDirection: 'row', gap: 8 }}>
                       {(
                         [
-                          { key: 'legacy' as const, label: 'Classic' },
+                          { key: 'legacy' as const, label: 'Ranking' },
                           { key: 'points_table' as const, label: 'Points table' },
                         ] as const
                       ).map((opt) => {
@@ -3264,6 +3623,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                               <TextInput
                                 value={String(pts)}
                                 keyboardType="number-pad"
+                                onFocus={() => ensureInputVisible('create')}
                                 onChangeText={(t) => {
                                   const n = Math.max(
                                     0,
@@ -3422,6 +3782,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                             </TouchableOpacity>
                             <TextInput
                               value={col.label}
+                              onFocus={() => ensureInputVisible('create')}
                               onChangeText={(t) =>
                                 setPointsConfigDraft((prev) => ({
                                   ...prev,
@@ -3472,6 +3833,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                               onChangeText={setNewColumnLabel}
                               placeholder="New column e.g. Wins"
                               placeholderTextColor={muted}
+                              onFocus={() => ensureInputVisible('create')}
                               style={{
                                 flex: 1,
                                 borderWidth: StyleSheet.hairlineWidth,
@@ -3503,36 +3865,10 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                       </View>
                     )}
 
-                    <TouchableOpacity
-                      onPress={() => setEventSubmissionsOpen((v) => !v)}
-                      style={[
-                        styles.regToggle,
-                        {
-                          borderColor: hairline,
-                          backgroundColor: eventSubmissionsOpen
-                            ? isDark
-                              ? 'rgba(80,200,120,0.12)'
-                              : 'rgba(16,124,65,0.08)'
-                            : 'transparent',
-                        },
-                      ]}
-                    >
-                      <View style={{ flex: 1 }}>
-                        <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
-                          Competition entries open
-                        </Text>
-                        <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
-                          Members can submit entry media now
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name={eventSubmissionsOpen ? 'toggle' : 'toggle-outline'}
-                        size={34}
-                        color={
-                          eventSubmissionsOpen ? (isDark ? '#7DDEA3' : '#107C41') : muted
-                        }
-                      />
-                    </TouchableOpacity>
+                    <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                      Members can upload only after the event start time (and before the end time, if
+                      set). Close entries anytime from Manage event.
+                    </Text>
                   </View>
                 ) : null}
               </View>
@@ -3556,6 +3892,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   </Text>
                 </View>
               ) : null}
+              </ScrollView>
 
               <View style={[styles.wizardFooter, { borderTopColor: hairline }]}>
                 {createEventStep > 0 ? (
@@ -3613,9 +3950,9 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   </TouchableOpacity>
                 )}
               </View>
-            </ScrollView>
-          </Pressable>
-        </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Create team modal */}
@@ -3625,10 +3962,18 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
         animationType="fade"
         onRequestClose={() => setTeamEventId(null)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setTeamEventId(null)}>
+        <View style={styles.modalOverlay}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '88%' }]}
-            onPress={(e) => e.stopPropagation()}
+            style={styles.modalBackdropHit}
+            onPress={() => setTeamEventId(null)}
+            accessibilityLabel="Dismiss"
+          />
+          <View
+            style={[
+              styles.modalCard,
+              styles.modalCardSheet,
+              { backgroundColor: theme.colors.surface },
+            ]}
           >
             <View style={styles.modalHeaderRow}>
               <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Create team</Text>
@@ -3790,8 +4135,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
             >
               <Text style={styles.primaryBtnText}>Create & invite</Text>
             </TouchableOpacity>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Invite to invite-only chat */}
@@ -3801,11 +4146,13 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
         animationType="fade"
         onRequestClose={() => setInviteGroupId(null)}
       >
-        <Pressable style={styles.modalOverlay} onPress={() => setInviteGroupId(null)}>
+        <View style={styles.modalOverlay}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+            style={styles.modalBackdropHit}
+            onPress={() => setInviteGroupId(null)}
+            accessibilityLabel="Close"
+          />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
             <View style={styles.modalHeaderRow}>
               <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Invite member</Text>
               <TouchableOpacity
@@ -3880,17 +4227,19 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 </Text>
               ) : null}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Join requests */}
       <Modal visible={!!requestsGroupId} transparent animationType="fade" onRequestClose={() => setRequestsGroupId(null)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setRequestsGroupId(null)}>
+        <View style={styles.modalOverlay}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}
-            onPress={(e) => e.stopPropagation()}
-          >
+            style={styles.modalBackdropHit}
+            onPress={() => setRequestsGroupId(null)}
+            accessibilityLabel="Close"
+          />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
             <View style={styles.modalHeaderRow}>
               <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Join requests</Text>
               <TouchableOpacity
@@ -3938,23 +4287,32 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>No pending requests</Text>
               ) : null}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* Host manage sheet */}
       <Modal visible={!!manageEvent} transparent animationType="fade" onRequestClose={() => setManageEventId(null)}>
         <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
           style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
-          <Pressable style={styles.modalOverlay} onPress={() => setManageEventId(null)}>
+          <View style={styles.modalOverlay}>
             <Pressable
+              style={styles.modalBackdropHit}
+              onPress={() => {
+                Keyboard.dismiss();
+                setManageEventId(null);
+              }}
+              accessibilityLabel="Dismiss"
+            />
+            <View
               style={[
                 styles.modalCard,
-                { backgroundColor: theme.colors.surface, maxHeight: '92%', width: '100%' },
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface, maxHeight: '92%' },
               ]}
-              onPress={(e) => e.stopPropagation()}
             >
               <View style={styles.modalHeaderRow}>
                 <View style={{ flex: 1 }}>
@@ -3983,11 +4341,19 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 </TouchableOpacity>
               </View>
               <ScrollView
+                ref={manageEventScrollRef}
+                style={styles.modalScroll}
                 showsVerticalScrollIndicator
-                keyboardShouldPersistTaps="handled"
+                keyboardShouldPersistTaps="always"
+                keyboardDismissMode="on-drag"
+                automaticallyAdjustKeyboardInsets
                 nestedScrollEnabled
                 bounces
-                contentContainerStyle={{ paddingBottom: 28, gap: 8 }}
+                scrollEventThrottle={16}
+                contentContainerStyle={{
+                  paddingBottom: 28 + (manageEvent ? keyboardPad : 0),
+                  gap: 8,
+                }}
               >
             {manageFeedback ? (
               <View
@@ -4109,7 +4475,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 ]}
               >
                 {([
-                  { key: 'legacy' as const, label: 'Classic' },
+                  { key: 'legacy' as const, label: 'Ranking' },
                   { key: 'points_table' as const, label: 'Points table' },
                 ]).map((opt) => {
                   const on = scoringSystemDraft === opt.key;
@@ -4152,15 +4518,15 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         setManageFeedback(null);
                       } catch (e: any) {
                         const msg =
-                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                          e?.userMessage || e?.message || 'Could not open scoring. Try again.';
                         setManageFeedback({ type: 'error', text: msg });
-                        Alert.alert('Competition', msg);
+                        Alert.alert('Scoring', msg);
                       }
                     }}
                   >
                     <Ionicons name="star-outline" size={18} color={accent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
-                      Open competition · rank by judges
+                      Open scoring · rank by judges
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -4173,15 +4539,15 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         setManageFeedback(null);
                       } catch (e: any) {
                         const msg =
-                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                          e?.userMessage || e?.message || 'Could not open scoring. Try again.';
                         setManageFeedback({ type: 'error', text: msg });
-                        Alert.alert('Competition', msg);
+                        Alert.alert('Scoring', msg);
                       }
                     }}
                   >
                     <Ionicons name="heart-outline" size={18} color={accent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
-                      Open competition · rank by likes
+                      Open scoring · rank by likes
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity
@@ -4193,15 +4559,15 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         await enableCompetition(manageEvent._id, 'views', 'engagement');
                       } catch (e: any) {
                         const msg =
-                          e?.userMessage || e?.message || 'Could not open competition. Try again.';
+                          e?.userMessage || e?.message || 'Could not open scoring. Try again.';
                         setManageFeedback({ type: 'error', text: msg });
-                        Alert.alert('Competition', msg);
+                        Alert.alert('Scoring', msg);
                       }
                     }}
                   >
                     <Ionicons name="eye-outline" size={18} color={accent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
-                      Open competition · rank by views
+                      Open scoring · rank by views
                     </Text>
                   </TouchableOpacity>
                 </>
@@ -4339,6 +4705,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         <TextInput
                           value={String(pts)}
                           keyboardType="number-pad"
+                          onFocus={() => ensureInputVisible('manage')}
                           onChangeText={(t) => {
                             const n = Math.max(0, Math.round(Number(t.replace(/[^\d]/g, '')) || 0));
                             setPointsConfigDraft((prev) => {
@@ -4543,6 +4910,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                         onChangeText={setNewColumnLabel}
                         placeholder="New column e.g. Wins"
                         placeholderTextColor={muted}
+                        onFocus={() => ensureInputVisible('manage')}
                         style={{
                           flex: 1,
                           borderWidth: StyleSheet.hairlineWidth,
@@ -4732,49 +5100,65 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
               </View>
               ) : null}
               </ScrollView>
-            </Pressable>
-          </Pressable>
+            </View>
+          </View>
         </KeyboardAvoidingView>
       </Modal>
 
       {/* Competition — pick from your posts/shorts */}
       <Modal visible={!!eventDetailId} transparent animationType="fade" onRequestClose={() => setEventDetailId(null)}>
-        <Pressable style={styles.modalOverlay} onPress={() => setEventDetailId(null)}>
+        <View style={styles.modalOverlay}>
           <Pressable
-            style={[styles.modalCard, { backgroundColor: theme.colors.surface, maxHeight: '90%' }]}
-            onPress={(e) => e.stopPropagation()}
+            style={styles.modalBackdropHit}
+            onPress={() => setEventDetailId(null)}
+            accessibilityLabel="Dismiss"
+          />
+          <View
+            style={[
+              styles.modalCard,
+              styles.modalCardSheet,
+              { backgroundColor: theme.colors.surface, maxHeight: '90%' },
+            ]}
           >
-            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-                <LinearGradient
-                  colors={isDark ? ['rgba(251,191,36,0.28)', 'rgba(234,88,12,0.18)'] : ['#FEF3C7', '#FDE68A']}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Ionicons name="trophy" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
-                    Event entries
-                  </Text>
-                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
-                    Browse everyone’s media · upload a fresh entry below
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => setEventDetailId(null)}
-                  hitSlop={10}
-                  style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={18} color={muted} />
-                </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+              <LinearGradient
+                colors={isDark ? ['rgba(251,191,36,0.28)', 'rgba(234,88,12,0.18)'] : ['#FEF3C7', '#FDE68A']}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="trophy" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
+              </LinearGradient>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
+                  Event entries
+                </Text>
+                <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
+                  Browse everyone’s media · upload a fresh entry below
+                </Text>
               </View>
+              <TouchableOpacity
+                onPress={() => setEventDetailId(null)}
+                hitSlop={10}
+                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView
+              style={styles.modalScroll}
+              contentContainerStyle={styles.modalScrollContent}
+              showsVerticalScrollIndicator
+              keyboardShouldPersistTaps="handled"
+              nestedScrollEnabled
+              bounces
+              scrollEventThrottle={16}
+            >
               {(() => {
                 const detailEv = events.find((e) => e._id === eventDetailId);
                 const allowed = normalizeAllowedMedia(
@@ -4786,6 +5170,9 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     ? 'points table'
                     : detailEv?.competition?.rankMode || 'engagement';
                 const myEntries = eventEntries.filter((e) => e.isMine);
+                const submissionGate = getEventSubmissionGate(detailEv);
+                const uploadsOpen = submissionGate === 'open';
+                const gateMessage = eventSubmissionGateMessage(submissionGate);
                 const uploadActions: Array<{
                   key: AllowedEntryMedia;
                   label: string;
@@ -4793,7 +5180,7 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                   icon: keyof typeof Ionicons.glyphMap;
                   href: string;
                 }> = [];
-                if (eventDetailId) {
+                if (eventDetailId && uploadsOpen) {
                   if (allowed.includes('post') && canUploadEntryKind(detailEv, myEntries, 'post')) {
                     uploadActions.push({
                       key: 'post',
@@ -4834,9 +5221,48 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                     });
                   }
                 }
-                const atQuota = uploadActions.length === 0 && myEntries.length > 0;
+                const atQuota = uploadsOpen && uploadActions.length === 0 && myEntries.length > 0;
+                const detailTz = normalizeTimeZone(detailEv?.timezone || getDeviceTimeZone());
+                const scheduleLabel = detailEv?.startsAt
+                  ? formatEventDateTime(detailEv.startsAt, detailTz)
+                  : null;
+                const timezoneMention = `Event timezone: ${timeZoneCityLabel(detailTz)} · ${getTimeZoneShortName(detailTz)} (${getTimeZoneOffsetLabel(detailTz)})`;
                 return (
                   <>
+                    {scheduleLabel ? (
+                      <View style={{ gap: 6, marginBottom: 10 }}>
+                        <View
+                          style={[
+                            styles.ruleChip,
+                            {
+                              alignSelf: 'stretch',
+                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.045)',
+                              borderColor: hairline,
+                            },
+                          ]}
+                        >
+                          <Ionicons name="time-outline" size={12} color={muted} />
+                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600', flex: 1 }} numberOfLines={2}>
+                            {scheduleLabel}
+                          </Text>
+                        </View>
+                        <View
+                          style={[
+                            styles.ruleChip,
+                            {
+                              alignSelf: 'stretch',
+                              backgroundColor: isDark ? 'rgba(56,189,248,0.1)' : 'rgba(28,115,180,0.08)',
+                              borderColor: hairline,
+                            },
+                          ]}
+                        >
+                          <Ionicons name="globe-outline" size={12} color={muted} />
+                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600', flex: 1 }} numberOfLines={2}>
+                            {timezoneMention}
+                          </Text>
+                        </View>
+                      </View>
+                    ) : null}
                     <View style={styles.ruleChipRow}>
                       {[
                         { icon: 'albums-outline' as const, text: `Allowed: ${formatAllowedMediaLabel(allowed)}` },
@@ -4864,7 +5290,27 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                       Only a <Text style={{ fontWeight: '700', color: ink }}>new upload</Text> for
                       this event counts — likes and views start fresh.
                     </Text>
-                    {atQuota ? (
+                    {gateMessage ? (
+                      <View
+                        style={[
+                          styles.softAlert,
+                          {
+                            backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : 'rgba(224,242,254,0.85)',
+                            borderColor: isDark ? 'rgba(56,189,248,0.28)' : 'rgba(14,165,233,0.25)',
+                            marginBottom: 14,
+                          },
+                        ]}
+                      >
+                        <Ionicons
+                          name="time-outline"
+                          size={16}
+                          color={isDark ? '#38BDF8' : '#0284C7'}
+                        />
+                        <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                          {gateMessage}
+                        </Text>
+                      </View>
+                    ) : atQuota ? (
                       <View
                         style={[
                           styles.softAlert,
@@ -5778,8 +6224,8 @@ export default function CommunityHub({ pageId, canManage, isMember, isCommunity 
                 </TouchableOpacity>
               ) : null}
             </ScrollView>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -5976,24 +6422,52 @@ const styles = StyleSheet.create({
     gap: 12,
     alignItems: 'flex-start',
   },
-  dateBlock: {
+  eventProfileRail: {
     width: 56,
+    alignItems: 'center',
+  },
+  eventProfileAvatar: {
+    width: 56,
+    height: 56,
     borderRadius: 16,
-    paddingVertical: 10,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: StyleSheet.hairlineWidth,
   },
-  dateDay: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.6,
-    lineHeight: 26,
+  eventProfileImage: {
+    width: '100%',
+    height: '100%',
   },
-  dateMonth: {
-    fontSize: 10,
+  eventDateChip: {
+    marginTop: -9,
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 9,
+    borderWidth: StyleSheet.hairlineWidth,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#0F172A',
+        shadowOpacity: 0.1,
+        shadowRadius: 5,
+        shadowOffset: { width: 0, height: 2 },
+      },
+      android: { elevation: 2 },
+    }),
+  },
+  eventDateChipDay: {
+    fontSize: 12,
     fontWeight: '800',
-    letterSpacing: 0.8,
-    marginTop: 1,
+    lineHeight: 14,
+  },
+  eventDateChipMonth: {
+    fontSize: 9,
+    fontWeight: '700',
+    letterSpacing: 0.4,
+    lineHeight: 11,
   },
   eventHeroBody: { flex: 1, minWidth: 0 },
   eventTitleRow: {
@@ -6269,6 +6743,34 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginBottom: 10,
   },
+  tzField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 8,
+  },
+  tzIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capacityInput: {
+    width: '100%',
+    maxWidth: 140,
+    textAlign: 'center',
+    fontSize: 18,
+    fontWeight: '800',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: Platform.OS === 'ios' ? 10 : 6,
+  },
   capacityRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -6286,14 +6788,52 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
   },
+  choiceGridWrap: {
+    flexWrap: 'wrap',
+  },
   choiceCard: {
     flex: 1,
+    minWidth: 0,
     borderWidth: 1,
     borderRadius: 14,
     paddingVertical: 10,
     paddingHorizontal: 8,
     alignItems: 'center',
     gap: 4,
+  },
+  allowedTick: {
+    position: 'absolute',
+    top: 7,
+    right: 7,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#16A34A',
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#16A34A',
+        shadowOpacity: 0.35,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 1 },
+      },
+      android: { elevation: 2 },
+    }),
+  },
+  perTypeStepper: {
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  perTypeStepBtn: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   regToggle: {
     marginTop: 12,
@@ -6328,7 +6868,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
+  modalBackdropHit: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
   modalCard: { borderRadius: 22, padding: 18 },
+  modalCardSheet: {
+    maxHeight: '88%',
+    width: '100%',
+    alignSelf: 'center',
+    overflow: 'hidden',
+  },
+  modalScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  modalScrollContent: {
+    paddingBottom: 12,
+    flexGrow: 1,
+  },
   modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4, letterSpacing: -0.2 },
   modalHint: { fontSize: 13, lineHeight: 18, marginBottom: 14 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10, alignItems: 'center' },

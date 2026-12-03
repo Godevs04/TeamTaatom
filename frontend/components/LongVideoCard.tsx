@@ -12,6 +12,7 @@ import { useTheme } from '../context/ThemeContext';
 import { PostType } from '../types/post';
 import CloudGlassSurface from './cloud/CloudGlassSurface';
 import { formatViewCount } from '../utils/numberFormat';
+import { connectPagePath } from '../utils/connectRoutes';
 
 export function formatDuration(seconds?: number | null): string {
   if (seconds == null || Number.isNaN(Number(seconds))) return '';
@@ -87,9 +88,24 @@ function LongVideoCard({ post }: LongVideoCardProps) {
             {title}
           </Text>
           {(post.communityEventId || post.isCommunityEventEntry) ? (
-            <Text style={[styles.channel, { color: isDark ? '#38BDF8' : '#1C73B4' }]} numberOfLines={1}>
-              {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
-            </Text>
+            post.connectPageId ? (
+              <TouchableOpacity
+                onPress={() =>
+                  router.push(
+                    connectPagePath(post.connectPageId, { eventId: post.communityEventId }) as any
+                  )
+                }
+                hitSlop={8}
+              >
+                <Text style={[styles.channel, { color: isDark ? '#38BDF8' : '#1C73B4' }]} numberOfLines={1}>
+                  {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
+                </Text>
+              </TouchableOpacity>
+            ) : (
+              <Text style={[styles.channel, { color: isDark ? '#38BDF8' : '#1C73B4' }]} numberOfLines={1}>
+                {(post.communityEventTitle || post.communityPageName || 'Community event').trim()} · Event
+              </Text>
+            )
           ) : null}
           <Text style={[styles.channel, { color: colors.meta }]} numberOfLines={1}>
             {channel ? `${channel} · ` : ''}

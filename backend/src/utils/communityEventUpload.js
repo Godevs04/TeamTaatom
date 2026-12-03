@@ -132,6 +132,35 @@ function postTypeToEntryKind(postType) {
  * @param {'post'|'short'|'long_video'|'other'} mediaKind
  * @returns {Promise<{ok:true,event,competition,page,mode,teamId,pageName}|{ok:false,error:[string,string]}>}
  */
+/**
+ * Gate entry uploads by event schedule + competition window.
+ * Event start/end are the primary schedule; competition times tighten further when set.
+ */
+function assertEventSubmissionWindow(event, competition, now = new Date()) {
+  if (!event || event.status === 'cancelled') {
+    return { ok: false, error: ['RES_3001', 'Event not found'] };
+  }
+  if (event.startsAt && event.startsAt > now) {
+    return { ok: false, error: ['BIZ_7001', 'Event has not started yet'] };
+  }
+  if (event.endsAt && event.endsAt < now) {
+    return { ok: false, error: ['BIZ_7001', 'Event has ended'] };
+  }
+  if (!competition || !competition.enabled) {
+    return { ok: false, error: ['RES_3001', 'Competition not enabled for this event'] };
+  }
+  if (!competition.submissionsOpen || competition.frozen) {
+    return { ok: false, error: ['BIZ_7001', 'Submissions are closed for this event'] };
+  }
+  if (competition.startsAt && competition.startsAt > now) {
+    return { ok: false, error: ['BIZ_7001', 'Competition has not started'] };
+  }
+  if (competition.endsAt && competition.endsAt < now) {
+    return { ok: false, error: ['BIZ_7001', 'Competition has ended'] };
+  }
+  return { ok: true };
+}
+
 async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) {
   if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
     return { ok: false, error: ['VAL_2001', 'Invalid event ID'] };
@@ -158,15 +187,6 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   if (!competition) {
     return { ok: false, error: ['RES_3001', 'Competition not enabled for this event'] };
   }
-  if (!competition.submissionsOpen || competition.frozen) {
-    return { ok: false, error: ['BIZ_7001', 'Submissions are closed for this event'] };
-  }
-  if (competition.startsAt && competition.startsAt > new Date()) {
-    return { ok: false, error: ['BIZ_7001', 'Competition has not started'] };
-  }
-  if (competition.endsAt && competition.endsAt < new Date()) {
-    return { ok: false, error: ['BIZ_7001', 'Competition has ended'] };
-  }
 
   const allowed = normalizeAllowedMedia(competition.allowedMedia);
   if (!allowed.includes(mediaKind)) {
@@ -185,9 +205,8 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   }
 
   const event = await CommunityEvent.findById(eventId);
-  if (!event || event.status === 'cancelled') {
-    return { ok: false, error: ['RES_3001', 'Event not found'] };
-  }
+  const windowOk = assertEventSubmissionWindow(event, competition);
+  if (!windowOk.ok) return windowOk;
   const page = await ConnectPage.findById(event.connectPageId).lean();
   if (!page || page.status !== 'active') {
     return { ok: false, error: ['RES_3001', 'Community not found'] };
@@ -370,6 +389,7 @@ module.exports = {
   normalizeEntryQuota,
   formatEntryQuotaLabel,
   clampEntryQuota,
+  assertEventSubmissionWindow,
   resolveEventCompetitionUploadContext,
   communityFieldsFromEventCtx,
   createEventCompetitionSubmission,

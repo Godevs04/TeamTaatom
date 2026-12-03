@@ -18,6 +18,26 @@ const hasFiniteCoordinate = (value: unknown): value is number => (
   typeof value === 'number' && Number.isFinite(value)
 );
 
+function appendDetectedPlaceToFormData(
+  formData: FormData,
+  detectedPlace?: CreatePostData['detectedPlace']
+) {
+  if (!detectedPlace) return;
+  formData.append('detectedPlaceName', detectedPlace.name || '');
+  formData.append('detectedPlaceCountry', detectedPlace.country || '');
+  formData.append('detectedPlaceCountryCode', detectedPlace.countryCode || '');
+  formData.append('detectedPlaceCity', detectedPlace.city || '');
+  formData.append('detectedPlaceStateProvince', detectedPlace.stateProvince || '');
+  if (detectedPlace.latitude !== undefined && detectedPlace.latitude !== null) {
+    formData.append('detectedPlaceLatitude', detectedPlace.latitude.toString());
+  }
+  if (detectedPlace.longitude !== undefined && detectedPlace.longitude !== null) {
+    formData.append('detectedPlaceLongitude', detectedPlace.longitude.toString());
+  }
+  formData.append('detectedPlacePlaceId', detectedPlace.placeId || '');
+  formData.append('detectedPlaceFormattedAddress', detectedPlace.formattedAddress || '');
+}
+
 export interface CreatePostData {
   images: Array<{
     uri: string;
@@ -87,6 +107,8 @@ export interface CreateShortData {
   songVolume?: number;
   spotType?: string;
   travelInfo?: string;
+  /** Detected place for admin review / TripScore — same fields as photo posts. */
+  detectedPlace?: CreatePostData['detectedPlace'];
   /** When set, creates a fresh event competition entry (likes/views start at 0). */
   eventId?: string;
 }
@@ -277,22 +299,7 @@ export const createPostWithProgress = async (
     if ((data as any).aspectRatio) formData.append('aspectRatio', (data as any).aspectRatio);
     if ((data as any).filter && (data as any).filter !== 'original') formData.append('filter', (data as any).filter);
     
-    // Add detected place data for admin review
-    if (data.detectedPlace) {
-      formData.append('detectedPlaceName', data.detectedPlace.name || '');
-      formData.append('detectedPlaceCountry', data.detectedPlace.country || '');
-      formData.append('detectedPlaceCountryCode', data.detectedPlace.countryCode || '');
-      formData.append('detectedPlaceCity', data.detectedPlace.city || '');
-      formData.append('detectedPlaceStateProvince', data.detectedPlace.stateProvince || '');
-      if (data.detectedPlace.latitude !== undefined && data.detectedPlace.latitude !== null) {
-        formData.append('detectedPlaceLatitude', data.detectedPlace.latitude.toString());
-      }
-      if (data.detectedPlace.longitude !== undefined && data.detectedPlace.longitude !== null) {
-        formData.append('detectedPlaceLongitude', data.detectedPlace.longitude.toString());
-      }
-      formData.append('detectedPlacePlaceId', data.detectedPlace.placeId || '');
-      formData.append('detectedPlaceFormattedAddress', data.detectedPlace.formattedAddress || '');
-    }
+    appendDetectedPlaceToFormData(formData, data.detectedPlace);
     if (data.eventId) formData.append('eventId', data.eventId);
     if (data.entryMediaKind) formData.append('entryMediaKind', data.entryMediaKind);
 
@@ -380,24 +387,7 @@ export const createPost = async (data: CreatePostData): Promise<{ message: strin
     if ((data as any).aspectRatio) formData.append('aspectRatio', (data as any).aspectRatio);
     if ((data as any).filter && (data as any).filter !== 'original') formData.append('filter', (data as any).filter);
     
-    // Add detected place data for admin review
-    // Always send all fields if detectedPlace exists (even if some are empty strings)
-    // This ensures country and city are sent even if name is empty
-    if (data.detectedPlace) {
-      formData.append('detectedPlaceName', data.detectedPlace.name || '');
-      formData.append('detectedPlaceCountry', data.detectedPlace.country || '');
-      formData.append('detectedPlaceCountryCode', data.detectedPlace.countryCode || '');
-      formData.append('detectedPlaceCity', data.detectedPlace.city || '');
-      formData.append('detectedPlaceStateProvince', data.detectedPlace.stateProvince || '');
-      if (data.detectedPlace.latitude !== undefined && data.detectedPlace.latitude !== null) {
-        formData.append('detectedPlaceLatitude', data.detectedPlace.latitude.toString());
-      }
-      if (data.detectedPlace.longitude !== undefined && data.detectedPlace.longitude !== null) {
-        formData.append('detectedPlaceLongitude', data.detectedPlace.longitude.toString());
-      }
-      formData.append('detectedPlacePlaceId', data.detectedPlace.placeId || '');
-      formData.append('detectedPlaceFormattedAddress', data.detectedPlace.formattedAddress || '');
-    }
+    appendDetectedPlaceToFormData(formData, data.detectedPlace);
     if (data.eventId) formData.append('eventId', data.eventId);
     if (data.entryMediaKind) formData.append('entryMediaKind', data.entryMediaKind);
 
@@ -739,6 +729,7 @@ export const createShortWithProgress = async (
     // Add TripScore metadata
     if (data.spotType) formData.append('spotType', data.spotType);
     if (data.travelInfo) formData.append('travelInfo', data.travelInfo);
+    appendDetectedPlaceToFormData(formData, data.detectedPlace);
     
     // Add copyright compliance fields
     if (data.audioSource) {
@@ -841,6 +832,7 @@ export const createShort = async (data: CreateShortData): Promise<{ message: str
     // Add TripScore metadata
     if (data.spotType) formData.append('spotType', data.spotType);
     if (data.travelInfo) formData.append('travelInfo', data.travelInfo);
+    appendDetectedPlaceToFormData(formData, data.detectedPlace);
     
     // Add copyright compliance fields
     if (data.audioSource) {

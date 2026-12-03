@@ -30,6 +30,9 @@ import {
   connectRejectGroupAdmin,
   connectDemoteGroupAdmin,
   connectRemoveGroupMember,
+  connectAcceptAdminChangeRequest,
+  connectRejectAdminChangeRequest,
+  connectGetPendingAdminChanges,
   connectRecordView,
   connectSubscribe,
   connectGetSubscriptionStatus,
@@ -57,7 +60,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { isCommunitySurface } from "@/lib/community-surface";
 import { useConfirm, type ConfirmOptions } from "@/context/confirm-context";
+import { useAuth } from "@/context/auth-context";
 
 type Tab = "website" | "subscription" | "community" | "buy" | "shop";
 
@@ -71,6 +76,8 @@ const PENDING_BUY_KEY = "taatom_pending_buy_order";
 
 export default function ConnectPageDetailPage() {
   const confirm = useConfirm();
+  const { user: me } = useAuth();
+  const myId = me?._id ?? "";
   const params = useParams();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -81,7 +88,15 @@ export default function ConnectPageDetailPage() {
   const [followBusy, setFollowBusy] = React.useState(false);
   const [subBusy, setSubBusy] = React.useState(false);
   const [payoutBreakdownOpen, setPayoutBreakdownOpen] = React.useState(false);
-  const [followersOpen, setFollowersOpen] = React.useState(false);
+  const [followersOpen, setFollowersOpen] = React.useState(
+    () => searchParams.get("members") === "1" || searchParams.get("members") === "true"
+  );
+
+  React.useEffect(() => {
+    if (searchParams.get("members") === "1" || searchParams.get("members") === "true") {
+      setFollowersOpen(true);
+    }
+  }, [searchParams]);
   const [adminActionBusyId, setAdminActionBusyId] = React.useState<string | null>(null);
   const [checkoutOpen, setCheckoutOpen] = React.useState(false);
   const [selectedItem, setSelectedItem] = React.useState<BuyItem | null>(null);
@@ -133,6 +148,9 @@ export default function ConnectPageDetailPage() {
     queryKey: ["connect-page", id],
     queryFn: () => connectGetPageDetail(id),
     enabled: !!id,
+    // Keep community page painted when navigating chat ↔ page.
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const subQ = useQuery({
@@ -179,10 +197,15 @@ export default function ConnectPageDetailPage() {
   const isPrivateLocked =
     detailQ.data?.isPrivateLocked ?? page?.isPrivateLocked ?? false;
   // Unified community surface — include legacy `connect` so Events/hub always mount.
-  const isCommunityPage =
-    page?.category === "community" ||
-    page?.category === "connect" ||
-    page?.isAdminPage === true;
+  const isCommunityPage = isCommunitySurface(page);
+
+  const pendingChangesRoomId =
+    followersQ.data?.chatRoomId || page?.chatRoomId || null;
+  const pendingAdminChangesQ = useQuery({
+    queryKey: ["connect-admin-changes", pendingChangesRoomId],
+    queryFn: () => connectGetPendingAdminChanges(String(pendingChangesRoomId)),
+    enabled: !!pendingChangesRoomId && followersOpen && !isCommunityPage,
+  });
 
   const communityRolesQ = useQuery({
     queryKey: ["community-roles", id],
@@ -525,10 +548,7 @@ export default function ConnectPageDetailPage() {
                     onClick={() => setFollowersOpen((v) => !v)}
                     className="underline decoration-slate-300 underline-offset-2 transition hover:text-primary hover:decoration-primary dark:decoration-zinc-600"
                   >
-                    {Math.max(
-                      0,
-                      (page.followerCount ?? 0) + (isCommunityPage ? 0 : 1),
-                    )}{" "}
+                    {Math.max(0, (page.followerCount ?? 0) + 1)}{" "}
                     Members
                   </button>
                   )}
@@ -659,6 +679,16 @@ export default function ConnectPageDetailPage() {
               canManage={!!isOwner}
               isMember={!!(isOwner || isFollowing)}
               enabled
+              communityName={page.name}
+              communityProfileImage={page.profileImage}
+              initialTab={
+                (() => {
+                  const t = searchParams.get("tab");
+                  if (t === "events" || t === "find" || t === "chats") return t;
+                  return searchParams.get("eventId") ? "events" : undefined;
+                })()
+              }
+              initialEventId={searchParams.get("eventId") || undefined}
             />
           ) : null}
 
@@ -697,16 +727,7 @@ export default function ConnectPageDetailPage() {
                   <p className="text-sm text-destructive">Could not load members.</p>
                 ) : (
                   (() => {
-                    const rawMembers = followersQ.data?.followers ?? [];
-                    const ownerUserId =
-                      page.userId && typeof page.userId === "object"
-                        ? (page.userId as { _id?: string })._id
-                        : typeof page.userId === "string"
-                          ? page.userId
-                          : null;
-                    const members = isCommunityPage && ownerUserId
-                      ? rawMembers.filter((m) => m._id !== ownerUserId)
-                      : rawMembers;
+                    const members = followersQ.data?.followers ?? [];
                     if (members.length === 0) {
                       return (
                         <p className="text-sm text-slate-500 dark:text-zinc-400">No members yet.</p>
@@ -746,7 +767,7 @@ export default function ConnectPageDetailPage() {
                     };
                     const runAdminAction = async (
                       memberId: string,
-                      action: () => Promise<void>,
+                      action: () => Promise<{ pending?: boolean; message?: string } | Record<string, unknown> | void>,
                       okMsg: string,
                       confirmOptions?: ConfirmOptions,
                     ) => {
@@ -757,21 +778,123 @@ export default function ConnectPageDetailPage() {
                       }
                       setAdminActionBusyId(memberId);
                       try {
-                        await action();
-                        toast.success(okMsg);
+                        const res = await action();
+                        const pending =
+                          !!res &&
+                          typeof res === "object" &&
+                          "pending" in res &&
+                          !!(res as { pending?: boolean }).pending;
+                        toast.success(pending ? "Sent to host — waiting for approval" : okMsg);
                         await refreshMembersAndPage();
+                        await pendingAdminChangesQ.refetch();
                       } catch (e) {
                         toast.error(getFriendlyErrorMessage(e));
                       } finally {
                         setAdminActionBusyId(null);
                       }
                     };
+                    const pendingChanges = pendingAdminChangesQ.data ?? [];
                     return (
                       <>
                         {!isCommunityPage && canManageAdmins && !chatRoomId && !followersQ.isFetching ? (
                           <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
                             Group chat is still setting up. Close and reopen Members, then try again.
                           </p>
+                        ) : null}
+                        {!isCommunityPage && canManageAdmins && pendingChanges.length > 0 ? (
+                          <div className="mb-3 space-y-2 rounded-xl border border-amber-200/70 bg-amber-50/70 p-3 dark:border-amber-500/20 dark:bg-amber-950/20">
+                            <p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                              Pending host approvals
+                            </p>
+                            {pendingChanges.map((req) => {
+                              const label =
+                                req.type === "send_permission"
+                                  ? `Who can send → ${
+                                      req.payload?.sendPermission === "owner"
+                                        ? "only owner"
+                                        : req.payload?.sendPermission === "admins"
+                                          ? "only admins"
+                                          : "everyone"
+                                    }`
+                                  : `Remove ${req.payload?.targetName || "member"}`;
+                              return (
+                                <div
+                                  key={req._id}
+                                  className="flex items-center gap-2 rounded-lg bg-white/80 px-2.5 py-2 dark:bg-zinc-900/60"
+                                >
+                                  <p className="min-w-0 flex-1 text-sm font-medium text-slate-800 dark:text-zinc-100">
+                                    {label}
+                                  </p>
+                                  {isGroupOwner && chatRoomId ? (
+                                    <>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="text-emerald-700"
+                                        disabled={!!adminActionBusyId}
+                                        onClick={() =>
+                                          void runAdminAction(
+                                            req._id,
+                                            () => connectAcceptAdminChangeRequest(chatRoomId, req._id),
+                                            "Change approved",
+                                          )
+                                        }
+                                      >
+                                        Approve
+                                      </Button>
+                                      <Button
+                                        size="sm"
+                                        variant="ghost"
+                                        className="text-destructive"
+                                        disabled={!!adminActionBusyId}
+                                        onClick={() =>
+                                          void runAdminAction(
+                                            req._id,
+                                            () => connectRejectAdminChangeRequest(chatRoomId, req._id),
+                                            "Change declined",
+                                            {
+                                              title: "Decline change?",
+                                              description: "This co-admin request will be cancelled.",
+                                              confirmText: "Decline",
+                                              variant: "destructive",
+                                            },
+                                          )
+                                        }
+                                      >
+                                        Decline
+                                      </Button>
+                                    </>
+                                  ) : chatRoomId &&
+                                    effectiveRole === "admin" &&
+                                    req.requestedBy &&
+                                    myId &&
+                                    req.requestedBy === myId ? (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="text-destructive"
+                                      disabled={!!adminActionBusyId}
+                                      onClick={() =>
+                                        void runAdminAction(
+                                          req._id,
+                                          () => connectRejectAdminChangeRequest(chatRoomId, req._id),
+                                          "Request cancelled",
+                                          {
+                                            title: "Cancel request?",
+                                            description: "Your pending change request will be withdrawn.",
+                                            confirmText: "Cancel request",
+                                            variant: "destructive",
+                                          },
+                                        )
+                                      }
+                                    >
+                                      Cancel
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              );
+                            })}
+                          </div>
                         ) : null}
                         {members.map((f: ConnectFollower) => {
                           const busy = adminActionBusyId === f._id;
@@ -814,7 +937,10 @@ export default function ConnectPageDetailPage() {
                               key={f._id}
                               className="flex items-center gap-3 rounded-xl p-2 transition hover:bg-slate-50 dark:hover:bg-zinc-800/50"
                             >
-                              {f.role === "pending" || f.role === "pending_admin" ? (
+                              <Link
+                                href={`/profile/${f._id}`}
+                                className="flex min-w-0 flex-1 items-center gap-3"
+                              >
                                 <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                                   {f.profilePic ? (
                                     /* eslint-disable-next-line @next/next/no-img-element */
@@ -825,56 +951,31 @@ export default function ConnectPageDetailPage() {
                                     </div>
                                   )}
                                 </div>
-                              ) : (
-                                <Link
-                                  href={`/profile/${f._id}`}
-                                  className="flex min-w-0 flex-1 items-center gap-3"
-                                >
-                                  <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
-                                    {f.profilePic ? (
-                                      /* eslint-disable-next-line @next/next/no-img-element */
-                                      <img src={f.profilePic} alt="" className="h-full w-full object-cover" />
-                                    ) : (
-                                      <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
-                                        <User className="h-4 w-4" />
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div className="min-w-0 flex-1">
-                                    <div className="flex min-w-0 items-center gap-1.5">
-                                      <p className="truncate text-sm font-medium leading-5 text-slate-900 dark:text-white">
-                                        {f.fullName ?? f.username ?? "User"}
-                                      </p>
-                                      {roleLabel(displayRole) && (
-                                        <span
-                                          className={cn(
-                                            "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none",
-                                            displayRole === "owner"
-                                              ? "bg-amber-500/10 text-amber-600"
-                                              : "bg-primary/10 text-primary",
-                                          )}
-                                        >
-                                          {roleLabel(displayRole)}
-                                        </span>
-                                      )}
-                                    </div>
-                                    {f.username && (
-                                      <p className="truncate text-xs leading-[18px] text-slate-500 dark:text-zinc-400">
-                                        @{f.username}
-                                      </p>
-                                    )}
-                                  </div>
-                                </Link>
-                              )}
-                              {(f.role === "pending" || f.role === "pending_admin") && (
                                 <div className="min-w-0 flex-1">
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     <p className="truncate text-sm font-medium leading-5 text-slate-900 dark:text-white">
                                       {f.fullName ?? f.username ?? "User"}
                                     </p>
-                                    {roleLabel(f.role) && (
-                                      <span className="shrink-0 rounded-md bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-600">
-                                        {roleLabel(f.role)}
+                                    {roleLabel(
+                                      f.role === "pending" || f.role === "pending_admin"
+                                        ? f.role
+                                        : displayRole,
+                                    ) && (
+                                      <span
+                                        className={cn(
+                                          "shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                                          f.role === "pending" ||
+                                            f.role === "pending_admin" ||
+                                            displayRole === "owner"
+                                            ? "bg-amber-500/10 text-amber-600"
+                                            : "bg-primary/10 text-primary",
+                                        )}
+                                      >
+                                        {roleLabel(
+                                          f.role === "pending" || f.role === "pending_admin"
+                                            ? f.role
+                                            : displayRole,
+                                        )}
                                       </span>
                                     )}
                                   </div>
@@ -884,7 +985,7 @@ export default function ConnectPageDetailPage() {
                                     </p>
                                   )}
                                 </div>
-                              )}
+                              </Link>
                               <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                                 {f.role === "pending" && isOwner && (
                                   <>
@@ -1056,15 +1157,19 @@ export default function ConnectPageDetailPage() {
                                         () => connectRemoveGroupMember(chatRoomId!, f._id),
                                         "Member removed",
                                         {
-                                          title: `Remove ${f.fullName ?? f.username ?? "this member"}?`,
-                                          description: "They will be removed from the group chat and will need to rejoin to participate.",
-                                          confirmText: "Remove",
+                                          title: !isGroupOwner
+                                            ? `Request removal of ${f.fullName ?? f.username ?? "this member"}?`
+                                            : `Remove ${f.fullName ?? f.username ?? "this member"}?`,
+                                          description: !isGroupOwner
+                                            ? "They stay until the host approves your removal request."
+                                            : "They will be removed from the group chat and will need to rejoin to participate.",
+                                          confirmText: !isGroupOwner ? "Request" : "Remove",
                                           variant: "destructive",
                                         },
                                       )
                                     }
                                   >
-                                    {busy ? "…" : "Remove"}
+                                    {busy ? "…" : !isGroupOwner ? "Request remove" : "Remove"}
                                   </Button>
                                 )}
                               </div>
@@ -1095,6 +1200,20 @@ export default function ConnectPageDetailPage() {
                       ? "Request to join to see website, chat, and other content."
                       : "Follow this community to see website, chat, and other content."}
                 </p>
+                {!followRequestPending ? (
+                  <Button
+                    type="button"
+                    className="mt-1"
+                    disabled={followBusy}
+                    onClick={handleFollow}
+                  >
+                    {followBusy
+                      ? "…"
+                      : page.type === "private"
+                        ? "Request to Join"
+                        : "Follow"}
+                  </Button>
+                ) : null}
               </CardContent>
             </Card>
           )}
@@ -1113,7 +1232,7 @@ export default function ConnectPageDetailPage() {
               <div className="min-w-0 flex-1">
                 <p className="font-medium text-slate-900 dark:text-white">Group Chat</p>
                 <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  {Math.max(0, (page.followerCount ?? 0) + (isCommunityPage ? 0 : 1))} members active
+                  {Math.max(0, (page.followerCount ?? 0) + 1)} members active
                 </p>
               </div>
               <svg className="h-4 w-4 text-slate-400 dark:text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
