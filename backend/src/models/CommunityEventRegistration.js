@@ -34,10 +34,13 @@ const CommunityEventRegistrationSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['active', 'cancelled', 'waitlisted'],
+      // pending = private-event join request awaiting host Accept/Deny
+      enum: ['active', 'cancelled', 'waitlisted', 'pending', 'rejected'],
       default: 'active',
       index: true,
     },
+    reviewedBy: { type: Types.ObjectId, ref: 'User', default: null },
+    reviewedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

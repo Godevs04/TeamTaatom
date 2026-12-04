@@ -70,17 +70,27 @@ export type CommunityEvent = {
   status?: string;
   isRegistered?: boolean;
   isWaitlisted?: boolean;
+  /** Private event: member has a pending join request awaiting host Accept/Deny. */
+  joinRequestPending?: boolean;
+  /** Host-only: number of pending join requests for this event. */
+  pendingJoinRequestCount?: number;
   isFull?: boolean;
-  registrationStatus?: 'active' | 'waitlisted' | 'cancelled' | null;
+  registrationStatus?: 'active' | 'waitlisted' | 'cancelled' | 'pending' | 'rejected' | null;
   canManage?: boolean;
   myTeam?: {
     _id?: string;
     chatId?: string;
     name?: string;
+    captainId?: string | null;
+    isCaptain?: boolean;
+    isMember?: boolean;
+    invitePending?: boolean;
     isComplete?: boolean;
     expectedSize?: number;
     memberCount?: number;
     pendingCount?: number;
+    pendingInviteIds?: string[];
+    openInviteSlots?: number;
     status?: string;
   } | null;
   competition?: CommunityCompetition | null;
@@ -280,6 +290,7 @@ export const registerForCommunityEvent = (eventId: string) =>
     registration?: any;
     isRegistered?: boolean;
     isWaitlisted?: boolean;
+    joinRequestPending?: boolean;
   }>(api.post(`/api/v1/connect/events/${eventId}/register`));
 
 export const leaveCommunityEvent = (eventId: string) =>
@@ -291,7 +302,39 @@ export const createEventTeam = (
 ) => unwrap<{ team: any }>(api.post(`/api/v1/connect/events/${eventId}/teams`, body));
 
 export const acceptEventTeamInvite = (teamId: string) =>
-  unwrap(api.post(`/api/v1/connect/event-teams/${teamId}/accept`));
+  unwrap<{
+    team?: any;
+    joinRequestPending?: boolean;
+    isRegistered?: boolean;
+  }>(api.post(`/api/v1/connect/event-teams/${teamId}/accept`));
+
+export const declineEventTeamInvite = (teamId: string) =>
+  unwrap<{ team?: any }>(api.post(`/api/v1/connect/event-teams/${teamId}/decline`));
+
+export const cancelEventTeamInvite = (teamId: string, body?: { userId?: string }) =>
+  unwrap<{ team?: any; cancelledUserIds?: string[] }>(
+    api.post(`/api/v1/connect/event-teams/${teamId}/invites/cancel`, body || {})
+  );
+
+export const replaceEventTeamInvites = (
+  teamId: string,
+  body: { memberIds: string[] }
+) =>
+  unwrap<{ team?: any; inviteIds?: string[]; expiredUserIds?: string[] }>(
+    api.post(`/api/v1/connect/event-teams/${teamId}/invites`, body)
+  );
+
+export const withdrawEventTeam = (teamId: string) =>
+  unwrap<{ team?: any }>(api.post(`/api/v1/connect/event-teams/${teamId}/withdraw`));
+
+export const leaveEventTeam = (teamId: string) =>
+  unwrap<{ team?: any }>(api.post(`/api/v1/connect/event-teams/${teamId}/leave`));
+
+export const listEventJoinRequests = (eventId: string) =>
+  unwrap<{ requests: any[] }>(api.get(`/api/v1/connect/events/${eventId}/join-requests`));
+
+export const reviewEventJoinRequest = (requestId: string, action: 'accept' | 'reject') =>
+  unwrap(api.post(`/api/v1/connect/event-join-requests/${requestId}/review`, { action }));
 
 export const openEventHostDm = (eventId: string, hostUserId: string) =>
   unwrap<{ chatId: string }>(api.post(`/api/v1/connect/events/${eventId}/host-dm`, { hostUserId }));

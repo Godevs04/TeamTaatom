@@ -72,8 +72,10 @@
  *     summary: Delete community with reason
  *     description: |
  *       Soft-archives any community (platform or user). **reason** is required.
- *       Notifies host + co-admins (`community_admin_removed` in-app + push) and posts
- *       a system chat message. Open events on the community are cancelled with the same reason.
+ *       Notifies host + co-admins (`community_admin_removed` in-app + push).
+ *       Open events on the community are cancelled with the same reason.
+ *       Related Connect chats (community rooms, event / team / DM chats tied to the page)
+ *       are archived or removed so deleted communities no longer appear in member Chats.
  *     tags: [SuperAdmin]
  *     security:
  *       - bearerAuth: []

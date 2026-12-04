@@ -22,11 +22,12 @@ import { getNotifications, markNotificationAsRead, markAllNotificationsAsRead, h
 import { socketService } from '../services/socket';
 import { approveFollowRequest, rejectFollowRequest } from '../services/profile';
 import { acceptConnectFollowRequest, rejectConnectFollowRequest } from '../services/connect';
+import { acceptEventTeamInvite, declineEventTeamInvite } from '../services/community';
 import { Notification } from '../types/notification';
 import { triggerRefreshHaptic } from '../utils/hapticFeedback';
 import { theme } from '../constants/theme';
 import logger from '../utils/logger';
-import { confirmDestructive } from '../utils/confirmDestructive';
+import { confirmAction, confirmDestructive } from '../utils/confirmDestructive';
 import { FILTER_PREVIEW_OVERLAY, ImageFilterType } from '../components/ImageEditModal';
 import { getApiUrl } from '../utils/config';
 import { contentNoun } from '../utils/contentRoutes';
@@ -78,6 +79,7 @@ interface NotificationSection {
 // Module-level cache: persists across navigation within the session.
 // Maps notificationId → 'accepted' | 'rejected'
 const processedFollowRequests = new Map<string, 'accepted' | 'rejected'>();
+const processedTeamInvites = new Map<string, 'accepted' | 'rejected'>();
 
 export default function NotificationsScreen() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
@@ -91,6 +93,7 @@ export default function NotificationsScreen() {
     notification: null as Notification | null,
     loading: false,
   });
+  const [teamInviteBusyId, setTeamInviteBusyId] = useState<string | null>(null);
   const [failedThumbnails, setFailedThumbnails] = useState<Set<string>>(() => new Set());
   const [contentUnavailableAlert, setContentUnavailableAlert] = useState<{
     visible: boolean;
@@ -248,17 +251,26 @@ export default function NotificationsScreen() {
         return;
       }
 
+      // Team invites must use Accept/Deny — never auto-join on open/view.
       if (notification.type === 'community_event_team_invite') {
-        const teamId = notification.metadata?.teamId as string | undefined;
-        if (teamId) {
-          try {
-            const { acceptEventTeamInvite } = await import('../services/community');
-            await acceptEventTeamInvite(teamId);
-            showInfo('Joined the event team');
-          } catch (e: any) {
-            showError(e?.message || 'Could not accept team invite');
+        if (processedTeamInvites.has(notification._id)) {
+          const result = await handleNotificationClick(notification);
+          if (result.success && result.shouldNavigate && result.navigationPath) {
+            router.push(result.navigationPath);
+          }
+          return;
+        }
+        // Opening the row only navigates to the event; Accept/Deny are explicit buttons.
+        const result = await handleNotificationClick(notification);
+        if (result.success) {
+          setNotifications((prev) =>
+            prev.map((n) => (n._id === notification._id ? { ...n, isRead: true } : n))
+          );
+          if (result.shouldNavigate && result.navigationPath) {
+            router.push(result.navigationPath);
           }
         }
+        return;
       }
 
       // Use the new handleNotificationClick service
@@ -524,6 +536,92 @@ export default function NotificationsScreen() {
     });
   };
 
+  const handleTeamInviteAccept = (notification: Notification) => {
+    if (teamInviteBusyId || processedTeamInvites.has(notification._id)) return;
+    const teamId = notification.metadata?.teamId as string | undefined;
+    if (!teamId) {
+      showError('Missing team invite details');
+      return;
+    }
+    confirmAction(
+      'Join this team?',
+      'You will join the event team only after you confirm.',
+      'Accept',
+      async () => {
+        setTeamInviteBusyId(notification._id);
+        try {
+          const res = await acceptEventTeamInvite(teamId);
+          processedTeamInvites.set(notification._id, 'accepted');
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n._id === notification._id
+                ? {
+                    ...n,
+                    isRead: true,
+                    metadata: {
+                      ...(n.metadata || {}),
+                      inviteDecision: 'accepted',
+                      joinRequestPending: !!res?.joinRequestPending,
+                    },
+                  }
+                : n
+            )
+          );
+          showSuccess(
+            res?.joinRequestPending
+              ? 'Joined the team — waiting for host approval to enter the event'
+              : 'Joined the event team'
+          );
+          const result = await handleNotificationClick(notification);
+          if (result.success && result.shouldNavigate && result.navigationPath) {
+            router.push(result.navigationPath);
+          }
+        } catch (e: any) {
+          showError(e?.message || 'Could not accept team invite');
+        } finally {
+          setTeamInviteBusyId(null);
+        }
+      }
+    );
+  };
+
+  const handleTeamInviteDecline = (notification: Notification) => {
+    if (teamInviteBusyId || processedTeamInvites.has(notification._id)) return;
+    const teamId = notification.metadata?.teamId as string | undefined;
+    if (!teamId) {
+      showError('Missing team invite details');
+      return;
+    }
+    confirmDestructive(
+      'Decline team invite?',
+      'You will not join this event team.',
+      'Decline',
+      async () => {
+        setTeamInviteBusyId(notification._id);
+        try {
+          await declineEventTeamInvite(teamId);
+          processedTeamInvites.set(notification._id, 'rejected');
+          setNotifications((prev) =>
+            prev.map((n) =>
+              n._id === notification._id
+                ? {
+                    ...n,
+                    isRead: true,
+                    metadata: { ...(n.metadata || {}), inviteDecision: 'rejected' },
+                  }
+                : n
+            )
+          );
+          showSuccess('Invite declined');
+        } catch (e: any) {
+          showError(e?.message || 'Could not decline team invite');
+        } finally {
+          setTeamInviteBusyId(null);
+        }
+      }
+    );
+  };
+
   const groupNotificationsByTime = (notifications: Notification[]): NotificationSection[] => {
     if (!notifications?.length) return [];
 
@@ -576,6 +674,7 @@ export default function NotificationsScreen() {
       case 'community_group_join':
       case 'community_event_published':
       case 'community_event_team_invite':
+      case 'community_event_join':
       case 'connect_admin_nomination':
       case 'connect_admin_change_request':
         return '#007AFF'; // Blue color for follows and requests
@@ -583,6 +682,7 @@ export default function NotificationsScreen() {
       case 'route_access_approved':
       case 'route_access_accepted':
       case 'community_group_join_approved':
+      case 'community_event_join_approved':
       case 'connect_admin_accepted':
       case 'connect_admin_change_accepted':
         return '#34C759'; // Green for accepted/approved
@@ -591,6 +691,7 @@ export default function NotificationsScreen() {
       case 'community_competition_removed':
       case 'community_admin_removed':
       case 'community_event_admin_cancelled':
+      case 'community_event_join_rejected':
       case 'connect_admin_rejected':
       case 'connect_admin_change_rejected':
         return '#8E8E93'; // Grey for rejected / admin removals
@@ -614,6 +715,7 @@ export default function NotificationsScreen() {
       case 'follow_request':
       case 'community_group_join':
       case 'community_event_team_invite':
+      case 'community_event_join':
       case 'connect_admin_nomination':
       case 'connect_admin_change_request':
         return 'person-add-outline';
@@ -623,6 +725,7 @@ export default function NotificationsScreen() {
       case 'route_access_approved':
       case 'route_access_accepted':
       case 'community_group_join_approved':
+      case 'community_event_join_approved':
       case 'connect_admin_accepted':
       case 'connect_admin_change_accepted':
         return 'checkmark-circle';
@@ -633,6 +736,7 @@ export default function NotificationsScreen() {
       case 'community_competition_removed':
       case 'community_admin_removed':
       case 'community_event_admin_cancelled':
+      case 'community_event_join_rejected':
       case 'connect_admin_rejected':
       case 'connect_admin_change_rejected':
         return 'close-circle';
@@ -722,9 +826,50 @@ export default function NotificationsScreen() {
       case 'community_event_team_invite': {
         const teamName = (metadata?.teamName as string) || 'a team';
         const eventTitle = (metadata?.eventTitle as string) || 'an event';
+        if (metadata?.inviteDecision === 'accepted') {
+          return metadata?.joinRequestPending
+            ? `${userName} — you joined team ${teamName}; waiting for host approval for ${eventTitle}`
+            : `${userName} — you joined team ${teamName} for ${eventTitle}`;
+        }
+        if (metadata?.inviteDecision === 'rejected') {
+          return `${userName} — you declined the invite to team ${teamName}`;
+        }
+        if (
+          metadata?.inviteDecision === 'cancelled' ||
+          metadata?.inviteStatus === 'cancelled'
+        ) {
+          return metadata?.message
+            ? `${userName} ${metadata.message}`
+            : `${userName} cancelled your invite to team ${teamName}`;
+        }
+        if (
+          metadata?.inviteDecision === 'expired' ||
+          metadata?.inviteStatus === 'expired' ||
+          metadata?.inviteStatus === 'superseded'
+        ) {
+          return `Invite to team ${teamName} for ${eventTitle} expired — a fresh invite may have been sent`;
+        }
         return metadata?.message
           ? `${userName} ${metadata.message}`
           : `${userName} invited you to join team ${teamName} for ${eventTitle}`;
+      }
+      case 'community_event_join': {
+        const eventTitle = (metadata?.eventTitle as string) || 'an event';
+        return metadata?.message
+          ? `${userName} ${metadata.message}`
+          : `${userName} requested to join ${eventTitle}`;
+      }
+      case 'community_event_join_approved': {
+        const eventTitle = (metadata?.eventTitle as string) || 'the event';
+        return metadata?.message
+          ? `${userName} ${metadata.message}`
+          : `${userName} accepted your request to join ${eventTitle}`;
+      }
+      case 'community_event_join_rejected': {
+        const eventTitle = (metadata?.eventTitle as string) || 'the event';
+        return metadata?.message
+          ? `${userName} ${metadata.message}`
+          : `${userName} declined your request to join ${eventTitle}`;
       }
       case 'community_competition_removed': {
         const eventTitle = (metadata?.eventTitle as string) || 'the event';
@@ -948,56 +1093,99 @@ export default function NotificationsScreen() {
         </View>
 
         <View style={styles.notificationRight}>
-          {(() => {
-            const rawThumb =
-              (typeof item.post?.imageUrl === 'string' && item.post.imageUrl.trim()) ||
-              (typeof (item.post as any)?.thumbnailUrl === 'string' &&
-                (item.post as any).thumbnailUrl.trim()) ||
-              '';
-            const thumbUri = rawThumb ? resolvePhotoUrl(rawThumb) : '';
-            const showPostThumb =
-              !!item.post &&
-              !!thumbUri &&
-              !failedThumbnails.has(item._id) &&
-              ['like', 'comment', 'post_mention'].includes(item.type);
-            if (!showPostThumb) return null;
-            return (
-              <View
-                style={[
-                  styles.postThumbnailContainer,
-                  { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceSecondary },
-                ]}
+          {item.type === 'community_event_team_invite' &&
+          !processedTeamInvites.has(item._id) &&
+          item.metadata?.inviteDecision !== 'accepted' &&
+          item.metadata?.inviteDecision !== 'rejected' &&
+          item.metadata?.inviteDecision !== 'cancelled' &&
+          item.metadata?.inviteDecision !== 'expired' &&
+          item.metadata?.inviteStatus !== 'cancelled' &&
+          item.metadata?.inviteStatus !== 'expired' &&
+          item.metadata?.inviteStatus !== 'superseded' ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity
+                disabled={teamInviteBusyId === item._id}
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  handleTeamInviteAccept(item);
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 14,
+                  backgroundColor: mode === 'dark' ? 'rgba(52,199,89,0.18)' : 'rgba(16,124,65,0.12)',
+                }}
               >
-                <View style={{ position: 'relative' }}>
-                  <Image
-                    source={{ uri: thumbUri }}
-                    style={styles.postThumbnail}
-                    resizeMode="cover"
-                    onError={() => {
-                      setFailedThumbnails((prev) => new Set(prev).add(item._id));
-                      if (__DEV__) {
-                        logger.warn('Post thumbnail failed to load:', { postId: item.post?._id });
-                      }
-                    }}
-                  />
-                  {(item.post as any).filter &&
-                    FILTER_PREVIEW_OVERLAY[(item.post as any).filter as ImageFilterType] && (
-                      <View
-                        pointerEvents="none"
-                        style={[
-                          StyleSheet.absoluteFill,
-                          {
-                            backgroundColor:
-                              FILTER_PREVIEW_OVERLAY[(item.post as any).filter as ImageFilterType]!,
-                          },
-                        ]}
-                      />
-                    )}
+                <Text style={{ color: '#107C41', fontWeight: '700', fontSize: 12 }}>Accept</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                disabled={teamInviteBusyId === item._id}
+                onPress={(e) => {
+                  e.stopPropagation?.();
+                  handleTeamInviteDecline(item);
+                }}
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 14,
+                  backgroundColor: mode === 'dark' ? 'rgba(255,59,48,0.16)' : 'rgba(239,68,68,0.1)',
+                }}
+              >
+                <Text style={{ color: '#EF4444', fontWeight: '700', fontSize: 12 }}>Deny</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            (() => {
+              const rawThumb =
+                (typeof item.post?.imageUrl === 'string' && item.post.imageUrl.trim()) ||
+                (typeof (item.post as any)?.thumbnailUrl === 'string' &&
+                  (item.post as any).thumbnailUrl.trim()) ||
+                '';
+              const thumbUri = rawThumb ? resolvePhotoUrl(rawThumb) : '';
+              const showPostThumb =
+                !!item.post &&
+                !!thumbUri &&
+                !failedThumbnails.has(item._id) &&
+                ['like', 'comment', 'post_mention'].includes(item.type);
+              if (!showPostThumb) return null;
+              return (
+                <View
+                  style={[
+                    styles.postThumbnailContainer,
+                    { borderColor: theme.colors.border, backgroundColor: theme.colors.surfaceSecondary },
+                  ]}
+                >
+                  <View style={{ position: 'relative' }}>
+                    <Image
+                      source={{ uri: thumbUri }}
+                      style={styles.postThumbnail}
+                      resizeMode="cover"
+                      onError={() => {
+                        setFailedThumbnails((prev) => new Set(prev).add(item._id));
+                        if (__DEV__) {
+                          logger.warn('Post thumbnail failed to load:', { postId: item.post?._id });
+                        }
+                      }}
+                    />
+                    {(item.post as any).filter &&
+                      FILTER_PREVIEW_OVERLAY[(item.post as any).filter as ImageFilterType] && (
+                        <View
+                          pointerEvents="none"
+                          style={[
+                            StyleSheet.absoluteFill,
+                            {
+                              backgroundColor:
+                                FILTER_PREVIEW_OVERLAY[(item.post as any).filter as ImageFilterType]!,
+                            },
+                          ]}
+                        />
+                      )}
+                  </View>
                 </View>
-              </View>
-            );
-          })()}
-          {!item.isRead && (
+              );
+            })()
+          )}
+          {!item.isRead && item.type !== 'community_event_team_invite' && (
             <View style={[
               styles.unreadDot,
               { borderColor: mode === 'dark' ? '#1C1C1E' : '#FFFFFF' }

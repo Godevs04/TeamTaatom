@@ -415,6 +415,8 @@ export async function connectFindUsers(params: {
   current_country?: string;
   lang: string;
   travel_style?: string;
+  /** When set, results are limited to members of this community/page. */
+  pageId?: string;
   page?: number;
   limit?: number;
 }) {

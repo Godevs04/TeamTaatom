@@ -24,7 +24,13 @@ const TRAVEL_STYLES = [
   { code: "luxury", name: "Luxury" },
 ];
 
-export function FindUsersPanel() {
+type FindUsersPanelProps = {
+  /** When set, search is limited to members of this community. */
+  pageId?: string;
+};
+
+export function FindUsersPanel({ pageId }: FindUsersPanelProps) {
+  const communityScoped = !!pageId;
   const [targetCountry, setTargetCountry] = React.useState("");
   const [currentCountry, setCurrentCountry] = React.useState("");
   const [language, setLanguage] = React.useState("");
@@ -80,6 +86,7 @@ export function FindUsersPanel() {
         current_country: currentCountry || undefined,
         travel_style: travelStyle || undefined,
         lang: language,
+        pageId: pageId || undefined,
         page: 1,
         limit: 30,
       });
@@ -140,9 +147,13 @@ export function FindUsersPanel() {
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Find fellow travelers</CardTitle>
+          <CardTitle className="text-lg">
+            {communityScoped ? "Find community members" : "Find fellow travelers"}
+          </CardTitle>
           <CardDescription>
-            Discover travelers who speak your language (same filters as the mobile app).
+            {communityScoped
+              ? "Discover people in this community who speak your language."
+              : "Discover travelers who speak your language (same filters as the mobile app)."}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
@@ -226,7 +237,7 @@ export function FindUsersPanel() {
               ) : (
                 <Search className="mr-2 h-4 w-4" />
               )}
-              Search travelers
+              {communityScoped ? "Find members" : "Search travelers"}
             </Button>
           </div>
         </CardContent>
@@ -234,7 +245,9 @@ export function FindUsersPanel() {
 
       {searched && users.length === 0 && !loading && (
         <p className="text-center text-sm text-slate-500 dark:text-zinc-400">
-          No travelers matched your filters. Try broadening your search.
+          {communityScoped
+            ? "No community members matched your filters. Try broadening your search."
+            : "No travelers matched your filters. Try broadening your search."}
         </p>
       )}
 

@@ -351,9 +351,12 @@
  *     summary: Create community event
  *     description: |
  *       Creates event-wide chat + announcement channel. Hosts = creator, page owner, and hostIds.
+ *       Hosts are **not** auto-registered — they must call register (or create/join a team) to compete
+ *       and appear on the points table / standings.
  *       Optional competition entry settings: allowedEntryMedia, entryQuotaMode (total | per_type),
  *       maxEntriesTotal / maxEntriesByType, teamSize, templateKey.
  *       Teams must be **complete** before they count as registered or can submit competition entries.
+ *       `participationMode=both` means each user picks **individual XOR team** (not both at once).
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -528,7 +531,12 @@
  * /api/v1/connect/events/{eventId}/register:
  *   post:
  *     summary: Register for an event (individual)
- *     description: Adds user to event chat + announcement channel. Team-only events must use create team.
+ *     description: |
+ *       Solo registration. Adds user to event chat + announcement channel when active.
+ *       Team-only (`group`) events must use create team instead.
+ *       On `both` events: individual XOR team — blocked if the user is captain, member, or
+ *       has a pending invite on any non-withdrawn team for this event.
+ *       Hosts are not auto-joined; they register via this endpoint (or via team) to compete.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -540,9 +548,11 @@
  *           type: string
  *     responses:
  *       201:
- *         description: Registered
+ *         description: Registered (or waitlisted / join-request pending)
+ *       200:
+ *         description: Already registered / waitlisted / pending
  *       400:
- *         description: Registration closed, full, or team-required
+ *         description: Registration closed, full, team-required, or both-mode path conflict
  */
 
 /**
@@ -551,10 +561,15 @@
  *   post:
  *     summary: Create event team
  *     description: |
- *       Captain creates a team and invites memberIds (exact invite count must fill teamSize /
- *       expectedSize). Every teammate must be a Taatom user and community member.
- *       Team is incomplete until full roster accepts — blocks competition entry and does not
- *       count as registered until complete. Complete teams appear on the standings board.
+ *       Captain creates a named team and invites memberIds. **name** is required.
+ *       Invite count must fill open slots (expectedSize − 1 captain), matching event.teamSize
+ *       when set. Every teammate must be a Taatom user and community member.
+ *       Team stays `forming` / incomplete until the full roster accepts — blocks competition
+ *       entry and does not count as registered until complete. Complete teams appear on standings.
+ *       On `both` events: blocked if the captain (or any invitee) already has an individual
+ *       registration / pending join request, or is already on another team.
+ *       Pending invites can later be cancelled or replaced (old invites expire) by the captain
+ *       or community admin via `/event-teams/{teamId}/invites*`.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -570,21 +585,26 @@
  *         application/json:
  *           schema:
  *             type: object
+ *             required: [name, memberIds]
  *             properties:
  *               name:
  *                 type: string
+ *                 description: Required team display name
  *               expectedSize:
  *                 type: integer
  *                 minimum: 2
  *                 maximum: 50
+ *                 description: Roster size including captain; defaults to event.teamSize when set
  *               memberIds:
  *                 type: array
  *                 items:
  *                   type: string
- *                 description: Invitees (excluding captain)
+ *                 description: Invitees excluding captain (must equal expectedSize − 1)
  *     responses:
  *       201:
  *         description: Team created (team chat created; invites notified)
+ *       400:
+ *         description: Validation error, registration closed, or both-mode path conflict
  */
 
 /**
@@ -592,7 +612,9 @@
  * /api/v1/connect/event-teams/{teamId}/accept:
  *   post:
  *     summary: Accept event team invite
- *     description: Joins team chat; when roster complete, creates team registration and adds members to event chat.
+ *     description: |
+ *       Invitee joins team chat. When roster reaches expectedSize, marks team complete,
+ *       creates team registration, and adds all members to event chat / announcement.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -605,6 +627,163 @@
  *     responses:
  *       200:
  *         description: Invite accepted
+ *       400:
+ *         description: No pending invite / team withdrawn
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/decline:
+ *   post:
+ *     summary: Decline event team invite
+ *     description: |
+ *       Invitee removes themselves from pendingInviteIds. Pending invite notification is marked declined.
+ *       Team returns to / stays forming. Frees the user to register individually on `both` events.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Invite declined; returns serialized myTeam
+ *       400:
+ *         description: No pending invite
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/invites/cancel:
+ *   post:
+ *     summary: Cancel pending team invite(s)
+ *     description: |
+ *       Captain, community owner, or co-admin. Cancels one invite (`userId`) or all pending
+ *       invites (omit userId). Expires invite notifications and notifies cancelled invitees.
+ *       Only allowed while the team is incomplete / forming.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               userId:
+ *                 type: string
+ *                 description: Cancel this invitee only; omit to cancel all pending
+ *     responses:
+ *       200:
+ *         description: Invite cancelled; team + cancelledUserIds
+ *       400:
+ *         description: Team complete, no pending invites, or user not pending
+ *       403:
+ *         description: Not captain / community admin
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/invites:
+ *   post:
+ *     summary: Replace pending team invites (fresh set)
+ *     description: |
+ *       Captain, community owner, or co-admin. Replaces all pending invites with a new memberIds
+ *       list. Count must equal open slots (expectedSize − current members). Old pending invite
+ *       notifications expire; new invitees are notified. Registration must still be open.
+ *       Invitees must be community members and not already on another team / solo registration.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [memberIds]
+ *             properties:
+ *               memberIds:
+ *                 type: array
+ *                 items:
+ *                   type: string
+ *                 description: Fresh invitees (must equal open roster slots)
+ *     responses:
+ *       200:
+ *         description: Invites updated; team, expiredUserIds, inviteIds
+ *       400:
+ *         description: Wrong invite count, registration closed, or invitee conflict
+ *       403:
+ *         description: Not captain / community admin
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/withdraw:
+ *   post:
+ *     summary: Withdraw a forming team
+ *     description: |
+ *       Captain or community admin. Marks team `withdrawn`, clears pending invites, expires
+ *       invite notifications. Use while forming / before a team registration exists so members
+ *       can switch to individual on `both` events or create a new team.
+ *       If the team is already registered, leave the event registration instead.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Team withdrawn; includes participationPaths for the event
+ *       400:
+ *         description: Team already registered — leave event instead
+ *       403:
+ *         description: Not captain / community admin
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/leave:
+ *   post:
+ *     summary: Leave a forming team (non-captain)
+ *     description: |
+ *       Non-captain member or pending invitee leaves a forming team. Captains must withdraw
+ *       the team instead. Not allowed once the team is complete / registered — leave the
+ *       event registration instead. Frees the user for individual registration on `both` events.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Left team
+ *       400:
+ *         description: Captain tried to leave, team complete, or not on team
  */
 
 /**
@@ -906,6 +1085,8 @@
  *       entry thumbnails). Place points per enabled axis, then rank by totalPoints.
  *       Includes roster rows for complete teams / individuals when they join (even before
  *       a submission — empty standings show “Awaiting entry”).
+ *       Individuals come from **active** registrations only (hosts appear only after they
+ *       self-register — create-time host auto-join was removed).
  *       Incomplete teams are excluded. Team events aggregate members' metrics/points.
  *       Auto-freezes when competition endsAt has passed.
  *     tags: [Community]

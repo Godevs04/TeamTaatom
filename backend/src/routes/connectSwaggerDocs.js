@@ -183,6 +183,8 @@
  *     description: |
  *       Owner soft-deletes the community (status=archived). Frees one of the user's
  *       3 create slots so the create (+) button can enable again.
+ *       Related Connect chats for the community are archived/removed so they no longer
+ *       appear in member Chats lists.
  *     tags: [Connect]
  *     security:
  *       - bearerAuth: []

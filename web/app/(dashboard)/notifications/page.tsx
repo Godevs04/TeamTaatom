@@ -15,7 +15,7 @@ import { Skeleton } from "../../../components/ui/skeleton";
 import { FollowRequestModal } from "../../../components/notifications/follow-request-modal";
 import { cn } from "../../../lib/utils";
 import { useMounted } from "../../../hooks/use-mounted";
-import { acceptEventTeamInvite } from "../../../lib/community-api";
+import { acceptEventTeamInvite, declineEventTeamInvite } from "../../../lib/community-api";
 import { getFriendlyErrorMessage } from "../../../lib/auth-errors";
 
 type NotificationSocketPayload = { userId?: string; notification?: Notification };
@@ -80,7 +80,40 @@ function actionCopy(n: Notification): string {
     case "community_event_team_invite": {
       const teamName = (n.metadata?.teamName as string) || "a team";
       const eventTitle = (n.metadata?.eventTitle as string) || "an event";
+      if (n.metadata?.inviteDecision === "accepted") {
+        return n.metadata?.joinRequestPending
+          ? `— you joined team ${teamName}; waiting for host approval for ${eventTitle}`
+          : `— you joined team ${teamName} for ${eventTitle}`;
+      }
+      if (n.metadata?.inviteDecision === "rejected") {
+        return `— you declined the invite to team ${teamName}`;
+      }
+      if (
+        n.metadata?.inviteDecision === "cancelled" ||
+        n.metadata?.inviteStatus === "cancelled"
+      ) {
+        return n.metadata?.message || `cancelled your invite to team ${teamName}`;
+      }
+      if (
+        n.metadata?.inviteDecision === "expired" ||
+        n.metadata?.inviteStatus === "expired" ||
+        n.metadata?.inviteStatus === "superseded"
+      ) {
+        return `invite to team ${teamName} for ${eventTitle} expired — a fresh invite may have been sent`;
+      }
       return n.metadata?.message || `invited you to join team ${teamName} for ${eventTitle}`;
+    }
+    case "community_event_join": {
+      const eventTitle = (n.metadata?.eventTitle as string) || "an event";
+      return n.metadata?.message || `requested to join ${eventTitle}`;
+    }
+    case "community_event_join_approved": {
+      const eventTitle = (n.metadata?.eventTitle as string) || "the event";
+      return n.metadata?.message || `accepted your request to join ${eventTitle}`;
+    }
+    case "community_event_join_rejected": {
+      const eventTitle = (n.metadata?.eventTitle as string) || "the event";
+      return n.metadata?.message || `declined your request to join ${eventTitle}`;
     }
     case "community_competition_removed": {
       const eventTitle = (n.metadata?.eventTitle as string) || "the event";
@@ -161,6 +194,7 @@ function TypeGlyph({ type }: { type?: NotificationType }) {
     case "route_access_approved":
     case "route_access_accepted":
     case "community_group_join_approved":
+    case "community_event_join_approved":
     case "connect_admin_accepted":
     case "connect_admin_change_accepted":
       return (
@@ -172,6 +206,7 @@ function TypeGlyph({ type }: { type?: NotificationType }) {
     case "follow_request":
     case "community_group_join":
     case "community_event_team_invite":
+    case "community_event_join":
     case "connect_admin_nomination":
     case "connect_admin_change_request":
       return (
@@ -224,18 +259,53 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
   const name = actorName(n);
   const unread = !n.isRead;
 
-  const handleTeamInvite = async () => {
-    const teamId = n.metadata?.teamId as string | undefined;
+  const inviteDecided =
+    n.metadata?.inviteDecision === "accepted" ||
+    n.metadata?.inviteDecision === "rejected" ||
+    n.metadata?.inviteDecision === "cancelled" ||
+    n.metadata?.inviteDecision === "expired" ||
+    n.metadata?.inviteStatus === "cancelled" ||
+    n.metadata?.inviteStatus === "expired" ||
+    n.metadata?.inviteStatus === "superseded";
+
+  const openTeamInviteTarget = () => {
     const pageId = n.metadata?.connectPageId as string | undefined;
+    if (!pageId) return;
+    const eventId = n.metadata?.eventId as string | undefined;
+    window.location.href = eventId
+      ? `/connect/event/${encodeURIComponent(eventId)}?pageId=${encodeURIComponent(pageId)}`
+      : `/connect/page/${pageId}`;
+  };
+
+  const handleTeamInviteAccept = async () => {
+    const teamId = n.metadata?.teamId as string | undefined;
     try {
       if (teamId) {
-        await acceptEventTeamInvite(teamId);
-        toast.success("Joined the event team");
+        const res = await acceptEventTeamInvite(teamId);
+        n.metadata = {
+          ...(n.metadata || {}),
+          inviteDecision: "accepted",
+          joinRequestPending: !!res?.joinRequestPending,
+        };
+        toast.success(
+          res?.joinRequestPending
+            ? "Joined the team — waiting for host approval"
+            : "Joined the event team",
+        );
       }
-      if (pageId) {
-        const eventId = n.metadata?.eventId as string | undefined;
-        const qs = eventId ? `?tab=events&eventId=${encodeURIComponent(eventId)}` : "";
-        window.location.href = `/connect/page/${pageId}${qs}`;
+      openTeamInviteTarget();
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    }
+  };
+
+  const handleTeamInviteDecline = async () => {
+    const teamId = n.metadata?.teamId as string | undefined;
+    try {
+      if (teamId) {
+        await declineEventTeamInvite(teamId);
+        n.metadata = { ...(n.metadata || {}), inviteDecision: "rejected" };
+        toast.success("Invite declined");
       }
     } catch (e) {
       toast.error(getFriendlyErrorMessage(e));
@@ -248,7 +318,9 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
       return;
     }
     if (n.type === "community_event_team_invite") {
-      void handleTeamInvite();
+      // Open event only — Accept/Deny are explicit actions.
+      if (link?.href) window.location.href = link.href;
+      else openTeamInviteTarget();
       return;
     }
     if (link?.href) {
@@ -368,14 +440,23 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
           Review
         </button>
       ) : null}
-      {n.type === "community_event_team_invite" ? (
-        <button
-          type="button"
-          onClick={() => void handleTeamInvite()}
-          className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-semibold text-primary"
-        >
-          Accept
-        </button>
+      {n.type === "community_event_team_invite" && !inviteDecided ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void handleTeamInviteAccept()}
+            className="rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"
+          >
+            Accept
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleTeamInviteDecline()}
+            className="rounded-full bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400"
+          >
+            Deny
+          </button>
+        </div>
       ) : null}
       {showPostThumb ? (
         bodyIsButton ? (

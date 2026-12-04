@@ -1,3 +1,20 @@
+/** Standalone event entries / ops screen (not nested in the community Events list). */
+export function connectEventPath(
+  eventId: string | null | undefined,
+  opts?: { pageId?: string | null; image?: string | null }
+): string {
+  if (!eventId) {
+    return opts?.pageId ? `/connect/page/${opts.pageId}` : '/connect';
+  }
+  const params = new URLSearchParams();
+  if (opts?.pageId) params.set('pageId', String(opts.pageId));
+  // Optional hint so the screen can show profile before/without a full event payload.
+  const image = typeof opts?.image === 'string' ? opts.image.trim() : '';
+  if (image && /^https?:\/\//i.test(image)) params.set('image', image);
+  const qs = params.toString();
+  return qs ? `/connect/event/${eventId}?${qs}` : `/connect/event/${eventId}`;
+}
+
 /** Deep-link into a community page, optionally opening a specific event or Members. */
 export function connectPagePath(
   pageId: string | null | undefined,
@@ -8,12 +25,12 @@ export function connectPagePath(
   }
 ): string {
   if (!pageId) return '/connect';
+  if (opts?.eventId) {
+    return connectEventPath(opts.eventId, { pageId });
+  }
   const base = `/connect/page/${pageId}`;
   const params = new URLSearchParams();
-  if (opts?.eventId) {
-    params.set('tab', opts.tab || 'events');
-    params.set('eventId', String(opts.eventId));
-  } else if (opts?.tab) {
+  if (opts?.tab) {
     params.set('tab', opts.tab);
   }
   if (opts?.members) params.set('members', '1');

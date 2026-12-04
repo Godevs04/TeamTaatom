@@ -236,6 +236,48 @@ router.post(
   communityController.acceptTeamInvite
 );
 router.post(
+  '/event-teams/:teamId/decline',
+  validateTeamId,
+  authMiddleware,
+  communityController.declineTeamInvite
+);
+router.post(
+  '/event-teams/:teamId/invites/cancel',
+  validateTeamId,
+  authMiddleware,
+  communityController.cancelTeamInvite
+);
+router.post(
+  '/event-teams/:teamId/invites',
+  validateTeamId,
+  authMiddleware,
+  communityController.replaceTeamInvites
+);
+router.post(
+  '/event-teams/:teamId/withdraw',
+  validateTeamId,
+  authMiddleware,
+  communityController.withdrawEventTeam
+);
+router.post(
+  '/event-teams/:teamId/leave',
+  validateTeamId,
+  authMiddleware,
+  communityController.leaveEventTeam
+);
+router.get(
+  '/events/:eventId/join-requests',
+  validateEventId,
+  authMiddleware,
+  communityController.listEventJoinRequests
+);
+router.post(
+  '/event-join-requests/:requestId/review',
+  validateRequestId,
+  authMiddleware,
+  communityController.reviewEventJoinRequest
+);
+router.post(
   '/events/:eventId/host-dm',
   validateEventId,
   authMiddleware,

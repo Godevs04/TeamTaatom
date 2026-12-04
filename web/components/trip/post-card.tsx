@@ -433,7 +433,7 @@ export function PostCard({
             </Link>
             {isEventEntry && post.connectPageId ? (
               <Link
-                href={`/connect/page/${post.connectPageId}?tab=events&eventId=${encodeURIComponent(String(post.communityEventId || ""))}`}
+                href={`/connect/event/${encodeURIComponent(String(post.communityEventId || ""))}?pageId=${encodeURIComponent(String(post.connectPageId || ""))}`}
                 className="line-clamp-1 text-xs font-semibold leading-snug text-[#1C73B4] hover:underline dark:text-sky-400"
               >
                 {eventHighlight} · Event

@@ -32,6 +32,16 @@ const {
   ALL_ENTRY_MEDIA,
   normalizeAllowedMedia: normalizeAllowedMediaShared,
 } = require('../utils/communityEventUpload');
+const {
+  validateTeamCapacity,
+  validateCreateEventTeamPayload,
+  canRegisterSoloForEvent,
+  participationPathsForEvent,
+  individualsFromActiveRegistrations,
+  openInviteSlots,
+  canManageTeamInvites,
+  validateReplaceTeamInvitesPayload,
+} = require('../utils/communityLimits');
 
 async function loadPage(pageId) {
   if (!mongoose.Types.ObjectId.isValid(pageId)) return null;
@@ -186,7 +196,6 @@ const EVENT_TEMPLATE_KEYS = [
   'team_challenge',
 ];
 
-const { validateTeamCapacity } = require('../utils/communityLimits');
 const { normalizeTimeZone } = require('../utils/timeZones');
 
 /** Turn a storage key into a signed URL; leave http(s) URLs unchanged. */
@@ -297,6 +306,101 @@ async function claimWaitlistSlot(eventId) {
   return CommunityEvent.findByIdAndUpdate(eventId, { $inc: { waitlistCount: 1 } }, { new: true });
 }
 
+/** Host + event hosts who must Accept/Deny private-event join requests. */
+function eventJoinReviewerIds(page, event) {
+  const ownerId = ownerIdOf(page);
+  const staff = (page.communityRoles || [])
+    .filter((r) => r.role === 'admin' || r.role === 'moderator')
+    .map((r) => (r.userId?._id || r.userId)?.toString?.())
+    .filter(Boolean);
+  const hosts = (event.hostIds || []).map((id) => (id?._id || id)?.toString?.()).filter(Boolean);
+  return [...new Set([ownerId, ...staff, ...hosts].filter(Boolean))];
+}
+
+async function notifyEventJoinRequest({ event, page, fromUser, registrationId }) {
+  const actorName = fromUser.fullName || fromUser.username || 'Someone';
+  const body = `${actorName} requested to join ${event.title}`;
+  const notifyIds = eventJoinReviewerIds(page, event).filter(
+    (id) => id !== fromUser._id?.toString?.()
+  );
+  await Promise.all(
+    notifyIds.map(async (toUser) => {
+      await Notification.createNotification({
+        type: 'community_event_join',
+        fromUser: fromUser._id,
+        toUser,
+        metadata: {
+          kind: 'community_event_join',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          registrationId: registrationId?.toString?.() || '',
+          pageName: page.name,
+          eventTitle: event.title,
+          message: `requested to join ${event.title}`,
+        },
+      }).catch(() => null);
+      await sendNotificationToUser({
+        userId: toUser.toString(),
+        title: 'Event join request',
+        body,
+        data: {
+          type: 'community_event_join',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          registrationId: registrationId?.toString?.() || '',
+          fromUserId: fromUser._id.toString(),
+          pageName: page.name,
+          eventTitle: event.title,
+          kind: 'community_event_join',
+        },
+      }).catch(() => null);
+    })
+  );
+}
+
+/**
+ * Flip a pending private-event registration to active/waitlisted and add chats.
+ * Returns { registration, isRegistered, isWaitlisted }.
+ */
+async function activatePendingEventRegistration(registration, event, reviewerId) {
+  let nextStatus = 'active';
+  let claimedEvent = await claimActiveSeat(event._id);
+  if (!claimedEvent) {
+    nextStatus = 'waitlisted';
+    claimedEvent = await claimWaitlistSlot(event._id);
+  }
+  registration.status = nextStatus;
+  registration.reviewedBy = reviewerId || null;
+  registration.reviewedAt = new Date();
+  await registration.save();
+  syncEventCounts(event, claimedEvent);
+  if (nextStatus === 'active') {
+    if (registration.mode === 'team' && registration.teamId) {
+      const team = await CommunityEventTeam.findById(registration.teamId).select('memberIds');
+      const memberIds = team?.memberIds || [];
+      if (memberIds.length) {
+        if (event.chatId) {
+          await Chat.findByIdAndUpdate(event.chatId, {
+            $addToSet: { participants: { $each: memberIds } },
+          });
+        }
+        if (event.announcementChatId) {
+          await Chat.findByIdAndUpdate(event.announcementChatId, {
+            $addToSet: { participants: { $each: memberIds } },
+          });
+        }
+      }
+    } else if (registration.userId) {
+      await addUserToEventChats(event, registration.userId);
+    }
+  }
+  return {
+    registration,
+    isRegistered: nextStatus === 'active',
+    isWaitlisted: nextStatus === 'waitlisted',
+  };
+}
+
 /** Decrement participantCount (clamped at 0) in a single atomic pipeline update. */
 async function releaseActiveSeat(eventId) {
   return CommunityEvent.findByIdAndUpdate(
@@ -362,22 +466,159 @@ function computeTeamComplete(team) {
   return members >= expected && pending === 0;
 }
 
-function serializeMyTeam(team) {
+function serializeMyTeam(team, viewerId = null) {
   if (!team) return null;
   const expectedSize = Math.max(2, Number(team.expectedSize) || 2);
   const memberCount = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
-  const pendingCount = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
+  const pendingInviteIds = (Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds : []).map(
+    (id) => String(id?._id || id)
+  );
+  const pendingCount = pendingInviteIds.length;
   const isComplete = !!(team.isComplete || computeTeamComplete(team));
+  const captainId = team.captainId != null ? String(team.captainId._id || team.captainId) : null;
+  const viewer = viewerId != null ? String(viewerId) : null;
+  const isMember = !!(
+    viewer &&
+    (Array.isArray(team.memberIds) ? team.memberIds : []).some(
+      (id) => String(id?._id || id) === viewer
+    )
+  );
+  const invitePending = !!(viewer && pendingInviteIds.includes(viewer) && !isMember);
   return {
     _id: team._id,
     chatId: team.teamChatId || team.chatId || null,
     name: team.name || 'Team',
+    captainId,
+    isCaptain: !!(viewer && captainId && viewer === captainId),
+    isMember: isMember || !!(viewer && captainId && viewer === captainId),
+    invitePending,
     isComplete,
     expectedSize,
     memberCount,
     pendingCount,
+    pendingInviteIds,
+    openInviteSlots: openInviteSlots(team),
     status: team.status || (isComplete ? 'active' : 'forming'),
   };
+}
+
+/** Cancel a user's individual registrations so they can only be on one path (solo XOR team). */
+async function cancelIndividualRegsForUsers(eventId, userIds = []) {
+  const ids = [...new Set((userIds || []).map((id) => String(id?._id || id)).filter(Boolean))];
+  if (!ids.length || !eventId) return [];
+  const objectIds = ids
+    .map((id) => {
+      try {
+        return new mongoose.Types.ObjectId(id);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+  const regs = await CommunityEventRegistration.find({
+    eventId,
+    userId: { $in: objectIds },
+    mode: { $ne: 'team' },
+    status: { $in: ['active', 'waitlisted', 'pending'] },
+  });
+  const cancelled = [];
+  for (const reg of regs) {
+    const wasActive = reg.status === 'active';
+    const wasWaitlisted = reg.status === 'waitlisted';
+    reg.status = 'cancelled';
+    await reg.save();
+    cancelled.push(String(reg.userId));
+    if (wasActive) {
+      await releaseActiveSeat(eventId).catch(() => null);
+    } else if (wasWaitlisted) {
+      await releaseWaitlistSlot(eventId).catch(() => null);
+    }
+  }
+  return cancelled;
+}
+
+/** Mark outstanding team-invite notifications as cancelled / expired / declined. */
+async function expireTeamInviteNotifications({ teamId, inviteeIds, reason = 'expired' }) {
+  const ids = (inviteeIds || [])
+    .map((id) => {
+      try {
+        return new mongoose.Types.ObjectId(String(id));
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
+  if (!ids.length || !teamId) return;
+  const teamIdStr = String(teamId);
+  const decision =
+    reason === 'cancelled' ? 'cancelled' : reason === 'declined' ? 'rejected' : 'expired';
+  await Notification.updateMany(
+    {
+      type: 'community_event_team_invite',
+      toUser: { $in: ids },
+      $or: [{ 'metadata.teamId': teamIdStr }, { 'metadata.teamId': teamId }],
+      'metadata.inviteDecision': { $nin: ['accepted', 'rejected', 'cancelled', 'expired'] },
+    },
+    {
+      $set: {
+        isRead: true,
+        'metadata.inviteStatus': reason === 'declined' ? 'declined' : reason,
+        'metadata.inviteDecision': decision,
+      },
+    }
+  ).catch((err) => {
+    logger.warn('expireTeamInviteNotifications failed:', err?.message || err);
+  });
+}
+
+async function sendTeamInviteNotifications({
+  team,
+  event,
+  page,
+  fromUser,
+  inviteIds,
+}) {
+  if (!team || !event || !inviteIds?.length) return;
+  const actorName = fromUser.fullName || fromUser.username || 'Someone';
+  const teamName = team.name || 'Team';
+  const body = `${actorName} invited you to join team ${teamName} for ${event.title}`;
+  await Promise.all(
+    inviteIds.map(async (toUser) => {
+      await Notification.createNotification({
+        type: 'community_event_team_invite',
+        fromUser: fromUser._id,
+        toUser,
+        metadata: {
+          kind: 'community_event_team_invite',
+          inviteStatus: 'pending',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          teamId: team._id.toString(),
+          pageName: page?.name,
+          eventTitle: event.title,
+          teamName,
+          message: `invited you to join team ${teamName} for ${event.title}`,
+        },
+      }).catch(() => null);
+      await sendNotificationToUser({
+        userId: toUser.toString(),
+        title: 'Event team invite',
+        body,
+        data: {
+          type: 'community_event_team_invite',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          teamId: team._id.toString(),
+          fromUserId: fromUser._id.toString(),
+          pageName: page?.name,
+          eventTitle: event.title,
+          teamName,
+          kind: 'community_event_team_invite',
+          inviteStatus: 'pending',
+        },
+      }).catch(() => null);
+    })
+  );
 }
 
 async function addUserToEventChats(event, userId) {
@@ -905,22 +1146,6 @@ function aggregateCompetitionLeaderboard(rows, scoringSystem) {
 }
 
 /**
- * Staff / host ids for an event — used so hosts are not listed as competitors
- * until they actually upload an entry.
- */
-function collectEventHostIds(event) {
-  const ids = new Set();
-  if (!event) return ids;
-  const createdBy = (event.createdBy?._id || event.createdBy)?.toString?.();
-  if (createdBy) ids.add(createdBy);
-  for (const h of event.hostIds || []) {
-    const id = (h?._id || h)?.toString?.();
-    if (id) ids.add(id);
-  }
-  return ids;
-}
-
-/**
  * Annotate standings rows with host / community staff role for UI labels.
  * Does not change ranking — only presentation metadata.
  */
@@ -945,7 +1170,7 @@ function annotateLeaderboardBoardRoles(leaderboard, event, page) {
 /**
  * Put registered individuals + completed teams on the standings table even before
  * they upload an entry — so names appear as soon as they join / the team fills.
- * Event hosts are intentionally omitted here — they only appear after a real entry.
+ * Hosts appear only when they have an active registration (same as everyone else).
  */
 function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] }, scoringSystem) {
   const rows = Array.isArray(leaderboard) ? [...leaderboard] : [];
@@ -1692,11 +1917,11 @@ const listEventsFeed = async (req, res) => {
         .select('eventId status')
         .lean(),
       CommunityEventTeam.find({
-        $or: [{ captainId: uid }, { memberIds: uid }],
+        $or: [{ captainId: uid }, { memberIds: uid }, { pendingInviteIds: uid }],
         status: { $ne: 'withdrawn' },
       })
         .select(
-          '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+          '_id eventId teamChatId name captainId isComplete expectedSize memberIds pendingInviteIds status'
         )
         .lean(),
     ]);
@@ -1811,7 +2036,7 @@ const listEventsFeed = async (req, res) => {
             canManage: pageDoc
               ? canManageCommunity(pageDoc, uid) || isEventHost(e, uid)
               : isEventHost(e, uid),
-            myTeam: serializeMyTeam(teamByEvent[eid]),
+            myTeam: serializeMyTeam(teamByEvent[eid], uid),
             competition: competitionOut,
             page: pageDoc
               ? {
@@ -1869,16 +2094,20 @@ const listEvents = async (req, res) => {
 
     const myTeams = await CommunityEventTeam.find({
       eventId: { $in: eventIds },
-      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+      $or: [
+        { captainId: req.user._id },
+        { memberIds: req.user._id },
+        { pendingInviteIds: req.user._id },
+      ],
       status: { $ne: 'withdrawn' },
     })
       .select(
-        '_id eventId teamChatId name isComplete expectedSize memberIds pendingInviteIds status'
+        '_id eventId teamChatId name captainId isComplete expectedSize memberIds pendingInviteIds status'
       )
       .lean();
     const myRegs = await CommunityEventRegistration.find({
       eventId: { $in: eventIds },
-      status: { $in: ['active', 'waitlisted'] },
+      status: { $in: ['active', 'waitlisted', 'pending'] },
       $or: [{ userId: req.user._id }, { teamId: { $in: myTeams.map((t) => t._id) } }],
     }).lean();
     const teamByEvent = Object.fromEntries(myTeams.map((t) => [t.eventId.toString(), t]));
@@ -1890,8 +2119,19 @@ const listEvents = async (req, res) => {
       competitions.map((c) => [c.eventId.toString(), c])
     );
 
+    const pendingJoinCounts = eventIds.length
+      ? await CommunityEventRegistration.aggregate([
+          { $match: { eventId: { $in: eventIds }, status: 'pending' } },
+          { $group: { _id: '$eventId', count: { $sum: 1 } } },
+        ])
+      : [];
+    const pendingCountByEvent = Object.fromEntries(
+      pendingJoinCounts.map((r) => [r._id.toString(), r.count])
+    );
+
     const registeredEventIds = new Set();
     const waitlistedEventIds = new Set();
+    const pendingEventIds = new Set();
     const regStatusByEvent = {};
     myRegs.forEach((r) => {
       const eid = r.eventId.toString();
@@ -1899,25 +2139,33 @@ const listEvents = async (req, res) => {
         regStatusByEvent[eid] = r.status;
         if (r.status === 'active') registeredEventIds.add(eid);
         if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+        if (r.status === 'pending') pendingEventIds.add(eid);
       }
       const myTeam = teamByEvent[eid];
       if (
         r.teamId &&
         myTeam &&
         myTeam._id.toString() === r.teamId.toString() &&
-        r.status === 'active' &&
         computeTeamComplete(myTeam)
       ) {
-        registeredEventIds.add(eid);
-        regStatusByEvent[eid] = 'active';
+        regStatusByEvent[eid] = r.status;
+        if (r.status === 'active') registeredEventIds.add(eid);
+        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+        if (r.status === 'pending') pendingEventIds.add(eid);
       }
     });
-    // Only completed teams count as registered / competition-eligible
+    // Completed teams are registered only when an active registration exists
+    // (private events stay pending until the host accepts).
     Object.keys(teamByEvent).forEach((eid) => {
       const team = teamByEvent[eid];
-      if (computeTeamComplete(team)) {
+      if (!computeTeamComplete(team)) return;
+      if (registeredEventIds.has(eid) || pendingEventIds.has(eid) || waitlistedEventIds.has(eid)) {
+        return;
+      }
+      // Legacy teams that completed before pending existed — treat as registered
+      if (!regStatusByEvent[eid]) {
         registeredEventIds.add(eid);
-        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
+        regStatusByEvent[eid] = 'active';
       }
     });
 
@@ -1947,15 +2195,18 @@ const listEvents = async (req, res) => {
               };
             })()
           : null;
+        const canManage =
+          canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id);
         return withResolvedEventMedia(
           serializeEvent(e, {
             isRegistered: registeredEventIds.has(eid),
             isWaitlisted: waitlistedEventIds.has(eid),
+            joinRequestPending: pendingEventIds.has(eid),
+            pendingJoinRequestCount: canManage ? pendingCountByEvent[eid] || 0 : 0,
             registrationStatus: regStatusByEvent[eid] || null,
             isFull: isEventFull(e),
-            canManage:
-              canManageCommunity(access.page, req.user._id) || isEventHost(e, req.user._id),
-            myTeam: serializeMyTeam(teamByEvent[eid]),
+            canManage,
+            myTeam: serializeMyTeam(teamByEvent[eid], req.user._id),
             competition: competitionOut,
           })
         );
@@ -2111,22 +2362,8 @@ const createEvent = async (req, res) => {
     await eventChat.save();
     await announceChat.save();
 
-    // Host is in for individual/both events so they can open competitions without a second Register tap
-    if (event.participationMode !== 'group') {
-      try {
-        await CommunityEventRegistration.create({
-          eventId: event._id,
-          connectPageId: pageId,
-          mode: 'individual',
-          userId: req.user._id,
-          status: 'active',
-        });
-        event.participantCount = 1;
-        await event.save();
-      } catch (regErr) {
-        logger.warn('createEvent host auto-register skipped:', regErr?.message || regErr);
-      }
-    }
+    // Hosts are NOT auto-registered — they must Register themselves to compete
+    // and appear on the points table (participantCount stays 0 until then).
 
     // Notify active community members (best-effort)
     try {
@@ -2206,32 +2443,57 @@ const getEvent = async (req, res) => {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Members only');
     }
 
+    const pageDoc = access.page;
     const competition = await CommunityEventCompetition.findOne({ eventId }).lean();
-    const myRegistration = await CommunityEventRegistration.findOne({
-      eventId,
-      userId: req.user._id,
-      status: { $in: ['active', 'waitlisted'] },
-    }).lean();
     const myTeam = await CommunityEventTeam.findOne({
       eventId,
-      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+      $or: [
+        { captainId: req.user._id },
+        { memberIds: req.user._id },
+        { pendingInviteIds: req.user._id },
+      ],
       status: { $ne: 'withdrawn' },
     }).lean();
-    const isRegistered =
-      !!(myRegistration && myRegistration.status === 'active') || !!myTeam;
+    const myRegistration = await CommunityEventRegistration.findOne({
+      eventId,
+      status: { $in: ['active', 'waitlisted', 'pending'] },
+      $or: [
+        { userId: req.user._id },
+        ...(myTeam?._id ? [{ teamId: myTeam._id }] : []),
+      ],
+    }).lean();
+    const isRegistered = !!(myRegistration && myRegistration.status === 'active');
     const isWaitlisted = !!(myRegistration && myRegistration.status === 'waitlisted');
+    const joinRequestPending = !!(myRegistration && myRegistration.status === 'pending');
+    const canManage =
+      canManageCommunity(pageDoc, req.user._id) || isEventHost(event, req.user._id);
+    const pendingJoinRequestCount = canManage
+      ? await CommunityEventRegistration.countDocuments({ eventId, status: 'pending' })
+      : 0;
 
     return sendSuccess(res, 200, 'Event', {
       event: await withResolvedEventMedia(
         serializeEvent(event, {
-          canManage:
-            canManageCommunity(access.page, req.user._id) || isEventHost(event, req.user._id),
+          canManage,
           isRegistered,
           isWaitlisted,
-          registrationStatus: myRegistration?.status || (myTeam ? 'active' : null),
+          joinRequestPending,
+          pendingJoinRequestCount,
+          registrationStatus:
+            myRegistration?.status ||
+            (myTeam && computeTeamComplete(myTeam) && !joinRequestPending ? 'active' : null),
           isFull: isEventFull(event),
-          myTeam: myTeam || null,
+          myTeam: serializeMyTeam(myTeam, req.user._id),
           competition: competition || null,
+          // Event cover first on clients; page.profileImage is the community fallback.
+          page: pageDoc
+            ? {
+                _id: pageDoc._id,
+                name: pageDoc.name,
+                profileImage: pageDoc.profileImage || '',
+                category: pageDoc.category,
+              }
+            : null,
         })
       ),
     });
@@ -2402,39 +2664,115 @@ const registerForEvent = async (req, res) => {
     if (!access.isMember) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
     }
-    if (event.participationMode === 'group') {
+    if (!canRegisterSoloForEvent(event.participationMode)) {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event requires team registration');
     }
 
-    const formingTeam = await CommunityEventTeam.findOne({
+    // both-mode: individual XOR team — block solo if already on / invited to a team
+    const linkedTeam = await CommunityEventTeam.findOne({
       eventId,
       status: { $ne: 'withdrawn' },
-      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
-    }).select('isComplete expectedSize memberIds pendingInviteIds name');
-    if (formingTeam && !computeTeamComplete(formingTeam)) {
-      const expected = Math.max(2, Number(formingTeam.expectedSize) || 2);
-      const members = Array.isArray(formingTeam.memberIds) ? formingTeam.memberIds.length : 0;
+      $or: [
+        { captainId: req.user._id },
+        { memberIds: req.user._id },
+        { pendingInviteIds: req.user._id },
+      ],
+    }).select('isComplete expectedSize memberIds pendingInviteIds name captainId');
+    if (linkedTeam) {
+      const pendingOnly = (linkedTeam.pendingInviteIds || []).some(
+        (id) => String(id) === req.user._id.toString()
+      ) &&
+        !(linkedTeam.memberIds || []).some((id) => String(id) === req.user._id.toString()) &&
+        String(linkedTeam.captainId) !== req.user._id.toString();
+      if (pendingOnly) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          `You have a pending invite to team “${linkedTeam.name || 'Team'}”. Accept or decline it before registering as an individual.`
+        );
+      }
+      if (!computeTeamComplete(linkedTeam)) {
+        const expected = Math.max(2, Number(linkedTeam.expectedSize) || 2);
+        const members = Array.isArray(linkedTeam.memberIds) ? linkedTeam.memberIds.length : 0;
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          `You’re on team “${linkedTeam.name || 'Team'}” (${members}/${expected}). Wait until everyone accepts — or leave the team to register as an individual.`
+        );
+      }
       return sendError(
         res,
         'BUSINESS_INVALID_OPERATION',
-        `You’re on team “${formingTeam.name || 'Team'}” (${members}/${expected}). Wait until everyone accepts — then the team can enter the competition.`
+        `You’re already on team “${linkedTeam.name || 'Team'}” for this event. Leave that team to register as an individual.`
       );
     }
 
     const existing = await CommunityEventRegistration.findOne({
       eventId,
       userId: req.user._id,
-      status: { $in: ['active', 'waitlisted'] },
+      status: { $in: ['active', 'waitlisted', 'pending'] },
     });
     if (existing) {
       // Self-heal: ensure active registrants are on event chats even if a prior join missed it
       if (existing.status === 'active') {
         await addUserToEventChats(event, req.user._id);
       }
+      if (existing.status === 'pending') {
+        return sendSuccess(res, 200, 'Join request already pending', {
+          registration: existing,
+          isWaitlisted: false,
+          isRegistered: false,
+          joinRequestPending: true,
+        });
+      }
       return sendSuccess(res, 200, existing.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered', {
         registration: existing,
         isWaitlisted: existing.status === 'waitlisted',
         isRegistered: existing.status === 'active',
+        joinRequestPending: false,
+      });
+    }
+
+    // Private events require host Accept/Deny before a seat or chat access is granted.
+    if (event.visibility === 'private') {
+      const priorPrivate = await CommunityEventRegistration.findOne({
+        eventId,
+        userId: req.user._id,
+        status: { $in: ['cancelled', 'rejected'] },
+      });
+      let pendingReg;
+      if (priorPrivate) {
+        priorPrivate.status = 'pending';
+        priorPrivate.mode = 'individual';
+        priorPrivate.teamId = null;
+        priorPrivate.reviewedBy = null;
+        priorPrivate.reviewedAt = null;
+        await priorPrivate.save();
+        pendingReg = priorPrivate;
+      } else {
+        pendingReg = await CommunityEventRegistration.create({
+          eventId,
+          connectPageId: event.connectPageId,
+          mode: 'individual',
+          userId: req.user._id,
+          status: 'pending',
+        });
+      }
+      try {
+        await notifyEventJoinRequest({
+          event,
+          page: access.page,
+          fromUser: req.user,
+          registrationId: pendingReg._id,
+        });
+      } catch (e) {
+        logger.warn('registerForEvent private notify failed:', e?.message);
+      }
+      return sendSuccess(res, 201, 'Join request sent', {
+        registration: pendingReg,
+        isRegistered: false,
+        isWaitlisted: false,
+        joinRequestPending: true,
       });
     }
 
@@ -2442,7 +2780,7 @@ const registerForEvent = async (req, res) => {
     const prior = await CommunityEventRegistration.findOne({
       eventId,
       userId: req.user._id,
-      status: 'cancelled',
+      status: { $in: ['cancelled', 'rejected'] },
     });
 
     // Atomically claim a seat; if the event is full, claim a waitlist slot instead
@@ -2462,6 +2800,9 @@ const registerForEvent = async (req, res) => {
       if (prior) {
         prior.status = nextStatus;
         prior.mode = 'individual';
+        prior.teamId = null;
+        prior.reviewedBy = null;
+        prior.reviewedAt = null;
         await prior.save();
         registration = prior;
       } else {
@@ -2480,17 +2821,22 @@ const registerForEvent = async (req, res) => {
         const raced = await CommunityEventRegistration.findOne({
           eventId,
           userId: req.user._id,
-          status: { $in: ['active', 'waitlisted'] },
+          status: { $in: ['active', 'waitlisted', 'pending'] },
         });
         if (raced) {
           return sendSuccess(
             res,
             200,
-            raced.status === 'waitlisted' ? 'Already waitlisted' : 'Already registered',
+            raced.status === 'pending'
+              ? 'Join request already pending'
+              : raced.status === 'waitlisted'
+                ? 'Already waitlisted'
+                : 'Already registered',
             {
               registration: raced,
               isWaitlisted: raced.status === 'waitlisted',
               isRegistered: raced.status === 'active',
+              joinRequestPending: raced.status === 'pending',
             }
           );
         }
@@ -2505,6 +2851,7 @@ const registerForEvent = async (req, res) => {
         registration,
         isRegistered: true,
         isWaitlisted: false,
+        joinRequestPending: false,
       });
     }
 
@@ -2512,6 +2859,7 @@ const registerForEvent = async (req, res) => {
       registration,
       isRegistered: false,
       isWaitlisted: true,
+      joinRequestPending: false,
     });
   } catch (error) {
     logger.error('registerForEvent error:', error);
@@ -2525,9 +2873,26 @@ const leaveEvent = async (req, res) => {
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
 
+    const myTeamIds = (
+      await CommunityEventTeam.find({
+        eventId,
+        $or: [{ captainId: req.user._id }, { memberIds: req.user._id }],
+        status: { $ne: 'withdrawn' },
+      })
+        .select('_id')
+        .lean()
+    ).map((t) => t._id);
+
     // Atomically cancel (returns the pre-update doc) so a double-leave can't double-decrement
     const registration = await CommunityEventRegistration.findOneAndUpdate(
-      { eventId, userId: req.user._id, status: { $in: ['active', 'waitlisted'] } },
+      {
+        eventId,
+        status: { $in: ['active', 'waitlisted', 'pending'] },
+        $or: [
+          { userId: req.user._id },
+          ...(myTeamIds.length ? [{ teamId: { $in: myTeamIds } }] : []),
+        ],
+      },
       { $set: { status: 'cancelled' } },
       { new: false }
     );
@@ -2537,6 +2902,7 @@ const leaveEvent = async (req, res) => {
 
     const wasActive = registration.status === 'active';
     const wasWaitlisted = registration.status === 'waitlisted';
+    const wasPending = registration.status === 'pending';
 
     if (wasActive) {
       const released = await releaseActiveSeat(event._id);
@@ -2547,7 +2913,7 @@ const leaveEvent = async (req, res) => {
       syncEventCounts(event, released);
     }
 
-    return sendSuccess(res, 200, 'Left event', {
+    return sendSuccess(res, 200, wasPending ? 'Join request cancelled' : 'Left event', {
       event: serializeEvent(event),
     });
   } catch (error) {
@@ -2562,60 +2928,65 @@ const createEventTeam = async (req, res) => {
     const { name, expectedSize, memberIds = [] } = req.body;
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
-    if (!event.registrationOpen) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
-    }
-    if (event.participationMode === 'individual') {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event is individual only');
-    }
     const access = await assertCommunityMember(event.connectPageId, req.user._id);
     if (!access.isMember) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
     }
 
-    const requiredSize =
-      event.teamSize != null
-        ? Math.max(2, Math.min(50, Number(event.teamSize)))
-        : Math.max(2, Math.min(50, Number(expectedSize) || memberIds.length + 1 || 2));
-    const size = requiredSize;
-    if (
-      event.teamSize != null &&
-      expectedSize != null &&
-      expectedSize !== '' &&
-      Number(expectedSize) !== size
-    ) {
-      return sendError(
-        res,
-        'BUSINESS_INVALID_OPERATION',
-        `This event requires exactly ${size} members per team`
-      );
-    }
-
-    const inviteIds = [...new Set((memberIds || []).map((id) => id.toString()))].filter(
-      (id) => id !== req.user._id.toString()
-    );
-
-    if (inviteIds.length !== size - 1) {
-      return sendError(
-        res,
-        'BUSINESS_INVALID_OPERATION',
-        `Invite exactly ${size - 1} teammate${size - 1 === 1 ? '' : 's'} so the full team of ${size} can form. The team is eligible for the competition only after everyone accepts.`
-      );
-    }
-
+    let activeTeamCount = 0;
     if (event.maxParticipants) {
-      const activeTeams = await CommunityEventTeam.countDocuments({
+      activeTeamCount = await CommunityEventTeam.countDocuments({
         eventId,
         status: { $in: ['forming', 'active'] },
       });
-      const maxTeams = Math.floor(Number(event.maxParticipants) / size);
-      if (maxTeams > 0 && activeTeams >= maxTeams) {
-        return sendError(
-          res,
-          'BUSINESS_LIMIT_EXCEEDED',
-          `All team slots are full (${maxTeams} teams × ${size} members)`
-        );
-      }
+    }
+
+    const payload = validateCreateEventTeamPayload({
+      name,
+      participationMode: event.participationMode,
+      eventTeamSize: event.teamSize,
+      expectedSize,
+      captainId: req.user._id,
+      memberIds,
+      maxParticipants: event.maxParticipants,
+      activeTeamCount,
+      registrationOpen: event.registrationOpen !== false,
+    });
+    if (!payload.ok) {
+      return sendError(res, payload.code, payload.message);
+    }
+    const { teamName, size, inviteIds } = payload;
+
+    // both-mode: cannot start a team while registered as an individual
+    const soloReg = await CommunityEventRegistration.findOne({
+      eventId,
+      userId: req.user._id,
+      mode: { $ne: 'team' },
+      status: { $in: ['active', 'waitlisted', 'pending'] },
+    }).select('_id status');
+    if (soloReg) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        soloReg.status === 'pending'
+          ? 'Cancel your individual join request before creating a team.'
+          : 'Leave your individual registration before creating a team. Pick one path: individual or team.'
+      );
+    }
+
+    const alreadyOnTeam = await CommunityEventTeam.findOne({
+      eventId,
+      status: { $ne: 'withdrawn' },
+      $or: [{ captainId: req.user._id }, { memberIds: req.user._id }, { pendingInviteIds: req.user._id }],
+    }).select('_id name status');
+    if (alreadyOnTeam) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        alreadyOnTeam.status === 'forming'
+          ? `You’re already forming “${alreadyOnTeam.name || 'a team'}”. Cancel or replace pending invites there instead of creating another team.`
+          : `You’re already on “${alreadyOnTeam.name || 'a team'}” for this event.`
+      );
     }
 
     for (const mid of inviteIds) {
@@ -2627,11 +2998,36 @@ const createEventTeam = async (req, res) => {
           'Every teammate must be a community member with a Taatom account'
         );
       }
+      const busy = await CommunityEventTeam.findOne({
+        eventId,
+        status: { $ne: 'withdrawn' },
+        $or: [{ captainId: mid }, { memberIds: mid }, { pendingInviteIds: mid }],
+      }).select('_id');
+      if (busy) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'One or more invitees are already on another team for this event'
+        );
+      }
+      const inviteeSolo = await CommunityEventRegistration.findOne({
+        eventId,
+        userId: mid,
+        mode: { $ne: 'team' },
+        status: { $in: ['active', 'waitlisted', 'pending'] },
+      }).select('_id');
+      if (inviteeSolo) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'One or more invitees already registered as individuals — they must leave that registration first'
+        );
+      }
     }
 
     const teamChat = await createChatRoom({
       type: 'community_event_team',
-      title: `${String(name || 'Team').trim()} · ${event.title}`,
+      title: `${teamName} · ${event.title}`,
       connectPageId: event.connectPageId,
       participants: [req.user._id],
       ownerId: req.user._id,
@@ -2641,7 +3037,7 @@ const createEventTeam = async (req, res) => {
     const team = await CommunityEventTeam.create({
       eventId,
       connectPageId: event.connectPageId,
-      name: String(name || 'Team').trim().slice(0, 80),
+      name: teamName,
       captainId: req.user._id,
       memberIds: [req.user._id],
       expectedSize: size,
@@ -2655,43 +3051,13 @@ const createEventTeam = async (req, res) => {
     await teamChat.save();
 
     try {
-      const actorName = req.user.fullName || req.user.username || 'Someone';
-      const body = `${actorName} invited you to join team ${team.name} for ${event.title}`;
-      await Promise.all(
-        inviteIds.map(async (toUser) => {
-          await Notification.createNotification({
-            type: 'community_event_team_invite',
-            fromUser: req.user._id,
-            toUser,
-            metadata: {
-              kind: 'community_event_team_invite',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              teamId: team._id.toString(),
-              pageName: access.page.name,
-              eventTitle: event.title,
-              teamName: team.name,
-              message: `invited you to join team ${team.name} for ${event.title}`,
-            },
-          }).catch(() => null);
-          await sendNotificationToUser({
-            userId: toUser.toString(),
-            title: 'Event team invite',
-            body,
-            data: {
-              type: 'community_event_team_invite',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              teamId: team._id.toString(),
-              fromUserId: req.user._id.toString(),
-              pageName: access.page.name,
-              eventTitle: event.title,
-              teamName: team.name,
-              kind: 'community_event_team_invite',
-            },
-          }).catch(() => null);
-        })
-      );
+      await sendTeamInviteNotifications({
+        team,
+        event,
+        page: access.page,
+        fromUser: req.user,
+        inviteIds,
+      });
     } catch (_) {
       /* non-critical */
     }
@@ -2734,6 +3100,28 @@ const acceptTeamInvite = async (req, res) => {
     else team.status = 'forming';
     await team.save();
 
+    // both-mode: drop any individual registration so the user is only on the team path
+    await cancelIndividualRegsForUsers(team.eventId, [req.user._id]);
+
+    await Notification.updateMany(
+      {
+        type: 'community_event_team_invite',
+        toUser: req.user._id,
+        $or: [
+          { 'metadata.teamId': String(team._id) },
+          { 'metadata.teamId': team._id },
+        ],
+        'metadata.inviteDecision': { $nin: ['accepted', 'rejected', 'cancelled', 'expired'] },
+      },
+      {
+        $set: {
+          isRead: true,
+          'metadata.inviteStatus': 'accepted',
+          'metadata.inviteDecision': 'accepted',
+        },
+      }
+    ).catch(() => null);
+
     if (team.teamChatId) {
       await Chat.findByIdAndUpdate(team.teamChatId, {
         $addToSet: { participants: req.user._id },
@@ -2741,12 +3129,42 @@ const acceptTeamInvite = async (req, res) => {
     }
 
     if (team.isComplete) {
+      // Ensure no member stays on an individual path once the team is competition-eligible
+      await cancelIndividualRegsForUsers(team.eventId, [
+        ...(team.memberIds || []),
+        team.captainId,
+      ]);
+      const event = await CommunityEvent.findById(team.eventId);
       const existingReg = await CommunityEventRegistration.findOne({
         eventId: team.eventId,
         teamId: team._id,
-        status: 'active',
+        status: { $in: ['active', 'pending', 'waitlisted'] },
       });
       if (!existingReg) {
+        if (event?.visibility === 'private') {
+          const pendingReg = await CommunityEventRegistration.create({
+            eventId: team.eventId,
+            connectPageId: team.connectPageId,
+            mode: 'team',
+            teamId: team._id,
+            status: 'pending',
+          });
+          try {
+            await notifyEventJoinRequest({
+              event,
+              page: access.page,
+              fromUser: req.user,
+              registrationId: pendingReg._id,
+            });
+          } catch (e) {
+            logger.warn('acceptTeamInvite private notify failed:', e?.message);
+          }
+          return sendSuccess(res, 200, 'Joined team — waiting for host approval', {
+            team,
+            joinRequestPending: true,
+            isRegistered: false,
+          });
+        }
         await CommunityEventRegistration.create({
           eventId: team.eventId,
           connectPageId: team.connectPageId,
@@ -2757,24 +3175,598 @@ const acceptTeamInvite = async (req, res) => {
         await CommunityEvent.findByIdAndUpdate(team.eventId, {
           $inc: { participantCount: 1 },
         });
-      }
-      const event = await CommunityEvent.findById(team.eventId).select('chatId announcementChatId');
-      if (event?.chatId) {
-        await Chat.findByIdAndUpdate(event.chatId, {
-          $addToSet: { participants: { $each: team.memberIds } },
+        if (event?.chatId) {
+          await Chat.findByIdAndUpdate(event.chatId, {
+            $addToSet: { participants: { $each: team.memberIds } },
+          });
+        }
+        if (event?.announcementChatId) {
+          await Chat.findByIdAndUpdate(event.announcementChatId, {
+            $addToSet: { participants: { $each: team.memberIds } },
+          });
+        }
+      } else if (existingReg.status === 'pending') {
+        return sendSuccess(res, 200, 'Joined team — waiting for host approval', {
+          team,
+          joinRequestPending: true,
+          isRegistered: false,
         });
-      }
-      if (event?.announcementChatId) {
-        await Chat.findByIdAndUpdate(event.announcementChatId, {
-          $addToSet: { participants: { $each: team.memberIds } },
-        });
+      } else if (existingReg.status === 'active' && event) {
+        if (event.chatId) {
+          await Chat.findByIdAndUpdate(event.chatId, {
+            $addToSet: { participants: { $each: team.memberIds } },
+          });
+        }
+        if (event.announcementChatId) {
+          await Chat.findByIdAndUpdate(event.announcementChatId, {
+            $addToSet: { participants: { $each: team.memberIds } },
+          });
+        }
       }
     }
 
-    return sendSuccess(res, 200, 'Joined team', { team });
+    return sendSuccess(res, 200, 'Joined team', { team, isRegistered: !!team.isComplete });
   } catch (error) {
     logger.error('acceptTeamInvite error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to accept invite');
+  }
+};
+
+const declineTeamInvite = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+    const pending = (team.pendingInviteIds || []).some(
+      (id) => id && id.toString() === req.user._id.toString()
+    );
+    if (!pending) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No pending invite');
+    }
+
+    team.pendingInviteIds = (team.pendingInviteIds || []).filter(
+      (id) => id.toString() !== req.user._id.toString()
+    );
+    team.isComplete = computeTeamComplete(team);
+    if (!team.isComplete && team.status !== 'withdrawn') {
+      team.status = 'forming';
+    }
+    await team.save();
+
+    await expireTeamInviteNotifications({
+      teamId: team._id,
+      inviteeIds: [req.user._id],
+      reason: 'declined',
+    });
+
+    return sendSuccess(res, 200, 'Invite declined', {
+      team: serializeMyTeam(team, req.user._id),
+    });
+  } catch (error) {
+    logger.error('declineTeamInvite error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to decline invite');
+  }
+};
+
+/**
+ * Cancel one or all pending invites (captain, community owner, or co-admin).
+ * Body: { userId?: string } — omit userId to cancel every pending invite.
+ */
+const cancelTeamInvite = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const { userId: targetUserId } = req.body || {};
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+    if (team.isComplete || computeTeamComplete(team)) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Team is already complete — invites cannot be cancelled'
+      );
+    }
+
+    const page = await loadPage(team.connectPageId);
+    if (
+      !canManageTeamInvites({
+        captainId: team.captainId,
+        page,
+        userId: req.user._id,
+        canManageCommunityFn: canManageCommunity,
+      })
+    ) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only the team creator, community admin, or co-admin can cancel invites'
+      );
+    }
+
+    const pendingBefore = (team.pendingInviteIds || []).map((id) => String(id));
+    if (!pendingBefore.length) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No pending invites to cancel');
+    }
+
+    let cancelledIds;
+    if (targetUserId) {
+      const tid = String(targetUserId);
+      if (!pendingBefore.includes(tid)) {
+        return sendError(res, 'BUSINESS_INVALID_OPERATION', 'That user has no pending invite');
+      }
+      cancelledIds = [tid];
+      team.pendingInviteIds = (team.pendingInviteIds || []).filter((id) => String(id) !== tid);
+    } else {
+      cancelledIds = pendingBefore;
+      team.pendingInviteIds = [];
+    }
+
+    team.isComplete = false;
+    team.status = 'forming';
+    await team.save();
+
+    await expireTeamInviteNotifications({
+      teamId: team._id,
+      inviteeIds: cancelledIds,
+      reason: 'cancelled',
+    });
+
+    // Best-effort notify invitees that the invite was cancelled
+    try {
+      const event = await CommunityEvent.findById(team.eventId).select('title connectPageId').lean();
+      const actorName = req.user.fullName || req.user.username || 'Someone';
+      const teamName = team.name || 'Team';
+      const body = `${actorName} cancelled your invite to team ${teamName}${
+        event?.title ? ` for ${event.title}` : ''
+      }`;
+      await Promise.all(
+        cancelledIds.map(async (toUser) => {
+          await Notification.createNotification({
+            type: 'community_event_team_invite',
+            fromUser: req.user._id,
+            toUser,
+            metadata: {
+              kind: 'community_event_team_invite',
+              inviteStatus: 'cancelled',
+              inviteDecision: 'cancelled',
+              connectPageId: String(team.connectPageId),
+              eventId: String(team.eventId),
+              teamId: String(team._id),
+              pageName: page?.name,
+              eventTitle: event?.title,
+              teamName,
+              message: `cancelled your invite to team ${teamName}`,
+            },
+          }).catch(() => null);
+          await sendNotificationToUser({
+            userId: String(toUser),
+            title: 'Team invite cancelled',
+            body,
+            data: {
+              type: 'community_event_team_invite',
+              inviteStatus: 'cancelled',
+              inviteDecision: 'cancelled',
+              connectPageId: String(team.connectPageId),
+              eventId: String(team.eventId),
+              teamId: String(team._id),
+              fromUserId: req.user._id.toString(),
+              pageName: page?.name,
+              eventTitle: event?.title,
+              teamName,
+              kind: 'community_event_team_invite',
+            },
+          }).catch(() => null);
+        })
+      );
+    } catch (_) {
+      /* non-critical */
+    }
+
+    return sendSuccess(res, 200, 'Invite cancelled', {
+      team: serializeMyTeam(team, req.user._id),
+      cancelledUserIds: cancelledIds,
+    });
+  } catch (error) {
+    logger.error('cancelTeamInvite error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to cancel invite');
+  }
+};
+
+/**
+ * Replace pending invites with a fresh set. Old pending invites expire.
+ * Body: { memberIds: string[] } — must equal open slots (expected − members).
+ */
+const replaceTeamInvites = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const { memberIds = [] } = req.body || {};
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+
+    const page = await loadPage(team.connectPageId);
+    if (
+      !canManageTeamInvites({
+        captainId: team.captainId,
+        page,
+        userId: req.user._id,
+        canManageCommunityFn: canManageCommunity,
+      })
+    ) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only the team creator, community admin, or co-admin can send fresh invites'
+      );
+    }
+
+    const payload = validateReplaceTeamInvitesPayload({
+      team,
+      memberIds,
+      actorId: req.user._id,
+    });
+    if (!payload.ok) {
+      return sendError(res, payload.code, payload.message);
+    }
+    const { inviteIds } = payload;
+
+    const event = await CommunityEvent.findById(team.eventId);
+    if (!event || event.status === 'cancelled') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    if (event.registrationOpen === false) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
+    }
+
+    for (const mid of inviteIds) {
+      const mAccess = await assertCommunityMember(team.connectPageId, mid);
+      if (!mAccess.isMember) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'Every teammate must be a community member with a Taatom account'
+        );
+      }
+      const busy = await CommunityEventTeam.findOne({
+        eventId: team.eventId,
+        _id: { $ne: team._id },
+        status: { $ne: 'withdrawn' },
+        $or: [{ captainId: mid }, { memberIds: mid }, { pendingInviteIds: mid }],
+      }).select('_id');
+      if (busy) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'One or more invitees are already on another team for this event'
+        );
+      }
+      const inviteeSolo = await CommunityEventRegistration.findOne({
+        eventId: team.eventId,
+        userId: mid,
+        mode: { $ne: 'team' },
+        status: { $in: ['active', 'waitlisted', 'pending'] },
+      }).select('_id');
+      if (inviteeSolo) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'One or more invitees already registered as individuals — they must leave that registration first'
+        );
+      }
+    }
+
+    const oldPending = (team.pendingInviteIds || []).map((id) => String(id));
+    await expireTeamInviteNotifications({
+      teamId: team._id,
+      inviteeIds: oldPending,
+      reason: 'expired',
+    });
+
+    team.pendingInviteIds = inviteIds.map((id) => new mongoose.Types.ObjectId(id));
+    team.isComplete = false;
+    team.status = 'forming';
+    await team.save();
+
+    try {
+      await sendTeamInviteNotifications({
+        team,
+        event,
+        page,
+        fromUser: req.user,
+        inviteIds,
+      });
+    } catch (_) {
+      /* non-critical */
+    }
+
+    return sendSuccess(res, 200, 'Invites updated', {
+      team: serializeMyTeam(team, req.user._id),
+      expiredUserIds: oldPending,
+      inviteIds,
+    });
+  } catch (error) {
+    logger.error('replaceTeamInvites error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to update invites');
+  }
+};
+
+/**
+ * Withdraw a forming team (captain / community admin) so members can switch to individual
+ * on both-mode events, or recreate a team. Expires pending invites.
+ */
+const withdrawEventTeam = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+
+    const page = await loadPage(team.connectPageId);
+    const isCaptain = String(team.captainId) === req.user._id.toString();
+    const isAdmin = canManageCommunity(page, req.user._id);
+    if (!isCaptain && !isAdmin) {
+      return sendError(
+        res,
+        'BUSINESS_INSUFFICIENT_PERMISSIONS',
+        'Only the team creator or a community admin can withdraw this team'
+      );
+    }
+
+    if (computeTeamComplete(team) || team.isComplete) {
+      const teamReg = await CommunityEventRegistration.findOne({
+        eventId: team.eventId,
+        teamId: team._id,
+        status: { $in: ['active', 'pending', 'waitlisted'] },
+      });
+      if (teamReg) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'This team is already registered. Leave the event instead of withdrawing the team.'
+        );
+      }
+    }
+
+    const pendingIds = (team.pendingInviteIds || []).map((id) => String(id));
+    team.pendingInviteIds = [];
+    team.isComplete = false;
+    team.status = 'withdrawn';
+    await team.save();
+
+    await expireTeamInviteNotifications({
+      teamId: team._id,
+      inviteeIds: pendingIds,
+      reason: 'cancelled',
+    });
+
+    return sendSuccess(res, 200, 'Team withdrawn', {
+      team: serializeMyTeam(team, req.user._id),
+      participationPaths: participationPathsForEvent(
+        (await CommunityEvent.findById(team.eventId).select('participationMode').lean())
+          ?.participationMode
+      ),
+    });
+  } catch (error) {
+    logger.error('withdrawEventTeam error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to withdraw team');
+  }
+};
+
+/**
+ * Leave a forming team as a non-captain member (free to register solo on both-mode).
+ */
+const leaveEventTeam = async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const team = await CommunityEventTeam.findById(teamId);
+    if (!team || team.status === 'withdrawn') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Team not found');
+    }
+    if (String(team.captainId) === req.user._id.toString()) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'Team creators should withdraw the team instead of leaving'
+      );
+    }
+
+    const uid = req.user._id.toString();
+    const wasMember = (team.memberIds || []).some((id) => String(id) === uid);
+    const wasPending = (team.pendingInviteIds || []).some((id) => String(id) === uid);
+    if (!wasMember && !wasPending) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'You are not on this team');
+    }
+
+    if (computeTeamComplete(team) || team.isComplete) {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        'This team is already complete. Leave the event registration instead.'
+      );
+    }
+
+    team.memberIds = (team.memberIds || []).filter((id) => String(id) !== uid);
+    team.pendingInviteIds = (team.pendingInviteIds || []).filter((id) => String(id) !== uid);
+    team.isComplete = false;
+    team.status = 'forming';
+    await team.save();
+
+    if (wasPending) {
+      await expireTeamInviteNotifications({
+        teamId: team._id,
+        inviteeIds: [req.user._id],
+        reason: 'declined',
+      });
+    }
+
+    return sendSuccess(res, 200, 'Left team', { team: serializeMyTeam(team, req.user._id) });
+  } catch (error) {
+    logger.error('leaveEventTeam error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to leave team');
+  }
+};
+
+const listEventJoinRequests = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event || event.status === 'cancelled') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    const page = await loadPage(event.connectPageId);
+    if (
+      !page ||
+      (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))
+    ) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+    const requests = await CommunityEventRegistration.find({
+      eventId,
+      status: 'pending',
+    })
+      .populate('userId', 'fullName username profilePic')
+      .populate('teamId', 'name captainId memberIds expectedSize isComplete')
+      .sort({ createdAt: -1 })
+      .lean();
+    return sendSuccess(res, 200, 'Event join requests', { requests });
+  } catch (error) {
+    logger.error('listEventJoinRequests error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to list join requests');
+  }
+};
+
+const reviewEventJoinRequest = async (req, res) => {
+  try {
+    const registrationId = req.params.requestId || req.params.registrationId;
+    const { action } = req.body;
+    if (!['accept', 'reject'].includes(action)) {
+      return sendError(res, 'VALIDATION_FAILED', 'action must be accept or reject');
+    }
+    const registration = await CommunityEventRegistration.findById(registrationId);
+    if (!registration || registration.status !== 'pending') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Join request not found');
+    }
+    const event = await CommunityEvent.findById(registration.eventId);
+    const page = await loadPage(registration.connectPageId);
+    if (
+      !event ||
+      !page ||
+      (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))
+    ) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
+    }
+
+    if (action === 'reject') {
+      registration.status = 'rejected';
+      registration.reviewedBy = req.user._id;
+      registration.reviewedAt = new Date();
+      await registration.save();
+      const notifyUserIds = [];
+      if (registration.userId) notifyUserIds.push(registration.userId.toString());
+      if (registration.teamId) {
+        const team = await CommunityEventTeam.findById(registration.teamId).select('memberIds');
+        (team?.memberIds || []).forEach((id) => {
+          const s = id?.toString?.();
+          if (s) notifyUserIds.push(s);
+        });
+      }
+      const actorName = req.user.fullName || req.user.username || 'Someone';
+      const body = `${actorName} declined your request to join ${event.title}`;
+      await Promise.all(
+        [...new Set(notifyUserIds)].map(async (toUser) => {
+          await Notification.createNotification({
+            type: 'community_event_join_rejected',
+            fromUser: req.user._id,
+            toUser,
+            metadata: {
+              kind: 'community_event_join',
+              connectPageId: event.connectPageId.toString(),
+              eventId: event._id.toString(),
+              pageName: page.name,
+              eventTitle: event.title,
+              message: `declined your request to join ${event.title}`,
+            },
+          }).catch(() => null);
+          await sendNotificationToUser({
+            userId: toUser,
+            title: 'Event join declined',
+            body,
+            data: {
+              type: 'community_event_join_rejected',
+              connectPageId: event.connectPageId.toString(),
+              eventId: event._id.toString(),
+              fromUserId: req.user._id.toString(),
+              pageName: page.name,
+              eventTitle: event.title,
+              kind: 'community_event_join',
+            },
+          }).catch(() => null);
+        })
+      );
+      return sendSuccess(res, 200, 'Join request rejected', { registration });
+    }
+
+    const activated = await activatePendingEventRegistration(registration, event, req.user._id);
+    const notifyUserIds = [];
+    if (registration.userId) notifyUserIds.push(registration.userId.toString());
+    if (registration.teamId) {
+      const team = await CommunityEventTeam.findById(registration.teamId).select('memberIds');
+      (team?.memberIds || []).forEach((id) => {
+        const s = id?.toString?.();
+        if (s) notifyUserIds.push(s);
+      });
+    }
+    const actorName = req.user.fullName || req.user.username || 'Someone';
+    const body = activated.isWaitlisted
+      ? `${actorName} approved your request — you're on the waitlist for ${event.title}`
+      : `${actorName} accepted your request to join ${event.title}`;
+    await Promise.all(
+      [...new Set(notifyUserIds)].map(async (toUser) => {
+        await Notification.createNotification({
+          type: 'community_event_join_approved',
+          fromUser: req.user._id,
+          toUser,
+          metadata: {
+            kind: 'community_event_join',
+            connectPageId: event.connectPageId.toString(),
+            eventId: event._id.toString(),
+            pageName: page.name,
+            eventTitle: event.title,
+            message: activated.isWaitlisted
+              ? `approved your request — you're on the waitlist for ${event.title}`
+              : `accepted your request to join ${event.title}`,
+          },
+        }).catch(() => null);
+        await sendNotificationToUser({
+          userId: toUser,
+          title: activated.isWaitlisted ? 'Event waitlist approved' : 'Event join accepted',
+          body,
+          data: {
+            type: 'community_event_join_approved',
+            connectPageId: event.connectPageId.toString(),
+            eventId: event._id.toString(),
+            fromUserId: req.user._id.toString(),
+            pageName: page.name,
+            eventTitle: event.title,
+            kind: 'community_event_join',
+          },
+        }).catch(() => null);
+      })
+    );
+
+    return sendSuccess(res, 200, activated.isWaitlisted ? 'Approved — waitlisted' : 'Join request accepted', {
+      registration: activated.registration,
+      isRegistered: activated.isRegistered,
+      isWaitlisted: activated.isWaitlisted,
+    });
+  } catch (error) {
+    logger.error('reviewEventJoinRequest error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to review join request');
   }
 };
 
@@ -3363,10 +4355,9 @@ const getCompetitionLeaderboard = async (req, res) => {
     let leaderboard = aggregateCompetitionLeaderboard(rows, scoringSystem);
 
     // Roster: show names as soon as individuals register or a team fills completely.
-    // Load event (+ page) so we can exclude hosts from empty roster rows and label staff.
+    // Hosts are included only if they registered themselves (no create-time auto-join).
     const event = await CommunityEvent.findById(eventId).lean();
     const page = event?.connectPageId ? await loadPage(event.connectPageId) : null;
-    const hostIdSet = collectEventHostIds(event);
 
     const [activeRegs, eventTeams] = await Promise.all([
       CommunityEventRegistration.find({ eventId, status: 'active' })
@@ -3380,17 +4371,7 @@ const getCompetitionLeaderboard = async (req, res) => {
         .lean(),
     ]);
     const completeTeams = eventTeams.filter((t) => computeTeamComplete(t));
-    const individualUsers = [];
-    for (const reg of activeRegs) {
-      if (reg.mode === 'team' && reg.teamId) continue;
-      if (!reg.userId) continue;
-      const user = typeof reg.userId === 'object' ? reg.userId : { _id: reg.userId };
-      const uid = String(user._id || user);
-      // Hosts are auto-registered for event access — do not list them as competitors
-      // until they upload an entry (those already sit on `leaderboard` from submissions).
-      if (uid && hostIdSet.has(uid)) continue;
-      individualUsers.push(user);
-    }
+    const individualUsers = individualsFromActiveRegistrations(activeRegs);
     // Also surface complete teams that registered via teamId-only docs
     const teamIdsFromRegs = new Set(
       activeRegs
@@ -3859,6 +4840,13 @@ module.exports = {
   leaveEvent,
   createEventTeam,
   acceptTeamInvite,
+  declineTeamInvite,
+  cancelTeamInvite,
+  replaceTeamInvites,
+  withdrawEventTeam,
+  leaveEventTeam,
+  listEventJoinRequests,
+  reviewEventJoinRequest,
   openEventHostDm,
   upsertCompetition,
   submitCompetitionEntry,

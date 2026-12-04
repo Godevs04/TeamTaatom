@@ -711,105 +711,126 @@ export default function ChatModal() {
     },
     chatList: {
       flex: 1,
-      paddingHorizontal: isTablet ? 18 : 12,
+      paddingHorizontal: isTablet ? 20 : 14,
     },
     chatItemFlat: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: isTablet ? 18 : 14,
-      paddingVertical: isTablet ? 14 : 12,
-      marginBottom: 4,
-      backgroundColor: 'transparent',
+      paddingHorizontal: isTablet ? 16 : 14,
+      paddingVertical: isTablet ? 13 : 12,
+      marginBottom: 8,
+      borderRadius: 18,
+      backgroundColor: isDark ? 'rgba(255,255,255,0.035)' : 'rgba(255,255,255,0.72)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
     },
     chatItemUnread: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: isTablet ? 18 : 14,
-      paddingVertical: isTablet ? 14 : 12,
-      borderRadius: 16,
+      paddingHorizontal: isTablet ? 16 : 14,
+      paddingVertical: isTablet ? 13 : 12,
+      borderRadius: 18,
       marginBottom: 8,
       backgroundColor: isDark ? theme.colors.glassStrong : '#FFFFFF',
-      borderWidth: isDark ? 1 : 0,
-      borderColor: isDark ? theme.colors.glassBorder : 'transparent',
-      shadowColor: isDark ? (theme.colors.glowBlue || theme.colors.primary) : 'rgba(43, 127, 212, 0.18)',
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.14,
-      shadowRadius: 20,
-      elevation: 6,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: isDark ? 'rgba(80,200,120,0.22)' : 'rgba(28,115,180,0.12)',
+      shadowColor: isDark ? (theme.colors.glowBlue || theme.colors.primary) : 'rgba(15, 23, 42, 0.08)',
+      shadowOffset: { width: 0, height: 6 },
+      shadowOpacity: isDark ? 0.2 : 0.1,
+      shadowRadius: 14,
+      elevation: 3,
     },
     avatarContainer: {
       position: 'relative',
       marginRight: isTablet ? 14 : 12,
     },
     avatar: {
-      width: isTablet ? 56 : 50,
-      height: isTablet ? 56 : 50,
-      borderRadius: isTablet ? 28 : 25,
-      borderWidth: 2,
-      borderColor: isDark ? theme.colors.glassBorder : 'rgba(255,255,255,0.72)',
+      width: isTablet ? 54 : 48,
+      height: isTablet ? 54 : 48,
+      borderRadius: isTablet ? 18 : 16,
     },
     avatarPlaceholder: {
-      width: isTablet ? 56 : 50,
-      height: isTablet ? 56 : 50,
-      borderRadius: isTablet ? 28 : 25,
+      width: isTablet ? 54 : 48,
+      height: isTablet ? 54 : 48,
+      borderRadius: isTablet ? 18 : 16,
       alignItems: 'center',
       justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: 'rgba(255,255,255,0.62)',
+    },
+    avatarUnreadDot: {
+      position: 'absolute',
+      top: -1,
+      right: -1,
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      backgroundColor: theme.colors.primary,
+      borderWidth: 2,
+      borderColor: isDark ? theme.colors.background : '#FFFFFF',
     },
     chatContent: {
       flex: 1,
       justifyContent: 'center',
+      minWidth: 0,
     },
     chatTopRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      marginBottom: 3,
+      marginBottom: 4,
+      gap: 8,
     },
     chatBottomRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 8,
     },
     chatName: {
-      fontSize: 15,
+      fontSize: 15.5,
       fontFamily: getFontFamily('600'),
       fontWeight: '600',
       color: theme.colors.text,
+      letterSpacing: isIOS ? -0.2 : 0,
       flexShrink: 1,
       ...(isWeb && {
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
       } as any),
     },
     chatNameUnread: {
-      fontFamily: getFontFamily('600'),
-      fontWeight: '600',
+      fontFamily: getFontFamily('700'),
+      fontWeight: '700',
     },
     chatTime: {
       fontSize: isTablet ? 12 : 11,
-      fontFamily: getFontFamily('400'),
-      fontWeight: '400',
+      fontFamily: getFontFamily('500'),
+      fontWeight: '500',
       color: theme.colors.textSecondary,
-      marginLeft: 8,
+      opacity: 0.85,
+      flexShrink: 0,
     },
-    connectBadge: {
-      backgroundColor: theme.colors.primary + '18',
-      paddingHorizontal: 8,
+    groupHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      marginLeft: 6,
+      paddingHorizontal: 7,
       paddingVertical: 2,
       borderRadius: 999,
-      borderWidth: 1,
-      borderColor: theme.colors.primary + '24',
+      backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
     },
-    connectBadgeText: {
+    groupHintText: {
       fontSize: 10,
       fontWeight: '600',
+      letterSpacing: 0.2,
+      color: theme.colors.textSecondary,
+      textTransform: 'uppercase',
     },
     lastMessage: {
-      fontSize: 13,
+      fontSize: 13.5,
       fontFamily: getFontFamily('400'),
       color: theme.colors.textSecondary,
       fontWeight: '400',
-      lineHeight: 17,
+      lineHeight: 18,
+      opacity: 0.92,
       ...(isWeb && {
         fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif',
       } as any),
@@ -818,26 +839,28 @@ export default function ChatModal() {
       fontFamily: getFontFamily('500'),
       fontWeight: '500',
       color: theme.colors.text,
+      opacity: 1,
+    },
+    senderLabel: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: theme.colors.textSecondary,
+      marginBottom: 1,
+      opacity: 0.9,
     },
     unreadBadge: {
-      borderRadius: 10,
-      minWidth: 20,
-      height: 20,
+      borderRadius: 999,
+      minWidth: 22,
+      height: 22,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 6,
-      marginLeft: 8,
+      paddingHorizontal: 7,
       overflow: 'hidden',
-      shadowColor: theme.colors.primary,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.28,
-      shadowRadius: 8,
-      elevation: 4,
     },
     unreadText: {
       color: '#fff',
       fontSize: 11,
-      fontWeight: '600',
+      fontWeight: '700',
       textAlign: 'center',
       includeFontPadding: false,
       textAlignVertical: 'center',
@@ -849,28 +872,30 @@ export default function ChatModal() {
       paddingHorizontal: 40,
     },
     emptyIcon: {
-      marginBottom: 16,
-      width: 108,
-      height: 108,
-      borderRadius: 54,
+      marginBottom: 18,
+      width: 96,
+      height: 96,
+      borderRadius: 28,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: isDark ? theme.colors.glassSurface : 'rgba(255,255,255,0.42)',
-      borderWidth: 1,
-      borderColor: isDark ? theme.colors.glassBorder : 'rgba(255,255,255,0.66)',
+      backgroundColor: isDark ? theme.colors.glassSurface : 'rgba(255,255,255,0.55)',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: isDark ? theme.colors.glassBorder : 'rgba(15,23,42,0.08)',
     },
     emptyTitle: {
-      fontSize: 16,
-      fontWeight: '600',
+      fontSize: 17,
+      fontWeight: '700',
       color: theme.colors.text,
-      marginBottom: 6,
+      marginBottom: 8,
       textAlign: 'center',
+      letterSpacing: isIOS ? -0.3 : 0,
     },
     emptyMessage: {
       fontSize: 14,
       color: theme.colors.textSecondary,
       textAlign: 'center',
-      lineHeight: 20,
+      lineHeight: 21,
+      opacity: 0.9,
     },
     newMessageOverlay: {
       position: 'absolute',
@@ -1030,11 +1055,11 @@ export default function ChatModal() {
         {displayList.length === 0 ? (
           <View style={styles.emptyContainer}>
             <View style={styles.emptyIcon}>
-              <Ionicons name="chatbubbles-outline" size={48} color={theme.colors.textSecondary} />
+              <Ionicons name="chatbubbles-outline" size={40} color={theme.colors.primary} />
             </View>
-            <Text style={styles.emptyTitle}>No conversations found</Text>
+            <Text style={styles.emptyTitle}>No conversations yet</Text>
             <Text style={styles.emptyMessage}>
-              Start a conversation by tapping the compose button above
+              Tap compose to start a new message with someone on Taatom
             </Text>
           </View>
         ) : (
@@ -1055,14 +1080,14 @@ export default function ChatModal() {
                     onPress={() => {
                       router.push({ pathname: '/chat/thread', params: { userId: (item as any).userId } });
                     }}
-                    activeOpacity={0.7}
+                    activeOpacity={0.72}
                   >
                     <View style={styles.avatarContainer}>
                       {contact.profilePic ? (
                         <ExpoImage source={{ uri: contact.profilePic }} style={styles.avatar} cachePolicy="memory-disk" placeholder={require('../../assets/avatars/male_avatar.png')} />
                       ) : (
                         <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.primary + '15' }]}>
-                          <Ionicons name="person" size={22} color={theme.colors.primary} />
+                          <Ionicons name="person" size={20} color={theme.colors.primary} />
                         </View>
                       )}
                     </View>
@@ -1071,11 +1096,11 @@ export default function ChatModal() {
                         <Text style={styles.chatName} numberOfLines={1}>
                           {String(contact.fullName || contact.username || 'User')}
                         </Text>
-                        <Text style={[styles.chatTime, { color: theme.colors.primary }]}>Contact</Text>
+                        <Text style={[styles.chatTime, { color: theme.colors.primary }]}>New</Text>
                       </View>
                       <View style={styles.chatBottomRow}>
                         <Text style={styles.lastMessage} numberOfLines={1}>
-                          {contact.username ? `@${contact.username} • Tap to message` : 'Tap to start conversation'}
+                          {contact.username ? `@${contact.username} · Tap to message` : 'Tap to start a conversation'}
                         </Text>
                       </View>
                     </View>
@@ -1118,10 +1143,7 @@ export default function ChatModal() {
               const isUnread = unreadCount > 0;
               return (
                 <TouchableOpacity
-                  style={[
-                    isUnread ? styles.chatItemUnread : styles.chatItemFlat,
-                    isUnread && styles.chatItemUnread,
-                  ]}
+                  style={isUnread ? styles.chatItemUnread : styles.chatItemFlat}
                   onLongPress={() => {
                     const chatName = (item as any).type === 'connect_page' && (item as any).connectPageId?.name
                       ? (item as any).connectPageId.name
@@ -1154,7 +1176,7 @@ export default function ChatModal() {
                       router.push({ pathname: '/chat/thread', params: { userId: otherUserId } });
                     }
                   }}
-                  activeOpacity={0.7}
+                  activeOpacity={0.72}
                 >
                   <View style={styles.avatarContainer}>
                     {(item as any).type === 'connect_page' && (item as any).connectPageId?.profileImage ? (
@@ -1162,36 +1184,33 @@ export default function ChatModal() {
                     ) : other && other.profilePic ? (
                       <ExpoImage source={{ uri: other.profilePic }} style={styles.avatar} cachePolicy="memory-disk" placeholder={require('../../assets/avatars/male_avatar.png')} />
                     ) : (item as any).type === 'connect_page' ? (
-                      <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.primary + '15' }]}>
-                        <Ionicons name="people" size={22} color={theme.colors.primary} />
+                      <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.primary + '14' }]}>
+                        <Ionicons name="people" size={20} color={theme.colors.primary} />
                       </View>
                     ) : (
-                      <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.textSecondary + '15' }]}>
-                        <Ionicons name="person" size={22} color={theme.colors.textSecondary} />
+                      <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.textSecondary + '14' }]}>
+                        <Ionicons name="person" size={20} color={theme.colors.textSecondary} />
                       </View>
                     )}
+                    {isUnread ? <View style={styles.avatarUnreadDot} /> : null}
                   </View>
 
                   <View style={styles.chatContent}>
                     <View style={styles.chatTopRow}>
-                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}>
                         <Text style={[styles.chatName, unreadCount > 0 && styles.chatNameUnread]} numberOfLines={1}>
                           {(item as any).type === 'connect_page' && (item as any).connectPageId?.name
                             ? (item as any).connectPageId.name
                             : other ? String(other.fullName || other._id || other) : '[No other user found]'}
                         </Text>
-                        {(item as any).type === 'connect_page' && (
-                          <LinearGradient
-                            colors={['#1C73B4', '#50C878']}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 0 }}
-                            style={[styles.connectBadge, { borderWidth: 0 }]}
-                          >
-                            <Text style={[styles.connectBadgeText, { color: '#FFFFFF' }]}>Connect</Text>
-                          </LinearGradient>
-                        )}
+                        {(item as any).type === 'connect_page' ? (
+                          <View style={styles.groupHint}>
+                            <Ionicons name="people-outline" size={10} color={theme.colors.textSecondary} />
+                            <Text style={styles.groupHintText}>Group</Text>
+                          </View>
+                        ) : null}
                       </View>
-                      <Text style={[styles.chatTime, unreadCount > 0 && { color: theme.colors.primary }]}>
+                      <Text style={[styles.chatTime, unreadCount > 0 && { color: theme.colors.primary, fontWeight: '600' }]}>
                         {(() => {
                           const lastMsg = item.messages?.[item.messages.length - 1];
                           if (!lastMsg?.timestamp) return '';
@@ -1207,7 +1226,7 @@ export default function ChatModal() {
                       </Text>
                     </View>
                     <View style={styles.chatBottomRow}>
-                      <View style={{ flex: 1 }}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
                         {(item as any).type === 'connect_page' && (() => {
                           const lastMsg = item.messages?.[item.messages.length - 1];
                           if (!lastMsg) return null;
@@ -1215,8 +1234,8 @@ export default function ChatModal() {
                           const senderName = lastMsg.senderName || (participants.find((p: any) => normalizeId(p?._id || p) === senderId)?.fullName) || '';
                           if (senderName) {
                             return (
-                              <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary, marginBottom: 2 }} numberOfLines={1}>
-                                {senderName}:
+                              <Text style={styles.senderLabel} numberOfLines={1}>
+                                {senderName}
                               </Text>
                             );
                           }
@@ -1245,12 +1264,12 @@ export default function ChatModal() {
                       </View>
                       {unreadCount > 0 && (
                         <LinearGradient
-                          colors={['#1C73B4', '#50C878']}
+                          colors={['#1C73B4', '#3BA55D']}
                           start={{ x: 0, y: 0 }}
                           end={{ x: 1, y: 1 }}
                           style={styles.unreadBadge}
                         >
-                          <Text style={styles.unreadText}>{unreadCount}</Text>
+                          <Text style={styles.unreadText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
                         </LinearGradient>
                       )}
                     </View>
@@ -1259,7 +1278,7 @@ export default function ChatModal() {
               );
             }}
             showsVerticalScrollIndicator={false}
-            contentContainerStyle={{ paddingBottom: 40 }}
+            contentContainerStyle={{ paddingTop: 6, paddingBottom: 48 }}
           />
         )}
       </View>

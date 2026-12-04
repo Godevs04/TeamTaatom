@@ -275,6 +275,9 @@ export const handleNotificationClick = async (notification: any): Promise<{
       case 'community_group_join_approved':
       case 'community_event_published':
       case 'community_event_team_invite':
+      case 'community_event_join':
+      case 'community_event_join_approved':
+      case 'community_event_join_rejected':
       case 'community_competition_removed':
       case 'community_event_reminder':
       case 'community_competition_closing':

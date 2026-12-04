@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -48,6 +48,11 @@ function formatDisplay(value: Date | null, mode: Mode): string {
   });
 }
 
+function sameInstant(a?: Date | null, b?: Date | null): boolean {
+  if (!a || !b) return a === b;
+  return a.getTime() === b.getTime();
+}
+
 export default function DateTimeField({
   label,
   value,
@@ -67,6 +72,10 @@ export default function DateTimeField({
 
   const [iosOpen, setIosOpen] = useState(false);
   const [iosDraft, setIosDraft] = useState<Date>(value || new Date());
+  // Freeze bounds while the iOS spinner is open — parent re-renders that pass
+  // a fresh `new Date()` for minimumDate otherwise reset the wheels in a loop.
+  const frozenMinRef = useRef<Date | undefined>(undefined);
+  const frozenMaxRef = useRef<Date | undefined>(undefined);
 
   const display = useMemo(() => formatDisplay(value, mode), [value, mode]);
   const emptyHint =
@@ -75,11 +84,13 @@ export default function DateTimeField({
 
   const openAndroid = () => {
     const base = value && !Number.isNaN(value.getTime()) ? value : new Date();
+    const min = minimumDate ? new Date(minimumDate.getTime()) : undefined;
+    const max = maximumDate ? new Date(maximumDate.getTime()) : undefined;
     DateTimePickerAndroid.open({
       value: base,
       mode: 'date',
-      minimumDate,
-      maximumDate,
+      minimumDate: min,
+      maximumDate: max,
       onChange: (event: DateTimePickerEvent, selected?: Date) => {
         if (event.type !== 'set' || !selected) return;
         if (mode === 'date') {
@@ -108,8 +119,16 @@ export default function DateTimeField({
       openAndroid();
       return;
     }
+    frozenMinRef.current = minimumDate ? new Date(minimumDate.getTime()) : undefined;
+    frozenMaxRef.current = maximumDate ? new Date(maximumDate.getTime()) : undefined;
     setIosDraft(value && !Number.isNaN(value.getTime()) ? value : new Date());
     setIosOpen(true);
+  };
+
+  const closeIos = () => {
+    setIosOpen(false);
+    frozenMinRef.current = undefined;
+    frozenMaxRef.current = undefined;
   };
 
   return (
@@ -162,10 +181,10 @@ export default function DateTimeField({
           visible={iosOpen}
           transparent
           animationType="fade"
-          onRequestClose={() => setIosOpen(false)}
+          onRequestClose={closeIos}
         >
           <View style={styles.iosModalRoot}>
-            <Pressable style={styles.iosBackdrop} onPress={() => setIosOpen(false)} />
+            <Pressable style={styles.iosBackdrop} onPress={closeIos} />
             <View
               style={[
                 styles.iosSheet,
@@ -176,14 +195,14 @@ export default function DateTimeField({
               ]}
             >
               <View style={styles.sheetHeader}>
-                <TouchableOpacity onPress={() => setIosOpen(false)} hitSlop={8}>
+                <TouchableOpacity onPress={closeIos} hitSlop={8}>
                   <Text style={{ color: muted, fontWeight: '600' }}>Cancel</Text>
                 </TouchableOpacity>
                 <Text style={[styles.sheetTitle, { color: ink }]}>{label}</Text>
                 <TouchableOpacity
                   onPress={() => {
                     onChange(iosDraft);
-                    setIosOpen(false);
+                    closeIos();
                   }}
                   hitSlop={8}
                 >
@@ -196,10 +215,12 @@ export default function DateTimeField({
                 display="spinner"
                 locale="en-US"
                 themeVariant={isDark ? 'dark' : 'light'}
-                minimumDate={minimumDate}
-                maximumDate={maximumDate}
+                minimumDate={frozenMinRef.current}
+                maximumDate={frozenMaxRef.current}
                 onChange={(_: DateTimePickerEvent, selected?: Date) => {
-                  if (selected) setIosDraft(selected);
+                  if (!selected) return;
+                  // Avoid re-render churn that restarts the spinner animation.
+                  setIosDraft((prev) => (sameInstant(prev, selected) ? prev : selected));
                 }}
               />
             </View>
@@ -222,26 +243,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.2,
+    textTransform: 'uppercase',
   },
   field: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 14,
     paddingHorizontal: 12,
     paddingVertical: 12,
   },
   iconWrap: {
-    width: 30,
-    height: 30,
-    borderRadius: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },
   valueText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
   },
   iosModalRoot: {
@@ -250,29 +272,28 @@ const styles = StyleSheet.create({
   },
   iosBackdrop: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
     left: 0,
-    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.45)',
   },
   iosSheet: {
     borderTopLeftRadius: 18,
     borderTopRightRadius: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingTop: 10,
-    paddingBottom: 18,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingBottom: 28,
     overflow: 'hidden',
   },
   sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    marginBottom: 2,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
   },
   sheetTitle: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
   },
 });

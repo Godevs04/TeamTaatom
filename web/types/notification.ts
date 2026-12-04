@@ -21,6 +21,9 @@ export type NotificationType =
   | "community_group_join_approved"
   | "community_event_published"
   | "community_event_team_invite"
+  | "community_event_join"
+  | "community_event_join_approved"
+  | "community_event_join_rejected"
   | "community_competition_removed"
   | "community_event_reminder"
   | "community_competition_closing"
@@ -67,6 +70,10 @@ export type Notification = {
     teamId?: string;
     teamName?: string;
     submissionId?: string;
+    /** Decision after Accept/Deny/cancel/expiry on a team invite notification. */
+    inviteDecision?: "accepted" | "rejected" | "cancelled" | "expired";
+    inviteStatus?: "pending" | "cancelled" | "expired" | "superseded";
+    joinRequestPending?: boolean;
     /** SuperAdmin delete/cancel reason for community_admin_* notifications */
     reason?: string;
   };
