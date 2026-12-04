@@ -326,6 +326,80 @@ function validateReplaceTeamInvitesPayload({
   return { ok: true, inviteIds };
 }
 
+/**
+ * Derive per-event registration flags for the current user from regs + teams.
+ * Complete teams only count as registered when an active registration exists;
+ * private events stay `pending` / joinRequestPending until the host accepts.
+ * Legacy complete teams with no registration row are treated as active.
+ *
+ * @param {{
+ *   registrations?: Array<{ eventId: unknown, userId?: unknown, teamId?: unknown, status?: string }>,
+ *   teams?: Array<{ _id: unknown, eventId: unknown, isComplete?: boolean, expectedSize?: number, memberIds?: unknown[], pendingInviteIds?: unknown[] }>,
+ *   userId: unknown,
+ *   isTeamComplete?: (team: object) => boolean,
+ * }} args
+ */
+function resolveMyEventRegistrationFlags({
+  registrations = [],
+  teams = [],
+  userId,
+  isTeamComplete,
+} = {}) {
+  const uid = userId != null ? String(userId._id || userId) : '';
+  const completeFn = typeof isTeamComplete === 'function' ? isTeamComplete : isTeamRosterComplete;
+  const teamByEvent = Object.fromEntries(
+    (teams || []).map((t) => [String(t.eventId), t])
+  );
+
+  const registeredEventIds = new Set();
+  const waitlistedEventIds = new Set();
+  const pendingEventIds = new Set();
+  const regStatusByEvent = {};
+
+  for (const r of registrations || []) {
+    const eid = String(r.eventId);
+    const isUserReg = r.userId != null && String(r.userId._id || r.userId) === uid;
+    if (isUserReg) {
+      regStatusByEvent[eid] = r.status;
+      if (r.status === 'active') registeredEventIds.add(eid);
+      if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+      if (r.status === 'pending') pendingEventIds.add(eid);
+    }
+    const myTeam = teamByEvent[eid];
+    if (
+      r.teamId &&
+      myTeam &&
+      String(r.teamId._id || r.teamId) === String(myTeam._id) &&
+      completeFn(myTeam)
+    ) {
+      regStatusByEvent[eid] = r.status;
+      if (r.status === 'active') registeredEventIds.add(eid);
+      if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
+      if (r.status === 'pending') pendingEventIds.add(eid);
+    }
+  }
+
+  Object.keys(teamByEvent).forEach((eid) => {
+    const team = teamByEvent[eid];
+    if (!completeFn(team)) return;
+    if (registeredEventIds.has(eid) || pendingEventIds.has(eid) || waitlistedEventIds.has(eid)) {
+      return;
+    }
+    if (!regStatusByEvent[eid]) {
+      registeredEventIds.add(eid);
+      regStatusByEvent[eid] = 'active';
+    }
+  });
+
+  return {
+    teamByEvent,
+    registeredEventIds,
+    waitlistedEventIds,
+    pendingEventIds,
+    regStatusByEvent,
+  };
+}
+
 module.exports = {
   MAX_COMMUNITIES_PER_USER,
   evaluateCommunityCreateQuota,
@@ -341,4 +415,5 @@ module.exports = {
   openInviteSlots,
   canManageTeamInvites,
   validateReplaceTeamInvitesPayload,
+  resolveMyEventRegistrationFlags,
 };

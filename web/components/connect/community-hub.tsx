@@ -2503,26 +2503,43 @@ export function CommunityHub({
                                     await load();
                                     return;
                                   }
-                                  const first = requests[0];
-                                  const label = first.teamId
-                                    ? `Team ${first.teamId?.name || "Team"}`
-                                    : first.userId?.fullName || first.userId?.username || "Member";
-                                  const ok = await confirm({
-                                    title: `Review join request (${requests.length})`,
-                                    description: `${label} wants to join. Accept this request?`,
-                                    confirmText: "Accept",
-                                    cancelText: "Deny",
-                                  });
-                                  try {
-                                    await reviewEventJoinRequest(
-                                      first._id,
-                                      ok ? "accept" : "reject",
-                                    );
-                                    toast.success(ok ? "Request accepted" : "Request denied");
-                                    await load();
-                                  } catch (e) {
-                                    toast.error(getFriendlyErrorMessage(e));
+                                  let accepted = 0;
+                                  let denied = 0;
+                                  for (let i = 0; i < requests.length; i++) {
+                                    const req = requests[i];
+                                    const label = req.teamId
+                                      ? `Team ${req.teamId?.name || "Team"}`
+                                      : req.userId?.fullName ||
+                                        req.userId?.username ||
+                                        "Member";
+                                    const ok = await confirm({
+                                      title: `Join request ${i + 1} of ${requests.length}`,
+                                      description: `${label} wants to join. Accept this request?`,
+                                      confirmText: "Accept",
+                                      cancelText: "Deny",
+                                    });
+                                    try {
+                                      await reviewEventJoinRequest(
+                                        req._id,
+                                        ok ? "accept" : "reject",
+                                      );
+                                      if (ok) accepted += 1;
+                                      else denied += 1;
+                                    } catch (e) {
+                                      toast.error(getFriendlyErrorMessage(e));
+                                    }
                                   }
+                                  if (accepted || denied) {
+                                    toast.success(
+                                      [
+                                        accepted ? `${accepted} accepted` : null,
+                                        denied ? `${denied} denied` : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · "),
+                                    );
+                                  }
+                                  await load();
                                 } catch (e) {
                                   toast.error(getFriendlyErrorMessage(e));
                                 }

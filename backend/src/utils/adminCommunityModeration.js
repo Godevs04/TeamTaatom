@@ -148,6 +148,31 @@ async function notifyRecipients({
 }
 
 /**
+ * Cancel every non-cancelled event on a community (owner delete or admin delete).
+ * @param {object} page
+ * @param {{ adminReason?: string|null }} [opts] — when set, stamps adminCancelReason/At
+ * @returns {Promise<object[]>} cancelled event docs (for chat purge / messages)
+ */
+async function cancelOpenEventsForCommunity(page, { adminReason = null } = {}) {
+  const CommunityEvent = require('../models/CommunityEvent');
+  const openEvents = await CommunityEvent.find({
+    connectPageId: page._id,
+    status: { $ne: 'cancelled' },
+  }).select('_id title chatId announcementChatId hostIds createdBy status');
+
+  const reason = adminReason != null ? String(adminReason).trim().slice(0, 1000) : '';
+  for (const event of openEvents) {
+    event.status = 'cancelled';
+    if (reason) {
+      event.adminCancelReason = reason;
+      event.adminCancelledAt = new Date();
+    }
+    await event.save();
+  }
+  return openEvents;
+}
+
+/**
  * Soft-delete a community: archive page, cancel open events, notify staff, system msgs.
  */
 async function adminDeleteCommunity(page, reason) {
@@ -158,7 +183,6 @@ async function adminDeleteCommunity(page, reason) {
     throw err;
   }
 
-  const CommunityEvent = require('../models/CommunityEvent');
   const pageName = page.name || 'your community';
   const pageId = page._id.toString();
   const recipients = await pageStaffRecipientIds(page);
@@ -168,17 +192,9 @@ async function adminDeleteCommunity(page, reason) {
   page.adminDeletedAt = new Date();
   await page.save();
 
-  const openEvents = await CommunityEvent.find({
-    connectPageId: page._id,
-    status: { $ne: 'cancelled' },
-  }).select('_id title chatId announcementChatId hostIds createdBy status');
+  const openEvents = await cancelOpenEventsForCommunity(page, { adminReason: trimmed });
 
   for (const event of openEvents) {
-    event.status = 'cancelled';
-    event.adminCancelReason = trimmed;
-    event.adminCancelledAt = new Date();
-    await event.save();
-
     const eventMsg = `Taatom Admin cancelled event "${event.title}" because the community "${pageName}" was removed. Reason: ${trimmed}`;
     await appendSystemChatMessage(event.chatId, eventMsg);
     await appendSystemChatMessage(event.announcementChatId, eventMsg);
@@ -357,6 +373,7 @@ async function adminCancelEvent(page, event, reason) {
 module.exports = {
   pageStaffRecipientIds,
   eventStaffRecipientIds,
+  cancelOpenEventsForCommunity,
   adminDeleteCommunity,
   adminCancelEvent,
   removeChatsForDeletedCommunity,

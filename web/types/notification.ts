@@ -72,7 +72,7 @@ export type Notification = {
     submissionId?: string;
     /** Decision after Accept/Deny/cancel/expiry on a team invite notification. */
     inviteDecision?: "accepted" | "rejected" | "cancelled" | "expired";
-    inviteStatus?: "pending" | "cancelled" | "expired" | "superseded";
+    inviteStatus?: "pending" | "cancelled" | "declined" | "expired" | "superseded";
     joinRequestPending?: boolean;
     /** SuperAdmin delete/cancel reason for community_admin_* notifications */
     reason?: string;

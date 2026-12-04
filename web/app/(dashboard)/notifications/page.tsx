@@ -265,6 +265,7 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
     n.metadata?.inviteDecision === "cancelled" ||
     n.metadata?.inviteDecision === "expired" ||
     n.metadata?.inviteStatus === "cancelled" ||
+    n.metadata?.inviteStatus === "declined" ||
     n.metadata?.inviteStatus === "expired" ||
     n.metadata?.inviteStatus === "superseded";
 

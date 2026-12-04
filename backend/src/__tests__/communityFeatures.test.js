@@ -61,6 +61,7 @@ const {
   openInviteSlots,
   canManageTeamInvites,
   validateReplaceTeamInvitesPayload,
+  resolveMyEventRegistrationFlags,
 } = require('../utils/communityLimits');
 
 const {
@@ -74,6 +75,7 @@ const {
 const {
   pageStaffRecipientIds,
   eventStaffRecipientIds,
+  cancelOpenEventsForCommunity,
   adminDeleteCommunity,
   adminCancelEvent,
 } = require('../utils/adminCommunityModeration');
@@ -506,6 +508,71 @@ describe('Host join / points table roster (no create-time auto-register)', () =>
   });
 });
 
+describe('Event feed / list registration flags (private pending parity)', () => {
+  const completeTeam = {
+    _id: 'team1',
+    eventId: 'ev1',
+    isComplete: true,
+    expectedSize: 2,
+    memberIds: ['u1', 'u2'],
+    pendingInviteIds: [],
+  };
+
+  test('complete private team with pending reg is joinRequestPending, not registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [
+        { eventId: 'ev1', teamId: 'team1', status: 'pending', userId: null },
+      ],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.pendingEventIds.has('ev1')).toBe(true);
+    expect(flags.registeredEventIds.has('ev1')).toBe(false);
+    expect(flags.regStatusByEvent.ev1).toBe('pending');
+  });
+
+  test('complete team with active reg is registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [
+        { eventId: 'ev1', teamId: 'team1', status: 'active', userId: null },
+      ],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev1')).toBe(true);
+    expect(flags.pendingEventIds.has('ev1')).toBe(false);
+  });
+
+  test('incomplete forming team is not registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [],
+      teams: [
+        {
+          _id: 'team2',
+          eventId: 'ev2',
+          isComplete: false,
+          expectedSize: 3,
+          memberIds: ['u1'],
+          pendingInviteIds: ['u2', 'u3'],
+        },
+      ],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev2')).toBe(false);
+    expect(flags.pendingEventIds.has('ev2')).toBe(false);
+  });
+
+  test('legacy complete team with no registration row counts as active', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev1')).toBe(true);
+    expect(flags.regStatusByEvent.ev1).toBe('active');
+  });
+});
+
 describe('Competition entry quotas', () => {
   test('normalizeAllowedMedia expands all / both', () => {
     expect(normalizeAllowedMedia('all')).toEqual(['post', 'short', 'long_video', 'other']);
@@ -696,6 +763,34 @@ describe('Admin moderation recipients + required reason', () => {
     await expect(
       adminCancelEvent({ name: 'C', _id: 'p1' }, { title: 'E', save: jest.fn() }, '')
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  test('cancelOpenEventsForCommunity cancels all open events (owner-delete path)', async () => {
+    const openEvent = {
+      _id: 'e1',
+      title: 'Meetup',
+      status: 'published',
+      chatId: 'cccccccccccccccccccccccc',
+      announcementChatId: null,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    const selectRows = (rows) => {
+      const p = Promise.resolve(rows);
+      p.lean = () => Promise.resolve(rows);
+      return p;
+    };
+    mockEventFind.mockReturnValue({
+      select: jest.fn().mockImplementation(() => selectRows([openEvent])),
+    });
+
+    const cancelled = await cancelOpenEventsForCommunity({
+      _id: 'pageOwnerDelete',
+      name: 'My Club',
+    });
+    expect(cancelled).toHaveLength(1);
+    expect(openEvent.status).toBe('cancelled');
+    expect(openEvent.adminCancelReason).toBeUndefined();
+    expect(openEvent.save).toHaveBeenCalled();
   });
 
   test('adminDeleteCommunity archives, cancels events, notifies host+co-admin, removes chats', async () => {

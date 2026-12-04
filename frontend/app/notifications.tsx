@@ -1100,6 +1100,7 @@ export default function NotificationsScreen() {
           item.metadata?.inviteDecision !== 'cancelled' &&
           item.metadata?.inviteDecision !== 'expired' &&
           item.metadata?.inviteStatus !== 'cancelled' &&
+          item.metadata?.inviteStatus !== 'declined' &&
           item.metadata?.inviteStatus !== 'expired' &&
           item.metadata?.inviteStatus !== 'superseded' ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

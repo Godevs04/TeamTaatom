@@ -41,6 +41,7 @@ const {
   openInviteSlots,
   canManageTeamInvites,
   validateReplaceTeamInvitesPayload,
+  resolveMyEventRegistrationFlags,
 } = require('../utils/communityLimits');
 
 async function loadPage(pageId) {
@@ -1900,7 +1901,8 @@ const inviteToGroupChat = async (req, res) => {
 
 /**
  * Global event feed: all public published events + any event the user
- * has joined (registered / waitlisted / team), including members/private.
+ * has joined (registered / waitlisted / pending / team), including members/private.
+ * Events on archived/deleted communities are excluded.
  */
 const listEventsFeed = async (req, res) => {
   try {
@@ -1909,12 +1911,12 @@ const listEventsFeed = async (req, res) => {
     const skip = (page - 1) * limit;
     const uid = req.user._id;
 
-    const [myRegs, myTeams] = await Promise.all([
+    const [myRegs, myTeams, activePageIds] = await Promise.all([
       CommunityEventRegistration.find({
         userId: uid,
-        status: { $in: ['active', 'waitlisted'] },
+        status: { $in: ['active', 'waitlisted', 'pending'] },
       })
-        .select('eventId status')
+        .select('eventId status userId teamId')
         .lean(),
       CommunityEventTeam.find({
         $or: [{ captainId: uid }, { memberIds: uid }, { pendingInviteIds: uid }],
@@ -1924,6 +1926,7 @@ const listEventsFeed = async (req, res) => {
           '_id eventId teamChatId name captainId isComplete expectedSize memberIds pendingInviteIds status'
         )
         .lean(),
+      ConnectPage.distinct('_id', { status: 'active' }),
     ]);
 
     const joinedIds = [
@@ -1937,6 +1940,7 @@ const listEventsFeed = async (req, res) => {
 
     const filter = {
       status: { $nin: ['cancelled', 'draft'] },
+      connectPageId: { $in: activePageIds },
       $or: [{ visibility: 'public' }, ...(joinedIds.length ? [{ _id: { $in: joinedIds } }] : [])],
     };
 
@@ -1950,58 +1954,47 @@ const listEventsFeed = async (req, res) => {
       (id) => mongoose.Types.ObjectId.isValid(id)
     );
 
-    const [pages, competitions, teamRegs] = await Promise.all([
-      ConnectPage.find({ _id: { $in: pageIds } })
+    const [pages, competitions, feedRegs] = await Promise.all([
+      ConnectPage.find({ _id: { $in: pageIds }, status: 'active' })
         .select('name profileImage category status userId communityRoles')
         .lean(),
       eventIds.length
         ? CommunityEventCompetition.find({ eventId: { $in: eventIds } }).lean()
         : [],
-      // Team registrations for this user (regs above are userId-only)
-      CommunityEventRegistration.find({
-        eventId: { $in: eventIds },
-        status: { $in: ['active', 'waitlisted'] },
-        $or: [{ userId: uid }, { teamId: { $in: myTeams.map((t) => t._id) } }],
-      }).lean(),
+      // User + team registrations (incl. pending) for flags — parity with listEvents
+      eventIds.length
+        ? CommunityEventRegistration.find({
+            eventId: { $in: eventIds },
+            status: { $in: ['active', 'waitlisted', 'pending'] },
+            $or: [{ userId: uid }, { teamId: { $in: myTeams.map((t) => t._id) } }],
+          }).lean()
+        : [],
     ]);
 
     const pageById = Object.fromEntries(pages.map((p) => [p._id.toString(), p]));
     const competitionByEvent = Object.fromEntries(
       competitions.map((c) => [c.eventId.toString(), c])
     );
-    const teamByEvent = Object.fromEntries(
-      myTeams
-        .filter((t) => eventIds.some((id) => id.toString() === t.eventId.toString()))
-        .map((t) => [t.eventId.toString(), t])
+    const teamsOnPage = myTeams.filter((t) =>
+      eventIds.some((id) => id.toString() === t.eventId.toString())
     );
-
-    const registeredEventIds = new Set();
-    const waitlistedEventIds = new Set();
-    const regStatusByEvent = {};
-    teamRegs.forEach((r) => {
-      const eid = r.eventId.toString();
-      if (r.userId && r.userId.toString() === uid.toString()) {
-        regStatusByEvent[eid] = r.status;
-        if (r.status === 'active') registeredEventIds.add(eid);
-        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
-      }
-      const myTeam = teamByEvent[eid];
-      if (r.teamId && myTeam && myTeam._id.toString() === r.teamId.toString() && r.status === 'active') {
-        registeredEventIds.add(eid);
-        regStatusByEvent[eid] = 'active';
-      }
-    });
-    // Incomplete teams are forming — not yet registered / competition-eligible
-    Object.keys(teamByEvent).forEach((eid) => {
-      const team = teamByEvent[eid];
-      if (computeTeamComplete(team)) {
-        registeredEventIds.add(eid);
-        if (!regStatusByEvent[eid]) regStatusByEvent[eid] = 'active';
-      }
+    const {
+      teamByEvent,
+      registeredEventIds,
+      waitlistedEventIds,
+      pendingEventIds,
+      regStatusByEvent,
+    } = resolveMyEventRegistrationFlags({
+      registrations: feedRegs,
+      teams: teamsOnPage,
+      userId: uid,
+      isTeamComplete: computeTeamComplete,
     });
 
     const eventsOut = await Promise.all(
-      events.map(async (e) => {
+      events
+        .filter((e) => pageById[e.connectPageId.toString()])
+        .map(async (e) => {
         const eid = e._id.toString();
         const pageDoc = pageById[e.connectPageId.toString()] || null;
         const competition = competitionByEvent[eid] || null;
@@ -2031,6 +2024,7 @@ const listEventsFeed = async (req, res) => {
           serializeEvent(e, {
             isRegistered: registeredEventIds.has(eid),
             isWaitlisted: waitlistedEventIds.has(eid),
+            joinRequestPending: pendingEventIds.has(eid),
             registrationStatus: regStatusByEvent[eid] || null,
             isFull: isEventFull(e),
             canManage: pageDoc
@@ -2110,7 +2104,6 @@ const listEvents = async (req, res) => {
       status: { $in: ['active', 'waitlisted', 'pending'] },
       $or: [{ userId: req.user._id }, { teamId: { $in: myTeams.map((t) => t._id) } }],
     }).lean();
-    const teamByEvent = Object.fromEntries(myTeams.map((t) => [t.eventId.toString(), t]));
 
     const competitions = eventIds.length
       ? await CommunityEventCompetition.find({ eventId: { $in: eventIds } }).lean()
@@ -2129,44 +2122,17 @@ const listEvents = async (req, res) => {
       pendingJoinCounts.map((r) => [r._id.toString(), r.count])
     );
 
-    const registeredEventIds = new Set();
-    const waitlistedEventIds = new Set();
-    const pendingEventIds = new Set();
-    const regStatusByEvent = {};
-    myRegs.forEach((r) => {
-      const eid = r.eventId.toString();
-      if (r.userId && r.userId.toString() === req.user._id.toString()) {
-        regStatusByEvent[eid] = r.status;
-        if (r.status === 'active') registeredEventIds.add(eid);
-        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
-        if (r.status === 'pending') pendingEventIds.add(eid);
-      }
-      const myTeam = teamByEvent[eid];
-      if (
-        r.teamId &&
-        myTeam &&
-        myTeam._id.toString() === r.teamId.toString() &&
-        computeTeamComplete(myTeam)
-      ) {
-        regStatusByEvent[eid] = r.status;
-        if (r.status === 'active') registeredEventIds.add(eid);
-        if (r.status === 'waitlisted') waitlistedEventIds.add(eid);
-        if (r.status === 'pending') pendingEventIds.add(eid);
-      }
-    });
-    // Completed teams are registered only when an active registration exists
-    // (private events stay pending until the host accepts).
-    Object.keys(teamByEvent).forEach((eid) => {
-      const team = teamByEvent[eid];
-      if (!computeTeamComplete(team)) return;
-      if (registeredEventIds.has(eid) || pendingEventIds.has(eid) || waitlistedEventIds.has(eid)) {
-        return;
-      }
-      // Legacy teams that completed before pending existed — treat as registered
-      if (!regStatusByEvent[eid]) {
-        registeredEventIds.add(eid);
-        regStatusByEvent[eid] = 'active';
-      }
+    const {
+      teamByEvent,
+      registeredEventIds,
+      waitlistedEventIds,
+      pendingEventIds,
+      regStatusByEvent,
+    } = resolveMyEventRegistrationFlags({
+      registrations: myRegs,
+      teams: myTeams,
+      userId: req.user._id,
+      isTeamComplete: computeTeamComplete,
     });
 
     const eventsOut = await Promise.all(

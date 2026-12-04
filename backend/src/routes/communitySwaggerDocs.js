@@ -977,14 +977,11 @@
  * @swagger
  * /api/v1/connect/events/{eventId}/competition/submissions:
  *   post:
- *     summary: Submit competition entry
+ *     summary: Submit competition entry (disabled — new upload only)
  *     description: |
- *       Body requires postId of a Taatom post, short, or long video owned by the registrant
- *       and allowed by `allowedEntryMedia`.
- *       Teams may enter **only when roster is complete**. Quotas follow `entryQuotaMode`:
- *       - **total** — up to maxEntriesTotal active entries per person/team across types
- *       - **per_type** — up to maxEntriesByType[kind] per media type
- *       After host remove, submit a **new** postId (fresh like/view counts).
+ *       **Deprecated / always rejected.** Attaching an existing post/short/video is not allowed.
+ *       Entries must be freshly uploaded with `eventId` so likes/views start at zero
+ *       (upload from Event entries on app/web). Response is always 400 BUSINESS_INVALID_OPERATION.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -995,22 +992,18 @@
  *         schema:
  *           type: string
  *     requestBody:
- *       required: true
+ *       required: false
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [postId]
  *             properties:
  *               postId:
  *                 type: string
+ *                 description: Ignored — existing media cannot be reused
  *     responses:
- *       201:
- *         description: Submission entered
  *       400:
- *         description: Quota exceeded, media not allowed, or team incomplete
- *       409:
- *         description: Active submission conflict / quota
+ *         description: Always — must upload new media for this event
  */
 
 /**

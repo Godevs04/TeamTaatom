@@ -756,12 +756,18 @@ const deletePage = async (req, res) => {
     page.status = 'archived';
     await page.save();
 
-    // Clean up: remove all chats tied to this community so they don't linger in Chats
+    // Cancel open events so they leave the global Events feed (parity with admin delete).
+    let openEvents = [];
     try {
-      const { removeChatsForDeletedCommunity } = require('../utils/adminCommunityModeration');
-      await removeChatsForDeletedCommunity(page, []);
+      const {
+        cancelOpenEventsForCommunity,
+        removeChatsForDeletedCommunity,
+      } = require('../utils/adminCommunityModeration');
+      openEvents = await cancelOpenEventsForCommunity(page);
+      // Remove all chats tied to this community so they don't linger in Chats
+      await removeChatsForDeletedCommunity(page, openEvents);
     } catch (chatErr) {
-      logger.warn('[deletePage] Failed to purge community chats:', chatErr.message);
+      logger.warn('[deletePage] Failed to cancel events / purge community chats:', chatErr.message);
       if (page.chatRoomId) {
         try {
           await Chat.findByIdAndDelete(page.chatRoomId);
@@ -771,7 +777,9 @@ const deletePage = async (req, res) => {
       }
     }
 
-    return sendSuccess(res, 200, 'Page deleted successfully');
+    return sendSuccess(res, 200, 'Page deleted successfully', {
+      eventsCancelled: openEvents.length,
+    });
   } catch (error) {
     logger.error('Error deleting page:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to delete page');
