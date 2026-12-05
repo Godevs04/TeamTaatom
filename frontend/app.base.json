@@ -20,6 +20,7 @@
       "supportsTablet": true,
       "icon": "./assets/icon-1024.png",
       "bundleIdentifier": "com.taatom.app",
+      "appStoreUrl": "https://apps.apple.com/app/id6757185352",
       "associatedDomains": [
         "applinks:taatom.com",
         "applinks:www.taatom.com",
@@ -71,6 +72,7 @@
     "android": {
       "icon": "./assets/icon-1024.png",
       "package": "com.taatom.app",
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=com.taatom.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#000000"
