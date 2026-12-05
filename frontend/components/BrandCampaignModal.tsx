@@ -149,13 +149,18 @@ export default function BrandCampaignModal({ campaign, visible, onDismiss }: Pro
     opacity: interpolate(progress.value, [0, 1], [0, 1]),
   }));
 
-  const sheetStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.35, 1], [0, 0.85, 1]),
-    transform: [
-      { translateY: interpolate(progress.value, [0, 1], [36, 0]) },
-      { scale: interpolate(progress.value, [0, 1], [0.92, 1]) },
-    ],
-  }));
+  const sheetStyle = useAnimatedStyle(() => {
+    const translateY = interpolate(progress.value, [0, 1], [36, 0]);
+    const scale = interpolate(progress.value, [0, 1], [0.92, 1]);
+    return {
+      opacity: interpolate(progress.value, [0, 0.35, 1], [0, 0.85, 1]),
+      // Explicit tuple avoids RN transform MaximumOneOf widening (scale?: undefined).
+      transform: [{ translateY }, { scale }] as [
+        { translateY: number },
+        { scale: number },
+      ],
+    };
+  });
 
   const glowStyle = useAnimatedStyle(() => ({
     opacity: interpolate(progress.value, [0, 1], [0, 0.9]),

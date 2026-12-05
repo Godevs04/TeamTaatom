@@ -101,7 +101,7 @@ export default function PostComments({
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(0.8)).current;
   const flatListRef = useRef<FlatList>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   const rootComments = useMemo(
     () => comments.filter((c) => !parentIdOf(c)),

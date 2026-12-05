@@ -41,6 +41,11 @@ export type CommunityJoinRequest = {
     fullName?: string;
     username?: string;
   } | null;
+  /** Populated team for event team join requests. */
+  teamId?: {
+    _id?: string;
+    name?: string;
+  } | null;
 };
 
 export type AllowedEntryMedia = "post" | "short" | "long_video" | "other";

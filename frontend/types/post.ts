@@ -86,6 +86,9 @@ export interface CommentType {
   };
   text: string;
   createdAt: string;
+  parentCommentId?: string | null;
+  likesCount?: number;
+  isLiked?: boolean;
 }
 
 export interface LocationType {
