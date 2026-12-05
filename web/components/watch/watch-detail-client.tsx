@@ -256,7 +256,7 @@ export function WatchDetailClient({ id }: { id: string }) {
         (post.communityEventTitle || post.communityPageName) ? (
           post.connectPageId ? (
             <Link
-              href={`/connect/page/${post.connectPageId}?tab=events&eventId=${encodeURIComponent(String(post.communityEventId || ""))}`}
+              href={`/connect/event/${encodeURIComponent(String(post.communityEventId || ""))}?pageId=${encodeURIComponent(String(post.connectPageId || ""))}`}
               className="mt-3 flex items-center gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50 px-3.5 py-2.5 transition hover:border-amber-400 hover:bg-amber-100/80 dark:border-amber-500/30 dark:bg-amber-950/30 dark:hover:bg-amber-950/50"
             >
               <Trophy className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300" />

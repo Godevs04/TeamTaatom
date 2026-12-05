@@ -127,9 +127,26 @@ export async function getPostLikers(postId: string, page = 1, limit = 20) {
   };
 }
 
-export async function addComment(postId: string, text: string) {
-  const res = await api.post(`/posts/${postId}/comments`, { text });
+export async function addComment(
+  postId: string,
+  text: string,
+  parentCommentId?: string | null
+) {
+  const body: { text: string; parentCommentId?: string } = { text };
+  if (parentCommentId) body.parentCommentId = parentCommentId;
+  const res = await api.post(`/posts/${postId}/comments`, body);
   return res.data;
+}
+
+/** Instagram-style like / unlike on a comment. */
+export async function toggleCommentLike(postId: string, commentId: string) {
+  const res = await api.post(`/posts/${postId}/comments/${commentId}/like`);
+  return res.data as {
+    message?: string;
+    commentId: string;
+    isLiked: boolean;
+    likesCount: number;
+  };
 }
 
 /** Backend allows the comment author or the post owner to delete a comment. */

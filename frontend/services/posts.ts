@@ -468,11 +468,34 @@ export const incrementShareCount = async (postId: string): Promise<{ message: st
   }
 };
 
-// Add comment to post
-export const addComment = async (postId: string, text: string): Promise<{ message: string; comment: any }> => {
+// Add comment to post (optional parentCommentId = Instagram-style reply)
+export const addComment = async (
+  postId: string,
+  text: string,
+  parentCommentId?: string | null
+): Promise<{ message: string; comment: any }> => {
   try {
     postByIdCache.delete(postId);
-    const response = await api.post(`/api/v1/posts/${postId}/comments`, { text });
+    const body: { text: string; parentCommentId?: string } = { text };
+    if (parentCommentId) body.parentCommentId = parentCommentId;
+    const response = await api.post(`/api/v1/posts/${postId}/comments`, body);
+    postByIdCache.delete(postId);
+    return response.data;
+  } catch (error: any) {
+    postByIdCache.delete(postId);
+    const parsedError = parseError(error);
+    throw new Error(parsedError.userMessage);
+  }
+};
+
+// Like / unlike a comment (Instagram-style heart)
+export const toggleCommentLike = async (
+  postId: string,
+  commentId: string
+): Promise<{ message: string; commentId: string; isLiked: boolean; likesCount: number }> => {
+  try {
+    postByIdCache.delete(postId);
+    const response = await api.post(`/api/v1/posts/${postId}/comments/${commentId}/like`);
     postByIdCache.delete(postId);
     return response.data;
   } catch (error: any) {

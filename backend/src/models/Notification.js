@@ -11,6 +11,7 @@ const notificationSchema = new mongoose.Schema({
     enum: [
       'like',
       'comment',
+      'comment_like',
       'follow',
       'follow_request',
       'follow_approved',
@@ -31,6 +32,9 @@ const notificationSchema = new mongoose.Schema({
       'community_group_join_approved',
       'community_event_published',
       'community_event_team_invite',
+      'community_event_join',
+      'community_event_join_approved',
+      'community_event_join_rejected',
       'community_competition_removed',
       'community_event_reminder',
       'community_competition_closing',

@@ -19,11 +19,31 @@ jest.mock('../models/Notification', () => ({
 jest.mock('../utils/sendNotification', () => ({
   sendNotificationToUser: (...args) => mockSendPush(...args),
 }));
+const mockChatFind = jest.fn().mockReturnValue({
+  select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+});
+const mockChatUpdateMany = jest.fn().mockResolvedValue({ modifiedCount: 0 });
+const mockChatDeleteMany = jest.fn().mockResolvedValue({ deletedCount: 0 });
+
 jest.mock('../models/Chat', () => ({
   findById: (...args) => mockChatFindById(...args),
+  find: (...args) => mockChatFind(...args),
+  updateMany: (...args) => mockChatUpdateMany(...args),
+  deleteMany: (...args) => mockChatDeleteMany(...args),
 }));
 jest.mock('../models/CommunityEvent', () => ({
   find: (...args) => mockEventFind(...args),
+}));
+jest.mock('../models/CommunityGroupChat', () => ({
+  updateMany: jest.fn().mockResolvedValue({}),
+  find: jest.fn().mockReturnValue({
+    select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+  }),
+}));
+jest.mock('../models/CommunityEventTeam', () => ({
+  find: jest.fn().mockReturnValue({
+    select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+  }),
 }));
 
 const {
@@ -32,6 +52,16 @@ const {
   isTeamRosterComplete,
   evaluateEntryQuotaGate,
   validateTeamCapacity,
+  normalizeTeamName,
+  resolveRequiredTeamSize,
+  validateCreateEventTeamPayload,
+  canRegisterSoloForEvent,
+  participationPathsForEvent,
+  individualsFromActiveRegistrations,
+  openInviteSlots,
+  canManageTeamInvites,
+  validateReplaceTeamInvitesPayload,
+  resolveMyEventRegistrationFlags,
 } = require('../utils/communityLimits');
 
 const {
@@ -45,6 +75,7 @@ const {
 const {
   pageStaffRecipientIds,
   eventStaffRecipientIds,
+  cancelOpenEventsForCommunity,
   adminDeleteCommunity,
   adminCancelEvent,
 } = require('../utils/adminCommunityModeration');
@@ -135,9 +166,30 @@ describe('Team capacity on event create', () => {
         teamSize: 1,
       })
     ).toMatch(/between 2 and 50/);
+    expect(
+      validateTeamCapacity({
+        participationMode: 'group',
+        maxParticipants: null,
+        teamSize: 51,
+      })
+    ).toMatch(/between 2 and 50/);
+    expect(
+      validateTeamCapacity({
+        participationMode: 'group',
+        maxParticipants: null,
+        teamSize: 2,
+      })
+    ).toBeNull();
+    expect(
+      validateTeamCapacity({
+        participationMode: 'group',
+        maxParticipants: null,
+        teamSize: 50,
+      })
+    ).toBeNull();
   });
 
-  test('max participants must be multiple of team size', () => {
+  test('max participants must cover one full team and be a multiple of team size', () => {
     expect(
       validateTeamCapacity({
         participationMode: 'both',
@@ -148,10 +200,376 @@ describe('Team capacity on event create', () => {
     expect(
       validateTeamCapacity({
         participationMode: 'group',
+        maxParticipants: 3,
+        teamSize: 4,
+      })
+    ).toMatch(/at least 4/);
+    expect(
+      validateTeamCapacity({
+        participationMode: 'group',
         maxParticipants: 6,
         teamSize: 3,
       })
     ).toBeNull();
+    expect(
+      validateTeamCapacity({
+        participationMode: 'both',
+        maxParticipants: null,
+        teamSize: 4,
+      })
+    ).toBeNull();
+  });
+
+  test('group-only events cannot use solo register', () => {
+    expect(canRegisterSoloForEvent('group')).toBe(false);
+    expect(canRegisterSoloForEvent('both')).toBe(true);
+    expect(canRegisterSoloForEvent('individual')).toBe(true);
+  });
+
+  test('both-mode offers individual XOR team paths', () => {
+    expect(participationPathsForEvent('both')).toEqual({
+      individual: true,
+      team: true,
+      both: true,
+    });
+    expect(participationPathsForEvent('individual')).toEqual({
+      individual: true,
+      team: false,
+      both: false,
+    });
+    expect(participationPathsForEvent('group')).toEqual({
+      individual: false,
+      team: true,
+      both: false,
+    });
+  });
+});
+
+describe('Create team payload validation', () => {
+  const base = {
+    name: 'Blue Falcons',
+    participationMode: 'group',
+    eventTeamSize: 3,
+    expectedSize: 3,
+    captainId: 'captain1',
+    memberIds: ['m2', 'm3'],
+    maxParticipants: 9,
+    activeTeamCount: 0,
+    registrationOpen: true,
+  };
+
+  test('requires a real team name (no blank / My Team default)', () => {
+    expect(normalizeTeamName('  Blue   Falcons  ')).toBe('Blue Falcons');
+    expect(normalizeTeamName('')).toBe('');
+    expect(normalizeTeamName('   ')).toBe('');
+    expect(normalizeTeamName(null)).toBe('');
+
+    const missing = validateCreateEventTeamPayload({ ...base, name: '   ' });
+    expect(missing.ok).toBe(false);
+    expect(missing.code).toBe('VALIDATION_ERROR');
+    expect(missing.message).toMatch(/team name is required/i);
+
+    const ok = validateCreateEventTeamPayload(base);
+    expect(ok.ok).toBe(true);
+    expect(ok.teamName).toBe('Blue Falcons');
+    expect(ok.size).toBe(3);
+    expect(ok.inviteIds).toEqual(['m2', 'm3']);
+  });
+
+  test('rejects individual-only events and closed registration', () => {
+    expect(
+      validateCreateEventTeamPayload({ ...base, participationMode: 'individual' }).ok
+    ).toBe(false);
+    expect(
+      validateCreateEventTeamPayload({ ...base, registrationOpen: false }).message
+    ).toMatch(/registration is closed/i);
+  });
+
+  test('requires exactly teamSize-1 unique invites (not self, no duplicates)', () => {
+    const tooFew = validateCreateEventTeamPayload({
+      ...base,
+      memberIds: ['m2'],
+    });
+    expect(tooFew.ok).toBe(false);
+    expect(tooFew.message).toMatch(/invite exactly 2/i);
+
+    const withSelfAndDup = validateCreateEventTeamPayload({
+      ...base,
+      memberIds: ['captain1', 'm2', 'm2', 'm3'],
+    });
+    expect(withSelfAndDup.ok).toBe(true);
+    expect(withSelfAndDup.inviteIds).toEqual(['m2', 'm3']);
+
+    const tooMany = validateCreateEventTeamPayload({
+      ...base,
+      memberIds: ['m2', 'm3', 'm4'],
+    });
+    expect(tooMany.ok).toBe(false);
+  });
+
+  test('locked event.teamSize wins over mismatched expectedSize', () => {
+    const mismatch = validateCreateEventTeamPayload({
+      ...base,
+      eventTeamSize: 3,
+      expectedSize: 4,
+      memberIds: ['m2', 'm3'],
+    });
+    expect(mismatch.ok).toBe(false);
+    expect(mismatch.message).toMatch(/exactly 3 members/i);
+  });
+
+  test('blocks when all team slots are full', () => {
+    const full = validateCreateEventTeamPayload({
+      ...base,
+      maxParticipants: 6,
+      eventTeamSize: 3,
+      activeTeamCount: 2,
+    });
+    expect(full.ok).toBe(false);
+    expect(full.code).toBe('BUSINESS_LIMIT_EXCEEDED');
+    expect(full.message).toMatch(/all team slots are full/i);
+
+    const room = validateCreateEventTeamPayload({
+      ...base,
+      maxParticipants: 6,
+      eventTeamSize: 3,
+      activeTeamCount: 1,
+    });
+    expect(room.ok).toBe(true);
+  });
+
+  test('resolveRequiredTeamSize prefers event lock then expectedSize', () => {
+    expect(resolveRequiredTeamSize(4, 2, 1)).toBe(4);
+    expect(resolveRequiredTeamSize(null, 5, 1)).toBe(5);
+    expect(resolveRequiredTeamSize(null, null, 3)).toBe(4);
+    expect(resolveRequiredTeamSize(1, null, 0)).toBe(2);
+    expect(resolveRequiredTeamSize(99, null, 0)).toBe(50);
+  });
+
+  test('both-mode events still require name + exact invites', () => {
+    const ok = validateCreateEventTeamPayload({
+      ...base,
+      participationMode: 'both',
+      eventTeamSize: 2,
+      expectedSize: 2,
+      memberIds: ['teammate'],
+    });
+    expect(ok.ok).toBe(true);
+    expect(ok.size).toBe(2);
+    expect(ok.inviteIds).toEqual(['teammate']);
+  });
+});
+
+describe('Team roster complete gate (extra cases)', () => {
+  test('pending invites keep team incomplete even at expected member count', () => {
+    expect(
+      isTeamRosterComplete({
+        expectedSize: 2,
+        memberIds: ['a', 'b'],
+        pendingInviteIds: ['c'],
+      })
+    ).toBe(false);
+  });
+
+  test('underfilled roster is incomplete', () => {
+    expect(
+      isTeamRosterComplete({
+        expectedSize: 4,
+        memberIds: ['a', 'b'],
+        pendingInviteIds: [],
+      })
+    ).toBe(false);
+  });
+});
+
+describe('Team invite cancel / fresh replace', () => {
+  const canManageCommunityFn = (page, userId) => {
+    const role = (page?.communityRoles || []).find(
+      (r) => String(r.userId) === String(userId) && r.role === 'admin' && r.status !== 'pending'
+    );
+    return String(page?.userId) === String(userId) || !!role;
+  };
+
+  test('openInviteSlots = expected − accepted members', () => {
+    expect(openInviteSlots({ expectedSize: 4, memberIds: ['a'] })).toBe(3);
+    expect(openInviteSlots({ expectedSize: 3, memberIds: ['a', 'b'] })).toBe(1);
+    expect(openInviteSlots({ expectedSize: 2, memberIds: ['a', 'b'] })).toBe(0);
+  });
+
+  test('captain, owner, and co-admin can manage invites; others cannot', () => {
+    const page = {
+      userId: 'owner1',
+      communityRoles: [{ userId: 'coadmin1', role: 'admin', status: 'active' }],
+    };
+    expect(
+      canManageTeamInvites({
+        captainId: 'captain1',
+        page,
+        userId: 'captain1',
+        canManageCommunityFn,
+      })
+    ).toBe(true);
+    expect(
+      canManageTeamInvites({
+        captainId: 'captain1',
+        page,
+        userId: 'owner1',
+        canManageCommunityFn,
+      })
+    ).toBe(true);
+    expect(
+      canManageTeamInvites({
+        captainId: 'captain1',
+        page,
+        userId: 'coadmin1',
+        canManageCommunityFn,
+      })
+    ).toBe(true);
+    expect(
+      canManageTeamInvites({
+        captainId: 'captain1',
+        page,
+        userId: 'member9',
+        canManageCommunityFn,
+      })
+    ).toBe(false);
+  });
+
+  test('fresh invites must fill exact open slots; complete team blocked', () => {
+    const forming = {
+      expectedSize: 3,
+      memberIds: ['captain'],
+      pendingInviteIds: ['old1', 'old2'],
+      isComplete: false,
+      status: 'forming',
+    };
+    const tooFew = validateReplaceTeamInvitesPayload({
+      team: forming,
+      memberIds: ['n1'],
+      actorId: 'captain',
+    });
+    expect(tooFew.ok).toBe(false);
+
+    const ok = validateReplaceTeamInvitesPayload({
+      team: forming,
+      memberIds: ['n1', 'n2', 'captain'],
+      actorId: 'captain',
+    });
+    expect(ok.ok).toBe(true);
+    expect(ok.inviteIds).toEqual(['n1', 'n2']);
+
+    const complete = validateReplaceTeamInvitesPayload({
+      team: {
+        ...forming,
+        memberIds: ['captain', 'a', 'b'],
+        pendingInviteIds: [],
+        isComplete: true,
+        status: 'active',
+      },
+      memberIds: ['x', 'y'],
+      actorId: 'captain',
+    });
+    expect(complete.ok).toBe(false);
+    expect(complete.message).toMatch(/already complete/i);
+  });
+});
+
+describe('Host join / points table roster (no create-time auto-register)', () => {
+  test('empty regs → empty points roster (host not listed until they register)', () => {
+    expect(individualsFromActiveRegistrations([])).toEqual([]);
+    expect(individualsFromActiveRegistrations(null)).toEqual([]);
+  });
+
+  test('registered host appears on points table like any other registrant', () => {
+    const host = { _id: 'host1', fullName: 'Host User', username: 'host' };
+    const member = { _id: 'm1', fullName: 'Member', username: 'mem' };
+    const rows = individualsFromActiveRegistrations([
+      { mode: 'individual', userId: host, status: 'active' },
+      { mode: 'individual', userId: member, status: 'active' },
+    ]);
+    expect(rows.map((u) => String(u._id))).toEqual(['host1', 'm1']);
+  });
+
+  test('team-mode registrations are not listed as individual competitors', () => {
+    const rows = individualsFromActiveRegistrations([
+      { mode: 'team', teamId: 't1', userId: { _id: 'captain' } },
+      { mode: 'individual', userId: { _id: 'solo' } },
+      { mode: 'individual', userId: null },
+    ]);
+    expect(rows.map((u) => String(u._id))).toEqual(['solo']);
+  });
+
+  test('bare userId strings still resolve to roster entries', () => {
+    expect(
+      individualsFromActiveRegistrations([{ mode: 'individual', userId: 'u42' }]).map(
+        (u) => String(u._id)
+      )
+    ).toEqual(['u42']);
+  });
+});
+
+describe('Event feed / list registration flags (private pending parity)', () => {
+  const completeTeam = {
+    _id: 'team1',
+    eventId: 'ev1',
+    isComplete: true,
+    expectedSize: 2,
+    memberIds: ['u1', 'u2'],
+    pendingInviteIds: [],
+  };
+
+  test('complete private team with pending reg is joinRequestPending, not registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [
+        { eventId: 'ev1', teamId: 'team1', status: 'pending', userId: null },
+      ],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.pendingEventIds.has('ev1')).toBe(true);
+    expect(flags.registeredEventIds.has('ev1')).toBe(false);
+    expect(flags.regStatusByEvent.ev1).toBe('pending');
+  });
+
+  test('complete team with active reg is registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [
+        { eventId: 'ev1', teamId: 'team1', status: 'active', userId: null },
+      ],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev1')).toBe(true);
+    expect(flags.pendingEventIds.has('ev1')).toBe(false);
+  });
+
+  test('incomplete forming team is not registered', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [],
+      teams: [
+        {
+          _id: 'team2',
+          eventId: 'ev2',
+          isComplete: false,
+          expectedSize: 3,
+          memberIds: ['u1'],
+          pendingInviteIds: ['u2', 'u3'],
+        },
+      ],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev2')).toBe(false);
+    expect(flags.pendingEventIds.has('ev2')).toBe(false);
+  });
+
+  test('legacy complete team with no registration row counts as active', () => {
+    const flags = resolveMyEventRegistrationFlags({
+      registrations: [],
+      teams: [completeTeam],
+      userId: 'u1',
+    });
+    expect(flags.registeredEventIds.has('ev1')).toBe(true);
+    expect(flags.regStatusByEvent.ev1).toBe('active');
   });
 });
 
@@ -347,26 +765,66 @@ describe('Admin moderation recipients + required reason', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
   });
 
-  test('adminDeleteCommunity archives, cancels events, notifies host+co-admin', async () => {
+  test('cancelOpenEventsForCommunity cancels all open events (owner-delete path)', async () => {
+    const openEvent = {
+      _id: 'e1',
+      title: 'Meetup',
+      status: 'published',
+      chatId: 'cccccccccccccccccccccccc',
+      announcementChatId: null,
+      save: jest.fn().mockResolvedValue(undefined),
+    };
+    const selectRows = (rows) => {
+      const p = Promise.resolve(rows);
+      p.lean = () => Promise.resolve(rows);
+      return p;
+    };
+    mockEventFind.mockReturnValue({
+      select: jest.fn().mockImplementation(() => selectRows([openEvent])),
+    });
+
+    const cancelled = await cancelOpenEventsForCommunity({
+      _id: 'pageOwnerDelete',
+      name: 'My Club',
+    });
+    expect(cancelled).toHaveLength(1);
+    expect(openEvent.status).toBe('cancelled');
+    expect(openEvent.adminCancelReason).toBeUndefined();
+    expect(openEvent.save).toHaveBeenCalled();
+  });
+
+  test('adminDeleteCommunity archives, cancels events, notifies host+co-admin, removes chats', async () => {
+    const chatMain = 'aaaaaaaaaaaaaaaaaaaaaaaa';
+    const chatEvent = 'bbbbbbbbbbbbbbbbbbbbbbbb';
+    const chatLinked = 'cccccccccccccccccccccccc';
     const openEvent = {
       _id: 'e1',
       title: 'Race',
       status: 'published',
-      chatId: null,
+      chatId: chatEvent,
       announcementChatId: null,
       save: jest.fn().mockResolvedValue(undefined),
     };
+    const selectRows = (rows) => {
+      const p = Promise.resolve(rows);
+      p.lean = () => Promise.resolve(rows);
+      return p;
+    };
     mockEventFind.mockReturnValue({
-      select: jest.fn().mockResolvedValue([openEvent]),
+      select: jest.fn().mockImplementation(() => selectRows([openEvent])),
     });
     mockChatFindById.mockResolvedValue(null);
+    mockChatFind.mockReturnValue({
+      select: jest.fn().mockImplementation(() => selectRows([{ _id: chatLinked }])),
+    });
+    mockChatDeleteMany.mockResolvedValue({ deletedCount: 3 });
 
     const page = {
       _id: { toString: () => 'page1' },
       name: 'Dinesh Boys',
       userId: 'owner1',
       communityRoles: [{ userId: 'co1', role: 'admin' }],
-      chatRoomId: null,
+      chatRoomId: chatMain,
       status: 'active',
       save: jest.fn().mockResolvedValue(undefined),
     };
@@ -375,9 +833,13 @@ describe('Admin moderation recipients + required reason', () => {
     expect(page.status).toBe('archived');
     expect(page.adminDeleteReason).toBe('Policy violation');
     expect(page.save).toHaveBeenCalled();
+    expect(page.chatRoomId).toBeUndefined();
     expect(openEvent.status).toBe('cancelled');
     expect(result.eventsCancelled).toBe(1);
     expect(result.recipientsNotified).toBeGreaterThanOrEqual(2);
+    expect(result.chatsRemoved).toBe(3);
+    expect(mockChatUpdateMany).toHaveBeenCalled();
+    expect(mockChatDeleteMany).toHaveBeenCalled();
     expect(mockCreateNotification).toHaveBeenCalled();
     expect(mockSendPush).toHaveBeenCalled();
     const types = mockCreateNotification.mock.calls.map((c) => c[0].type);

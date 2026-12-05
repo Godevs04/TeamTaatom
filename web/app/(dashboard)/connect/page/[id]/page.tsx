@@ -837,6 +837,12 @@ export default function ConnectPageDetailPage() {
                                             req._id,
                                             () => connectAcceptAdminChangeRequest(chatRoomId, req._id),
                                             "Change approved",
+                                            {
+                                              title: "Approve this change?",
+                                              description:
+                                                "This co-admin request will apply only after you confirm.",
+                                              confirmText: "Approve",
+                                            },
                                           )
                                         }
                                       >
@@ -1038,6 +1044,11 @@ export default function ConnectPageDetailPage() {
                                           f._id,
                                           () => connectAcceptGroupAdmin(chatRoomId!, f._id),
                                           "Admin approved",
+                                          {
+                                            title: "Approve as co-admin?",
+                                            description: `${f.fullName ?? f.username ?? "This member"} will become a co-admin only after you confirm.`,
+                                            confirmText: "Approve",
+                                          },
                                         )
                                       }
                                     >

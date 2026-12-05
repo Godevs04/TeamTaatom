@@ -41,6 +41,10 @@ import {
   CommunityRole,
   createCommunityEvent,
   createEventTeam,
+  cancelEventTeamInvite,
+  replaceEventTeamInvites,
+  withdrawEventTeam,
+  leaveEventTeam,
   createGroupChat,
   getCompetitionEntries,
   getCompetitionLeaderboard,
@@ -53,6 +57,8 @@ import {
   openEventHostDm,
   registerForCommunityEvent,
   leaveCommunityEvent,
+  listEventJoinRequests,
+  reviewEventJoinRequest,
   reviewGroupJoinRequest,
   revokeCommunityRole,
   searchCommunityMembers,
@@ -72,8 +78,10 @@ import {
   LeaderboardRow,
 } from '../../services/community';
 import { contentRoute } from '../../utils/contentRoutes';
+import { connectEventPath } from '../../utils/connectRoutes';
 import { optimizeMediaUrl } from '../../utils/optimizeMediaUrl';
 import { uploadContentImage } from '../../services/connect';
+import FindTravelersPanel from './FindTravelersPanel';
 import * as ImagePicker from 'expo-image-picker';
 
 const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ['post', 'short', 'long_video', 'other'];
@@ -563,6 +571,10 @@ type Props = {
   initialTab?: TabKey;
   /** Open this event's detail/competition modal after events load. */
   initialEventId?: string;
+  /** Feed overlay: lock to Events (hide Chats/Find tabs). */
+  eventsFocus?: boolean;
+  /** Dedicated /connect/event/:id screen — show this event's entries alone (no popup). */
+  entriesScreen?: boolean;
 };
 
 type StaffRow = {
@@ -598,11 +610,17 @@ export default function CommunityHub({
   communityProfileImage,
   initialTab,
   initialEventId,
+  eventsFocus = false,
+  entriesScreen = false,
 }: Props) {
   const { theme, isDark } = useTheme();
   const router = useRouter();
   const [tab, setTab] = useState<TabKey>(
-    initialEventId ? 'events' : initialTab === 'events' || initialTab === 'find' ? initialTab : 'chats'
+    eventsFocus || entriesScreen || initialEventId
+      ? 'events'
+      : initialTab === 'events' || initialTab === 'find'
+        ? initialTab
+        : 'chats'
   );
   const deepLinkEventHandled = useRef(false);
   const [loading, setLoading] = useState(false);
@@ -662,6 +680,8 @@ export default function CommunityHub({
 
   const [eventDetailId, setEventDetailId] = useState<string | null>(null);
   const [manageEventId, setManageEventId] = useState<string | null>(null);
+  /** Nearby toggle: media grid vs points/standings (no long scroll). */
+  const [entriesBoardTab, setEntriesBoardTab] = useState<'entries' | 'standings'>('entries');
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [eventEntries, setEventEntries] = useState<CompetitionEntry[]>([]);
   const [eventEntriesLoading, setEventEntriesLoading] = useState(false);
@@ -673,7 +693,15 @@ export default function CommunityHub({
   const competitionLoadGen = useRef(0);
   const createEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const manageEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  /** Stable "now" while create/edit event is open — avoids date spinner minDate churn. */
+  const [createEventMinNow, setCreateEventMinNow] = useState(() => new Date());
   const [keyboardPad, setKeyboardPad] = useState(0);
+
+  useEffect(() => {
+    if (createEventOpen) {
+      setCreateEventMinNow(new Date());
+    }
+  }, [createEventOpen]);
 
   useEffect(() => {
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
@@ -715,15 +743,20 @@ export default function CommunityHub({
   } | null>(null);
   const [joinRequests, setJoinRequests] = useState<any[]>([]);
   const [requestsGroupId, setRequestsGroupId] = useState<string | null>(null);
+  const [eventJoinRequests, setEventJoinRequests] = useState<any[]>([]);
+  const [requestsEventId, setRequestsEventId] = useState<string | null>(null);
   const [inviteGroupId, setInviteGroupId] = useState<string | null>(null);
   const [inviteQuery, setInviteQuery] = useState('');
   const [inviteCandidates, setInviteCandidates] = useState<any[]>([]);
   const [teamEventId, setTeamEventId] = useState<string | null>(null);
-  const [teamName, setTeamName] = useState('My Team');
+  /** create = new team; replace = fresh invites on existing forming team */
+  const [teamInviteMode, setTeamInviteMode] = useState<'create' | 'replace'>('create');
+  const [teamName, setTeamName] = useState('');
   const [teamSize, setTeamSize] = useState('2');
   const [teamMemberIds, setTeamMemberIds] = useState<string[]>([]);
   const [teamSearch, setTeamSearch] = useState('');
   const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
+  const [teamInviteBusy, setTeamInviteBusy] = useState(false);
 
   const surface = isDark ? 'rgba(22, 28, 38, 0.92)' : 'rgba(255, 255, 255, 0.92)';
   const hairline = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15, 23, 42, 0.08)';
@@ -752,8 +785,13 @@ export default function CommunityHub({
         const res = await listGroupChats(pageId);
         setGroupChats(res.groupChats || []);
       } else if (tab === 'events') {
-        const res = await listCommunityEvents(pageId);
-        setEvents(res.events || []);
+        if (entriesScreen && initialEventId) {
+          const res = await getCommunityEvent(String(initialEventId));
+          setEvents(res?.event ? [res.event] : []);
+        } else {
+          const res = await listCommunityEvents(pageId);
+          setEvents(res.events || []);
+        }
       } else {
         const res = await searchCommunityMembers(pageId, findQuery.trim());
         setMembers(res.members || []);
@@ -763,7 +801,7 @@ export default function CommunityHub({
     } finally {
       setLoading(false);
     }
-  }, [isCommunity, pageId, tab, findQuery]);
+  }, [isCommunity, pageId, tab, findQuery, entriesScreen, initialEventId]);
 
   useEffect(() => {
     void loadTab();
@@ -792,11 +830,13 @@ export default function CommunityHub({
 
   if (!isCommunity) return null;
 
-  const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-    { key: 'chats', label: 'Chats', icon: 'chatbubbles-outline' },
-    { key: 'events', label: 'Events', icon: 'calendar-outline' },
-    { key: 'find', label: 'Find', icon: 'people-outline' },
-  ];
+  const tabs: { key: TabKey; label: string; icon: keyof typeof Ionicons.glyphMap }[] = eventsFocus
+    ? [{ key: 'events', label: 'Events', icon: 'calendar-outline' }]
+    : [
+        { key: 'chats', label: 'Chats', icon: 'chatbubbles-outline' },
+        { key: 'events', label: 'Events', icon: 'calendar-outline' },
+        { key: 'find', label: 'Find', icon: 'people-outline' },
+      ];
 
   const openChat = (chatId: string) => {
     router.push(`/chat/thread?chatId=${chatId}` as any);
@@ -1183,9 +1223,24 @@ export default function CommunityHub({
   }, []);
 
   const openEventCompetition = async (eventId: string) => {
+    // Hub / feed: push standalone entries screen (not a popup over the community list).
+    if (!entriesScreen) {
+      const ev = eventsRef.current.find((e) => String(e._id) === String(eventId));
+      const imageHint = String(
+        ev?.coverImage || ev?.page?.profileImage || communityProfileImage || ''
+      ).trim();
+      router.push(
+        connectEventPath(eventId, {
+          pageId,
+          image: /^https?:\/\//i.test(imageHint) ? imageHint : null,
+        }) as never
+      );
+      return;
+    }
     const gen = ++competitionLoadGen.current;
     setTab('events');
     setEventDetailId(eventId);
+    setEntriesBoardTab('entries');
     setCompetitionFeedback(null);
     setManageEventId(null);
     setEventEntries([]);
@@ -1215,9 +1270,14 @@ export default function CommunityHub({
     deepLinkEventHandled.current = false;
   }, [initialEventId]);
 
-  // Deep link: /connect/page/:id?tab=events&eventId=…
+  // Dedicated entries screen OR legacy deep link: open this event alone.
   useEffect(() => {
     if (!initialEventId || deepLinkEventHandled.current || !isCommunity) return;
+    if (!entriesScreen) {
+      deepLinkEventHandled.current = true;
+      router.replace(connectEventPath(String(initialEventId), { pageId }) as never);
+      return;
+    }
     if (tab !== 'events') {
       setTab('events');
       return;
@@ -1238,7 +1298,7 @@ export default function CommunityHub({
           );
         }
       } catch {
-        /* still open modal — board/entries may load by id */
+        /* still open — board/entries may load by id */
       }
       if (cancelled) return;
       deepLinkEventHandled.current = true;
@@ -1250,17 +1310,19 @@ export default function CommunityHub({
     };
     // intentionally omit openEventCompetition — one-shot deep link
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialEventId, isCommunity, tab, loading]);
+  }, [initialEventId, isCommunity, tab, loading, entriesScreen, pageId]);
 
   const openEntryMedia = (post?: CompetitionEntry['post'] | null) => {
     const id = post?._id ? String(post._id) : '';
     if (!id) return;
-    setEventDetailId(null);
+    if (!entriesScreen) setEventDetailId(null);
     router.push(contentRoute(id, post?.type) as any);
   };
 
   const manageEvent = events.find((e) => e._id === manageEventId) || null;
 
+  // Sync drafts only when opening Manage for an event — not on every events refresh
+  // (that reset scoring toggles mid-edit and looked like options looping).
   useEffect(() => {
     if (!manageEventId) return;
     const ev = events.find((e) => e._id === manageEventId);
@@ -1269,7 +1331,8 @@ export default function CommunityHub({
       ev.competition?.scoringSystem === 'points_table' ? 'points_table' : 'legacy'
     );
     setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
-  }, [manageEventId, events]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally manageEventId only
+  }, [manageEventId]);
 
   const enableCompetition = async (
     eventId: string,
@@ -1489,7 +1552,8 @@ export default function CommunityHub({
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, entriesScreen ? { marginTop: 0, flex: 1 } : null]}>
+      {!entriesScreen ? (
       <View
         style={[
           styles.shell,
@@ -1555,52 +1619,54 @@ export default function CommunityHub({
           ) : null}
         </View>
 
-        <View
-          style={[
-            styles.tabTrack,
-            {
-              backgroundColor: isDark ? 'rgba(0,0,0,0.28)' : 'rgba(15,23,42,0.05)',
-              borderColor: hairline,
-            },
-          ]}
-        >
-          {tabs.map((t) => {
-            const active = tab === t.key;
-            return (
-              <TouchableOpacity
-                key={t.key}
-                style={[
-                  styles.tabPill,
-                  active && {
-                    backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : '#FFFFFF',
-                    ...Platform.select({
-                      ios: {
-                        shadowColor: '#0f172a',
-                        shadowOpacity: 0.1,
-                        shadowRadius: 10,
-                        shadowOffset: { width: 0, height: 3 },
-                      },
-                      android: { elevation: 2 },
-                    }),
-                  },
-                ]}
-                onPress={() => setTab(t.key)}
-                activeOpacity={0.8}
-              >
-                <Ionicons name={t.icon} size={15} color={active ? accent : muted} />
-                <Text
-                  style={{
-                    color: active ? accent : muted,
-                    fontWeight: active ? '700' : '500',
-                    fontSize: 13,
-                  }}
+        {!eventsFocus ? (
+          <View
+            style={[
+              styles.tabTrack,
+              {
+                backgroundColor: isDark ? 'rgba(0,0,0,0.28)' : 'rgba(15,23,42,0.05)',
+                borderColor: hairline,
+              },
+            ]}
+          >
+            {tabs.map((t) => {
+              const active = tab === t.key;
+              return (
+                <TouchableOpacity
+                  key={t.key}
+                  style={[
+                    styles.tabPill,
+                    active && {
+                      backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : '#FFFFFF',
+                      ...Platform.select({
+                        ios: {
+                          shadowColor: '#0f172a',
+                          shadowOpacity: 0.1,
+                          shadowRadius: 10,
+                          shadowOffset: { width: 0, height: 3 },
+                        },
+                        android: { elevation: 2 },
+                      }),
+                    },
+                  ]}
+                  onPress={() => setTab(t.key)}
+                  activeOpacity={0.8}
                 >
-                  {t.label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
+                  <Ionicons name={t.icon} size={15} color={active ? accent : muted} />
+                  <Text
+                    style={{
+                      color: active ? accent : muted,
+                      fontWeight: active ? '700' : '500',
+                      fontSize: 13,
+                    }}
+                  >
+                    {t.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : null}
 
         {error ? <Text style={[styles.error, { color: theme.colors.error }]}>{error}</Text> : null}
 
@@ -1758,12 +1824,19 @@ export default function CommunityHub({
                 const competitionOn = !!ev.competition?.enabled;
                 const regOpen = ev.registrationOpen !== false && ev.status !== 'cancelled';
                 const isWaitlisted = !!ev.isWaitlisted;
+                const joinRequestPending = !!ev.joinRequestPending;
                 const countdown = formatEventCountdown(ev.startsAt);
-                const teamForming = !!(ev.myTeam && ev.myTeam.isComplete === false);
+                const invitePending = !!ev.myTeam?.invitePending;
+                const teamForming = !!(
+                  ev.myTeam &&
+                  ev.myTeam.isComplete === false &&
+                  !invitePending
+                );
                 const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
                 const canRegisterSolo =
                   !ev.isRegistered &&
                   !isWaitlisted &&
+                  !joinRequestPending &&
                   !ev.myTeam &&
                   isMember &&
                   regOpen &&
@@ -1771,17 +1844,19 @@ export default function CommunityHub({
                 const canCreateTeam =
                   !ev.isRegistered &&
                   !isWaitlisted &&
+                  !joinRequestPending &&
                   !ev.myTeam &&
                   isMember &&
                   regOpen &&
                   ev.participationMode !== 'individual';
+                const bothPathsOpen = canRegisterSolo && canCreateTeam;
                 const showChat = !!(
                   ev.chatId &&
-                  (ev.isRegistered || teamReady || ev.canManage)
+                  (ev.isRegistered || (teamReady && !joinRequestPending) || ev.canManage)
                 );
                 const showAnnounce = !!(
                   ev.announcementChatId &&
-                  (ev.isRegistered || teamReady || ev.canManage)
+                  (ev.isRegistered || (teamReady && !joinRequestPending) || ev.canManage)
                 );
                 const showTeam = !!ev.myTeam?.chatId;
                 const iconRailBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)';
@@ -1963,7 +2038,9 @@ export default function CommunityHub({
                                   fontWeight: '700',
                                 }}
                               >
-                                Team forming{' '}
+                                {ev.myTeam?.name
+                                  ? `${ev.myTeam.name} · forming `
+                                  : 'Team forming '}
                                 {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
                                 {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}
                               </Text>
@@ -1991,8 +2068,15 @@ export default function CommunityHub({
                                   fontSize: 10,
                                   fontWeight: '700',
                                 }}
+                                numberOfLines={1}
                               >
-                                {teamReady ? 'Team ready' : 'You’re in'}
+                                {teamReady
+                                  ? ev.myTeam?.name
+                                    ? `${ev.myTeam.name} · ready`
+                                    : 'Team ready'
+                                  : ev.myTeam?.name
+                                    ? `On ${ev.myTeam.name}`
+                                    : 'You’re in'}
                               </Text>
                             </View>
                           ) : null}
@@ -2079,8 +2163,70 @@ export default function CommunityHub({
                       ev.isRegistered ||
                       teamForming ||
                       teamReady ||
-                      isWaitlisted) && (
+                      isWaitlisted ||
+                      joinRequestPending ||
+                      (ev.canManage && (ev.pendingJoinRequestCount || 0) > 0)) && (
                       <View style={styles.eventCtaRow}>
+                        {ev.canManage && (ev.pendingJoinRequestCount || 0) > 0 ? (
+                          <TouchableOpacity
+                            style={[styles.eventSecondaryCta, { borderColor: hairline, flex: 1 }]}
+                            onPress={async () => {
+                              setRequestsEventId(ev._id);
+                              try {
+                                const res = await listEventJoinRequests(ev._id);
+                                setEventJoinRequests(res.requests || []);
+                              } catch (e: any) {
+                                setError(e?.message || 'Failed to load join requests');
+                                setEventJoinRequests([]);
+                              }
+                            }}
+                          >
+                            <Ionicons name="hand-left-outline" size={15} color={accent} />
+                            <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
+                              Requests ({ev.pendingJoinRequestCount})
+                            </Text>
+                          </TouchableOpacity>
+                        ) : null}
+                        {bothPathsOpen ? (
+                          <Text
+                            style={{
+                              width: '100%',
+                              color: muted,
+                              fontSize: 12,
+                              fontWeight: '600',
+                              marginBottom: 2,
+                            }}
+                          >
+                            Join as individual or create a team — pick one path.
+                          </Text>
+                        ) : null}
+                        {invitePending ? (
+                          <View
+                            style={[
+                              styles.eventRegisteredBar,
+                              {
+                                backgroundColor: isDark
+                                  ? 'rgba(245,158,11,0.12)'
+                                  : 'rgba(245,158,11,0.1)',
+                                borderColor: isDark
+                                  ? 'rgba(251,191,36,0.22)'
+                                  : 'rgba(217,119,6,0.18)',
+                                flex: 1,
+                              },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.eventRegisteredLabel,
+                                { color: isDark ? '#FBBF24' : '#B45309', flex: 1 },
+                              ]}
+                            >
+                              Team invite pending
+                              {ev.myTeam?.name ? ` for “${ev.myTeam.name}”` : ''}. Accept or
+                              decline in Notifications — you can’t register solo until then.
+                            </Text>
+                          </View>
+                        ) : null}
                         {canRegisterSolo ? (
                           <TouchableOpacity
                             style={[
@@ -2095,7 +2241,9 @@ export default function CommunityHub({
                               try {
                                 const res = await registerForCommunityEvent(ev._id);
                                 await loadTab();
-                                if (res?.isWaitlisted) {
+                                if (res?.joinRequestPending) {
+                                  setError(null);
+                                } else if (res?.isWaitlisted) {
                                   setError(null);
                                 }
                               } catch (e: any) {
@@ -2114,14 +2262,22 @@ export default function CommunityHub({
                               {registeringEventId === ev._id ? (
                                 <ActivityIndicator color="#fff" size="small" />
                               ) : (
-                                <Ionicons name="ticket-outline" size={16} color="#fff" />
+                                <Ionicons
+                                  name={
+                                    ev.visibility === 'private' ? 'hand-left-outline' : 'ticket-outline'
+                                  }
+                                  size={16}
+                                  color="#fff"
+                                />
                               )}
                               <Text style={styles.eventPrimaryCtaText}>
                                 {registeringEventId === ev._id
                                   ? 'Please wait…'
-                                  : ev.isFull
-                                    ? 'Join waitlist'
-                                    : 'Register'}
+                                  : ev.visibility === 'private'
+                                    ? 'Request to join'
+                                    : ev.isFull
+                                      ? 'Join waitlist'
+                                      : 'Register'}
                               </Text>
                             </LinearGradient>
                           </TouchableOpacity>
@@ -2133,8 +2289,9 @@ export default function CommunityHub({
                               { borderColor: hairline, flex: canRegisterSolo ? 0 : 1 },
                             ]}
                             onPress={() => {
+                              setTeamInviteMode('create');
                               setTeamEventId(ev._id);
-                              setTeamName('My Team');
+                              setTeamName('');
                               setTeamSize(
                                 ev.teamSize != null ? String(ev.teamSize) : '2'
                               );
@@ -2150,59 +2307,217 @@ export default function CommunityHub({
                           </TouchableOpacity>
                         ) : null}
                         {teamForming && !canRegisterSolo && !canCreateTeam ? (
-                          <View
-                            style={[
-                              styles.eventRegisteredBar,
-                              {
-                                backgroundColor: isDark
-                                  ? 'rgba(245,158,11,0.12)'
-                                  : 'rgba(245,158,11,0.1)',
-                                borderColor: isDark
-                                  ? 'rgba(251,191,36,0.22)'
-                                  : 'rgba(217,119,6,0.18)',
-                              },
-                            ]}
-                          >
-                            <View style={styles.eventRegisteredStatus}>
-                              <Ionicons
-                                name="hourglass-outline"
-                                size={16}
-                                color={isDark ? '#FBBF24' : '#D97706'}
-                              />
-                              <Text
-                                style={[
-                                  styles.eventRegisteredLabel,
-                                  { color: isDark ? '#FBBF24' : '#B45309', flex: 1 },
-                                ]}
-                              >
-                                Waiting for teammates (
-                                {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
-                                unlocks when everyone accepts.
-                              </Text>
+                          <View style={{ flex: 1, gap: 8 }}>
+                            <View
+                              style={[
+                                styles.eventRegisteredBar,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(245,158,11,0.12)'
+                                    : 'rgba(245,158,11,0.1)',
+                                  borderColor: isDark
+                                    ? 'rgba(251,191,36,0.22)'
+                                    : 'rgba(217,119,6,0.18)',
+                                },
+                              ]}
+                            >
+                              <View style={styles.eventRegisteredStatus}>
+                                <Ionicons
+                                  name="hourglass-outline"
+                                  size={16}
+                                  color={isDark ? '#FBBF24' : '#D97706'}
+                                />
+                                <Text
+                                  style={[
+                                    styles.eventRegisteredLabel,
+                                    { color: isDark ? '#FBBF24' : '#B45309', flex: 1 },
+                                  ]}
+                                >
+                                  {ev.myTeam?.name ? `“${ev.myTeam.name}” · ` : ''}
+                                  Waiting for teammates (
+                                  {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                  {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
+                                  unlocks when everyone accepts.
+                                </Text>
+                              </View>
                             </View>
+                            {ev.myTeam?._id && (ev.myTeam?.isCaptain || ev.canManage) ? (
+                              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                                {(Number(ev.myTeam?.pendingCount) || 0) > 0 ? (
+                                  <TouchableOpacity
+                                    style={[
+                                      styles.eventSecondaryCta,
+                                      { borderColor: hairline, flexGrow: 1 },
+                                    ]}
+                                    disabled={teamInviteBusy}
+                                    onPress={() => {
+                                      Alert.alert(
+                                        'Cancel pending invites?',
+                                        'Invitees will be notified. You can send fresh invites after.',
+                                        [
+                                          { text: 'Keep', style: 'cancel' },
+                                          {
+                                            text: 'Cancel invites',
+                                            style: 'destructive',
+                                            onPress: async () => {
+                                              if (!ev.myTeam?._id) return;
+                                              setTeamInviteBusy(true);
+                                              try {
+                                                await cancelEventTeamInvite(ev.myTeam._id);
+                                                await loadTab();
+                                              } catch (e: any) {
+                                                setError(e?.message || 'Could not cancel invites');
+                                              } finally {
+                                                setTeamInviteBusy(false);
+                                              }
+                                            },
+                                          },
+                                        ]
+                                      );
+                                    }}
+                                  >
+                                    <Text style={[styles.eventSecondaryCtaText, { color: muted }]}>
+                                      Cancel invites
+                                    </Text>
+                                  </TouchableOpacity>
+                                ) : null}
+                                <TouchableOpacity
+                                  style={[
+                                    styles.eventSecondaryCta,
+                                    { borderColor: hairline, flexGrow: 1 },
+                                  ]}
+                                  onPress={() => {
+                                    setTeamInviteMode('replace');
+                                    setTeamEventId(ev._id);
+                                    setTeamName(ev.myTeam?.name || '');
+                                    setTeamSize(
+                                      String(ev.myTeam?.expectedSize || ev.teamSize || 2)
+                                    );
+                                    setTeamMemberIds([]);
+                                    setTeamSearch('');
+                                    setTeamCandidates([]);
+                                  }}
+                                >
+                                  <Ionicons name="refresh-outline" size={15} color={accent} />
+                                  <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
+                                    Fresh invites
+                                  </Text>
+                                </TouchableOpacity>
+                                {ev.participationMode === 'both' ||
+                                ev.participationMode === 'group' ? (
+                                  <TouchableOpacity
+                                    style={[
+                                      styles.eventSecondaryCta,
+                                      { borderColor: hairline, flexGrow: 1 },
+                                    ]}
+                                    disabled={teamInviteBusy}
+                                    onPress={() => {
+                                      const switchSolo = ev.participationMode === 'both';
+                                      Alert.alert(
+                                        switchSolo ? 'Switch to individual?' : 'Withdraw team?',
+                                        switchSolo
+                                          ? 'This withdraws the team and expires pending invites so you can Register solo.'
+                                          : 'This withdraws the team and expires pending invites.',
+                                        [
+                                          { text: 'Keep team', style: 'cancel' },
+                                          {
+                                            text: switchSolo ? 'Switch to individual' : 'Withdraw',
+                                            style: 'destructive',
+                                            onPress: async () => {
+                                              if (!ev.myTeam?._id) return;
+                                              setTeamInviteBusy(true);
+                                              try {
+                                                await withdrawEventTeam(ev.myTeam._id);
+                                                await loadTab();
+                                              } catch (e: any) {
+                                                setError(e?.message || 'Could not withdraw team');
+                                              } finally {
+                                                setTeamInviteBusy(false);
+                                              }
+                                            },
+                                          },
+                                        ]
+                                      );
+                                    }}
+                                  >
+                                    <Text style={[styles.eventSecondaryCtaText, { color: muted }]}>
+                                      {ev.participationMode === 'both'
+                                        ? 'Switch to individual'
+                                        : 'Withdraw team'}
+                                    </Text>
+                                  </TouchableOpacity>
+                                ) : null}
+                              </View>
+                            ) : ev.myTeam?._id &&
+                              !ev.myTeam?.isCaptain &&
+                              !invitePending ? (
+                              <TouchableOpacity
+                                style={[
+                                  styles.eventSecondaryCta,
+                                  { borderColor: hairline },
+                                ]}
+                                disabled={teamInviteBusy}
+                                onPress={() => {
+                                  Alert.alert(
+                                    'Leave this team?',
+                                    ev.participationMode === 'both'
+                                      ? 'You can register as an individual after leaving.'
+                                      : 'You will leave this forming team.',
+                                    [
+                                      { text: 'Stay', style: 'cancel' },
+                                      {
+                                        text: 'Leave team',
+                                        style: 'destructive',
+                                        onPress: async () => {
+                                          if (!ev.myTeam?._id) return;
+                                          setTeamInviteBusy(true);
+                                          try {
+                                            await leaveEventTeam(ev.myTeam._id);
+                                            await loadTab();
+                                          } catch (e: any) {
+                                            setError(e?.message || 'Could not leave team');
+                                          } finally {
+                                            setTeamInviteBusy(false);
+                                          }
+                                        },
+                                      },
+                                    ]
+                                  );
+                                }}
+                              >
+                                <Text style={[styles.eventSecondaryCtaText, { color: muted }]}>
+                                  {ev.participationMode === 'both'
+                                    ? 'Leave team · go solo'
+                                    : 'Leave team'}
+                                </Text>
+                              </TouchableOpacity>
+                            ) : null}
                           </View>
                         ) : null}
-                        {(ev.isRegistered || teamReady || isWaitlisted) &&
+                        {(ev.isRegistered ||
+                          (teamReady && !joinRequestPending) ||
+                          isWaitlisted ||
+                          joinRequestPending) &&
                         !canRegisterSolo &&
                         !canCreateTeam &&
-                        !teamForming ? (
+                        !teamForming &&
+                        !invitePending ? (
                           <View
                             style={[
                               styles.eventRegisteredBar,
                               {
                                 backgroundColor: isDark
-                                  ? isWaitlisted
+                                  ? isWaitlisted || joinRequestPending
                                     ? 'rgba(245,158,11,0.12)'
                                     : 'rgba(80,200,120,0.12)'
-                                  : isWaitlisted
+                                  : isWaitlisted || joinRequestPending
                                     ? 'rgba(245,158,11,0.1)'
                                     : 'rgba(16,124,65,0.08)',
                                 borderColor: isDark
-                                  ? isWaitlisted
+                                  ? isWaitlisted || joinRequestPending
                                     ? 'rgba(251,191,36,0.22)'
                                     : 'rgba(125,222,163,0.22)'
-                                  : isWaitlisted
+                                  : isWaitlisted || joinRequestPending
                                     ? 'rgba(217,119,6,0.18)'
                                     : 'rgba(16,124,65,0.16)',
                               },
@@ -2210,10 +2525,14 @@ export default function CommunityHub({
                           >
                             <View style={styles.eventRegisteredStatus}>
                               <Ionicons 
-                                name={isWaitlisted ? 'hourglass-outline' : 'checkmark-circle'}
+                                name={
+                                  isWaitlisted || joinRequestPending
+                                    ? 'hourglass-outline'
+                                    : 'checkmark-circle'
+                                }
                                 size={16}
                                 color={
-                                  isWaitlisted
+                                  isWaitlisted || joinRequestPending
                                     ? isDark
                                       ? '#FBBF24'
                                       : '#D97706'
@@ -2226,7 +2545,7 @@ export default function CommunityHub({
                                 style={[
                                   styles.eventRegisteredLabel,
                                   {
-                                    color: isWaitlisted
+                                    color: isWaitlisted || joinRequestPending
                                       ? isDark
                                         ? '#FBBF24'
                                         : '#B45309'
@@ -2237,7 +2556,11 @@ export default function CommunityHub({
                                 ]}
                                 numberOfLines={1}
                               >
-                                {isWaitlisted ? 'On waitlist' : "You're registered"}
+                                {joinRequestPending
+                                  ? 'Pending host approval'
+                                  : isWaitlisted
+                                    ? 'On waitlist'
+                                    : "You're registered"}
                               </Text>
                             </View>
                             <TouchableOpacity
@@ -2251,11 +2574,21 @@ export default function CommunityHub({
                               ]}
                               onPress={() => {
                                 confirmDestructive(
-                                  isWaitlisted ? 'Leave waitlist?' : 'Leave event?',
-                                  isWaitlisted
-                                    ? 'You will lose your place on the waitlist.'
-                                    : 'You will leave this event. You can register again if seats remain.',
-                                  'Leave',
+                                  joinRequestPending
+                                    ? 'Cancel join request?'
+                                    : isWaitlisted
+                                      ? 'Leave waitlist?'
+                                      : ev.participationMode === 'both' && !ev.myTeam
+                                        ? 'Leave individual registration?'
+                                        : 'Leave event?',
+                                  joinRequestPending
+                                    ? 'Your request to join will be withdrawn.'
+                                    : isWaitlisted
+                                      ? 'You will lose your place on the waitlist.'
+                                      : ev.participationMode === 'both' && !ev.myTeam
+                                        ? 'You can create a team afterward. Pick one path: individual or team.'
+                                        : 'You will leave this event. You can register again if seats remain.',
+                                  joinRequestPending ? 'Cancel request' : 'Leave',
                                   async () => {
                                     try {
                                       await leaveCommunityEvent(ev._id);
@@ -2268,10 +2601,20 @@ export default function CommunityHub({
                               }}
                               activeOpacity={0.75}
                               hitSlop={6}
-                              accessibilityLabel={isWaitlisted ? 'Leave waitlist' : 'Leave event'}
+                              accessibilityLabel={
+                                joinRequestPending
+                                  ? 'Cancel join request'
+                                  : isWaitlisted
+                                    ? 'Leave waitlist'
+                                    : 'Leave event'
+                              }
                             >
                               <Text style={[styles.eventLeaveBtnText, { color: muted }]}>
-                                Leave
+                                {joinRequestPending
+                                  ? 'Cancel'
+                                  : ev.participationMode === 'both' && !ev.myTeam && !isWaitlisted
+                                    ? 'Leave · team'
+                                    : 'Leave'}
                               </Text>
                             </TouchableOpacity>
                           </View>
@@ -2400,6 +2743,7 @@ export default function CommunityHub({
 
         {!(loading && members.length === 0) && tab === 'find' ? (
           <View style={styles.list}>
+            <FindTravelersPanel pageId={pageId} />
             {canManageStaff && staff.length > 0 ? (
               <View style={{ marginBottom: 10 }}>
                 <Text style={[styles.rowMeta, { color: muted, marginBottom: 6, fontWeight: '700' }]}>
@@ -2448,7 +2792,7 @@ export default function CommunityHub({
               <TextInput
                 value={findQuery}
                 onChangeText={setFindQuery}
-                placeholder="Search members by name"
+                placeholder={canManageStaff ? 'Quick search by name (staff tools)' : 'Search members by name'}
                 placeholderTextColor={muted}
                 style={[styles.searchInput, { color: ink }]}
                 onSubmitEditing={() => void loadTab()}
@@ -2461,8 +2805,8 @@ export default function CommunityHub({
             {members.length === 0 ? (
               <EmptyState
                 icon="people-outline"
-                title="Find members"
-                subtitle="Search the community to connect with people here."
+                title="No name matches"
+                subtitle="Use Find Members above for language and travel filters, or try another name."
               />
             ) : (
               <FlashList
@@ -2563,6 +2907,7 @@ export default function CommunityHub({
           </View>
         ) : null}
       </View>
+      ) : null}
 
       {/* Create chat modal */}
       <Modal visible={createChatOpen} transparent animationType="fade" onRequestClose={() => setCreateChatOpen(false)}>
@@ -2909,7 +3254,7 @@ export default function CommunityHub({
                   onChange={(next) => {
                     if (next) setEventStarts(next);
                   }}
-                  minimumDate={new Date()}
+                  minimumDate={createEventMinNow}
                 />
                 <DateTimeField
                   label="Ends"
@@ -2917,7 +3262,7 @@ export default function CommunityHub({
                   value={eventEnds}
                   onChange={setEventEnds}
                   optional
-                  minimumDate={eventStarts}
+                  minimumDate={eventStarts || createEventMinNow}
                   placeholder="Select end date & time"
                 />
                 <TimeZoneInlinePicker
@@ -3955,17 +4300,23 @@ export default function CommunityHub({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Create team modal */}
+      {/* Create team / fresh invites modal */}
       <Modal
         visible={!!teamEventId}
         transparent
         animationType="fade"
-        onRequestClose={() => setTeamEventId(null)}
+        onRequestClose={() => {
+          setTeamEventId(null);
+          setTeamInviteMode('create');
+        }}
       >
         <View style={styles.modalOverlay}>
           <Pressable
             style={styles.modalBackdropHit}
-            onPress={() => setTeamEventId(null)}
+            onPress={() => {
+              setTeamEventId(null);
+              setTeamInviteMode('create');
+            }}
             accessibilityLabel="Dismiss"
           />
           <View
@@ -3976,9 +4327,14 @@ export default function CommunityHub({
             ]}
           >
             <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Create team</Text>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                {teamInviteMode === 'replace' ? 'Fresh invites' : 'Create team'}
+              </Text>
               <TouchableOpacity
-                onPress={() => setTeamEventId(null)}
+                onPress={() => {
+                  setTeamEventId(null);
+                  setTeamInviteMode('create');
+                }}
                 hitSlop={10}
                 style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
                 accessibilityLabel="Close"
@@ -3988,50 +4344,72 @@ export default function CommunityHub({
             </View>
             {(() => {
               const teamEv = events.find((e) => e._id === teamEventId);
-              const required = teamEv?.teamSize || Number(teamSize) || 2;
+              const required =
+                teamInviteMode === 'replace'
+                  ? Math.max(
+                      1,
+                      Number(teamEv?.myTeam?.openInviteSlots) ||
+                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                    )
+                  : Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1;
               return (
                 <Text style={[styles.modalHint, { color: muted }]}>
-                  Only community members can join. Invite exactly {required - 1} teammate
-                  {required - 1 === 1 ? '' : 's'} for a team of {required}. The team is eligible for
-                  the competition only after every invite is accepted
-                  {teamEv?.maxParticipants
-                    ? ` · max ${teamEv.maxParticipants} (${Math.floor(
-                        teamEv.maxParticipants / required
-                      )} teams)`
-                    : ''}
-                  .
+                  {teamInviteMode === 'replace'
+                    ? `Previous pending invites expire when you send these. Invite exactly ${required} teammate${
+                        required === 1 ? '' : 's'
+                      }. Competition unlocks only after everyone accepts.`
+                    : `Only community members can join. Invite exactly ${required} teammate${
+                        required === 1 ? '' : 's'
+                      }. The team is eligible for the competition only after every invite is accepted${
+                        teamEv?.maxParticipants
+                          ? ` · max ${teamEv.maxParticipants}`
+                          : ''
+                      }.`}
                 </Text>
               );
             })()}
-            <TextInput
-              value={teamName}
-              onChangeText={setTeamName}
-              placeholder="Team name"
-              placeholderTextColor={muted}
-              style={[styles.input, { color: ink, borderColor: hairline }]}
-            />
-            {(() => {
-              const teamEv = events.find((e) => e._id === teamEventId);
-              const locked = teamEv?.teamSize != null;
-              return (
+            {teamInviteMode === 'create' ? (
+              <>
+                <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
+                  Pick a team name — it shows on invites, chat, and the points table.
+                </Text>
                 <TextInput
-                  value={locked ? String(teamEv!.teamSize) : teamSize}
-                  onChangeText={locked ? undefined : setTeamSize}
-                  editable={!locked}
-                  placeholder="Members per team"
+                  value={teamName}
+                  onChangeText={setTeamName}
+                  placeholder="Team name (required)"
                   placeholderTextColor={muted}
-                  keyboardType="number-pad"
-                  style={[
-                    styles.input,
-                    {
-                      color: ink,
-                      borderColor: hairline,
-                      opacity: locked ? 0.7 : 1,
-                    },
-                  ]}
+                  autoFocus
+                  style={[styles.input, { color: ink, borderColor: hairline }]}
                 />
-              );
-            })()}
+                {(() => {
+                  const teamEv = events.find((e) => e._id === teamEventId);
+                  const locked = teamEv?.teamSize != null;
+                  return (
+                    <TextInput
+                      value={locked ? String(teamEv!.teamSize) : teamSize}
+                      onChangeText={locked ? undefined : setTeamSize}
+                      editable={!locked}
+                      placeholder="Members per team"
+                      placeholderTextColor={muted}
+                      keyboardType="number-pad"
+                      style={[
+                        styles.input,
+                        {
+                          color: ink,
+                          borderColor: hairline,
+                          opacity: locked ? 0.7 : 1,
+                        },
+                      ]}
+                    />
+                  );
+                })()}
+              </>
+            ) : (
+              <Text style={[styles.rowMeta, { color: muted, marginBottom: 8 }]}>
+                Team “{teamName || 'Team'}” — pick replacements for open slots.
+              </Text>
+            )}
             <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
               <Ionicons name="search" size={16} color={muted} />
               <TextInput
@@ -4091,49 +4469,87 @@ export default function CommunityHub({
             </ScrollView>
             {(() => {
               const teamEv = events.find((e) => e._id === teamEventId);
-              const size = Math.max(
-                2,
-                Number(teamEv?.teamSize || teamSize) || 2
-              );
-              const invitesNeeded = Math.max(0, size - 1);
+              const invitesNeeded =
+                teamInviteMode === 'replace'
+                  ? Math.max(
+                      1,
+                      Number(teamEv?.myTeam?.openInviteSlots) ||
+                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                    )
+                  : Math.max(0, Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1);
               return (
                 <Text style={[styles.rowMeta, { color: muted, marginVertical: 8 }]}>
                   {teamMemberIds.length}/{invitesNeeded} invite
-                  {invitesNeeded === 1 ? '' : 's'} selected · team of {size}
+                  {invitesNeeded === 1 ? '' : 's'} selected
                 </Text>
               );
             })()}
             <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: accent }]}
+              style={[styles.primaryBtn, { backgroundColor: accent, opacity: teamInviteBusy ? 0.7 : 1 }]}
+              disabled={teamInviteBusy}
               onPress={async () => {
-                if (!teamEventId || !teamName.trim()) return;
+                if (!teamEventId) return;
+                const teamEv = events.find((e) => e._id === teamEventId);
                 try {
-                  const teamEv = events.find((e) => e._id === teamEventId);
-                  const size = Math.max(
-                    2,
-                    Number(teamEv?.teamSize || teamSize) || 2
-                  );
-                  if (teamMemberIds.length !== size - 1) {
-                    setError(
-                      `Invite exactly ${size - 1} teammate${
-                        size - 1 === 1 ? '' : 's'
-                      }. The team can enter the competition only after everyone accepts.`
+                  setTeamInviteBusy(true);
+                  if (teamInviteMode === 'replace') {
+                    const teamId = teamEv?.myTeam?._id;
+                    if (!teamId) {
+                      setError('Team not found');
+                      return;
+                    }
+                    const slots = Math.max(
+                      1,
+                      Number(teamEv?.myTeam?.openInviteSlots) ||
+                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
                     );
-                    return;
+                    if (teamMemberIds.length !== slots) {
+                      setError(
+                        `Invite exactly ${slots} teammate${slots === 1 ? '' : 's'}. Old pending invites expire when you send these.`
+                      );
+                      return;
+                    }
+                    await replaceEventTeamInvites(teamId, { memberIds: teamMemberIds });
+                  } else {
+                    const trimmedName = teamName.trim().replace(/\s+/g, ' ');
+                    if (!trimmedName) {
+                      Alert.alert('Team name', 'Enter a team name before inviting teammates.');
+                      return;
+                    }
+                    const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
+                    if (teamMemberIds.length !== size - 1) {
+                      setError(
+                        `Invite exactly ${size - 1} teammate${
+                          size - 1 === 1 ? '' : 's'
+                        }. The team can enter the competition only after everyone accepts.`
+                      );
+                      return;
+                    }
+                    await createEventTeam(teamEventId, {
+                      name: trimmedName,
+                      expectedSize: size,
+                      memberIds: teamMemberIds,
+                    });
                   }
-                  await createEventTeam(teamEventId, {
-                    name: teamName.trim(),
-                    expectedSize: size,
-                    memberIds: teamMemberIds,
-                  });
                   setTeamEventId(null);
+                  setTeamInviteMode('create');
+                  setTeamName('');
                   await loadTab();
                 } catch (e: any) {
-                  setError(e?.message || 'Team create failed');
+                  setError(
+                    e?.message ||
+                      (teamInviteMode === 'replace' ? 'Could not update invites' : 'Team create failed')
+                  );
+                } finally {
+                  setTeamInviteBusy(false);
                 }
               }}
             >
-              <Text style={styles.primaryBtnText}>Create & invite</Text>
+              <Text style={styles.primaryBtnText}>
+                {teamInviteMode === 'replace' ? 'Send fresh invites' : 'Create & invite'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -4285,6 +4701,100 @@ export default function CommunityHub({
               ))}
               {joinRequests.length === 0 ? (
                 <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>No pending requests</Text>
+              ) : null}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Private event join requests (host Accept / Deny) */}
+      <Modal
+        visible={!!requestsEventId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRequestsEventId(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={styles.modalBackdropHit}
+            onPress={() => setRequestsEventId(null)}
+            accessibilityLabel="Close"
+          />
+          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
+            <View style={styles.modalHeaderRow}>
+              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                Event join requests
+              </Text>
+              <TouchableOpacity
+                onPress={() => setRequestsEventId(null)}
+                hitSlop={10}
+                style={[
+                  styles.modalCloseBtn,
+                  { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' },
+                ]}
+                accessibilityLabel="Close"
+              >
+                <Ionicons name="close" size={18} color={muted} />
+              </TouchableOpacity>
+            </View>
+            <ScrollView style={{ maxHeight: 360 }}>
+              {eventJoinRequests.map((r) => {
+                const label = r.teamId
+                  ? `Team ${r.teamId?.name || 'Team'}`
+                  : r.userId?.fullName || r.userId?.username || 'Member';
+                return (
+                  <View key={r._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                    <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={2}>
+                      {label}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        try {
+                          await reviewEventJoinRequest(r._id, 'accept');
+                          if (requestsEventId) {
+                            const res = await listEventJoinRequests(requestsEventId);
+                            setEventJoinRequests(res.requests || []);
+                          }
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Failed to accept');
+                        }
+                      }}
+                    >
+                      <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => {
+                        confirmDestructive(
+                          'Deny join request?',
+                          `${label} will not be added to this event.`,
+                          'Deny',
+                          async () => {
+                            try {
+                              await reviewEventJoinRequest(r._id, 'reject');
+                              if (requestsEventId) {
+                                const res = await listEventJoinRequests(requestsEventId);
+                                setEventJoinRequests(res.requests || []);
+                              }
+                              await loadTab();
+                            } catch (e: any) {
+                              setError(e?.message || 'Failed to deny');
+                            }
+                          }
+                        );
+                      }}
+                    >
+                      <Text style={{ color: theme.colors.error, marginLeft: 14, fontWeight: '600' }}>
+                        Deny
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                );
+              })}
+              {eventJoinRequests.length === 0 ? (
+                <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>
+                  No pending requests
+                </Text>
               ) : null}
             </ScrollView>
           </View>
@@ -5105,54 +5615,18 @@ export default function CommunityHub({
         </KeyboardAvoidingView>
       </Modal>
 
-      {/* Competition — pick from your posts/shorts */}
-      <Modal visible={!!eventDetailId} transparent animationType="fade" onRequestClose={() => setEventDetailId(null)}>
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackdropHit}
-            onPress={() => setEventDetailId(null)}
-            accessibilityLabel="Dismiss"
-          />
-          <View
-            style={[
-              styles.modalCard,
-              styles.modalCardSheet,
-              { backgroundColor: theme.colors.surface, maxHeight: '90%' },
-            ]}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-              <LinearGradient
-                colors={isDark ? ['rgba(251,191,36,0.28)', 'rgba(234,88,12,0.18)'] : ['#FEF3C7', '#FDE68A']}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Ionicons name="trophy" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
-              </LinearGradient>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
-                  Event entries
-                </Text>
-                <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
-                  Browse everyone’s media · upload a fresh entry below
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setEventDetailId(null)}
-                hitSlop={10}
-                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                accessibilityLabel="Close"
-              >
-                <Ionicons name="close" size={18} color={muted} />
-              </TouchableOpacity>
-            </View>
+      {/* Competition entries — standalone screen content when entriesScreen; otherwise unused (opens via route). */}
+      {entriesScreen && !eventDetailId ? (
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+          <ActivityIndicator color={accent} />
+          <Text style={{ color: muted, marginTop: 12, fontWeight: '600' }}>Loading event…</Text>
+        </View>
+      ) : null}
+      {eventDetailId && entriesScreen ? (
+          <View style={{ flex: 1, paddingHorizontal: 16 }}>
             <ScrollView
               style={styles.modalScroll}
-              contentContainerStyle={styles.modalScrollContent}
+              contentContainerStyle={[styles.modalScrollContent, { paddingTop: 4 }]}
               showsVerticalScrollIndicator
               keyboardShouldPersistTaps="handled"
               nestedScrollEnabled
@@ -5167,7 +5641,7 @@ export default function CommunityHub({
                 const scoring =
                   boardScoringSystem === 'points_table' ||
                   detailEv?.competition?.scoringSystem === 'points_table'
-                    ? 'points table'
+                    ? 'Points table'
                     : detailEv?.competition?.rankMode || 'engagement';
                 const myEntries = eventEntries.filter((e) => e.isMine);
                 const submissionGate = getEventSubmissionGate(detailEv);
@@ -5226,67 +5700,218 @@ export default function CommunityHub({
                 const scheduleLabel = detailEv?.startsAt
                   ? formatEventDateTime(detailEv.startsAt, detailTz)
                   : null;
-                const timezoneMention = `Event timezone: ${timeZoneCityLabel(detailTz)} · ${getTimeZoneShortName(detailTz)} (${getTimeZoneOffsetLabel(detailTz)})`;
+                const tzShort = `${timeZoneCityLabel(detailTz)} · ${getTimeZoneShortName(detailTz)}`;
+                const metaRows: Array<{
+                  icon: keyof typeof Ionicons.glyphMap;
+                  label: string;
+                  value: string;
+                }> = [
+                  ...(scheduleLabel
+                    ? [{ icon: 'calendar-outline' as const, label: 'When', value: scheduleLabel }]
+                    : []),
+                  { icon: 'globe-outline', label: 'Timezone', value: tzShort },
+                  {
+                    icon: 'albums-outline',
+                    label: 'Allowed',
+                    value: formatAllowedMediaLabel(allowed),
+                  },
+                  {
+                    icon: 'speedometer-outline',
+                    label: 'Limit',
+                    value: formatEventQuotaLabel(detailEv),
+                  },
+                  {
+                    icon: 'podium-outline',
+                    label: 'Ranking',
+                    value: String(scoring).replace(/_/g, ' '),
+                  },
+                ];
                 return (
                   <>
-                    {scheduleLabel ? (
-                      <View style={{ gap: 6, marginBottom: 10 }}>
-                        <View
-                          style={[
-                            styles.ruleChip,
-                            {
-                              alignSelf: 'stretch',
-                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.045)',
-                              borderColor: hairline,
-                            },
-                          ]}
-                        >
-                          <Ionicons name="time-outline" size={12} color={muted} />
-                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600', flex: 1 }} numberOfLines={2}>
-                            {scheduleLabel}
-                          </Text>
+                    <View
+                      style={{
+                        borderRadius: 22,
+                        overflow: 'hidden',
+                        marginBottom: 14,
+                        borderWidth: StyleSheet.hairlineWidth,
+                        borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(28,115,180,0.12)',
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF',
+                      }}
+                    >
+                      <LinearGradient
+                        colors={
+                          isDark
+                            ? ['rgba(251,191,36,0.18)', 'rgba(56,189,248,0.08)', 'transparent']
+                            : ['#FFF7ED', '#EFF6FF', '#FFFFFF']
+                        }
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={{ padding: 16, paddingBottom: 14 }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                          {(() => {
+                            // Event cover first; community profile as fallback (same as event cards).
+                            const rawUri = String(
+                              detailEv?.coverImage ||
+                                detailEv?.page?.profileImage ||
+                                communityProfileImage ||
+                                ''
+                            ).trim();
+                            const profileUri = /^https?:\/\//i.test(rawUri) ? rawUri : '';
+                            const initial = (
+                              detailEv?.title ||
+                              communityName ||
+                              '?'
+                            )
+                              .trim()
+                              .charAt(0)
+                              .toUpperCase();
+                            return (
+                              <View
+                                style={{
+                                  width: 56,
+                                  height: 56,
+                                  borderRadius: 18,
+                                  overflow: 'hidden',
+                                  borderWidth: StyleSheet.hairlineWidth,
+                                  borderColor: isDark
+                                    ? 'rgba(255,255,255,0.14)'
+                                    : 'rgba(15,23,42,0.08)',
+                                  backgroundColor: isDark
+                                    ? 'rgba(56,189,248,0.18)'
+                                    : 'rgba(28,115,180,0.12)',
+                                }}
+                              >
+                                {profileUri ? (
+                                  <Image
+                                    source={{
+                                      uri: optimizeMediaUrl(profileUri, {
+                                        width: 160,
+                                        height: 160,
+                                      }),
+                                    }}
+                                    style={{ width: '100%', height: '100%' }}
+                                  />
+                                ) : (
+                                  <View
+                                    style={{
+                                      flex: 1,
+                                      alignItems: 'center',
+                                      justifyContent: 'center',
+                                    }}
+                                  >
+                                    <Text
+                                      style={{
+                                        color: accent,
+                                        fontWeight: '800',
+                                        fontSize: 22,
+                                      }}
+                                    >
+                                      {initial}
+                                    </Text>
+                                  </View>
+                                )}
+                                <View
+                                  style={{
+                                    position: 'absolute',
+                                    right: 4,
+                                    bottom: 4,
+                                    width: 22,
+                                    height: 22,
+                                    borderRadius: 8,
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    backgroundColor: isDark ? '#D97706' : '#F59E0B',
+                                    borderWidth: 1.5,
+                                    borderColor: isDark ? '#0f172a' : '#fff',
+                                  }}
+                                >
+                                  <Ionicons name="trophy" size={11} color="#fff" />
+                                </View>
+                              </View>
+                            );
+                          })()}
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={{ color: muted, fontSize: 11, fontWeight: '700', letterSpacing: 0.6 }}>
+                              COMPETITION
+                            </Text>
+                            <Text
+                              style={{ color: ink, fontSize: 20, fontWeight: '800', letterSpacing: -0.3, marginTop: 2 }}
+                              numberOfLines={2}
+                            >
+                              {detailEv?.title || 'Event entries'}
+                            </Text>
+                            <Text style={{ color: muted, fontSize: 13, lineHeight: 18, marginTop: 4 }}>
+                              Browse everyone’s media and upload a fresh entry below.
+                            </Text>
+                          </View>
                         </View>
-                        <View
-                          style={[
-                            styles.ruleChip,
-                            {
-                              alignSelf: 'stretch',
-                              backgroundColor: isDark ? 'rgba(56,189,248,0.1)' : 'rgba(28,115,180,0.08)',
-                              borderColor: hairline,
-                            },
-                          ]}
-                        >
-                          <Ionicons name="globe-outline" size={12} color={muted} />
-                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600', flex: 1 }} numberOfLines={2}>
-                            {timezoneMention}
-                          </Text>
-                        </View>
+                      </LinearGradient>
+
+                      <View
+                        style={{
+                          paddingHorizontal: 14,
+                          paddingBottom: 14,
+                          gap: 0,
+                        }}
+                      >
+                        {metaRows.map((row, idx) => (
+                          <View
+                            key={row.label}
+                            style={{
+                              flexDirection: 'row',
+                              alignItems: 'flex-start',
+                              gap: 12,
+                              paddingVertical: 11,
+                              borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
+                              borderTopColor: hairline,
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 10,
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                backgroundColor: isDark
+                                  ? 'rgba(56,189,248,0.12)'
+                                  : 'rgba(28,115,180,0.08)',
+                              }}
+                            >
+                              <Ionicons name={row.icon} size={15} color={accent} />
+                            </View>
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text
+                                style={{
+                                  color: muted,
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                  letterSpacing: 0.5,
+                                  textTransform: 'uppercase',
+                                }}
+                              >
+                                {row.label}
+                              </Text>
+                              <Text
+                                style={{
+                                  color: ink,
+                                  fontSize: 13,
+                                  fontWeight: '600',
+                                  marginTop: 2,
+                                  lineHeight: 18,
+                                  textTransform: row.label === 'Ranking' ? 'capitalize' : 'none',
+                                }}
+                              >
+                                {row.value}
+                              </Text>
+                            </View>
+                          </View>
+                        ))}
                       </View>
-                    ) : null}
-                    <View style={styles.ruleChipRow}>
-                      {[
-                        { icon: 'albums-outline' as const, text: `Allowed: ${formatAllowedMediaLabel(allowed)}` },
-                        { icon: 'speedometer-outline' as const, text: `Limit: ${formatEventQuotaLabel(detailEv)}` },
-                        { icon: 'podium-outline' as const, text: `Ranking: ${scoring}` },
-                      ].map((chip) => (
-                        <View
-                          key={chip.text}
-                          style={[
-                            styles.ruleChip,
-                            {
-                              backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.045)',
-                              borderColor: hairline,
-                            },
-                          ]}
-                        >
-                          <Ionicons name={chip.icon} size={12} color={muted} />
-                          <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }} numberOfLines={1}>
-                            {chip.text}
-                          </Text>
-                        </View>
-                      ))}
                     </View>
-                    <Text style={{ color: muted, fontSize: 12, lineHeight: 17, marginBottom: 12 }}>
+
+                    <Text style={{ color: muted, fontSize: 12, lineHeight: 18, marginBottom: 12, paddingHorizontal: 2 }}>
                       Only a <Text style={{ fontWeight: '700', color: ink }}>new upload</Text> for
                       this event counts — likes and views start fresh.
                     </Text>
@@ -5295,18 +5920,31 @@ export default function CommunityHub({
                         style={[
                           styles.softAlert,
                           {
-                            backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : 'rgba(224,242,254,0.85)',
-                            borderColor: isDark ? 'rgba(56,189,248,0.28)' : 'rgba(14,165,233,0.25)',
+                            backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : 'rgba(224,242,254,0.9)',
+                            borderColor: isDark ? 'rgba(56,189,248,0.28)' : 'rgba(14,165,233,0.22)',
                             marginBottom: 14,
+                            borderRadius: 16,
+                            paddingVertical: 12,
                           },
                         ]}
                       >
-                        <Ionicons
-                          name="time-outline"
-                          size={16}
-                          color={isDark ? '#38BDF8' : '#0284C7'}
-                        />
-                        <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                        <View
+                          style={{
+                            width: 28,
+                            height: 28,
+                            borderRadius: 9,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            backgroundColor: isDark ? 'rgba(56,189,248,0.2)' : 'rgba(14,165,233,0.15)',
+                          }}
+                        >
+                          <Ionicons
+                            name="time-outline"
+                            size={15}
+                            color={isDark ? '#38BDF8' : '#0284C7'}
+                          />
+                        </View>
+                        <Text style={{ flex: 1, color: ink, fontSize: 13, lineHeight: 18, fontWeight: '600' }}>
                           {gateMessage}
                         </Text>
                       </View>
@@ -5315,8 +5953,10 @@ export default function CommunityHub({
                         style={[
                           styles.softAlert,
                           {
-                            backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : 'rgba(254,243,199,0.7)',
+                            backgroundColor: isDark ? 'rgba(245,158,11,0.12)' : 'rgba(254,243,199,0.75)',
                             borderColor: isDark ? 'rgba(251,191,36,0.25)' : 'rgba(217,119,6,0.2)',
+                            marginBottom: 14,
+                            borderRadius: 16,
                           },
                         ]}
                       >
@@ -5335,10 +5975,10 @@ export default function CommunityHub({
                         {uploadActions.map((action) => (
                           <TouchableOpacity
                             key={action.key}
-                            style={{ borderRadius: 14, overflow: 'hidden' }}
+                            style={{ borderRadius: 16, overflow: 'hidden' }}
                             activeOpacity={0.9}
                             onPress={() => {
-                              setEventDetailId(null);
+                              if (!entriesScreen) setEventDetailId(null);
                               router.push(action.href as any);
                             }}
                             accessibilityLabel={action.label}
@@ -5346,7 +5986,7 @@ export default function CommunityHub({
                             <LinearGradient
                               colors={
                                 isDark
-                                  ? ['rgba(28,115,180,0.45)', 'rgba(14,79,122,0.55)']
+                                  ? ['rgba(28,115,180,0.55)', 'rgba(14,79,122,0.7)']
                                   : ['#1C73B4', '#0E4F7A']
                               }
                               start={{ x: 0, y: 0 }}
@@ -5354,14 +5994,25 @@ export default function CommunityHub({
                               style={{
                                 flexDirection: 'row',
                                 alignItems: 'center',
-                                gap: 10,
+                                gap: 12,
                                 paddingHorizontal: 14,
-                                paddingVertical: 12,
+                                paddingVertical: 13,
                               }}
                             >
-                              <Ionicons name={action.icon} size={18} color="#fff" />
+                              <View
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: 11,
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  backgroundColor: 'rgba(255,255,255,0.16)',
+                                }}
+                              >
+                                <Ionicons name={action.icon} size={17} color="#fff" />
+                              </View>
                               <View style={{ flex: 1 }}>
-                                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>
+                                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>
                                   {action.label}
                                 </Text>
                                 <Text
@@ -5489,10 +6140,84 @@ export default function CommunityHub({
               <View
                 style={{
                   flexDirection: 'row',
+                  gap: 4,
+                  padding: 4,
+                  borderRadius: 14,
+                  marginBottom: 12,
+                  marginTop: 4,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
+                  borderWidth: StyleSheet.hairlineWidth,
+                  borderColor: hairline,
+                }}
+              >
+                {(
+                  [
+                    {
+                      key: 'entries' as const,
+                      label:
+                        eventEntries.length > 0
+                          ? `Entries · ${eventEntries.length}`
+                          : 'Entries',
+                    },
+                    {
+                      key: 'standings' as const,
+                      label: 'Points table',
+                    },
+                  ] as const
+                ).map((t) => {
+                  const active = entriesBoardTab === t.key;
+                  return (
+                    <TouchableOpacity
+                      key={t.key}
+                      onPress={() => setEntriesBoardTab(t.key)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 10,
+                        borderRadius: 11,
+                        alignItems: 'center',
+                        backgroundColor: active
+                          ? isDark
+                            ? 'rgba(56,189,248,0.22)'
+                            : '#FFFFFF'
+                          : 'transparent',
+                        ...(active
+                          ? Platform.select({
+                              ios: {
+                                shadowColor: '#0F172A',
+                                shadowOpacity: 0.08,
+                                shadowRadius: 6,
+                                shadowOffset: { width: 0, height: 2 },
+                              },
+                              android: { elevation: 1 },
+                            })
+                          : null),
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={t.label}
+                    >
+                      <Text
+                        style={{
+                          color: active ? accent : muted,
+                          fontWeight: '800',
+                          fontSize: 13,
+                        }}
+                      >
+                        {t.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+
+              {entriesBoardTab === 'entries' ? (
+              <>
+              <View
+                style={{
+                  flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   marginBottom: 8,
-                  marginTop: 4,
                 }}
               >
                 <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginBottom: 0 }]}>
@@ -5695,8 +6420,10 @@ export default function CommunityHub({
                   )}
                 </TouchableOpacity>
               ) : null}
-
-{competitionFeedback ? (
+              </>
+              ) : (
+              <>
+              {competitionFeedback ? (
                 <View
                   style={[
                     styles.feedbackBanner,
@@ -5761,14 +6488,31 @@ export default function CommunityHub({
                 </View>
               ) : null}
 
-              <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginTop: 16, marginBottom: 8 }]}>
-                Standings
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                }}
+              >
+                <Text style={[styles.rowMeta, { color: muted, fontWeight: '700', marginBottom: 0 }]}>
+                  Points table
+                </Text>
+                {eventDetailId ? (
+                  <TouchableOpacity onPress={() => void refreshCompetitionBoard(eventDetailId)}>
+                    <Text style={{ color: accent, fontWeight: '600', fontSize: 12 }}>Refresh</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+              <Text style={{ color: muted, fontSize: 12, lineHeight: 17, marginBottom: 10 }}>
+                Live ranks and scores for everyone in this event — no need to scroll past entries.
               </Text>
               {boardLoading && leaderboard.length === 0 ? (
                 <ActivityIndicator color={accent} style={{ marginVertical: 12 }} />
               ) : leaderboard.length === 0 ? (
                 <Text style={{ color: muted, textAlign: 'center', paddingVertical: 12 }}>
-                  No competitors in the standings yet — register or complete a team to appear here
+                  No competitors on the points table yet — register or complete a team to appear here
                 </Text>
               ) : (
                 (() => {
@@ -6027,7 +6771,7 @@ export default function CommunityHub({
                                           key={`${entry.submissionId || postId || tIdx}`}
                                           onPress={() => {
                                             if (!postId) return;
-                                            setEventDetailId(null);
+                                            if (!entriesScreen) setEventDetailId(null);
                                             router.push(
                                               contentRoute(postId, post?.type) as any
                                             );
@@ -6215,18 +6959,11 @@ export default function CommunityHub({
                   );
                 })()
               )}
-              {eventDetailId ? (
-                <TouchableOpacity
-                  style={{ marginTop: 8, alignSelf: 'center' }}
-                  onPress={() => void refreshCompetitionBoard(eventDetailId)}
-                >
-                  <Text style={{ color: accent, fontWeight: '600' }}>Refresh</Text>
-                </TouchableOpacity>
-              ) : null}
+              </>
+              )}
             </ScrollView>
           </View>
-        </View>
-      </Modal>
+      ) : null}
     </View>
   );
 }

@@ -14,6 +14,7 @@ export default function ConnectLayout() {
     >
       <Stack.Screen name="index" />
       <Stack.Screen name="page/[id]" />
+      <Stack.Screen name="event/[eventId]" />
       <Stack.Screen name="create" />
       <Stack.Screen name="search" />
       <Stack.Screen name="editContent" />

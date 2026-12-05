@@ -756,17 +756,30 @@ const deletePage = async (req, res) => {
     page.status = 'archived';
     await page.save();
 
-    // Clean up: remove the associated group chat so it doesn't linger in chat lists
-    if (page.chatRoomId) {
-      try {
-        await Chat.findByIdAndDelete(page.chatRoomId);
-        logger.info('[deletePage] Deleted associated chat room:', page.chatRoomId);
-      } catch (chatErr) {
-        logger.warn('[deletePage] Failed to delete chat room:', chatErr.message);
+    // Cancel open events so they leave the global Events feed (parity with admin delete).
+    let openEvents = [];
+    try {
+      const {
+        cancelOpenEventsForCommunity,
+        removeChatsForDeletedCommunity,
+      } = require('../utils/adminCommunityModeration');
+      openEvents = await cancelOpenEventsForCommunity(page);
+      // Remove all chats tied to this community so they don't linger in Chats
+      await removeChatsForDeletedCommunity(page, openEvents);
+    } catch (chatErr) {
+      logger.warn('[deletePage] Failed to cancel events / purge community chats:', chatErr.message);
+      if (page.chatRoomId) {
+        try {
+          await Chat.findByIdAndDelete(page.chatRoomId);
+        } catch (_) {
+          /* non-critical */
+        }
       }
     }
 
-    return sendSuccess(res, 200, 'Page deleted successfully');
+    return sendSuccess(res, 200, 'Page deleted successfully', {
+      eventsCancelled: openEvents.length,
+    });
   } catch (error) {
     logger.error('Error deleting page:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to delete page');
@@ -989,7 +1002,16 @@ const searchByName = async (req, res) => {
  */
 const findUsers = async (req, res) => {
   try {
-    const { target_country, current_country, lang, travel_style, user_location, state, city } = req.query;
+    const {
+      target_country,
+      current_country,
+      lang,
+      travel_style,
+      user_location,
+      state,
+      city,
+      pageId,
+    } = req.query;
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 20;
     const skip = (page - 1) * limit;
@@ -997,6 +1019,66 @@ const findUsers = async (req, res) => {
 
     if (!lang) {
       return sendError(res, 'VALIDATION_FAILED', 'Language is required');
+    }
+
+    // Optional community scope: only return people in this Connect/community page.
+    let communityMemberIds = null;
+    if (pageId) {
+      if (!mongoose.Types.ObjectId.isValid(pageId)) {
+        return sendError(res, 'VALIDATION_FAILED', 'Invalid community id');
+      }
+      const communityPage = await ConnectPage.findById(pageId)
+        .select('userId type communityRoles')
+        .lean();
+      if (!communityPage) {
+        return sendError(res, 'RESOURCE_NOT_FOUND', 'Community not found');
+      }
+      const { ownerIdOf } = require('../utils/communityRoles');
+      const ownerId = ownerIdOf(communityPage);
+      const viewerId = currentUserId.toString();
+      const isOwner = ownerId && ownerId === viewerId;
+      const isStaff = (communityPage.communityRoles || []).some((r) => {
+        const id = (r.userId?._id || r.userId)?.toString?.();
+        return id === viewerId;
+      });
+      const isFollower = !!(await ConnectFollow.exists({
+        connectPageId: pageId,
+        followerId: currentUserId,
+        status: 'active',
+      }));
+      if (communityPage.type === 'private' && !isOwner && !isStaff && !isFollower) {
+        return sendError(
+          res,
+          'BUSINESS_INSUFFICIENT_PERMISSIONS',
+          'Join this community to find members'
+        );
+      }
+
+      const memberIdSet = new Set();
+      if (ownerId) memberIdSet.add(ownerId);
+      (communityPage.communityRoles || []).forEach((r) => {
+        const id = (r.userId?._id || r.userId)?.toString?.();
+        if (id) memberIdSet.add(id);
+      });
+      const follows = await ConnectFollow.find({
+        connectPageId: pageId,
+        status: 'active',
+      })
+        .select('followerId')
+        .lean();
+      follows.forEach((f) => {
+        const id = (f.followerId?._id || f.followerId)?.toString?.();
+        if (id) memberIdSet.add(id);
+      });
+      communityMemberIds = [...memberIdSet]
+        .filter((id) => id !== viewerId)
+        .map((id) => new mongoose.Types.ObjectId(id));
+      if (communityMemberIds.length === 0) {
+        return sendSuccess(res, 200, 'Users found', {
+          users: [],
+          pagination: { page, limit, total: 0, totalPages: 0 },
+        });
+      }
     }
 
     // Interests + pending outbound follow requests (so Find can show Requested).
@@ -1029,6 +1111,9 @@ const findUsers = async (req, res) => {
     const queryAnd = [
       { _id: { $ne: currentUserId } }
     ];
+    if (communityMemberIds) {
+      queryAnd.push({ _id: { $in: communityMemberIds } });
+    }
 
     // Filter by language: must be explicitly mapped in languagesKnown or settings
     if (lang) {

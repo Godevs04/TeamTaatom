@@ -33,6 +33,8 @@ import { ErrorBoundary } from '../utils/errorBoundary';
 import { registerServiceWorker } from '../utils/serviceWorker';
 import { JourneyProvider } from '../context/JourneyContext';
 import { BackgroundLocationDisclosureHost } from '../components/permissions/BackgroundLocationDisclosureHost';
+import BrandCampaignHost from '../components/BrandCampaignHost';
+import StoreReviewHost from '../components/StoreReviewHost';
 import { SubscriptionProvider } from '../context/SubscriptionContext';
 import * as Sentry from '@sentry/react-native';
 import * as Location from 'expo-location';
@@ -123,6 +125,9 @@ const CONNECT_NOTIFICATION_TYPES = new Set([
   'community_group_join_approved',
   'community_event_published',
   'community_event_team_invite',
+  'community_event_join',
+  'community_event_join_approved',
+  'community_event_join_rejected',
   'community_competition_removed',
   'community_event_reminder',
   'community_competition_closing',
@@ -1363,6 +1368,8 @@ export default Sentry.wrap(function RootLayout() {
                       <View style={styles.rootContainer}>
                         <RootLayoutInner />
                         <BackgroundLocationDisclosureHost />
+                        <BrandCampaignHost />
+                        <StoreReviewHost />
                       </View>
                     </SubscriptionProvider>
                   </JourneyProvider>

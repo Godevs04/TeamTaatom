@@ -109,11 +109,11 @@ describe('getScreenForType', () => {
     expect(getScreenForType('community_event_showcase_published', {
       connectPageId: pageId,
       eventId,
-    })).toBe(`/connect/page/${pageId}?tab=events&eventId=${eventId}`);
+    })).toBe(`/connect/event/${eventId}?pageId=${pageId}`);
     expect(getScreenForType('community_event_published', {
       connectPageId: pageId,
       metadata: { eventId },
-    })).toBe(`/connect/page/${pageId}?tab=events&eventId=${eventId}`);
+    })).toBe(`/connect/event/${eventId}?pageId=${pageId}`);
   });
 
   it('opens co-admin nomination pushes on Members', () => {

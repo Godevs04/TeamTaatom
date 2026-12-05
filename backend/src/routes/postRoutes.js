@@ -9,6 +9,7 @@ const {
   getUserPosts,
   toggleLike,
   addComment,
+  toggleCommentLike,
   deleteComment,
   deletePost,
   archivePost,
@@ -112,7 +113,11 @@ const addCommentValidation = [
   body('text')
     .trim()
     .isLength({ min: 1, max: 500 })
-    .withMessage('Comment must be between 1 and 500 characters')
+    .withMessage('Comment must be between 1 and 500 characters'),
+  body('parentCommentId')
+    .optional({ nullable: true, checkFalsy: true })
+    .isMongoId()
+    .withMessage('parentCommentId must be a valid id'),
 ];
 
 // Routes
@@ -496,6 +501,11 @@ router.post('/:id/like', authMiddleware, toggleLike);
  *               text:
  *                 type: string
  *                 example: Amazing view!
+ *               parentCommentId:
+ *                 type: string
+ *                 nullable: true
+ *                 description: Optional parent comment id for Instagram-style replies (one-level nesting)
+ *                 example: 507f1f77bcf86cd799439011
  *     responses:
  *       201:
  *         description: Comment added
@@ -505,6 +515,33 @@ router.post('/:id/like', authMiddleware, toggleLike);
  *         $ref: '#/components/responses/ValidationError'
  */
 router.post('/:id/comments', authMiddleware, addCommentValidation, addComment);
+/**
+ * @swagger
+ * /api/v1/posts/{id}/comments/{commentId}/like:
+ *   post:
+ *     summary: Like or unlike a comment (Instagram-style)
+ *     tags: [Posts]
+ *     security:
+ *       - bearerAuth: []
+ *       - cookieAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: commentId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Returns updated comment like status/count
+ *       401:
+ *         $ref: '#/components/responses/UnauthorizedError'
+ */
+router.post('/:id/comments/:commentId/like', authMiddleware, toggleCommentLike);
 /**
  * @swagger
  * /api/v1/posts/{id}/comments/{commentId}:

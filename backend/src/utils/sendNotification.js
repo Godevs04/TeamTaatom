@@ -109,16 +109,17 @@ const resolveEventId = (notificationData = {}) => {
   return null;
 };
 
-/** Community page deep link; opens event detail and/or Members when requested. */
+/** Community page deep link; eventId opens the standalone event screen. */
 const connectPageScreen = (connectPageId, opts = {}) => {
   if (!connectPageId) return null;
   const options =
     typeof opts === 'string' || opts == null ? { eventId: opts } : opts;
-  const params = new URLSearchParams();
   if (options.eventId) {
-    params.set('tab', 'events');
-    params.set('eventId', String(options.eventId));
+    const params = new URLSearchParams();
+    params.set('pageId', String(connectPageId));
+    return `/connect/event/${options.eventId}?${params.toString()}`;
   }
+  const params = new URLSearchParams();
   if (options.members) params.set('members', '1');
   const qs = params.toString();
   return qs ? `/connect/page/${connectPageId}?${qs}` : `/connect/page/${connectPageId}`;
@@ -176,6 +177,9 @@ const getScreenForType = (type, notificationData = {}) => {
     type === 'community_group_join_approved' ||
     type === 'community_event_published' ||
     type === 'community_event_team_invite' ||
+    type === 'community_event_join' ||
+    type === 'community_event_join_approved' ||
+    type === 'community_event_join_rejected' ||
     type === 'community_competition_removed' ||
     type === 'community_event_reminder' ||
     type === 'community_competition_closing' ||

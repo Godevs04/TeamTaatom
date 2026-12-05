@@ -72,11 +72,15 @@ export function getNotificationLink(n: Notification): { href: string; label: str
   switch (n.type) {
     case "like":
     case "comment":
+    case "comment_like":
     case "post_mention":
       if (!postId) return null;
       return {
         href: contentHref(postId, postType, ownerId, {
-          openComments: n.type === "comment" || isCommentMention(n),
+          openComments:
+            n.type === "comment" ||
+            n.type === "comment_like" ||
+            isCommentMention(n),
         }),
         label: `View ${contentNoun(postType)}`,
       };
@@ -138,6 +142,9 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "community_group_join_approved":
     case "community_event_published":
     case "community_event_team_invite":
+    case "community_event_join":
+    case "community_event_join_approved":
+    case "community_event_join_rejected":
     case "community_competition_removed":
     case "community_event_reminder":
     case "community_competition_closing":

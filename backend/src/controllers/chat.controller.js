@@ -10,6 +10,35 @@ const { generateSignedUrl, resolveProfilePic } = require('../services/mediaServi
 const { buildMediaKey, uploadObject, getDownloadUrl } = require('../services/storage');
 const { sendNotificationToUser } = require('../utils/sendNotification');
 
+/**
+ * Block open/send when the linked Connect community was archived/removed.
+ * Applies to connect_page and community_* rooms that carry connectPageId.
+ */
+async function assertChatCommunityActive(chat) {
+  if (!chat) return { ok: true };
+  const { isCommunityChatType } = require('../utils/communityRoles');
+  const needsPage =
+    chat.type === 'connect_page' ||
+    (isCommunityChatType(chat.type) && chat.connectPageId);
+  if (!needsPage) return { ok: true };
+
+  let pageId = chat.connectPageId?._id || chat.connectPageId || null;
+  let page = null;
+  if (pageId) {
+    page = await ConnectPage.findById(pageId).select('status name').lean();
+  }
+  if (!page && chat.type === 'connect_page') {
+    page = await ConnectPage.findOne({ chatRoomId: chat._id }).select('status name').lean();
+  }
+  if (!page || page.status !== 'active') {
+    return {
+      ok: false,
+      error: ['RESOURCE_NOT_FOUND', 'This community was removed'],
+    };
+  }
+  return { ok: true };
+}
+
 /** Push body for a chat message: the text, or a label for what was attached. */
 const messagePushPreview = (text, attachments) => {
   const clean = String(text || '').replace(/\s+/g, ' ').trim();
@@ -146,7 +175,7 @@ exports.listChats = async (req, res) => {
       // this endpoint grow with every message ever sent; clients cap the badge at 99+ anyway.
       .slice('messages', -LIST_CHATS_MESSAGE_LIMIT)
       .populate('participants', 'fullName username profilePic profilePicStorageKey isVerified')
-      .populate('connectPageId', 'name profileImage followerCount')
+      .populate('connectPageId', 'name profileImage followerCount status')
       .sort('-updatedAt')
       .lean(),
     User.findById(userId).select('blockedUsers').lean(),
@@ -251,8 +280,8 @@ exports.listChats = async (req, res) => {
       }
       // Backfill: look up ConnectPage by chatRoomId
       try {
-        const page = await ConnectPage.findOne({ chatRoomId: chat._id })
-          .select('name profileImage followerCount')
+        const page = await ConnectPage.findOne({ chatRoomId: chat._id, status: 'active' })
+          .select('name profileImage followerCount status')
           .lean();
         if (page) {
           // Resolve signed URL for profileImage
@@ -277,6 +306,12 @@ exports.listChats = async (req, res) => {
   const filteredChats = [];
   for (const chat of chats) {
     if (chat.type === 'connect_page') {
+      const pageStatus = chat.connectPageId?.status;
+      // Archived/suspended communities must leave the Chats inbox
+      if (pageStatus && pageStatus !== 'active') {
+        logger.debug('[listChats] Skipping connect_page chat for non-active page:', chat._id);
+        continue;
+      }
       // If connectPageId wasn't resolved (page deleted), skip this chat
       if (!chat.connectPageId || !chat.connectPageId.name) {
         try {
@@ -286,6 +321,22 @@ exports.listChats = async (req, res) => {
           }).select('_id').lean();
           if (!pageExists) {
             logger.debug('[listChats] Skipping connect_page chat with deleted/archived page:', chat._id);
+            continue;
+          }
+        } catch {
+          continue;
+        }
+      } else if (!pageStatus) {
+        // Populate missed status — verify the page is still active
+        try {
+          const pageExists = await ConnectPage.findOne({
+            $or: [{ _id: chat.connectPageId._id || chat.connectPageId }, { chatRoomId: chat._id }],
+            status: 'active',
+          })
+            .select('_id')
+            .lean();
+          if (!pageExists) {
+            logger.debug('[listChats] Skipping connect_page chat with inactive page:', chat._id);
             continue;
           }
         } catch {
@@ -590,11 +641,16 @@ exports.getChatByRoomId = async (req, res) => {
     // so group-info / header open quickly (selecting +messages caused long hangs).
     let chat = await Chat.findById(chatId)
       .populate('participants', 'fullName username profilePic profilePicStorageKey')
-      .populate('connectPageId', 'name profileImage followerCount userId communityRoles')
+      .populate('connectPageId', 'name profileImage followerCount userId communityRoles status')
       .lean();
 
     if (!chat) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Chat not found');
+    }
+
+    const communityGate = await assertChatCommunityActive(chat);
+    if (!communityGate.ok) {
+      return sendError(res, communityGate.error[0], communityGate.error[1]);
     }
 
     // Filter out null participants (e.g. admin-created pages with SuperAdmin userId)
@@ -610,10 +666,12 @@ exports.getChatByRoomId = async (req, res) => {
     );
     if (!isParticipant) {
       if (chat.type === 'connect_page' && chat.connectPageId) {
-        const ConnectPage = require('../models/ConnectPage');
         const ConnectFollow = require('../models/ConnectFollow');
         const pageId = chat.connectPageId._id || chat.connectPageId;
-        const page = await ConnectPage.findById(pageId).select('userId type').lean();
+        const page = await ConnectPage.findById(pageId).select('userId type status').lean();
+        if (!page || page.status !== 'active') {
+          return sendError(res, 'RESOURCE_NOT_FOUND', 'This community was removed');
+        }
         const isOwner = page?.userId && page.userId.toString() === userId.toString();
         let isActiveFollower = false;
         if (!isOwner && page) {
@@ -790,6 +848,11 @@ exports.getMessagesByRoomId = async (req, res) => {
       return sendSuccess(res, 200, 'Messages fetched successfully', { messages: [] });
     }
 
+    const messagesCommunityGate = await assertChatCommunityActive(chat);
+    if (!messagesCommunityGate.ok) {
+      return sendError(res, messagesCommunityGate.error[0], messagesCommunityGate.error[1]);
+    }
+
     const { isCommunityChatType, ensureCommunityRoomAccess } = require('../utils/communityRoles');
 
     // Verify the requesting user is a participant (or may join community rooms)
@@ -890,6 +953,11 @@ exports.sendMessageToRoom = async (req, res) => {
     const chat = await Chat.findById(chatId);
     if (!chat) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Chat not found');
+    }
+
+    const sendCommunityGate = await assertChatCommunityActive(chat);
+    if (!sendCommunityGate.ok) {
+      return sendError(res, sendCommunityGate.error[0], sendCommunityGate.error[1]);
     }
 
     // Verify user is a participant (community rooms may soft-join first)

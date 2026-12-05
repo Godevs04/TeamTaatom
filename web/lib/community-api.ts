@@ -41,6 +41,11 @@ export type CommunityJoinRequest = {
     fullName?: string;
     username?: string;
   } | null;
+  /** Populated team for event team join requests. */
+  teamId?: {
+    _id?: string;
+    name?: string;
+  } | null;
 };
 
 export type AllowedEntryMedia = "post" | "short" | "long_video" | "other";
@@ -202,8 +207,10 @@ export type CommunityEvent = {
   waitlistCount?: number;
   isRegistered?: boolean;
   isWaitlisted?: boolean;
+  joinRequestPending?: boolean;
+  pendingJoinRequestCount?: number;
   isFull?: boolean;
-  registrationStatus?: "active" | "waitlisted" | "cancelled" | null;
+  registrationStatus?: "active" | "waitlisted" | "cancelled" | "pending" | "rejected" | null;
   canManage?: boolean;
   chatId?: string | null;
   announcementChatId?: string | null;
@@ -222,10 +229,16 @@ export type CommunityEvent = {
     _id?: string;
     chatId?: string;
     name?: string;
+    captainId?: string | null;
+    isCaptain?: boolean;
+    isMember?: boolean;
+    invitePending?: boolean;
     isComplete?: boolean;
     expectedSize?: number;
     memberCount?: number;
     pendingCount?: number;
+    pendingInviteIds?: string[];
+    openInviteSlots?: number;
     status?: string;
   } | null;
   competition?: CommunityCompetition | null;
@@ -346,6 +359,7 @@ export async function registerForCommunityEvent(eventId: string) {
     registration?: unknown;
     isRegistered?: boolean;
     isWaitlisted?: boolean;
+    joinRequestPending?: boolean;
   }>(res);
 }
 
@@ -364,7 +378,46 @@ export async function createEventTeam(
 
 export async function acceptEventTeamInvite(teamId: string) {
   const res = await api.post(`/connect/event-teams/${teamId}/accept`);
-  return unwrap<Record<string, unknown>>(res);
+  return unwrap<{
+    team?: unknown;
+    joinRequestPending?: boolean;
+    isRegistered?: boolean;
+  }>(res);
+}
+
+export async function declineEventTeamInvite(teamId: string) {
+  const res = await api.post(`/connect/event-teams/${teamId}/decline`);
+  return unwrap<{ team?: unknown }>(res);
+}
+
+export async function cancelEventTeamInvite(teamId: string, body?: { userId?: string }) {
+  const res = await api.post(`/connect/event-teams/${teamId}/invites/cancel`, body || {});
+  return unwrap<{ team?: unknown; cancelledUserIds?: string[] }>(res);
+}
+
+export async function replaceEventTeamInvites(teamId: string, body: { memberIds: string[] }) {
+  const res = await api.post(`/connect/event-teams/${teamId}/invites`, body);
+  return unwrap<{ team?: unknown; inviteIds?: string[]; expiredUserIds?: string[] }>(res);
+}
+
+export async function withdrawEventTeam(teamId: string) {
+  const res = await api.post(`/connect/event-teams/${teamId}/withdraw`);
+  return unwrap<{ team?: unknown }>(res);
+}
+
+export async function leaveEventTeam(teamId: string) {
+  const res = await api.post(`/connect/event-teams/${teamId}/leave`);
+  return unwrap<{ team?: unknown }>(res);
+}
+
+export async function listEventJoinRequests(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/join-requests`);
+  return unwrap<{ requests: CommunityJoinRequest[] }>(res);
+}
+
+export async function reviewEventJoinRequest(requestId: string, action: "accept" | "reject") {
+  const res = await api.post(`/connect/event-join-requests/${requestId}/review`, { action });
+  return unwrap(res);
 }
 
 export async function upsertEventCompetition(eventId: string, body: Record<string, unknown>) {

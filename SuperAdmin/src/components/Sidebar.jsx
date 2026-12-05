@@ -21,6 +21,7 @@ import {
   Compass,
   ShoppingBag,
   Wallet,
+  Megaphone,
 } from 'lucide-react'
 
 const navItems = [
@@ -43,6 +44,7 @@ const navItems = [
   { name: 'Moderators', href: '/moderators', icon: Shield, permission: 'canManageModerators' },
   { name: 'Logs', href: '/logs', icon: FileText, permission: 'canViewLogs' },
   { name: 'Feature Flags', href: '/feature-flags', icon: Zap, permission: 'canManageSettings' },
+  { name: 'Brand Campaigns', href: '/brand-campaigns', icon: Megaphone, permission: 'canManageSettings' },
   { name: 'Settings', href: '/settings', icon: Settings, permission: 'canManageSettings' },
   { name: 'System', href: '/system', icon: Server, permission: 'canManageSettings' },
 ]

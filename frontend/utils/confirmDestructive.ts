@@ -3,7 +3,6 @@ import { isCommunitySurface } from './communitySurface';
 
 /**
  * Standard "Keep" / destructive-confirm dialog (same style as CommunityHub).
- * Soft actions (accept, follow, assign) should NOT use this.
  */
 export function confirmDestructive(
   title: string,
@@ -17,6 +16,28 @@ export function confirmDestructive(
     {
       text: confirmLabel,
       style: 'destructive',
+      onPress: () => {
+        void onConfirm();
+      },
+    },
+  ]);
+}
+
+/**
+ * Soft confirm for approve/accept actions (non-destructive button style).
+ * Use this so deep-link / accidental taps cannot apply host approvals in one hit.
+ */
+export function confirmAction(
+  title: string,
+  message: string,
+  confirmLabel: string,
+  onConfirm: () => void | Promise<void>,
+  cancelLabel: string = 'Cancel'
+): void {
+  Alert.alert(title, message, [
+    { text: cancelLabel, style: 'cancel' },
+    {
+      text: confirmLabel,
       onPress: () => {
         void onConfirm();
       },

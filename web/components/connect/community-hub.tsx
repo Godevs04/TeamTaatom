@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
   Calendar,
@@ -27,6 +28,8 @@ import {
   Video,
   ImagePlus,
   Film,
+  Gauge,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -37,6 +40,10 @@ import {
   assignCommunityRole,
   createCommunityEvent,
   createEventTeam,
+  cancelEventTeamInvite,
+  replaceEventTeamInvites,
+  withdrawEventTeam,
+  leaveEventTeam,
   createGroupChat,
   getCommunityEvent,
   getCompetitionEntries,
@@ -53,6 +60,8 @@ import {
   publishCompetitionShowcase,
   registerForCommunityEvent,
   removeCompetitionSubmission,
+  listEventJoinRequests,
+  reviewEventJoinRequest,
   reviewGroupJoinRequest,
   revokeCommunityRole,
   scoreCompetitionSubmission,
@@ -73,8 +82,10 @@ import {
   type LeaderboardRow,
 } from "../../lib/community-api";
 import { contentHref } from "../../lib/content-routes";
+import { connectEventPath } from "../../lib/connect-routes";
 import { connectUploadContentImage } from "../../lib/connect-api";
 import { useConfirm } from "@/context/confirm-context";
+import { FindUsersPanel } from "./find-users-panel";
 import { TimeZonePicker } from "./timezone-picker";
 import {
   datetimeLocalToUtc,
@@ -537,6 +548,8 @@ export function CommunityHub({
   communityProfileImage,
   initialTab,
   initialEventId,
+  eventsFocus = false,
+  entriesScreen = false,
 }: {
   pageId: string;
   canManage: boolean;
@@ -546,10 +559,15 @@ export function CommunityHub({
   communityProfileImage?: string;
   initialTab?: Tab;
   initialEventId?: string;
+  /** Feed overlay: lock to Events (hide Chats/Find tabs). */
+  eventsFocus?: boolean;
+  /** Dedicated /connect/event/:id page — show this event's entries alone. */
+  entriesScreen?: boolean;
 }) {
   const confirm = useConfirm();
+  const router = useRouter();
   const [tab, setTab] = React.useState<Tab>(
-    initialEventId
+    eventsFocus || entriesScreen || initialEventId
       ? "events"
       : initialTab === "events" || initialTab === "find" || initialTab === "chats"
         ? initialTab
@@ -596,13 +614,19 @@ export function CommunityHub({
   const [showcaseByEvent, setShowcaseByEvent] = React.useState<
     Record<string, NonNullable<NonNullable<CommunityEvent["competition"]>["showcase"]>>
   >({});
+  const showcaseByEventRef = React.useRef(showcaseByEvent);
+  showcaseByEventRef.current = showcaseByEvent;
   const [teamEventId, setTeamEventId] = React.useState<string | null>(null);
-  const [teamName, setTeamName] = React.useState("My Team");
+  const [teamInviteMode, setTeamInviteMode] = React.useState<"create" | "replace">("create");
+  const [teamName, setTeamName] = React.useState("");
   const [teamSize, setTeamSize] = React.useState("2");
   const [teamMemberIds, setTeamMemberIds] = React.useState<string[]>([]);
   const [teamQ, setTeamQ] = React.useState("");
   const [teamCandidates, setTeamCandidates] = React.useState<CommunityMember[]>([]);
+  const [teamInviteBusy, setTeamInviteBusy] = React.useState(false);
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardRow[]>([]);
+  /** Nearby toggle: media grid vs points/standings (no long scroll). */
+  const [entriesBoardTab, setEntriesBoardTab] = React.useState<"entries" | "standings">("entries");
   const [eventEntries, setEventEntries] = React.useState<CompetitionEntry[]>([]);
   const [eventEntriesLoading, setEventEntriesLoading] = React.useState(false);
   const [eventEntriesHasMore, setEventEntriesHasMore] = React.useState(false);
@@ -635,6 +659,8 @@ export function CommunityHub({
   const canManageStaff = canManage || myRole === "owner" || myRole === "admin";
   const canModerate = canManageStaff || myRole === "moderator";
 
+  // Sync drafts only when opening Manage — not on every events refresh (avoids
+  // scoring menu options flipping/looping mid-edit).
   React.useEffect(() => {
     if (!manageEventId) return;
     const ev = events.find((e) => e._id === manageEventId);
@@ -643,7 +669,8 @@ export function CommunityHub({
       ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
     );
     setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
-  }, [manageEventId, events]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally manageEventId only
+  }, [manageEventId]);
 
   const refreshRoles = React.useCallback(async () => {
     if (!enabled) return;
@@ -680,8 +707,13 @@ export function CommunityHub({
         const res = await listGroupChats(pageId);
         setGroupChats(res.groupChats || []);
       } else if (tab === "events") {
-        const res = await listCommunityEvents(pageId);
-        setEvents(res.events || []);
+        if (entriesScreen && initialEventId) {
+          const res = await getCommunityEvent(String(initialEventId));
+          setEvents(res?.event ? [res.event] : []);
+        } else {
+          const res = await listCommunityEvents(pageId);
+          setEvents(res.events || []);
+        }
       } else {
         const res = await searchCommunityMembers(pageId, q.trim());
         setMembers(res.members || []);
@@ -691,18 +723,32 @@ export function CommunityHub({
     } finally {
       setLoading(false);
     }
-  }, [enabled, pageId, tab, q]);
+  }, [enabled, pageId, tab, q, entriesScreen, initialEventId]);
 
   React.useEffect(() => {
     void load();
   }, [load]);
 
   const openEventCompetition = React.useCallback(async (eventId: string) => {
+    if (!entriesScreen) {
+      const ev = eventsRef.current.find((e) => String(e._id) === String(eventId));
+      const imageHint = String(
+        ev?.coverImage || ev?.page?.profileImage || communityProfileImage || ""
+      ).trim();
+      router.push(
+        connectEventPath(eventId, {
+          pageId,
+          image: /^https?:\/\//i.test(imageHint) ? imageHint : null,
+        })
+      );
+      return;
+    }
     const gen = ++competitionLoadGen.current;
     const isCurrent = () => gen === competitionLoadGen.current;
     try {
       setTab("events");
       setActiveEventId(eventId);
+      setEntriesBoardTab("entries");
       setManageEventId(null);
       setBoardLoading(true);
       setEventEntries([]);
@@ -727,7 +773,10 @@ export function CommunityHub({
       setEventEntriesLoading(false);
       setBoardLoading(false);
       const ev = eventsRef.current.find((e) => e._id === eventId);
-      if (!showcaseByEvent[eventId] && !ev?.competition?.showcase?.entries?.length) {
+      const alreadyHaveShowcase =
+        !!ev?.competition?.showcase?.entries?.length ||
+        !!showcaseByEventRef.current[eventId]?.entries?.length;
+      if (!alreadyHaveShowcase) {
         try {
           const sc = await getCompetitionShowcase(eventId);
           if (isCurrent() && sc?.showcase) {
@@ -749,15 +798,20 @@ export function CommunityHub({
         setEventEntriesLoading(false);
       }
     }
-  }, [showcaseByEvent]);
+  }, [entriesScreen, pageId, router, communityProfileImage]);
 
   React.useEffect(() => {
     deepLinkEventHandled.current = false;
   }, [initialEventId]);
 
-  // Deep link: /connect/page/:id?tab=events&eventId=…
+  // Dedicated entries page OR legacy deep link → standalone event screen.
   React.useEffect(() => {
     if (!enabled || !initialEventId || deepLinkEventHandled.current) return;
+    if (!entriesScreen) {
+      deepLinkEventHandled.current = true;
+      router.replace(connectEventPath(String(initialEventId), { pageId }));
+      return;
+    }
     if (tab !== "events") {
       setTab("events");
       return;
@@ -790,20 +844,30 @@ export function CommunityHub({
     };
     // one-shot deep link
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, initialEventId, tab, loading]);
+  }, [enabled, initialEventId, tab, loading, entriesScreen, pageId]);
 
   if (!enabled) return null;
 
   const manageEvent = manageEventId ? events.find((e) => e._id === manageEventId) : undefined;
 
-  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = [
-    { key: "chats", label: "Chats", icon: <MessageCircle className="h-3.5 w-3.5" /> },
-    { key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> },
-    { key: "find", label: "Find", icon: <Users className="h-3.5 w-3.5" /> },
-  ];
+  const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = eventsFocus
+    ? [{ key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> }]
+    : [
+        { key: "chats", label: "Chats", icon: <MessageCircle className="h-3.5 w-3.5" /> },
+        { key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> },
+        { key: "find", label: "Find", icon: <Users className="h-3.5 w-3.5" /> },
+      ];
 
   return (
-    <section className="relative mt-6 overflow-hidden rounded-3xl border border-white/80 bg-gradient-to-br from-white via-slate-50/80 to-sky-50/40 shadow-[0_12px_40px_rgba(28,115,180,0.08)] dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-900/90 dark:shadow-none">
+    <section
+      className={cn(
+        "relative overflow-hidden",
+        entriesScreen
+          ? "mt-0 rounded-none border-0 bg-transparent shadow-none"
+          : "mt-6 rounded-3xl border border-white/80 bg-gradient-to-br from-white via-slate-50/80 to-sky-50/40 shadow-[0_12px_40px_rgba(28,115,180,0.08)] dark:border-zinc-800 dark:from-zinc-900 dark:via-zinc-900 dark:to-zinc-900/90 dark:shadow-none"
+      )}
+    >
+      {!entriesScreen ? (
       <div className="flex items-start justify-between gap-3 border-b border-slate-100/80 px-4 py-4 dark:border-zinc-800/80 sm:px-5">
         <div className="min-w-0 pr-2">
           <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary">Event</p>
@@ -860,29 +924,32 @@ export function CommunityHub({
           </Button>
         ) : null}
       </div>
+      ) : null}
 
-      <div className="px-3 pt-3 sm:px-4">
-        <div className="flex gap-1 rounded-xl bg-slate-100/90 p-1 dark:bg-zinc-800/70">
-          {tabs.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition",
-                tab === t.key
-                  ? "bg-white text-primary shadow-sm dark:bg-zinc-900 dark:text-primary"
-                  : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
-              )}
-            >
-              {t.icon}
-              {t.label}
-            </button>
-          ))}
+      {!entriesScreen && !eventsFocus ? (
+        <div className="px-3 pt-3 sm:px-4">
+          <div className="flex gap-1 rounded-xl bg-slate-100/90 p-1 dark:bg-zinc-800/70">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setTab(t.key)}
+                className={cn(
+                  "flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition",
+                  tab === t.key
+                    ? "bg-white text-primary shadow-sm dark:bg-zinc-900 dark:text-primary"
+                    : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                )}
+              >
+                {t.icon}
+                {t.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      ) : null}
 
-      <div className="p-3 sm:p-4">
+      <div className={cn(entriesScreen ? "p-0" : "p-3 sm:p-4")}>
         {loading &&
         ((tab === "chats" && groupChats.length === 0) ||
           (tab === "events" && events.length === 0) ||
@@ -1169,7 +1236,7 @@ export function CommunityHub({
 
         {!(loading && events.length === 0) && tab === "events" ? (
           <div className="space-y-3">
-            {showCreateEvent && canManageStaff ? (
+            {showCreateEvent && canManageStaff && !entriesScreen ? (
               <div className="rounded-3xl border border-amber-100/80 bg-gradient-to-br from-amber-50/80 to-orange-50/40 p-4 shadow-[0_8px_30px_rgba(245,158,11,0.08)] dark:border-amber-900/40 dark:from-amber-950/20 dark:to-zinc-900/40 dark:shadow-none sm:p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
                   {editingEventId ? "Edit event" : "Schedule an event"}
@@ -2199,7 +2266,14 @@ export function CommunityHub({
               </div>
             ) : null}
 
-            {events.length === 0 ? (
+            {entriesScreen && !activeEventId ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading event…
+              </div>
+            ) : null}
+
+            {!entriesScreen && events.length === 0 ? (
               <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
                 <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">
                   <Calendar className="h-5 w-5" />
@@ -2211,7 +2285,7 @@ export function CommunityHub({
                     : "Upcoming community events will show up here."}
                 </p>
               </div>
-            ) : (
+            ) : !entriesScreen ? (
               <ul className="max-h-[640px] space-y-3 overflow-y-auto pr-0.5">
                 {events.map((ev) => {
                   const evTz = normalizeTimeZone(ev.timezone || getDeviceTimeZone());
@@ -2227,14 +2301,21 @@ export function CommunityHub({
                   const competitionOn = !!ev.competition?.enabled;
                   const regOpen = ev.registrationOpen !== false && ev.status !== "cancelled";
                   const isWaitlisted = !!ev.isWaitlisted;
+                  const joinRequestPending = !!ev.joinRequestPending;
                   const countdown = formatEventCountdown(ev.startsAt);
                   const showcase =
                     showcaseByEvent[ev._id] || ev.competition?.showcase || null;
-                  const teamForming = !!(ev.myTeam && ev.myTeam.isComplete === false);
+                  const invitePending = !!ev.myTeam?.invitePending;
+                  const teamForming = !!(
+                    ev.myTeam &&
+                    ev.myTeam.isComplete === false &&
+                    !invitePending
+                  );
                   const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
                   const canRegisterSolo =
                     !ev.isRegistered &&
                     !isWaitlisted &&
+                    !joinRequestPending &&
                     !ev.myTeam &&
                     isMember &&
                     regOpen &&
@@ -2242,10 +2323,12 @@ export function CommunityHub({
                   const canCreateTeam =
                     !ev.isRegistered &&
                     !isWaitlisted &&
+                    !joinRequestPending &&
                     !ev.myTeam &&
                     isMember &&
                     regOpen &&
                     ev.participationMode !== "individual";
+                  const bothPathsOpen = canRegisterSolo && canCreateTeam;
 
                   const openCompetition = () => void openEventCompetition(ev._id);
 
@@ -2341,16 +2424,29 @@ export function CommunityHub({
                           ) : null}
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {teamForming ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-                                <Users className="h-3 w-3" />
-                                Team forming {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}
+                              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
+                                <Users className="h-3 w-3 shrink-0" />
+                                <span className="truncate">
+                                  {ev.myTeam?.name
+                                    ? `${ev.myTeam.name} · forming `
+                                    : "Team forming "}
+                                  {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                  {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}
+                                </span>
                               </span>
                             ) : null}
                             {ev.isRegistered || teamReady ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                <CheckCircle2 className="h-3 w-3" />
-                                {teamReady ? "Team ready" : "You’re in"}
+                              <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                <span className="truncate">
+                                  {teamReady
+                                    ? ev.myTeam?.name
+                                      ? `${ev.myTeam.name} · ready`
+                                      : "Team ready"
+                                    : ev.myTeam?.name
+                                      ? `On ${ev.myTeam.name}`
+                                      : "You’re in"}
+                                </span>
                               </span>
                             ) : null}
                             {isWaitlisted ? (
@@ -2389,8 +2485,81 @@ export function CommunityHub({
                         ev.isRegistered ||
                         teamForming ||
                         teamReady ||
-                        isWaitlisted) && (
+                        isWaitlisted ||
+                        joinRequestPending ||
+                        (ev.canManage && (ev.pendingJoinRequestCount || 0) > 0)) && (
                         <div className="mt-3 flex flex-wrap gap-2">
+                          {ev.canManage && (ev.pendingJoinRequestCount || 0) > 0 ? (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="h-10 rounded-xl text-sm font-semibold"
+                              onClick={async () => {
+                                try {
+                                  const res = await listEventJoinRequests(ev._id);
+                                  const requests = res.requests || [];
+                                  if (!requests.length) {
+                                    toast.message("No pending requests");
+                                    await load();
+                                    return;
+                                  }
+                                  let accepted = 0;
+                                  let denied = 0;
+                                  for (let i = 0; i < requests.length; i++) {
+                                    const req = requests[i];
+                                    const label = req.teamId
+                                      ? `Team ${req.teamId?.name || "Team"}`
+                                      : req.userId?.fullName ||
+                                        req.userId?.username ||
+                                        "Member";
+                                    const ok = await confirm({
+                                      title: `Join request ${i + 1} of ${requests.length}`,
+                                      description: `${label} wants to join. Accept this request?`,
+                                      confirmText: "Accept",
+                                      cancelText: "Deny",
+                                    });
+                                    try {
+                                      await reviewEventJoinRequest(
+                                        req._id,
+                                        ok ? "accept" : "reject",
+                                      );
+                                      if (ok) accepted += 1;
+                                      else denied += 1;
+                                    } catch (e) {
+                                      toast.error(getFriendlyErrorMessage(e));
+                                    }
+                                  }
+                                  if (accepted || denied) {
+                                    toast.success(
+                                      [
+                                        accepted ? `${accepted} accepted` : null,
+                                        denied ? `${denied} denied` : null,
+                                      ]
+                                        .filter(Boolean)
+                                        .join(" · "),
+                                    );
+                                  }
+                                  await load();
+                                } catch (e) {
+                                  toast.error(getFriendlyErrorMessage(e));
+                                }
+                              }}
+                            >
+                              Requests ({ev.pendingJoinRequestCount})
+                            </Button>
+                          ) : null}
+                          {bothPathsOpen ? (
+                            <p className="w-full text-xs font-medium text-slate-500 dark:text-zinc-400">
+                              Join as individual or create a team — pick one path.
+                            </p>
+                          ) : null}
+                          {invitePending ? (
+                            <div className="flex flex-1 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                              Team invite pending
+                              {ev.myTeam?.name ? ` for “${ev.myTeam.name}”` : ""}. Accept or
+                              decline in Notifications — you can’t register solo until then.
+                            </div>
+                          ) : null}
                           {canRegisterSolo ? (
                             <Button
                               size="sm"
@@ -2402,9 +2571,11 @@ export function CommunityHub({
                                 try {
                                   const res = await registerForCommunityEvent(ev._id);
                                   toast.success(
-                                    res?.isWaitlisted || ev.isFull
-                                      ? "Joined waitlist"
-                                      : "Registered"
+                                    res?.joinRequestPending
+                                      ? "Join request sent — waiting for host"
+                                      : res?.isWaitlisted || ev.isFull
+                                        ? "Joined waitlist"
+                                        : "Registered"
                                   );
                                   await load();
                                 } catch (e) {
@@ -2422,7 +2593,11 @@ export function CommunityHub({
                               ) : (
                                 <>
                                   <Ticket className="mr-1.5 h-4 w-4" />
-                                  {ev.isFull ? "Join waitlist" : "Register"}
+                                  {ev.visibility === "private"
+                                    ? "Request to join"
+                                    : ev.isFull
+                                      ? "Join waitlist"
+                                      : "Register"}
                                 </>
                               )}
                             </Button>
@@ -2436,8 +2611,9 @@ export function CommunityHub({
                                 canRegisterSolo ? "px-4" : "flex-1"
                               )}
                               onClick={() => {
+                                setTeamInviteMode("create");
                                 setTeamEventId(ev._id);
-                                setTeamName("My Team");
+                                setTeamName("");
                                 setTeamSize(ev.teamSize != null ? String(ev.teamSize) : "2");
                                 setTeamMemberIds([]);
                                 setTeamQ("");
@@ -2449,40 +2625,187 @@ export function CommunityHub({
                             </Button>
                           ) : null}
                           {teamForming && !canRegisterSolo && !canCreateTeam ? (
-                            <div className="flex flex-1 items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                              <Hourglass className="h-4 w-4 shrink-0" />
-                              <span>
-                                Waiting for teammates (
-                                {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                                {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
-                                unlocks when everyone accepts.
-                              </span>
+                            <div className="flex flex-1 flex-col gap-2">
+                              <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                <Hourglass className="h-4 w-4 shrink-0" />
+                                <span>
+                                  {ev.myTeam?.name ? `“${ev.myTeam.name}” · ` : ""}
+                                  Waiting for teammates (
+                                  {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
+                                  {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
+                                  unlocks when everyone accepts.
+                                </span>
+                              </div>
+                              {ev.myTeam?._id && (ev.myTeam?.isCaptain || ev.canManage) ? (
+                                <div className="flex flex-wrap gap-2">
+                                  {(Number(ev.myTeam?.pendingCount) || 0) > 0 ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={teamInviteBusy}
+                                      onClick={() => {
+                                        void (async () => {
+                                          const ok = await confirm({
+                                            title: "Cancel pending invites?",
+                                            description:
+                                              "Invitees will be notified. You can send fresh invites after.",
+                                            confirmText: "Cancel invites",
+                                            cancelText: "Keep",
+                                            variant: "destructive",
+                                          });
+                                          if (!ok || !ev.myTeam?._id) return;
+                                          setTeamInviteBusy(true);
+                                          try {
+                                            await cancelEventTeamInvite(ev.myTeam._id);
+                                            toast.success("Invites cancelled");
+                                            await load();
+                                          } catch (e) {
+                                            toast.error(getFriendlyErrorMessage(e));
+                                          } finally {
+                                            setTeamInviteBusy(false);
+                                          }
+                                        })();
+                                      }}
+                                    >
+                                      Cancel invites
+                                    </Button>
+                                  ) : null}
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => {
+                                      setTeamInviteMode("replace");
+                                      setTeamEventId(ev._id);
+                                      setTeamName(ev.myTeam?.name || "");
+                                      setTeamSize(
+                                        String(ev.myTeam?.expectedSize || ev.teamSize || 2)
+                                      );
+                                      setTeamMemberIds([]);
+                                      setTeamQ("");
+                                      setTeamCandidates([]);
+                                    }}
+                                  >
+                                    Fresh invites
+                                  </Button>
+                                  {ev.participationMode === "both" ||
+                                  ev.participationMode === "group" ? (
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={teamInviteBusy}
+                                      onClick={() => {
+                                        void (async () => {
+                                          const switchSolo = ev.participationMode === "both";
+                                          const ok = await confirm({
+                                            title: switchSolo
+                                              ? "Switch to individual?"
+                                              : "Withdraw team?",
+                                            description: switchSolo
+                                              ? "This withdraws the team and expires pending invites so you can Register solo."
+                                              : "This withdraws the team and expires pending invites.",
+                                            confirmText: switchSolo
+                                              ? "Switch to individual"
+                                              : "Withdraw",
+                                            cancelText: "Keep team",
+                                            variant: "destructive",
+                                          });
+                                          if (!ok || !ev.myTeam?._id) return;
+                                          setTeamInviteBusy(true);
+                                          try {
+                                            await withdrawEventTeam(ev.myTeam._id);
+                                            toast.success(
+                                              switchSolo
+                                                ? "Team withdrawn — you can register as an individual"
+                                                : "Team withdrawn"
+                                            );
+                                            await load();
+                                          } catch (e) {
+                                            toast.error(getFriendlyErrorMessage(e));
+                                          } finally {
+                                            setTeamInviteBusy(false);
+                                          }
+                                        })();
+                                      }}
+                                    >
+                                      {ev.participationMode === "both"
+                                        ? "Switch to individual"
+                                        : "Withdraw team"}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              ) : ev.myTeam?._id &&
+                                !ev.myTeam?.isCaptain &&
+                                !invitePending ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={teamInviteBusy}
+                                  onClick={() => {
+                                    void (async () => {
+                                      const ok = await confirm({
+                                        title: "Leave this team?",
+                                        description:
+                                          ev.participationMode === "both"
+                                            ? "You can register as an individual after leaving."
+                                            : "You will leave this forming team.",
+                                        confirmText: "Leave team",
+                                        cancelText: "Stay",
+                                        variant: "destructive",
+                                      });
+                                      if (!ok || !ev.myTeam?._id) return;
+                                      setTeamInviteBusy(true);
+                                      try {
+                                        await leaveEventTeam(ev.myTeam._id);
+                                        toast.success("Left team");
+                                        await load();
+                                      } catch (e) {
+                                        toast.error(getFriendlyErrorMessage(e));
+                                      } finally {
+                                        setTeamInviteBusy(false);
+                                      }
+                                    })();
+                                  }}
+                                >
+                                  {ev.participationMode === "both"
+                                    ? "Leave team · go solo"
+                                    : "Leave team"}
+                                </Button>
+                              ) : null}
                             </div>
                           ) : null}
-                          {(ev.isRegistered || teamReady || isWaitlisted) &&
+                          {(ev.isRegistered ||
+                            (teamReady && !joinRequestPending) ||
+                            isWaitlisted ||
+                            joinRequestPending) &&
                           !canRegisterSolo &&
                           !canCreateTeam &&
                           !teamForming ? (
                             <div
                               className={cn(
                                 "flex h-11 flex-1 items-center justify-between gap-2 rounded-xl border px-2.5 text-sm font-bold",
-                                isWaitlisted
+                                isWaitlisted || joinRequestPending
                                   ? "border-amber-500/20 bg-amber-500/10 text-amber-800 dark:text-amber-300"
                                   : "border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                               )}
                             >
                               <div className="flex min-w-0 items-center gap-2">
-                                {isWaitlisted ? (
+                                {isWaitlisted || joinRequestPending ? (
                                   <Hourglass className="h-4 w-4 shrink-0" />
                                 ) : (
                                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                                 )}
                                 <span className="truncate">
-                                  {isWaitlisted
-                                    ? "On waitlist"
-                                    : teamReady
-                                      ? "Team ready"
-                                      : "You’re registered"}
+                                  {joinRequestPending
+                                    ? "Pending host approval"
+                                    : isWaitlisted
+                                      ? "On waitlist"
+                                      : teamReady
+                                        ? "Team ready"
+                                        : "You’re registered"}
                                 </span>
                               </div>
                               <button
@@ -2490,11 +2813,25 @@ export function CommunityHub({
                                 className="inline-flex h-7 shrink-0 items-center justify-center rounded-full bg-slate-900/5 px-3 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-900/10 hover:text-slate-900 dark:bg-white/10 dark:text-zinc-300 dark:hover:bg-white/15 dark:hover:text-zinc-100"
                                 onClick={async () => {
                                   const ok = await confirm({
-                                    title: isWaitlisted ? "Leave waitlist?" : "Leave this event?",
-                                    description: isWaitlisted
-                                      ? "You will lose your spot on the waitlist. You can join again later if the event still has room."
-                                      : "Your registration will be cancelled and your spot may be given to someone else.",
-                                    confirmText: isWaitlisted ? "Leave waitlist" : "Leave event",
+                                    title: joinRequestPending
+                                      ? "Cancel join request?"
+                                      : isWaitlisted
+                                        ? "Leave waitlist?"
+                                        : ev.participationMode === "both" && !ev.myTeam
+                                          ? "Leave individual registration?"
+                                          : "Leave this event?",
+                                    description: joinRequestPending
+                                      ? "Your request to join will be withdrawn."
+                                      : isWaitlisted
+                                        ? "You will lose your spot on the waitlist. You can join again later if the event still has room."
+                                        : ev.participationMode === "both" && !ev.myTeam
+                                          ? "You can create a team afterward. Pick one path: individual or team."
+                                          : "Your registration will be cancelled and your spot may be given to someone else.",
+                                    confirmText: joinRequestPending
+                                      ? "Cancel request"
+                                      : isWaitlisted
+                                        ? "Leave waitlist"
+                                        : "Leave",
                                     cancelText: "Keep my spot",
                                     variant: "destructive",
                                   });
@@ -2502,7 +2839,11 @@ export function CommunityHub({
                                   try {
                                     await leaveCommunityEvent(ev._id);
                                     toast.success(
-                                      isWaitlisted ? "Left waitlist" : "Left event"
+                                      joinRequestPending
+                                        ? "Request cancelled"
+                                        : isWaitlisted
+                                          ? "Left waitlist"
+                                          : "Left event"
                                     );
                                     await load();
                                   } catch (e) {
@@ -2510,7 +2851,12 @@ export function CommunityHub({
                                   }
                                 }}
                               >
-                                Leave
+                                {ev.participationMode === "both" &&
+                                !ev.myTeam &&
+                                !isWaitlisted &&
+                                !joinRequestPending
+                                  ? "Leave · team"
+                                  : "Leave"}
                               </button>
                             </div>
                           ) : null}
@@ -2645,48 +2991,75 @@ export function CommunityHub({
                   );
                 })}
               </ul>
-            )}
+            ) : null}
 
             {teamEventId ? (
               <div className="rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">Create team</p>
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setTeamEventId(null)}>
+                  <p className="text-sm font-semibold">
+                    {teamInviteMode === "replace" ? "Fresh invites" : "Create team"}
+                  </p>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-7 text-xs"
+                    onClick={() => {
+                      setTeamEventId(null);
+                      setTeamInviteMode("create");
+                    }}
+                  >
                     Close
                   </Button>
                 </div>
                 {(() => {
                   const teamEv = events.find((e) => e._id === teamEventId);
-                  const required = teamEv?.teamSize || Number(teamSize) || 2;
+                  const invitesNeeded =
+                    teamInviteMode === "replace"
+                      ? Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        )
+                      : Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1;
                   return (
                     <p className="mb-2 text-xs text-slate-500">
-                      Invite exactly {required - 1} teammate{required - 1 === 1 ? "" : "s"} for a
-                      team of {required}. The team is eligible for the competition only after every
-                      invite is accepted
-                      {teamEv?.maxParticipants
-                        ? ` · max ${teamEv.maxParticipants} (${Math.floor(
-                            teamEv.maxParticipants / required
-                          )} teams)`
-                        : ""}
-                      .
+                      {teamInviteMode === "replace"
+                        ? `Previous pending invites expire when you send these. Invite exactly ${invitesNeeded} teammate${
+                            invitesNeeded === 1 ? "" : "s"
+                          }. Competition unlocks only after everyone accepts.`
+                        : `Name your team (shown on invites, chat, and the points table), then invite exactly ${invitesNeeded} teammate${
+                            invitesNeeded === 1 ? "" : "s"
+                          }. Competition unlocks after everyone accepts.`}
                     </p>
                   );
                 })()}
-                <div className="mb-2 grid gap-2 sm:grid-cols-2">
-                  <Input value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Team name" />
-                  {(() => {
-                    const teamEv = events.find((e) => e._id === teamEventId);
-                    const locked = teamEv?.teamSize != null;
-                    return (
-                      <Input
-                        value={locked ? String(teamEv!.teamSize) : teamSize}
-                        onChange={(e) => !locked && setTeamSize(e.target.value)}
-                        readOnly={locked}
-                        placeholder="Members per team"
-                      />
-                    );
-                  })()}
-                </div>
+                {teamInviteMode === "create" ? (
+                  <div className="mb-2 grid gap-2 sm:grid-cols-2">
+                    <Input
+                      value={teamName}
+                      onChange={(e) => setTeamName(e.target.value)}
+                      placeholder="Team name (required)"
+                      autoFocus
+                    />
+                    {(() => {
+                      const teamEv = events.find((e) => e._id === teamEventId);
+                      const locked = teamEv?.teamSize != null;
+                      return (
+                        <Input
+                          value={locked ? String(teamEv!.teamSize) : teamSize}
+                          onChange={(e) => !locked && setTeamSize(e.target.value)}
+                          readOnly={locked}
+                          placeholder="Members per team"
+                        />
+                      );
+                    })()}
+                  </div>
+                ) : (
+                  <p className="mb-2 text-xs font-medium text-slate-600 dark:text-zinc-300">
+                    Team “{teamName || "Team"}” — pick replacements for open slots.
+                  </p>
+                )}
                 <div className="mb-2 flex gap-2">
                   <Input
                     value={teamQ}
@@ -2737,44 +3110,79 @@ export function CommunityHub({
                 </div>
                 {(() => {
                   const teamEv = events.find((e) => e._id === teamEventId);
-                  const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
-                  const invitesNeeded = Math.max(0, size - 1);
+                  const invitesNeeded =
+                    teamInviteMode === "replace"
+                      ? Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        )
+                      : Math.max(0, Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1);
                   return (
                     <p className="mb-2 text-xs text-slate-500">
                       {teamMemberIds.length}/{invitesNeeded} invite
-                      {invitesNeeded === 1 ? "" : "s"} selected · team of {size}
+                      {invitesNeeded === 1 ? "" : "s"} selected
                     </p>
                   );
                 })()}
                 <Button
                   size="sm"
+                  disabled={teamInviteBusy}
                   onClick={async () => {
                     try {
+                      setTeamInviteBusy(true);
                       const teamEv = events.find((e) => e._id === teamEventId);
-                      const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
-                      if (teamMemberIds.length !== size - 1) {
-                        throw new Error(
-                          `Invite exactly ${size - 1} teammate${
-                            size - 1 === 1 ? "" : "s"
-                          }. The team can enter the competition only after everyone accepts.`
+                      if (teamInviteMode === "replace") {
+                        const teamId = teamEv?.myTeam?._id;
+                        if (!teamId) throw new Error("Team not found");
+                        const slots = Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        );
+                        if (teamMemberIds.length !== slots) {
+                          throw new Error(
+                            `Invite exactly ${slots} teammate${slots === 1 ? "" : "s"}. Old pending invites expire when you send these.`
+                          );
+                        }
+                        await replaceEventTeamInvites(teamId, { memberIds: teamMemberIds });
+                        toast.success("Fresh invites sent — previous pending invites expired.");
+                      } else {
+                        const trimmedName = teamName.trim().replace(/\s+/g, " ");
+                        if (!trimmedName) {
+                          throw new Error("Enter a team name before inviting teammates.");
+                        }
+                        const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
+                        if (teamMemberIds.length !== size - 1) {
+                          throw new Error(
+                            `Invite exactly ${size - 1} teammate${
+                              size - 1 === 1 ? "" : "s"
+                            }. The team can enter the competition only after everyone accepts.`
+                          );
+                        }
+                        await createEventTeam(teamEventId, {
+                          name: trimmedName,
+                          expectedSize: size,
+                          memberIds: teamMemberIds,
+                        });
+                        toast.success(
+                          `Team “${trimmedName}” created — invites sent. Competition unlocks when everyone accepts.`
                         );
                       }
-                      await createEventTeam(teamEventId, {
-                        name: teamName.trim() || "My Team",
-                        expectedSize: size,
-                        memberIds: teamMemberIds,
-                      });
-                      toast.success(
-                        "Team created — invites sent. Competition unlocks when everyone accepts."
-                      );
                       setTeamEventId(null);
+                      setTeamInviteMode("create");
+                      setTeamName("");
                       await load();
                     } catch (e) {
                       toast.error(getFriendlyErrorMessage(e));
+                    } finally {
+                      setTeamInviteBusy(false);
                     }
                   }}
                 >
-                  Create & invite
+                  {teamInviteMode === "replace" ? "Send fresh invites" : "Create & invite"}
                 </Button>
               </div>
             ) : null}
@@ -3546,20 +3954,28 @@ export function CommunityHub({
             ) : null}
 
             {activeEventId ? (
-              <div className="rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.07)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <p className="text-base font-extrabold tracking-tight">Event entries</p>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs"
-                    onClick={() => {
-                      setActiveEventId(null);
-                    }}
-                  >
-                    Close
-                  </Button>
-                </div>
+              <div
+                className={cn(
+                  entriesScreen
+                    ? "overflow-hidden rounded-[1.35rem] border border-sky-100/80 bg-white shadow-[0_10px_40px_rgba(28,115,180,0.08)] dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none"
+                    : "rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.07)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
+                )}
+              >
+                {!entriesScreen ? (
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <p className="text-base font-extrabold tracking-tight">Event entries</p>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 text-xs"
+                      onClick={() => {
+                        setActiveEventId(null);
+                      }}
+                    >
+                      Close
+                    </Button>
+                  </div>
+                ) : null}
                 {(() => {
                   const activeEv = events.find((e) => e._id === activeEventId);
                   const allowed = normalizeAllowedMedia(
@@ -3571,7 +3987,12 @@ export function CommunityHub({
                   const scheduleLabel = activeEv?.startsAt
                     ? formatEventDateTime(activeEv.startsAt, activeTz)
                     : null;
-                  const timezoneMention = `Event timezone: ${timeZoneCityLabel(activeTz)} · ${getTimeZoneShortName(activeTz)} (${getTimeZoneOffsetLabel(activeTz)})`;
+                  const tzShort = `${timeZoneCityLabel(activeTz)} · ${getTimeZoneShortName(activeTz)}`;
+                  const rankingLabel =
+                    boardScoringSystem === "points_table" ||
+                    activeEv?.competition?.scoringSystem === "points_table"
+                      ? "Points table"
+                      : String(activeEv?.competition?.rankMode || "engagement").replace(/_/g, " ");
                   const showcase =
                     (activeEventId && showcaseByEvent[activeEventId]) ||
                     activeEv?.competition?.showcase ||
@@ -3607,45 +4028,147 @@ export function CommunityHub({
                     !showLong &&
                     !showOther &&
                     myEntries.length > 0;
+                  const metaRows = [
+                    ...(scheduleLabel
+                      ? [{ icon: Clock, label: "When", value: scheduleLabel }]
+                      : []),
+                    { icon: Globe2, label: "Timezone", value: tzShort },
+                    {
+                      icon: ImagePlus,
+                      label: "Allowed",
+                      value: formatAllowedMediaLabel(allowed),
+                    },
+                    {
+                      icon: Gauge,
+                      label: "Limit",
+                      value: formatEventQuotaLabel(activeEv),
+                    },
+                    { icon: BarChart3, label: "Ranking", value: rankingLabel },
+                  ] as const;
                   return (
                     <>
-                      {scheduleLabel ? (
-                        <div className="mb-2 space-y-1.5">
-                          <p className="inline-flex w-full items-start gap-1.5 rounded-2xl bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-200">
-                            <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                            <span>{scheduleLabel}</span>
-                          </p>
-                          <p className="inline-flex w-full items-start gap-1.5 rounded-2xl bg-sky-50 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:bg-sky-950/30 dark:text-zinc-200">
-                            <Globe2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
-                            <span>{timezoneMention}</span>
-                          </p>
+                      {entriesScreen ? (
+                        <div className="bg-gradient-to-br from-amber-50 via-sky-50 to-white px-4 pb-4 pt-5 dark:from-amber-950/25 dark:via-sky-950/20 dark:to-zinc-900 sm:px-5">
+                          <div className="flex items-start gap-3">
+                            {(() => {
+                              // Event cover first; community profile as fallback (same as event cards).
+                              const rawUri = String(
+                                activeEv?.coverImage ||
+                                  activeEv?.page?.profileImage ||
+                                  communityProfileImage ||
+                                  ""
+                              ).trim();
+                              const profileUri = /^https?:\/\//i.test(rawUri)
+                                ? optimizeMediaUrl(rawUri, { width: 160, height: 160 })
+                                : "";
+                              const initial = (
+                                activeEv?.title ||
+                                communityName ||
+                                "?"
+                              )
+                                .trim()
+                                .charAt(0)
+                                .toUpperCase();
+                              return (
+                                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-sky-500/10 dark:border-zinc-700 dark:bg-sky-500/15">
+                                  {profileUri ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={profileUri}
+                                      alt=""
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-primary">
+                                      {initial}
+                                    </div>
+                                  )}
+                                  <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-md border-2 border-white bg-amber-500 text-white shadow-sm dark:border-zinc-900">
+                                    <Trophy className="h-2.5 w-2.5" />
+                                  </span>
+                                </div>
+                              );
+                            })()}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-400">
+                                Competition
+                              </p>
+                              <p className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                                {activeEv?.title || "Event entries"}
+                              </p>
+                              <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
+                                Browse everyone’s media and upload a fresh entry below.
+                              </p>
+                            </div>
+                          </div>
                         </div>
                       ) : null}
-                      <div className="mb-3 flex flex-wrap gap-1.5">
-                        {[
-                          { label: "Allowed", value: formatAllowedMediaLabel(allowed) },
-                          { label: "Limit", value: formatEventQuotaLabel(activeEv) },
-                          {
-                            label: "Ranking",
-                            value:
-                              boardScoringSystem === "points_table" ||
-                              activeEv?.competition?.scoringSystem === "points_table"
-                                ? "Points table"
-                                : String(activeEv?.competition?.rankMode || "engagement"),
-                          },
-                        ].map((chip) => (
-                          <span
-                            key={chip.label}
-                            className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
-                          >
-                            <span className="font-bold text-slate-500 dark:text-zinc-400">
-                              {chip.label}
-                            </span>
-                            <span className="capitalize">{chip.value}</span>
-                          </span>
-                        ))}
-                      </div>
-                      <p className="mb-3 text-[11px] text-slate-500 dark:text-zinc-400">
+
+                      <div className={cn(entriesScreen ? "px-4 pb-4 sm:px-5" : "")}>
+                        {entriesScreen ? (
+                          <div className="mb-4 divide-y divide-slate-100 dark:divide-zinc-800">
+                            {metaRows.map((row) => {
+                              const Icon = row.icon;
+                              return (
+                                <div key={row.label} className="flex items-start gap-3 py-3 first:pt-1">
+                                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-primary dark:bg-sky-400/10">
+                                    <Icon className="h-3.5 w-3.5" />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                                      {row.label}
+                                    </p>
+                                    <p
+                                      className={cn(
+                                        "mt-0.5 text-sm font-semibold text-slate-800 dark:text-zinc-100",
+                                        row.label === "Ranking" && "capitalize"
+                                      )}
+                                    >
+                                      {row.value}
+                                    </p>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <>
+                            {scheduleLabel ? (
+                              <div className="mb-2 space-y-1.5">
+                                <p className="inline-flex w-full items-start gap-1.5 rounded-2xl bg-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:bg-zinc-800 dark:text-zinc-200">
+                                  <Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                                  <span>{scheduleLabel}</span>
+                                </p>
+                                <p className="inline-flex w-full items-start gap-1.5 rounded-2xl bg-sky-50 px-3 py-2 text-[11px] font-semibold text-slate-700 dark:bg-sky-950/30 dark:text-zinc-200">
+                                  <Globe2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
+                                  <span>
+                                    Event timezone: {tzShort} (
+                                    {getTimeZoneOffsetLabel(activeTz)})
+                                  </span>
+                                </p>
+                              </div>
+                            ) : null}
+                            <div className="mb-3 flex flex-wrap gap-1.5">
+                              {[
+                                { label: "Allowed", value: formatAllowedMediaLabel(allowed) },
+                                { label: "Limit", value: formatEventQuotaLabel(activeEv) },
+                                { label: "Ranking", value: rankingLabel },
+                              ].map((chip) => (
+                                <span
+                                  key={chip.label}
+                                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                                >
+                                  <span className="font-bold text-slate-500 dark:text-zinc-400">
+                                    {chip.label}
+                                  </span>
+                                  <span className="capitalize">{chip.value}</span>
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        )}
+
+                      <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
                         Only a{" "}
                         <span className="font-semibold text-slate-700 dark:text-zinc-200">
                           new upload
@@ -3653,8 +4176,11 @@ export function CommunityHub({
                         for this event counts — likes/views start fresh.
                       </p>
                       {gateMessage ? (
-                        <div className="mb-3 rounded-2xl bg-sky-50 px-3.5 py-2.5 text-xs font-medium text-sky-950 dark:bg-sky-950/30 dark:text-sky-100">
-                          {gateMessage}
+                        <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-sky-100 bg-sky-50 px-3.5 py-3 text-sm font-medium text-sky-950 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-100">
+                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300">
+                            <Clock className="h-3.5 w-3.5" />
+                          </span>
+                          <span>{gateMessage}</span>
                         </div>
                       ) : atQuota ? (
                         <div className="mb-3 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
@@ -3666,9 +4192,11 @@ export function CommunityHub({
                           {showPost ? (
                             <Link
                               href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
                             >
-                              <ImagePlus className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                                <ImagePlus className="h-4 w-4 opacity-95" />
+                              </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-extrabold">Upload post</span>
                                 <span className="block text-[11px] text-white/85">
@@ -3681,9 +4209,11 @@ export function CommunityHub({
                           {showShort ? (
                             <Link
                               href={`/create?mode=short&eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
                             >
-                              <Film className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                                <Film className="h-4 w-4 opacity-95" />
+                              </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-extrabold">Upload short</span>
                                 <span className="block text-[11px] text-white/85">
@@ -3696,9 +4226,11 @@ export function CommunityHub({
                           {showLong ? (
                             <Link
                               href={`/upload-long-video?eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
                             >
-                              <Video className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                                <Video className="h-4 w-4 opacity-95" />
+                              </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-extrabold">Upload video</span>
                                 <span className="block text-[11px] text-white/85">
@@ -3711,9 +4243,11 @@ export function CommunityHub({
                           {showOther ? (
                             <Link
                               href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}&entryKind=other`}
-                              className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
                             >
-                              <ImagePlus className="h-5 w-5 shrink-0 opacity-95" />
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
+                                <ImagePlus className="h-4 w-4 opacity-95" />
+                              </span>
                               <span className="min-w-0 flex-1">
                                 <span className="block text-sm font-extrabold">Upload other</span>
                                 <span className="block text-[11px] text-white/85">
@@ -3787,11 +4321,49 @@ export function CommunityHub({
                           </div>
                         </div>
                       ) : null}
+                      </div>
                     </>
                   );
                 })()}
 
-                <div className="mb-3">
+                <div className={cn("mb-3", entriesScreen && "px-4 sm:px-5")}>
+                  <div className="mb-3 flex gap-1 rounded-xl bg-slate-100/90 p-1 dark:bg-zinc-800/70">
+                    {(
+                      [
+                        {
+                          key: "entries" as const,
+                          label:
+                            eventEntries.length > 0
+                              ? `Entries · ${eventEntries.length}`
+                              : "Entries",
+                        },
+                        {
+                          key: "standings" as const,
+                          label: "Points table",
+                        },
+                      ] as const
+                    ).map((t) => {
+                      const active = entriesBoardTab === t.key;
+                      return (
+                        <button
+                          key={t.key}
+                          type="button"
+                          onClick={() => setEntriesBoardTab(t.key)}
+                          className={cn(
+                            "flex-1 rounded-lg px-3 py-2 text-sm font-semibold transition",
+                            active
+                              ? "bg-white text-primary shadow-sm dark:bg-zinc-900 dark:text-primary"
+                              : "text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                          )}
+                        >
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {entriesBoardTab === "entries" ? (
+                  <>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Event entries
@@ -3964,24 +4536,56 @@ export function CommunityHub({
                       </Button>
                     </div>
                   ) : null}
-                </div>
-
-                <div className="mb-2">
-                  <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
-                    Standings
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    Live rank, points, and entries for every competitor
-                  </p>
+                  </>
+                  ) : (
+                  <>
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                      Points table
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      Live ranks and scores — toggle nearby, no scroll past entries.
+                    </p>
+                  </div>
+                  {activeEventId ? (
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-sky-700 disabled:opacity-50 dark:text-sky-300"
+                      disabled={boardLoading}
+                      onClick={async () => {
+                        if (!activeEventId || boardLoading) return;
+                        try {
+                          const res = await getCompetitionLeaderboard(activeEventId);
+                          setLeaderboard(res.leaderboard || []);
+                          setBoardScoringSystem(
+                            res.scoringSystem === "points_table" ? "points_table" : "legacy"
+                          );
+                          setBoardRankMode(
+                            res.rankMode === "judges" || res.rankMode === "hybrid"
+                              ? res.rankMode
+                              : "engagement"
+                          );
+                          setBoardPointsConfig(
+                            res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
+                          );
+                        } catch (e) {
+                          toast.error(getFriendlyErrorMessage(e));
+                        }
+                      }}
+                    >
+                      Refresh
+                    </button>
+                  ) : null}
                 </div>
                 {boardLoading && leaderboard.length === 0 ? (
                   <div className="flex items-center gap-2 py-3 text-sm text-slate-500 dark:text-zinc-400">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Loading standings…
+                    Loading points table…
                   </div>
                 ) : leaderboard.length === 0 ? (
                   <p className="text-sm text-slate-500 dark:text-zinc-400">
-                    No competitors in the standings yet — register or complete a team to appear
+                    No competitors on the points table yet — register or complete a team to appear
                     here
                   </p>
                 ) : (
@@ -4367,6 +4971,9 @@ export function CommunityHub({
                     );
                   })()
                 )}
+                  </>
+                  )}
+                </div>
               </div>
             ) : null}
           </div>
@@ -4374,6 +4981,8 @@ export function CommunityHub({
 
         {!(loading && members.length === 0) && tab === "find" ? (
           <div className="space-y-3">
+            <FindUsersPanel pageId={pageId} />
+
             {canManageStaff && staff.length > 0 ? (
               <div className="rounded-xl border border-slate-100 p-3 dark:border-zinc-800">
                 <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -4431,7 +5040,7 @@ export function CommunityHub({
                 <Input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Search members by name"
+                  placeholder="Quick search by name (staff tools)"
                   className="pl-9"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") void load();
@@ -4444,13 +5053,9 @@ export function CommunityHub({
             </div>
 
             {members.length === 0 ? (
-              <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
-                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Users className="h-5 w-5" />
-                </div>
-                <p className="font-semibold text-slate-900 dark:text-zinc-50">Find members</p>
-                <p className="mt-1 text-sm text-slate-500">
-                  Search the community to connect with people here.
+              <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-6 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
+                <p className="text-sm text-slate-500">
+                  Use the filters above to discover community members, or search by name for staff actions.
                 </p>
               </div>
             ) : (

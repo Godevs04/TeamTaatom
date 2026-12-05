@@ -643,6 +643,22 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODlmMWNlYjhjYzc3NzkwODZjZGI
               example: 'Amazing photo!',
               maxLength: 1000
             },
+            parentCommentId: {
+              type: 'string',
+              nullable: true,
+              description: 'Root parent comment id for Instagram-style replies; null for top-level',
+              example: '507f1f77bcf86cd799439011'
+            },
+            likesCount: {
+              type: 'integer',
+              example: 3,
+              description: 'Number of likes on this comment'
+            },
+            isLiked: {
+              type: 'boolean',
+              example: false,
+              description: 'Whether the current user liked this comment'
+            },
             createdAt: {
               type: 'string',
               format: 'date-time'
@@ -679,6 +695,9 @@ eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODlmMWNlYjhjYzc3NzkwODZjZGI
                 'community_group_join_approved',
                 'community_event_published',
                 'community_event_team_invite',
+                'community_event_join',
+                'community_event_join_approved',
+                'community_event_join_rejected',
                 'community_competition_removed',
                 'community_event_reminder',
                 'community_competition_closing',

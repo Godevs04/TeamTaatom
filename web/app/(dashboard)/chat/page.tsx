@@ -251,8 +251,9 @@ export default function ChatListPage() {
                         >
                           {groupName}
                         </span>
-                        <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
-                          Connect
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
+                          <Users className="h-2.5 w-2.5" />
+                          Group
                         </span>
                       </div>
                       <div className="text-xs text-slate-400 dark:text-zinc-500">

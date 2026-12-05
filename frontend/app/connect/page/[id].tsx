@@ -91,7 +91,7 @@ import {
 } from '../../../utils/cashfreeShim';
 import { resolveCashfreeEnvironment } from '../../../utils/cashfreeCheckout';
 import { SUBSCRIPTION_COMING_SOON } from '../../../constants/featureFlags';
-import { confirmDestructive, confirmConnectUnfollow } from '../../../utils/confirmDestructive';
+import { confirmAction, confirmDestructive, confirmConnectUnfollow } from '../../../utils/confirmDestructive';
 import { isCommunitySurface } from '../../../utils/communitySurface';
 import { getUserFromStorage } from '../../../services/auth';
 
@@ -238,6 +238,9 @@ export default function ConnectPageDetailScreen() {
   /** In-sheet feedback only — never nest Alert/CustomAlert Modals over Members (iOS touch lock). */
   const [membersFeedback, setMembersFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [membersActionBusy, setMembersActionBusy] = useState(false);
+  /** Prevent ghost taps from notification deep-links from hitting Approve immediately. */
+  const [membersApproveArmed, setMembersApproveArmed] = useState(false);
+  const membersApproveArmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const [showSubscriptionManagementModal, setShowSubscriptionManagementModal] = useState(false);
   const [subscribing, setSubscribing] = useState(false);
@@ -466,11 +469,6 @@ export default function ConnectPageDetailScreen() {
       });
     }
   }, [optimistic_subscribed, optimistic_subscription_id, optimistic_amount]);
-
-  // Co-admin nomination / decision deep links open Members for Accept/Reject.
-  useEffect(() => {
-    if (openMembersFromDeepLink) setShowFollowers(true);
-  }, [openMembersFromDeepLink, id]);
 
   // After Cashfree HTTPS return redirect opens the app again
   useEffect(() => {
@@ -958,27 +956,64 @@ export default function ConnectPageDetailScreen() {
   };
 
   const closeMembersModal = useCallback(() => {
+    if (membersApproveArmTimerRef.current) {
+      clearTimeout(membersApproveArmTimerRef.current);
+      membersApproveArmTimerRef.current = null;
+    }
     setShowFollowers(false);
     setMembersFeedback(null);
     setMembersActionBusy(false);
+    setMembersApproveArmed(false);
+    setPendingAdminChanges([]);
   }, []);
 
-  const handleShowFollowers = async () => {
+  const armMembersApprove = useCallback((delayMs: number) => {
+    if (membersApproveArmTimerRef.current) {
+      clearTimeout(membersApproveArmTimerRef.current);
+      membersApproveArmTimerRef.current = null;
+    }
+    setMembersApproveArmed(false);
+    membersApproveArmTimerRef.current = setTimeout(() => {
+      setMembersApproveArmed(true);
+      membersApproveArmTimerRef.current = null;
+    }, delayMs);
+  }, []);
+
+  const handleShowFollowers = useCallback(async (opts?: { fromDeepLink?: boolean }) => {
     if (!id) return;
     setMembersFeedback(null);
     setMembersActionBusy(false);
+    setMembersApproveArmed(false);
+    // Clear prior Accept targets so a deep-link open never shows stale Approve under the tap.
+    setPendingAdminChanges([]);
     setShowFollowers(true);
     setFollowersLoading(true);
     try {
       const response = await getPageFollowers(id);
       await applyMembersResponse(response);
+      armMembersApprove(opts?.fromDeepLink ? 600 : 250);
     } catch (error) {
       logger.error('Error loading followers:', error);
       setMembersFeedback({ type: 'error', text: 'Failed to load members' });
+      setMembersApproveArmed(true);
     } finally {
       setFollowersLoading(false);
     }
-  };
+    // applyMembersResponse closes over latest page/owner state intentionally.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, armMembersApprove]);
+
+  // Co-admin nomination / decision deep links open Members for Accept/Reject.
+  // Load fresh data (not stale Approve buttons) and arm Approve after a short delay
+  // so the open gesture cannot accidentally approve.
+  const deepLinkMembersKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!openMembersFromDeepLink || !id) return;
+    const key = `${id}:members`;
+    if (deepLinkMembersKeyRef.current === key) return;
+    deepLinkMembersKeyRef.current = key;
+    void handleShowFollowers({ fromDeepLink: true });
+  }, [openMembersFromDeepLink, id, handleShowFollowers]);
 
   const refreshMembersList = async () => {
     if (!id) return;
@@ -1511,7 +1546,7 @@ export default function ConnectPageDetailScreen() {
                   borderWidth: 1,
                 }
               ]}
-              onPress={handleShowFollowers}
+              onPress={() => void handleShowFollowers()}
               activeOpacity={0.7}
             >
               <Ionicons name="people-outline" size={16} color={isDark ? '#38BDF8' : '#1C73B4'} />
@@ -2130,27 +2165,45 @@ export default function ConnectPageDetailScreen() {
                       {isOwner && chatId ? (
                         <>
                           <TouchableOpacity
-                            disabled={membersActionBusy}
-                            onPress={async () => {
-                              setMembersActionBusy(true);
-                              try {
-                                await acceptAdminChangeRequest(chatId, req._id);
-                                await refreshMembersList();
-                                setMembersFeedback({ type: 'success', text: 'Change approved' });
-                              } catch (e: any) {
-                                setMembersFeedback({ type: 'error', text: e?.message || 'Failed to approve' });
-                                try {
-                                  await refreshMembersList();
-                                } catch {
-                                  /* keep */
+                            disabled={membersActionBusy || !membersApproveArmed}
+                            onPress={() => {
+                              if (membersActionBusy || !membersApproveArmed) return;
+                              confirmAction(
+                                'Approve this change?',
+                                'This co-admin request will apply only after you confirm.',
+                                'Approve',
+                                async () => {
+                                  setMembersActionBusy(true);
+                                  try {
+                                    await acceptAdminChangeRequest(chatId, req._id);
+                                    await refreshMembersList();
+                                    setMembersFeedback({ type: 'success', text: 'Change approved' });
+                                  } catch (e: any) {
+                                    setMembersFeedback({ type: 'error', text: e?.message || 'Failed to approve' });
+                                    try {
+                                      await refreshMembersList();
+                                    } catch {
+                                      /* keep */
+                                    }
+                                  } finally {
+                                    setMembersActionBusy(false);
+                                  }
                                 }
-                              } finally {
-                                setMembersActionBusy(false);
-                              }
+                              );
                             }}
                             hitSlop={8}
                           >
-                            <Ionicons name="checkmark-circle" size={24} color={isDark ? '#50C878' : '#107C41'} />
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={24}
+                              color={
+                                membersApproveArmed
+                                  ? isDark
+                                    ? '#50C878'
+                                    : '#107C41'
+                                  : theme.colors.textSecondary
+                              }
+                            />
                           </TouchableOpacity>
                           <TouchableOpacity
                             disabled={membersActionBusy}
@@ -2221,7 +2274,7 @@ export default function ConnectPageDetailScreen() {
             ) : (
               <FlatList
                 data={followers}
-                extraData={`${followers.map((f) => `${f._id}:${f.role}:${communityStaffMap[String(f._id)] || ''}`).join('|')}|${membersActionBusy}|${myCommunityRole}`}
+                extraData={`${followers.map((f) => `${f._id}:${f.role}:${communityStaffMap[String(f._id)] || ''}`).join('|')}|${membersActionBusy}|${membersApproveArmed}|${myCommunityRole}`}
                 keyExtractor={(item) => String(item._id)}
                 style={{ flexGrow: 0 }}
                 keyboardShouldPersistTaps="handled"
@@ -2526,27 +2579,46 @@ export default function ConnectPageDetailScreen() {
                       {canDecideAdminNomination && (
                         <>
                           <TouchableOpacity
-                            disabled={membersActionBusy}
-                            onPress={async () => {
-                              setMembersActionBusy(true);
-                              try {
-                                await acceptGroupAdmin(chatId!, item._id);
-                                await refreshMembersList();
-                                setMembersFeedback({ type: 'success', text: 'Admin approved' });
-                              } catch (e: any) {
-                                setMembersFeedback({ type: 'error', text: e?.message || 'Failed to accept' });
-                                try {
-                                  await refreshMembersList();
-                                } catch {
-                                  /* keep prior list */
+                            disabled={membersActionBusy || !membersApproveArmed}
+                            onPress={() => {
+                              if (membersActionBusy || !membersApproveArmed) return;
+                              const name = item.fullName || item.username || 'This member';
+                              confirmAction(
+                                'Approve as co-admin?',
+                                `${name} will become a co-admin only after you confirm.`,
+                                'Approve',
+                                async () => {
+                                  setMembersActionBusy(true);
+                                  try {
+                                    await acceptGroupAdmin(chatId!, item._id);
+                                    await refreshMembersList();
+                                    setMembersFeedback({ type: 'success', text: 'Admin approved' });
+                                  } catch (e: any) {
+                                    setMembersFeedback({ type: 'error', text: e?.message || 'Failed to accept' });
+                                    try {
+                                      await refreshMembersList();
+                                    } catch {
+                                      /* keep prior list */
+                                    }
+                                  } finally {
+                                    setMembersActionBusy(false);
+                                  }
                                 }
-                              } finally {
-                                setMembersActionBusy(false);
-                              }
+                              );
                             }}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           >
-                            <Ionicons name="checkmark-circle" size={26} color={isDark ? '#50C878' : '#107C41'} />
+                            <Ionicons
+                              name="checkmark-circle"
+                              size={26}
+                              color={
+                                membersApproveArmed
+                                  ? isDark
+                                    ? '#50C878'
+                                    : '#107C41'
+                                  : theme.colors.textSecondary
+                              }
+                            />
                           </TouchableOpacity>
                           <TouchableOpacity
                             disabled={membersActionBusy}

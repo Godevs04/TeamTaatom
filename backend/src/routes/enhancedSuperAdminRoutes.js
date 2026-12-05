@@ -5925,4 +5925,95 @@ router.delete('/long-videos/:id', checkPermission('canManageContent'), deleteLon
 const creatorMonetizationAdminRoutes = require('./creatorMonetizationAdminRoutes')
 router.use('/creator-monetization', creatorMonetizationAdminRoutes)
 
+// ---------------------------------------------------------------------------
+// Brand Campaigns (celebration / marketing email + in-app popup)
+// ---------------------------------------------------------------------------
+const adminBrandCampaignController = require('../controllers/adminBrandCampaignController')
+const brandCampaignUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    if (file.mimetype?.startsWith('image/')) cb(null, true)
+    else cb(new Error('Only image files are allowed'), false)
+  },
+})
+
+router.get(
+  '/brand-campaigns',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.listCampaigns
+)
+router.post(
+  '/brand-campaigns',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.createCampaign
+)
+router.post(
+  '/brand-campaigns/preview-audience',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.previewAudienceCount
+)
+router.post(
+  '/brand-campaigns/upload-image',
+  checkPermission('canManageSettings'),
+  (req, res, next) => {
+    brandCampaignUpload.single('image')(req, res, (err) => {
+      if (err) {
+        return sendError(res, 'VALIDATION_FAILED', err.message || 'Upload failed')
+      }
+      next()
+    })
+  },
+  require('../middleware/validateUploadMagic').validateImageUploads,
+  async (req, res) => {
+    try {
+      const file = req.file
+      if (!file) {
+        return sendError(res, 'VALIDATION_FAILED', 'No image file provided (field name: image)')
+      }
+      const { uploadObject, buildMediaKey } = require('../services/storage')
+      const { generateSignedUrl } = require('../services/mediaService')
+      const ext = file.originalname?.split('.').pop() || 'jpg'
+      const adminId = (req.superAdmin?._id || req.user?._id || 'admin').toString()
+      const storageKey = buildMediaKey({
+        type: 'brand-campaign',
+        userId: adminId,
+        filename: file.originalname || `campaign-${Date.now()}.${ext}`,
+        extension: ext,
+      })
+      await uploadObject(file.buffer, storageKey, file.mimetype)
+      const url = await generateSignedUrl(storageKey, 'DEFAULT')
+      return sendSuccess(res, 200, 'Image uploaded', { storageKey, url })
+    } catch (error) {
+      logger.error('brand-campaign upload error:', error)
+      return sendError(res, 'SERVER_ERROR', `Failed to upload image: ${error.message}`)
+    }
+  }
+)
+router.get(
+  '/brand-campaigns/:id',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.getCampaign
+)
+router.put(
+  '/brand-campaigns/:id',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.updateCampaign
+)
+router.post(
+  '/brand-campaigns/:id/publish',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.publishCampaign
+)
+router.post(
+  '/brand-campaigns/:id/cancel',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.cancelCampaign
+)
+router.delete(
+  '/brand-campaigns/:id',
+  checkPermission('canManageSettings'),
+  adminBrandCampaignController.deleteCampaign
+)
+
 module.exports = router

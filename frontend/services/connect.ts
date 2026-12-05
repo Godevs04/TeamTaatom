@@ -375,6 +375,8 @@ export const findUsers = async (params: {
   user_location?: string;
   state?: string;
   city?: string;
+  /** When set, results are limited to members of this community/page. */
+  pageId?: string;
   page?: number;
   limit?: number;
 }): Promise<FindUsersResponse> => {
@@ -386,6 +388,7 @@ export const findUsers = async (params: {
     if (params.user_location) query.append('user_location', params.user_location);
     if (params.state) query.append('state', params.state);
     if (params.city) query.append('city', params.city);
+    if (params.pageId) query.append('pageId', params.pageId);
     query.append('lang', params.lang);
     query.append('page', String(params.page || 1));
     query.append('limit', String(params.limit || 20));

@@ -53,6 +53,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Location from 'expo-location';
 import { LocationDisclosureModal } from '../../components/ui/LocationDisclosureModal';
+import { connectEventPath } from '../../utils/connectRoutes';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -253,7 +254,6 @@ export default function ConnectHubScreen() {
   const [pageNum, setPageNum] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
-
   // Community tab: unified list (platform + user) — same community options for all
   const [communities, setCommunities] = useState<ConnectPageType[]>([]);
   const [communitiesLoading, setCommunitiesLoading] = useState(false);
@@ -931,10 +931,15 @@ export default function ConnectHubScreen() {
         activeOpacity={0.88}
         onPress={() => {
           if (!pageId) return;
-          router.push({
-            pathname: '/connect/page/[id]',
-            params: { id: pageId, tab: 'events', eventId: String(item._id) },
-          });
+          const imageHint = String(
+            item.coverImage || item.page?.profileImage || ''
+          ).trim();
+          router.push(
+            connectEventPath(String(item._id), {
+              pageId,
+              image: /^https?:\/\//i.test(imageHint) ? imageHint : null,
+            }) as never
+          );
         }}
         style={{
           marginBottom: 12,

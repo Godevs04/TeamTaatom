@@ -37,7 +37,7 @@ import {
 import { updateConnectPage } from '../../services/connect';
 import api from '../../services/api';
 import logger from '../../utils/logger';
-import { confirmDestructive } from '../../utils/confirmDestructive';
+import { confirmAction, confirmDestructive } from '../../utils/confirmDestructive';
 import { optimizeCloudinaryUrl } from '../../utils/imageCache';
 import { sanitizeErrorForDisplay } from '../../utils/errorSanitizer';
 import ThreeDotMenu from '../../components/ThreeDotMenu';
@@ -474,7 +474,18 @@ export default function GroupInfoScreen() {
       });
     }
     if (!isCommunityRoom && isOwner && role === 'pending_admin') {
-      options.push({ label: 'Approve as admin', onPress: () => handleAcceptAdmin(member._id) });
+      options.push({
+        label: 'Approve as admin',
+        onPress: () => {
+          const name = member.fullName || member.username || 'This member';
+          confirmAction(
+            'Approve as co-admin?',
+            `${name} will become a co-admin only after you confirm.`,
+            'Approve',
+            () => handleAcceptAdmin(member._id)
+          );
+        },
+      });
       options.push({
         label: 'Reject nomination',
         destructive: true,
@@ -757,7 +768,14 @@ export default function GroupInfoScreen() {
                         {isOwner ? (
                           <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
                             <TouchableOpacity
-                              onPress={() => void handleAcceptChangeRequest(req._id)}
+                              onPress={() =>
+                                confirmAction(
+                                  'Approve this change?',
+                                  'This co-admin request will apply only after you confirm.',
+                                  'Approve',
+                                  () => handleAcceptChangeRequest(req._id)
+                                )
+                              }
                               disabled={busyId === req._id}
                               hitSlop={8}
                             >

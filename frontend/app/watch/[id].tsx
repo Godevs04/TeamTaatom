@@ -26,7 +26,7 @@ import LoadingGlobe from '../../components/LoadingGlobe';
 import { useTheme } from '../../context/ThemeContext';
 import { getLongVideo, deleteLongVideo } from '../../services/longVideos';
 import { getUserFromStorage } from '../../services/auth';
-import { toggleLike } from '../../services/posts';
+import { toggleLike, deleteComment } from '../../services/posts';
 import { trackPostView } from '../../services/analytics';
 import { realtimePostsService } from '../../services/realtimePosts';
 import { formatViewCount } from '../../utils/numberFormat';
@@ -1381,14 +1381,31 @@ export default function WatchDetailScreen() {
             return next;
           });
         }}
-        onCommentDeleted={(commentId) => {
+        onCommentDeleted={async (commentId) => {
+          let original: any[] = [];
+          let nextLen = 0;
           setComments((prev) => {
-            const next = prev.filter((c) => c._id !== commentId);
-            setPost((p) => (p ? { ...p, commentsCount: next.length } : null));
-            savedEvents.setCommentsCount(post._id, next.length);
-            savedEvents.emitPostAction(post._id, 'comment', { commentsCount: next.length });
+            original = prev;
+            const next = prev.filter((c) => {
+              const pid = c.parentCommentId != null ? String(c.parentCommentId) : null;
+              return c._id !== commentId && pid !== commentId;
+            });
+            nextLen = next.length;
             return next;
           });
+          setPost((p) => (p ? { ...p, commentsCount: nextLen } : null));
+          savedEvents.setCommentsCount(post._id, nextLen);
+          savedEvents.emitPostAction(post._id, 'comment', { commentsCount: nextLen });
+          try {
+            await deleteComment(post._id, commentId);
+          } catch (err) {
+            logger.error('Failed to delete comment, rolling back:', err);
+            setComments(original);
+            setPost((p) => (p ? { ...p, commentsCount: original.length } : null));
+            savedEvents.setCommentsCount(post._id, original.length);
+            savedEvents.emitPostAction(post._id, 'comment', { commentsCount: original.length });
+            Alert.alert('Error', 'Failed to delete comment. Please try again.');
+          }
         }}
       />
 

@@ -898,7 +898,7 @@ function ShortsFeed() {
                             {short.communityEventId || short.isCommunityEventEntry ? (
                               short.connectPageId ? (
                                 <Link
-                                  href={`/connect/page/${short.connectPageId}?tab=events&eventId=${encodeURIComponent(String(short.communityEventId || ""))}`}
+                                  href={`/connect/event/${encodeURIComponent(String(short.communityEventId || ""))}?pageId=${encodeURIComponent(String(short.connectPageId || ""))}`}
                                   className="flex max-w-full items-center gap-1.5 rounded-full bg-sky-500/25 px-2.5 py-1 text-xs font-medium text-sky-100 ring-1 ring-sky-300/30 backdrop-blur hover:bg-sky-500/40"
                                   onClick={(e) => e.stopPropagation()}
                                 >

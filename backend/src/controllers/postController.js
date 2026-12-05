@@ -38,6 +38,15 @@ const notificationPreview = (text, max = 80) => {
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 };
 
+/** Attach likesCount/isLiked on embedded comments for the requesting viewer. */
+const withDecoratedComments = (postLike, viewerId) => {
+  if (!postLike || !Array.isArray(postLike.comments)) return postLike;
+  return {
+    ...postLike,
+    comments: Post.decorateCommentsForViewer(postLike.comments, viewerId),
+  };
+};
+
 const getProto = (req) => {
   const forwardedProto = req.headers['x-forwarded-proto'];
   if (forwardedProto) {
@@ -668,7 +677,7 @@ const getPosts = async (req, res) => {
       const postOwnerId = post.user?._id?.toString();
       const hideLocation = postOwnerId !== userId && post.user?.settings?.privacy?.showLocation === false;
       const { settings: _settings, ...userWithoutSettings } = post.user || {};
-      return {
+      return withDecoratedComments({
         ...post,
         imageUrl: optimizedImageUrl,
         isLiked,
@@ -676,7 +685,7 @@ const getPosts = async (req, res) => {
         detectedPlace: hideLocation ? null : post.detectedPlace,
         user: userWithoutSettings,
         // likesCount and commentsCount already added by aggregation
-      };
+      }, userId);
     });
 
     // Improved error messages (no response shape change)
@@ -1091,7 +1100,7 @@ const getPostById = async (req, res) => {
     const hideLocation = postOwnerId !== userId && post.user?.settings?.privacy?.showLocation === false;
     const likeDocCount = await Like.countDocuments({ post: id });
     const commentsLen = Array.isArray(post.comments) ? post.comments.length : 0;
-    const postWithDetails = {
+    const postWithDetails = withDecoratedComments({
       ...post,
       imageUrl: optimizedImageUrl,
       isLiked,
@@ -1108,7 +1117,7 @@ const getPostById = async (req, res) => {
         followers: undefined, // Remove followers array from response (not needed)
         settings: undefined  // Remove settings from response
       }
-    };
+    }, userId);
 
     return sendSuccess(res, 200, 'Post fetched successfully', { post: postWithDetails });
   } catch (error) {
@@ -2509,12 +2518,18 @@ const getUserPosts = async (req, res) => {
     }));
 
     const hideLocation = !isOwnProfile && user.settings?.privacy?.showLocation === false;
-    const postsWithLikeStatus = postsWithProfilePics.map(post => ({
-      ...post,
-      isLiked: post.isLiked || false,
-      location: hideLocation ? null : post.location,
-      detectedPlace: hideLocation ? null : post.detectedPlace,
-    }));
+    const viewerId = req.user?._id?.toString();
+    const postsWithLikeStatus = postsWithProfilePics.map((post) =>
+      withDecoratedComments(
+        {
+          ...post,
+          isLiked: post.isLiked || false,
+          location: hideLocation ? null : post.location,
+          detectedPlace: hideLocation ? null : post.detectedPlace,
+        },
+        viewerId
+      )
+    );
 
     return sendSuccess(res, 200, 'User posts fetched successfully', {
       posts: postsWithLikeStatus,
@@ -2789,19 +2804,29 @@ const addComment = async (req, res) => {
       return sendError(res, 'BIZ_7001', 'Comments are disabled for this post');
     }
 
-    const { text } = req.body;
-    
+    const { text, parentCommentId = null } = req.body;
+
     // Extract mentions from comment
     const extractedMentions = extractMentions(text || '');
     const mentionUserIds = [];
     if (extractedMentions.length > 0) {
-      const mentionedUsers = await User.find({ 
-        username: { $in: extractedMentions } 
-      }).select('_id').lean();
-      mentionUserIds.push(...mentionedUsers.map(u => u._id));
+      const mentionedUsers = await User.find({
+        username: { $in: extractedMentions },
+      })
+        .select('_id')
+        .lean();
+      mentionUserIds.push(...mentionedUsers.map((u) => u._id));
     }
-    
-    const newComment = post.addComment(req.user._id, text);
+
+    let newComment;
+    try {
+      newComment = post.addComment(req.user._id, text, parentCommentId || null);
+    } catch (err) {
+      if (err?.code === 'RESOURCE_NOT_FOUND') {
+        return sendError(res, 'RES_3001', 'Parent comment not found');
+      }
+      throw err;
+    }
     // Add mentions to comment
     if (mentionUserIds.length > 0) {
       const commentIndex = post.comments.length - 1;
@@ -2827,7 +2852,7 @@ const addComment = async (req, res) => {
     }).catch(err => logger.error('Error creating activity:', err));
 
     // Populate the new comment with user data (include profilePicStorageKey for signed URL generation)
-    await post.populate('comments.user', 'fullName profilePic profilePicStorageKey');
+    await post.populate('comments.user', 'fullName username profilePic profilePicStorageKey');
     const populatedComment = post.comments.id(newComment._id);
     
     if (populatedComment && populatedComment.user) {
@@ -2945,15 +2970,121 @@ const addComment = async (req, res) => {
 
     // Convert populated comment to plain object for response
     const commentResponse = populatedComment.toObject ? populatedComment.toObject() : populatedComment;
-    
+    const [decoratedComment] = Post.decorateCommentsForViewer(
+      [commentResponse],
+      req.user._id
+    );
+
     return sendSuccess(res, 201, 'Comment added successfully', {
-      comment: commentResponse,
+      comment: decoratedComment,
       commentsCount: post.comments.length
     });
 
   } catch (error) {
     logger.error('Add comment error:', error);
     return sendError(res, 'SRV_6001', 'Error adding comment');
+  }
+};
+
+// @desc    Like/unlike a comment on a post
+// @route   POST /posts/:id/comments/:commentId/like
+// @access  Private
+const toggleCommentLike = async (req, res) => {
+  try {
+    const { id: postId, commentId } = req.params;
+
+    const post = await Post.findById(postId).select('user type comments commentsDisabled');
+    if (!post) {
+      return sendError(res, 'RES_3001', 'Post does not exist');
+    }
+
+    let result;
+    try {
+      result = post.toggleCommentLike(commentId, req.user._id);
+    } catch (err) {
+      if (err?.code === 'RESOURCE_NOT_FOUND') {
+        return sendError(res, 'RES_3001', 'Comment does not exist');
+      }
+      throw err;
+    }
+
+    await post.save();
+
+    await deleteCache(CacheKeys.post(postId));
+    deleteCacheByPattern('posts:*');
+    deleteCacheByPattern(`user:${post.user.toString()}:posts:*`);
+
+    const commentAuthorId =
+      result.comment.user?._id?.toString?.() || result.comment.user?.toString?.();
+
+    // Notify comment author (not self) on like — once per actor/comment
+    if (result.isLiked && commentAuthorId && commentAuthorId !== req.user._id.toString()) {
+      try {
+        const alreadyNotified = await Notification.exists({
+          type: 'comment_like',
+          fromUser: req.user._id,
+          toUser: commentAuthorId,
+          post: post._id,
+          comment: result.comment._id,
+        });
+        if (!alreadyNotified) {
+          await Notification.createNotification({
+            type: 'comment_like',
+            fromUser: req.user._id,
+            toUser: commentAuthorId,
+            post: post._id,
+            comment: result.comment._id,
+            metadata: { text: (result.comment.text || '').substring(0, 100) },
+          });
+
+          sendNotificationToUser({
+            userId: commentAuthorId,
+            title: req.user.fullName || 'New Like',
+            body: `${req.user.fullName || 'Someone'} liked your comment`,
+            data: {
+              type: 'comment_like',
+              postId: post._id.toString(),
+              postType: post.type,
+              postOwnerId: post.user.toString(),
+              commentId: result.comment._id.toString(),
+              entityId: post._id.toString(),
+              fromUserId: req.user._id.toString(),
+              senderId: req.user._id.toString(),
+              openComments: '1',
+            },
+          }).catch((err) =>
+            logger.error('Error sending push notification for comment like:', err)
+          );
+        }
+      } catch (notificationError) {
+        logger.error('Error creating comment like notification:', notificationError);
+      }
+    }
+
+    const io = getIO ? getIO() : global.socketIO;
+    if (io) {
+      try {
+        const nsp = io.of('/app');
+        nsp.emit('post:comment:like', {
+          postId: post._id.toString(),
+          commentId: result.comment._id.toString(),
+          isLiked: result.isLiked,
+          likesCount: result.likesCount,
+          userId: req.user._id.toString(),
+        });
+      } catch (socketError) {
+        logger.error('Socket error (comment like):', socketError);
+      }
+    }
+
+    return sendSuccess(res, 200, result.isLiked ? 'Comment liked' : 'Comment unliked', {
+      commentId: result.comment._id.toString(),
+      isLiked: result.isLiked,
+      likesCount: result.likesCount,
+    });
+  } catch (error) {
+    logger.error('Toggle comment like error:', error);
+    return sendError(res, 'SRV_6001', 'Error updating comment like');
   }
 };
 
@@ -3149,7 +3280,7 @@ const getArchivedPosts = async (req, res) => {
       isActive: true
     })
       .populate('user', 'fullName profilePic profilePicStorageKey')
-      .populate('comments.user', 'fullName profilePic profilePicStorageKey')
+      .populate('comments.user', 'fullName username profilePic profilePicStorageKey')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -3273,7 +3404,7 @@ const getHiddenPosts = async (req, res) => {
       isActive: true
     })
       .populate('user', 'fullName profilePic profilePicStorageKey')
-      .populate('comments.user', 'fullName profilePic profilePicStorageKey')
+      .populate('comments.user', 'fullName username profilePic profilePicStorageKey')
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -4517,6 +4648,7 @@ module.exports = {
   getUserShorts,
   toggleLike,
   addComment,
+  toggleCommentLike,
   deleteComment,
   deletePost,
   getShorts,

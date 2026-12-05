@@ -26,6 +26,7 @@ import type { ConnectPage } from "@/types/connect";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getDeviceTimeZone, normalizeTimeZone } from "@/lib/time-zones";
+import { connectEventPath } from "@/lib/connect-routes";
 type TabType = "community" | "event" | "find";
 
 function memberCount(p: ConnectPage) {
@@ -111,15 +112,18 @@ function EventCard({ event }: { event: CommunityEvent }) {
     ? starts.toLocaleDateString(undefined, { timeZone: evTz, month: "short" }).toUpperCase()
     : "";
   const countdown = formatCountdown(event.startsAt);
+  const imageHint = String(event.coverImage || event.page?.profileImage || "").trim();
+  const href = pageId
+    ? connectEventPath(String(event._id), {
+        pageId,
+        image: /^https?:\/\//i.test(imageHint) ? imageHint : null,
+      })
+    : "#";
 
   return (
     <Link
-      href={
-        pageId
-          ? `/connect/page/${pageId}?tab=events&eventId=${encodeURIComponent(String(event._id))}`
-          : "/connect"
-      }
-      className="block rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
+      href={href}
+      className="block w-full rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 text-left shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
     >
       <div className="flex items-start gap-3">
         {(() => {

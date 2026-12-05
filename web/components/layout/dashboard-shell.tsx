@@ -29,6 +29,7 @@ import { cn } from "../../lib/utils";
 import { useAuth } from "../../context/auth-context";
 import { useMounted } from "../../hooks/use-mounted";
 import { SocialConnect } from "./social-connect";
+import { BrandCampaignHost } from "../brand-campaign-host";
 
 const leftNav = [
   { href: "/feed", label: "News Feed", icon: LayoutDashboard },
@@ -272,6 +273,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
 
         <SocialConnect variant="sidebar" />
       </aside>
+
+      {!isGuest ? <BrandCampaignHost /> : null}
     </div>
   );
 }

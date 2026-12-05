@@ -352,6 +352,14 @@ export default function GroupChatRoomPage() {
         variant: "destructive",
       });
       if (!ok) return;
+    } else {
+      const ok = await confirm({
+        title: "Approve this change?",
+        description: "This co-admin request will apply only after you confirm.",
+        confirmText: "Approve",
+        cancelText: "Cancel",
+      });
+      if (!ok) return;
     }
     setChangeBusyId(requestId);
     try {
