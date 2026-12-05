@@ -407,7 +407,7 @@ export async function leaveEventTeam(teamId: string) {
 
 export async function listEventJoinRequests(eventId: string) {
   const res = await api.get(`/connect/events/${eventId}/join-requests`);
-  return unwrap<{ requests: any[] }>(res);
+  return unwrap<{ requests: CommunityJoinRequest[] }>(res);
 }
 
 export async function reviewEventJoinRequest(requestId: string, action: "accept" | "reject") {
