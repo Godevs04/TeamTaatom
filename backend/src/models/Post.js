@@ -11,6 +11,16 @@ const commentSchema = new mongoose.Schema({
     required: [true, 'Comment text is required'],
     maxlength: [500, 'Comment cannot be more than 500 characters']
   },
+  /** Instagram-style: nest under a root comment. Null = top-level. */
+  parentCommentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    default: null,
+  },
+  /** Users who liked this comment (Instagram-style heart). */
+  likes: [{
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+  }],
   mentions: [{
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User'
@@ -439,25 +449,106 @@ postSchema.methods.toggleLike = async function(userId) {
   }
 };
 
-// Method to add comment
-postSchema.methods.addComment = function(userId, text) {
+/**
+ * Add comment. Optional parentCommentId for replies.
+ * Instagram-style: replies nest one level under the root thread
+ * (replying to a reply still attaches to the root parent).
+ */
+postSchema.methods.addComment = function (userId, text, parentCommentId = null) {
   if (!this.comments) {
     this.comments = [];
   }
-  
+
+  let rootParentId = null;
+  if (parentCommentId) {
+    const parent = this.comments.id(parentCommentId);
+    if (!parent) {
+      const err = new Error('Parent comment not found');
+      err.code = 'RESOURCE_NOT_FOUND';
+      throw err;
+    }
+    rootParentId = parent.parentCommentId
+      ? parent.parentCommentId
+      : parent._id;
+  }
+
   this.comments.push({
     user: userId,
-    text: text
+    text,
+    parentCommentId: rootParentId,
+    likes: [],
   });
   return this.comments[this.comments.length - 1];
 };
 
-// Method to remove comment
-postSchema.methods.removeComment = function(commentId) {
+/**
+ * Toggle like on an embedded comment.
+ * @returns {{ isLiked: boolean, likesCount: number, comment: object }}
+ */
+postSchema.methods.toggleCommentLike = function (commentId, userId) {
   if (!this.comments) {
     this.comments = [];
   }
-  this.comments = this.comments.filter(comment => comment._id.toString() !== commentId.toString());
+  const comment = this.comments.id(commentId);
+  if (!comment) {
+    const err = new Error('Comment not found');
+    err.code = 'RESOURCE_NOT_FOUND';
+    throw err;
+  }
+  if (!Array.isArray(comment.likes)) {
+    comment.likes = [];
+  }
+  const uid = userId.toString();
+  const idx = comment.likes.findIndex((l) => l.toString() === uid);
+  let isLiked;
+  if (idx >= 0) {
+    comment.likes.splice(idx, 1);
+    isLiked = false;
+  } else {
+    comment.likes.push(userId);
+    isLiked = true;
+  }
+  return {
+    comment,
+    isLiked,
+    likesCount: comment.likes.length,
+  };
+};
+
+// Method to remove comment (+ nested replies under it)
+postSchema.methods.removeComment = function (commentId) {
+  if (!this.comments) {
+    this.comments = [];
+  }
+  const id = commentId.toString();
+  this.comments = this.comments.filter((comment) => {
+    const cid = comment._id.toString();
+    const pid = comment.parentCommentId ? comment.parentCommentId.toString() : null;
+    return cid !== id && pid !== id;
+  });
+};
+
+/**
+ * Attach likesCount + isLiked for the viewer; omit raw likes array from payload.
+ */
+postSchema.statics.decorateCommentsForViewer = function (comments, viewerId) {
+  if (!Array.isArray(comments)) return [];
+  const vid = viewerId ? viewerId.toString() : null;
+  return comments.map((c) => {
+    const obj = c && typeof c.toObject === 'function' ? c.toObject() : { ...(c || {}) };
+    const likes = Array.isArray(obj.likes) ? obj.likes : [];
+    const likesCount = likes.length;
+    const isLiked = vid
+      ? likes.some((id) => {
+          if (!id) return false;
+          const raw = id._id != null ? id._id : id;
+          return raw.toString() === vid;
+        })
+      : false;
+    // eslint-disable-next-line no-unused-vars
+    const { likes: _likes, ...rest } = obj;
+    return { ...rest, likesCount, isLiked };
+  });
 };
 
 // Static method to get posts with user data using cursor pagination
@@ -489,7 +580,7 @@ postSchema.statics.getPostsWithUserData = function(filter = {}, options = {}) {
 
   return this.find(query)
     .populate('user', 'fullName profilePic')
-    .populate('comments.user', 'fullName profilePic')
+    .populate('comments.user', 'fullName username profilePic')
     .sort(sortBy)
     .limit(limit)
     .lean();

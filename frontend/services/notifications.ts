@@ -86,11 +86,13 @@ export const handleNotificationClick = async (notification: any): Promise<{
     switch (notification.type) {
       case 'like':
       case 'comment':
+      case 'comment_like':
       case 'mention':
       case 'post_mention':
       case 'share': {
         const openComments =
           notification.type === 'comment' ||
+          notification.type === 'comment_like' ||
           (notification.type === 'post_mention' &&
             !!(notification.comment || notification.commentId || notification.metadata?.text != null));
         const route = notificationContentRoute(notification, openComments);

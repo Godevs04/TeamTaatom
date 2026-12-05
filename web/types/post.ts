@@ -5,6 +5,10 @@ export type Comment = {
   text: string;
   createdAt: string;
   user: User;
+  /** Instagram-style: null/undefined = top-level; set = reply under that root. */
+  parentCommentId?: string | null;
+  likesCount?: number;
+  isLiked?: boolean;
 };
 
 export type LibrarySong = {

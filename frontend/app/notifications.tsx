@@ -665,6 +665,7 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'like':
       case 'comment':
+      case 'comment_like':
       case 'post_mention':
         return '#FF3B30'; // Red color for likes, comments and mentions
       case 'follow':
@@ -705,6 +706,7 @@ export default function NotificationsScreen() {
   const getNotificationIcon = (type: string) => {
     switch (type) {
       case 'like':
+      case 'comment_like':
         return 'heart';
       case 'comment':
         return 'chatbubble';
@@ -761,6 +763,8 @@ export default function NotificationsScreen() {
     switch (type) {
       case 'like':
         return `${userName} liked your ${noun}`;
+      case 'comment_like':
+        return `${userName} liked your comment`;
       case 'comment':
         return `${userName} commented on your ${noun}`;
       case 'post_mention':

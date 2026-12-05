@@ -880,7 +880,11 @@ function PhotoCard({
 
   const handleCommentDeleted = useCallback(async (commentId: string) => {
     const originalComments = commentsRef.current;
-    const filtered = originalComments.filter(c => c._id !== commentId);
+    // Cascade: remove the comment and any replies nested under it
+    const filtered = originalComments.filter((c) => {
+      const pid = c.parentCommentId != null ? String(c.parentCommentId) : null;
+      return c._id !== commentId && pid !== commentId;
+    });
     commentsRef.current = filtered;
     setComments(filtered);
     setCommentsCount(filtered.length);

@@ -3,6 +3,7 @@ import type { User } from "./user";
 export type NotificationType =
   | "like"
   | "comment"
+  | "comment_like"
   | "follow"
   | "follow_request"
   | "follow_approved"

@@ -1954,9 +1954,12 @@ export default function ShortsScreen(props: ShortsScreenProps = {}) {
 
     const originalComments = [...selectedShortComments];
 
-    // Optimistic UI updates
+    // Optimistic UI updates (cascade nested replies)
     setSelectedShortComments((prev) => {
-      const filtered = prev.filter((c) => c._id !== commentId);
+      const filtered = prev.filter((c) => {
+        const pid = c.parentCommentId != null ? String(c.parentCommentId) : null;
+        return c._id !== commentId && pid !== commentId;
+      });
       setShorts((shortsPrev) =>
         shortsPrev.map((short) =>
           short._id === selectedShortId

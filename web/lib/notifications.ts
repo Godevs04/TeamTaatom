@@ -72,11 +72,15 @@ export function getNotificationLink(n: Notification): { href: string; label: str
   switch (n.type) {
     case "like":
     case "comment":
+    case "comment_like":
     case "post_mention":
       if (!postId) return null;
       return {
         href: contentHref(postId, postType, ownerId, {
-          openComments: n.type === "comment" || isCommentMention(n),
+          openComments:
+            n.type === "comment" ||
+            n.type === "comment_like" ||
+            isCommentMention(n),
         }),
         label: `View ${contentNoun(postType)}`,
       };

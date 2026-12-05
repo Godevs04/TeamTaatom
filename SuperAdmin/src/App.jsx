@@ -36,6 +36,7 @@ const ConnectPageDetail = lazyWithRetry(() => import('./pages/ConnectPageDetail'
 const CommunityPages = lazyWithRetry(() => import('./pages/CommunityPages'))
 const CommunityPageEditor = lazyWithRetry(() => import('./pages/CommunityPageEditor'))
 const Orders = lazyWithRetry(() => import('./pages/Orders'))
+const BrandCampaigns = lazyWithRetry(() => import('./pages/BrandCampaigns'))
 
 // Loading component
 const LoadingSpinner = () => (
@@ -117,6 +118,7 @@ function App() {
                         <Route path="/community-pages" element={<CommunityPages />} />
                         <Route path="/community-pages/:pageId/edit" element={<CommunityPageEditor />} />
                         <Route path="/orders" element={<Orders />} />
+                        <Route path="/brand-campaigns" element={<BrandCampaigns />} />
                         <Route path="/system" element={<System />} />
                         {TestPage ? <Route path="/test" element={<TestPage />} /> : <Route path="/test" element={<Navigate to="/dashboard" replace />} />}
                       </Routes>

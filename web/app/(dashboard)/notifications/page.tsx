@@ -36,6 +36,8 @@ function actionCopy(n: Notification): string {
   switch (n.type) {
     case "like":
       return `liked your ${noun}`;
+    case "comment_like":
+      return "liked your comment";
     case "comment":
       return `commented on your ${noun}`;
     case "follow":
@@ -177,6 +179,7 @@ function TypeGlyph({ type }: { type?: NotificationType }) {
   const wrap = "flex h-4 w-4 items-center justify-center rounded-full text-white shadow-sm ring-2 ring-white dark:ring-zinc-900";
   switch (type) {
     case "like":
+    case "comment_like":
       return (
         <span className={cn(wrap, "bg-rose-500")}>
           <Heart className="h-2.5 w-2.5 fill-current" />

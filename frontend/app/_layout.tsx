@@ -33,6 +33,7 @@ import { ErrorBoundary } from '../utils/errorBoundary';
 import { registerServiceWorker } from '../utils/serviceWorker';
 import { JourneyProvider } from '../context/JourneyContext';
 import { BackgroundLocationDisclosureHost } from '../components/permissions/BackgroundLocationDisclosureHost';
+import BrandCampaignHost from '../components/BrandCampaignHost';
 import { SubscriptionProvider } from '../context/SubscriptionContext';
 import * as Sentry from '@sentry/react-native';
 import * as Location from 'expo-location';
@@ -1366,6 +1367,7 @@ export default Sentry.wrap(function RootLayout() {
                       <View style={styles.rootContainer}>
                         <RootLayoutInner />
                         <BackgroundLocationDisclosureHost />
+                        <BrandCampaignHost />
                       </View>
                     </SubscriptionProvider>
                   </JourneyProvider>

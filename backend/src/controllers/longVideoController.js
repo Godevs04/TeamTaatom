@@ -269,6 +269,8 @@ async function hydrateLongVideoUrls(
         }
       })
     );
+    const viewerId = req?.user?._id || null;
+    base.comments = Post.decorateCommentsForViewer(base.comments, viewerId);
   }
 
   return base;
