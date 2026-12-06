@@ -36,7 +36,11 @@ import {
   ConnectPageType,
   GeoItem,
 } from '../../services/connect';
-import { listEventsFeed, type CommunityEvent } from '../../services/community';
+import {
+  listEventsFeed,
+  type CommunityEvent,
+  type EventListScope,
+} from '../../services/community';
 import { getDeviceTimeZone, normalizeTimeZone } from '../../utils/timeZones';
 import { getUserFromStorage } from '../../services/auth';
 import { getPlaceSuggestions, getStateSuggestions } from '../../utils/locationUtils';
@@ -251,6 +255,9 @@ export default function ConnectHubScreen() {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [feedEvents, setFeedEvents] = useState<CommunityEvent[]>([]);
+  const [feedScope, setFeedScope] = useState<EventListScope>('active');
+  const feedScopeRef = useRef<EventListScope>('active');
+  feedScopeRef.current = feedScope;
   const [pageNum, setPageNum] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -546,7 +553,8 @@ export default function ConnectHubScreen() {
         if (isRefresh) setRefreshing(true);
         else if (feedEvents.length === 0) setLoading(true);
       }
-      const response = await listEventsFeed(pNum, 20);
+      const response = await listEventsFeed(pNum, 20, feedScope);
+      if (feedScopeRef.current !== feedScope) return;
       if (response) {
         if (pNum === 1) setFeedEvents(response.events || []);
         else setFeedEvents((prev) => [...prev, ...(response.events || [])]);
@@ -556,11 +564,14 @@ export default function ConnectHubScreen() {
     } catch (error) {
       logger.error('Error fetching events feed:', error);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
-      setLoadingMore(false);
+      // A stale response from the other scope must not end the new scope's spinner.
+      if (feedScopeRef.current === feedScope) {
+        setLoading(false);
+        setRefreshing(false);
+        setLoadingMore(false);
+      }
     }
-  }, [activeTab, feedEvents.length]);
+  }, [activeTab, feedEvents.length, feedScope]);
 
   useFocusEffect(
     useCallback(() => {
@@ -922,7 +933,8 @@ export default function ConnectHubScreen() {
     const mon = Number.isFinite(starts.getTime())
       ? starts.toLocaleDateString(undefined, { timeZone: evTz, month: 'short' }).toUpperCase()
       : '';
-    const countdown = formatFeedEventCountdown(item.startsAt);
+    const ended = !!item.isArchived || (!!item.endsAt && !!item.isCompleted);
+    const countdown = ended ? 'Completed' : formatFeedEventCountdown(item.startsAt);
     const ink = theme.colors.text;
     const muted = theme.colors.textSecondary;
     const accent = isDark ? '#38BDF8' : '#1C73B4';
@@ -1639,7 +1651,80 @@ export default function ConnectHubScreen() {
     </KeyboardAvoidingView>
   );
 
-  const renderEventFeedTab = () => {
+  const handleFeedScopeChange = (next: EventListScope) => {
+    if (next === feedScope) return;
+    setFeedEvents([]);
+    setPageNum(1);
+    setHasMore(true);
+    setLoadingMore(false);
+    setLoading(true);
+    setFeedScope(next);
+  };
+
+  const renderFeedScopeBar = () => (
+    <View
+      style={{
+        flexDirection: 'row',
+        marginHorizontal: isTablet ? themeConstants.spacing.md : 12,
+        marginTop: 12,
+        padding: 3,
+        gap: 3,
+        borderRadius: 12,
+        backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
+      }}
+    >
+      {(
+        [
+          { key: 'active', label: 'Upcoming', icon: 'calendar-outline' },
+          { key: 'completed', label: 'Completed', icon: 'archive-outline' },
+        ] as const
+      ).map((opt) => {
+        const selected = feedScope === opt.key;
+        const color = selected ? theme.colors.text : theme.colors.textSecondary;
+        return (
+          <TouchableOpacity
+            key={opt.key}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+            onPress={() => handleFeedScopeChange(opt.key)}
+            style={{
+              flex: 1,
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 6,
+              paddingVertical: 8,
+              borderRadius: 9,
+              backgroundColor: selected
+                ? isDark
+                  ? 'rgba(255,255,255,0.12)'
+                  : '#FFFFFF'
+                : 'transparent',
+              shadowColor: '#0F172A',
+              shadowOpacity: selected && !isDark ? 0.08 : 0,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 2 },
+              elevation: selected && !isDark ? 1 : 0,
+            }}
+          >
+            <Ionicons name={opt.icon} size={14} color={color} />
+            <Text style={{ color, fontSize: 13, fontWeight: selected ? '700' : '600' }}>
+              {opt.label}
+            </Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+
+  const renderEventFeedTab = () => (
+    <View style={{ flex: 1 }}>
+      {renderFeedScopeBar()}
+      {renderEventFeedBody()}
+    </View>
+  );
+
+  const renderEventFeedBody = () => {
     if (loading && feedEvents.length === 0) {
       return (
         <View style={styles.loadingContainer}>
@@ -1649,7 +1734,13 @@ export default function ConnectHubScreen() {
     }
 
     if (feedEvents.length === 0) {
-      return (
+      return feedScope === 'completed' ? (
+        <EmptyState
+          icon="archive-outline"
+          title="No completed events"
+          description="Events move here 48 hours after they end, with their details and results."
+        />
+      ) : (
         <EmptyState
           icon="calendar-outline"
           title="No events yet"

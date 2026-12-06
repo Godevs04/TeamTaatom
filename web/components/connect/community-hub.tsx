@@ -30,6 +30,8 @@ import {
   Film,
   Gauge,
   BarChart3,
+  Archive,
+  CheckCheck,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -79,6 +81,9 @@ import {
   type CompetitionCustomColumn,
   type CompetitionEntry,
   type CompetitionPointsConfig,
+  type EntryEligibility,
+  type EventListScope,
+  getCompetitionEntryEligibility,
   type LeaderboardRow,
 } from "../../lib/community-api";
 import { contentHref } from "../../lib/content-routes";
@@ -186,6 +191,20 @@ function normalizePointsConfig(
     },
     customColumns,
   };
+}
+
+function isEventEnded(ev: Pick<CommunityEvent, "endsAt" | "isCompleted" | "isArchived">): boolean {
+  return !!ev.isArchived || (!!ev.endsAt && !!ev.isCompleted);
+}
+
+/** Mirrors backend `isEventRegistrationClosed`: registration closes at start time. */
+function isRegistrationClosed(
+  ev: Pick<CommunityEvent, "startsAt" | "registrationClosed"> | null | undefined
+): boolean {
+  if (!ev) return false;
+  if (ev.registrationClosed) return true;
+  const start = ev.startsAt ? new Date(ev.startsAt).getTime() : NaN;
+  return Number.isFinite(start) && Date.now() >= start;
 }
 
 function formatEventCountdown(startsAt: string | Date): string | null {
@@ -364,7 +383,7 @@ function eventSubmissionGateMessage(
 ): string | null {
   switch (gate) {
     case "not_started":
-      return "Uploads open when the event starts. You can browse entries meanwhile.";
+      return "Registration is open until the event starts. Uploads open at the start time for registered participants.";
     case "ended":
       return "This event has ended — uploads are closed.";
     case "closed":
@@ -578,6 +597,7 @@ export function CommunityHub({
   const [manageEventId, setManageEventId] = React.useState<string | null>(null);
   const [groupChats, setGroupChats] = React.useState<CommunityGroupChat[]>([]);
   const [events, setEvents] = React.useState<CommunityEvent[]>([]);
+  const [eventScope, setEventScope] = React.useState<EventListScope>("active");
   const [members, setMembers] = React.useState<CommunityMember[]>([]);
   const [q, setQ] = React.useState("");
   const [chatName, setChatName] = React.useState("");
@@ -628,6 +648,11 @@ export function CommunityHub({
   /** Nearby toggle: media grid vs points/standings (no long scroll). */
   const [entriesBoardTab, setEntriesBoardTab] = React.useState<"entries" | "standings">("entries");
   const [eventEntries, setEventEntries] = React.useState<CompetitionEntry[]>([]);
+  /** Server quota snapshot (team-aware, not limited to the loaded entries page). */
+  const [myEntryEligibility, setMyEntryEligibility] = React.useState<EntryEligibility | null>(
+    null
+  );
+  const [entryCheckKind, setEntryCheckKind] = React.useState<AllowedEntryMedia | null>(null);
   const [eventEntriesLoading, setEventEntriesLoading] = React.useState(false);
   const [eventEntriesHasMore, setEventEntriesHasMore] = React.useState(false);
   const [eventEntriesPage, setEventEntriesPage] = React.useState(1);
@@ -711,7 +736,7 @@ export function CommunityHub({
           const res = await getCommunityEvent(String(initialEventId));
           setEvents(res?.event ? [res.event] : []);
         } else {
-          const res = await listCommunityEvents(pageId);
+          const res = await listCommunityEvents(pageId, 1, 30, eventScope);
           setEvents(res.events || []);
         }
       } else {
@@ -723,7 +748,7 @@ export function CommunityHub({
     } finally {
       setLoading(false);
     }
-  }, [enabled, pageId, tab, q, entriesScreen, initialEventId]);
+  }, [enabled, pageId, tab, q, entriesScreen, initialEventId, eventScope]);
 
   React.useEffect(() => {
     void load();
@@ -752,6 +777,7 @@ export function CommunityHub({
       setManageEventId(null);
       setBoardLoading(true);
       setEventEntries([]);
+      setMyEntryEligibility(null);
       setLeaderboard([]);
       setEventEntriesPage(1);
       setEventEntriesHasMore(false);
@@ -768,6 +794,7 @@ export function CommunityHub({
       );
       setBoardPointsConfig(res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null);
       setEventEntries(entriesRes?.entries || []);
+      setMyEntryEligibility(entriesRes?.myEligibility ?? null);
       setEventEntriesPage(entriesRes?.pageNumber ?? 1);
       setEventEntriesHasMore(!!(entriesRes?.hasMore ?? entriesRes?.pagination?.hasMore));
       setEventEntriesLoading(false);
@@ -799,6 +826,31 @@ export function CommunityHub({
       }
     }
   }, [entriesScreen, pageId, router, communityProfileImage]);
+
+  const startEntryUpload = React.useCallback(
+    async (eventId: string, kind: AllowedEntryMedia, href: string) => {
+      if (entryCheckKind) return;
+      setEntryCheckKind(kind);
+      try {
+        const res = await getCompetitionEntryEligibility(eventId, kind);
+        if (!res.ok) {
+          toast.error(res.reason || "You can’t upload another entry for this event.");
+          const entriesRes = await getCompetitionEntries(eventId, 1, 40).catch(() => null);
+          if (entriesRes) {
+            setEventEntries(entriesRes.entries || []);
+            setMyEntryEligibility(entriesRes.myEligibility ?? null);
+          }
+          return;
+        }
+      } catch {
+        // Network hiccup: the upload endpoint still enforces the quota.
+      } finally {
+        setEntryCheckKind(null);
+      }
+      router.push(href);
+    },
+    [entryCheckKind, router]
+  );
 
   React.useEffect(() => {
     deepLinkEventHandled.current = false;
@@ -2273,16 +2325,68 @@ export function CommunityHub({
               </div>
             ) : null}
 
-            {!entriesScreen && events.length === 0 ? (
+            {!entriesScreen ? (
+              <div
+                role="tablist"
+                aria-label="Event list"
+                className="mb-3 flex gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-zinc-800/60"
+              >
+                {(
+                  [
+                    { key: "active", label: "Upcoming", Icon: Calendar },
+                    { key: "completed", label: "Completed", Icon: Archive },
+                  ] as const
+                ).map(({ key, label, Icon }) => {
+                  const selected = eventScope === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => {
+                        if (selected) return;
+                        setEvents([]);
+                        setEventScope(key);
+                      }}
+                      className={cn(
+                        "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] transition",
+                        selected
+                          ? "bg-white font-bold text-slate-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50"
+                          : "font-semibold text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      )}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {!entriesScreen && events.length === 0 && loading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Loading events…
+              </div>
+            ) : !entriesScreen && events.length === 0 ? (
               <div className="rounded-xl border border-slate-100 bg-slate-50/60 px-4 py-10 text-center dark:border-zinc-800 dark:bg-zinc-800/30">
                 <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400">
-                  <Calendar className="h-5 w-5" />
+                  {eventScope === "completed" ? (
+                    <Archive className="h-5 w-5" />
+                  ) : (
+                    <Calendar className="h-5 w-5" />
+                  )}
                 </div>
-                <p className="font-semibold text-slate-900 dark:text-zinc-50">No events yet</p>
+                <p className="font-semibold text-slate-900 dark:text-zinc-50">
+                  {eventScope === "completed" ? "No completed events" : "No events yet"}
+                </p>
                 <p className="mt-1 text-sm text-slate-500">
-                  {canManageStaff
-                    ? "Schedule a meet-up, trip, or competition for members."
-                    : "Upcoming community events will show up here."}
+                  {eventScope === "completed"
+                    ? "Events move here 48 hours after they end, with their details and results."
+                    : canManageStaff
+                      ? "Schedule a meet-up, trip, or competition for members."
+                      : "Upcoming community events will show up here."}
                 </p>
               </div>
             ) : !entriesScreen ? (
@@ -2299,10 +2403,16 @@ export function CommunityHub({
                     .toUpperCase();
                   const timeLabel = formatEventTimeOnly(ev.startsAt, evTz);
                   const competitionOn = !!ev.competition?.enabled;
-                  const regOpen = ev.registrationOpen !== false && ev.status !== "cancelled";
+                  const evEnded = isEventEnded(ev);
+                  const regClosedByStart = isRegistrationClosed(ev);
+                  const regOpen =
+                    ev.registrationOpen !== false &&
+                    ev.status !== "cancelled" &&
+                    !evEnded &&
+                    !regClosedByStart;
                   const isWaitlisted = !!ev.isWaitlisted;
                   const joinRequestPending = !!ev.joinRequestPending;
-                  const countdown = formatEventCountdown(ev.startsAt);
+                  const countdown = evEnded ? "Ended" : formatEventCountdown(ev.startsAt);
                   const showcase =
                     showcaseByEvent[ev._id] || ev.competition?.showcase || null;
                   const invitePending = !!ev.myTeam?.invitePending;
@@ -2455,7 +2565,7 @@ export function CommunityHub({
                                 Waitlisted
                               </span>
                             ) : null}
-                            {countdown && countdown !== "Started" ? (
+                            {countdown && countdown !== "Started" && !evEnded ? (
                               <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
                                 <Clock className="h-3 w-3" />
                                 {countdown}
@@ -2471,9 +2581,18 @@ export function CommunityHub({
                                     : "By likes"}
                               </span>
                             ) : null}
-                            {!regOpen ? (
+                            {evEnded && ev.status !== "cancelled" ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:text-zinc-300">
+                                <CheckCheck className="h-3 w-3" />
+                                Completed
+                              </span>
+                            ) : !regOpen ? (
                               <span className="rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                                {ev.status === "cancelled" ? "Cancelled" : "Closed"}
+                                {ev.status === "cancelled"
+                                  ? "Cancelled"
+                                  : regClosedByStart
+                                    ? "Registration closed"
+                                    : "Closed"}
                               </span>
                             ) : null}
                           </div>
@@ -4001,33 +4120,68 @@ export function CommunityHub({
                   const submissionGate = getEventSubmissionGate(activeEv);
                   const uploadsOpen = submissionGate === "open";
                   const gateMessage = eventSubmissionGateMessage(submissionGate);
-                  const showPost =
-                    uploadsOpen &&
-                    !!activeEventId &&
-                    allowed.includes("post") &&
-                    canUploadEntryKind(activeEv, myEntries, "post");
-                  const showShort =
-                    uploadsOpen &&
-                    !!activeEventId &&
-                    allowed.includes("short") &&
-                    canUploadEntryKind(activeEv, myEntries, "short");
+                  const canUpload = (kind: AllowedEntryMedia) => {
+                    const serverKind = myEntryEligibility?.kinds?.[kind];
+                    return serverKind
+                      ? serverKind.ok
+                      : canUploadEntryKind(activeEv, myEntries, kind);
+                  };
+                  const detailTeamReady = !!activeEv?.myTeam?.isComplete;
+                  const detailTeamForming = !!(
+                    activeEv?.myTeam &&
+                    activeEv.myTeam.isComplete === false &&
+                    !activeEv.myTeam.invitePending
+                  );
+                  const isParticipant = !!(
+                    (activeEv?.isRegistered &&
+                      !activeEv?.isWaitlisted &&
+                      !activeEv?.joinRequestPending) ||
+                    detailTeamReady
+                  );
+                  const regWindowOpen =
+                    !!activeEv &&
+                    activeEv.status !== "cancelled" &&
+                    !isRegistrationClosed(activeEv);
+                  const canJoinNow =
+                    regWindowOpen &&
+                    isMember &&
+                    activeEv?.registrationOpen !== false &&
+                    !activeEv?.isRegistered &&
+                    !activeEv?.isWaitlisted &&
+                    !activeEv?.joinRequestPending &&
+                    !activeEv?.myTeam;
+                  const detailCanRegisterSolo =
+                    canJoinNow && activeEv?.participationMode !== "group";
+                  const detailCanCreateTeam =
+                    canJoinNow && activeEv?.participationMode !== "individual";
+                  const uploadsForMe = uploadsOpen && isParticipant && !!activeEventId;
+                  const showPost = uploadsForMe && allowed.includes("post") && canUpload("post");
+                  const showShort = uploadsForMe && allowed.includes("short") && canUpload("short");
                   const showLong =
-                    uploadsOpen &&
-                    !!activeEventId &&
-                    allowed.includes("long_video") &&
-                    canUploadEntryKind(activeEv, myEntries, "long_video");
-                  const showOther =
-                    uploadsOpen &&
-                    !!activeEventId &&
-                    allowed.includes("other") &&
-                    canUploadEntryKind(activeEv, myEntries, "other");
+                    uploadsForMe && allowed.includes("long_video") && canUpload("long_video");
+                  const showOther = uploadsForMe && allowed.includes("other") && canUpload("other");
+                  const noUploadActions =
+                    uploadsOpen && !showPost && !showShort && !showLong && !showOther;
                   const atQuota =
-                    uploadsOpen &&
-                    !showPost &&
-                    !showShort &&
-                    !showLong &&
-                    !showOther &&
-                    myEntries.length > 0;
+                    noUploadActions &&
+                    isParticipant &&
+                    (myEntryEligibility
+                      ? (myEntryEligibility.used ?? 0) > 0
+                      : myEntries.length > 0);
+                  const blockedReason =
+                    uploadsOpen && !isParticipant
+                      ? "Registration closed when the event started — only registered participants can upload entries."
+                      : noUploadActions && myEntryEligibility && !myEntryEligibility.ok
+                        ? myEntryEligibility.reason
+                        : null;
+                  const uploadBtnClass =
+                    "flex w-full items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-left text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700 disabled:opacity-70";
+                  const uploadTrail = (kind: AllowedEntryMedia) =>
+                    entryCheckKind === kind ? (
+                      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+                    ) : (
+                      <ChevronRight className="h-4 w-4 shrink-0" />
+                    );
                   const metaRows = [
                     ...(scheduleLabel
                       ? [{ icon: Clock, label: "When", value: scheduleLabel }]
@@ -4175,6 +4329,124 @@ export function CommunityHub({
                         </span>{" "}
                         for this event counts — likes/views start fresh.
                       </p>
+                      {regWindowOpen && activeEv ? (
+                        <div
+                          className={cn(
+                            "mb-3 space-y-2.5 rounded-2xl border p-3.5",
+                            isParticipant
+                              ? "border-emerald-500/20 bg-emerald-500/5"
+                              : "border-slate-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900/60"
+                          )}
+                        >
+                          <p className="flex items-center gap-2 text-sm font-extrabold text-slate-900 dark:text-zinc-50">
+                            {isParticipant ? (
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <Ticket className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                            )}
+                            {isParticipant ? "You’re registered" : "Registration open"}
+                          </p>
+                          <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                            {isParticipant
+                              ? `Uploads unlock at the start time${scheduleLabel ? ` (${scheduleLabel})` : ""}.`
+                              : detailTeamForming
+                                ? `Your team is forming (${Math.max(1, Number(activeEv.myTeam?.memberCount) || 1)}/${Math.max(2, Number(activeEv.myTeam?.expectedSize) || 2)}). Everyone must accept before the event starts.`
+                                : activeEv.myTeam?.invitePending
+                                  ? "You have a team invite — accept or decline it in Notifications before the event starts."
+                                  : activeEv.isWaitlisted
+                                    ? "You’re on the waitlist. You’ll be moved in if a spot opens before the start."
+                                    : activeEv.joinRequestPending
+                                      ? "Your join request is waiting for host approval."
+                                      : !isMember
+                                        ? "Join this community to register for the event."
+                                        : activeEv.registrationOpen === false
+                                          ? "The host has paused registration."
+                                          : `Register before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ""}. Registration closes at the start time and only registered participants can upload.`}
+                          </p>
+                          {detailCanRegisterSolo || detailCanCreateTeam ? (
+                            <div className="flex gap-2">
+                              {detailCanRegisterSolo ? (
+                                <Button
+                                  size="sm"
+                                  className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
+                                  disabled={registeringEventId === activeEv._id}
+                                  onClick={async () => {
+                                    if (registeringEventId === activeEv._id) return;
+                                    setRegisteringEventId(activeEv._id);
+                                    try {
+                                      const res = await registerForCommunityEvent(activeEv._id);
+                                      toast.success(
+                                        res?.joinRequestPending
+                                          ? "Join request sent — waiting for host"
+                                          : res?.isWaitlisted || activeEv.isFull
+                                            ? "Joined waitlist"
+                                            : "Registered"
+                                      );
+                                      await load();
+                                      const entriesRes = await getCompetitionEntries(
+                                        activeEv._id,
+                                        1,
+                                        40
+                                      ).catch(() => null);
+                                      if (entriesRes) {
+                                        setEventEntries(entriesRes.entries || []);
+                                        setMyEntryEligibility(entriesRes.myEligibility ?? null);
+                                      }
+                                    } catch (e) {
+                                      toast.error(getFriendlyErrorMessage(e));
+                                    } finally {
+                                      setRegisteringEventId((id) =>
+                                        id === activeEv._id ? null : id
+                                      );
+                                    }
+                                  }}
+                                >
+                                  {registeringEventId === activeEv._id ? (
+                                    <>
+                                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                      Please wait…
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Ticket className="mr-1.5 h-4 w-4" />
+                                      {activeEv.visibility === "private"
+                                        ? "Request to join"
+                                        : activeEv.isFull
+                                          ? "Join waitlist"
+                                          : "Register"}
+                                    </>
+                                  )}
+                                </Button>
+                              ) : null}
+                              {detailCanCreateTeam ? (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className={cn(
+                                    "h-10 rounded-xl text-sm font-semibold",
+                                    detailCanRegisterSolo ? "px-4" : "flex-1"
+                                  )}
+                                  onClick={() => {
+                                    setTeamInviteMode("create");
+                                    setTeamEventId(activeEv._id);
+                                    setTeamName("");
+                                    setTeamSize(
+                                      activeEv.teamSize != null ? String(activeEv.teamSize) : "2"
+                                    );
+                                    setTeamMemberIds([]);
+                                    setTeamQ("");
+                                    setTeamCandidates([]);
+                                    window.scrollTo({ top: 0, behavior: "smooth" });
+                                  }}
+                                >
+                                  <Users className="mr-1.5 h-4 w-4" />
+                                  Create team
+                                </Button>
+                              ) : null}
+                            </div>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {gateMessage ? (
                         <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-sky-100 bg-sky-50 px-3.5 py-3 text-sm font-medium text-sky-950 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-100">
                           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300">
@@ -4182,17 +4454,30 @@ export function CommunityHub({
                           </span>
                           <span>{gateMessage}</span>
                         </div>
-                      ) : atQuota ? (
+                      ) : atQuota || blockedReason ? (
                         <div className="mb-3 rounded-2xl bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
-                          You’ve hit the entry limit ({formatEventQuotaLabel(activeEv)}). Ask the
-                          host to remove one before uploading again.
+                          {atQuota
+                            ? `${
+                                myEntryEligibility?.mode === "team"
+                                  ? "Your team has"
+                                  : "You’ve"
+                              } hit the entry limit (${formatEventQuotaLabel(activeEv)}). Ask the host to remove one before uploading again.`
+                            : blockedReason}
                         </div>
                       ) : activeEventId ? (
                         <div className="mb-3 space-y-2">
                           {showPost ? (
-                            <Link
-                              href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            <button
+                              type="button"
+                              disabled={!!entryCheckKind}
+                              onClick={() =>
+                                void startEntryUpload(
+                                  activeEventId,
+                                  "post",
+                                  `/create?mode=post&eventId=${encodeURIComponent(activeEventId)}`
+                                )
+                              }
+                              className={uploadBtnClass}
                             >
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
                                 <ImagePlus className="h-4 w-4 opacity-95" />
@@ -4203,13 +4488,21 @@ export function CommunityHub({
                                   New photos · likes start at 0
                                 </span>
                               </span>
-                              <ChevronRight className="h-4 w-4 shrink-0" />
-                            </Link>
+                              {uploadTrail("post")}
+                            </button>
                           ) : null}
                           {showShort ? (
-                            <Link
-                              href={`/create?mode=short&eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            <button
+                              type="button"
+                              disabled={!!entryCheckKind}
+                              onClick={() =>
+                                void startEntryUpload(
+                                  activeEventId,
+                                  "short",
+                                  `/create?mode=short&eventId=${encodeURIComponent(activeEventId)}`
+                                )
+                              }
+                              className={uploadBtnClass}
                             >
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
                                 <Film className="h-4 w-4 opacity-95" />
@@ -4220,13 +4513,21 @@ export function CommunityHub({
                                   New short · views start at 0
                                 </span>
                               </span>
-                              <ChevronRight className="h-4 w-4 shrink-0" />
-                            </Link>
+                              {uploadTrail("short")}
+                            </button>
                           ) : null}
                           {showLong ? (
-                            <Link
-                              href={`/upload-long-video?eventId=${encodeURIComponent(activeEventId)}`}
-                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            <button
+                              type="button"
+                              disabled={!!entryCheckKind}
+                              onClick={() =>
+                                void startEntryUpload(
+                                  activeEventId,
+                                  "long_video",
+                                  `/upload-long-video?eventId=${encodeURIComponent(activeEventId)}`
+                                )
+                              }
+                              className={uploadBtnClass}
                             >
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
                                 <Video className="h-4 w-4 opacity-95" />
@@ -4237,13 +4538,21 @@ export function CommunityHub({
                                   One long video · no creator approval
                                 </span>
                               </span>
-                              <ChevronRight className="h-4 w-4 shrink-0" />
-                            </Link>
+                              {uploadTrail("long_video")}
+                            </button>
                           ) : null}
                           {showOther ? (
-                            <Link
-                              href={`/create?mode=post&eventId=${encodeURIComponent(activeEventId)}&entryKind=other`}
-                              className="flex items-center gap-3 rounded-2xl bg-gradient-to-r from-sky-600 to-sky-800 px-3.5 py-3.5 text-white shadow-sm transition hover:from-sky-500 hover:to-sky-700"
+                            <button
+                              type="button"
+                              disabled={!!entryCheckKind}
+                              onClick={() =>
+                                void startEntryUpload(
+                                  activeEventId,
+                                  "other",
+                                  `/create?mode=post&eventId=${encodeURIComponent(activeEventId)}&entryKind=other`
+                                )
+                              }
+                              className={uploadBtnClass}
                             >
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15">
                                 <ImagePlus className="h-4 w-4 opacity-95" />
@@ -4254,8 +4563,8 @@ export function CommunityHub({
                                   Score cards, sheets, etc.
                                 </span>
                               </span>
-                              <ChevronRight className="h-4 w-4 shrink-0" />
-                            </Link>
+                              {uploadTrail("other")}
+                            </button>
                           ) : null}
                         </div>
                       ) : null}
@@ -4380,6 +4689,7 @@ export function CommunityHub({
                           try {
                             const res = await getCompetitionEntries(activeEventId, 1, 40);
                             setEventEntries(res.entries || []);
+                            setMyEntryEligibility(res.myEligibility ?? null);
                             setEventEntriesPage(res.pageNumber ?? 1);
                             setEventEntriesHasMore(
                               !!(res.hasMore ?? res.pagination?.hasMore)
@@ -4706,6 +5016,9 @@ export function CommunityHub({
                                                           40
                                                         );
                                                       setEventEntries(entriesRes.entries || []);
+                                                      setMyEntryEligibility(
+                                                        entriesRes.myEligibility ?? null
+                                                      );
                                                       setEventEntriesPage(
                                                         entriesRes.pageNumber ?? 1
                                                       );

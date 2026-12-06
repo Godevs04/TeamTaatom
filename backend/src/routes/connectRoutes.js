@@ -316,6 +316,12 @@ router.get(
   communityController.getCompetitionEntries
 );
 router.get(
+  '/events/:eventId/competition/eligibility',
+  validateEventId,
+  authMiddleware,
+  communityController.getCompetitionEntryEligibility
+);
+router.get(
   '/events/:eventId/competition/leaderboard',
   validateEventId,
   authMiddleware,

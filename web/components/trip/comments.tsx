@@ -158,7 +158,7 @@ export function TripComments({ postId }: { postId: string }) {
     },
   });
 
-  const comments: Comment[] = q.data?.comments || [];
+  const comments: Comment[] = React.useMemo(() => q.data?.comments || [], [q.data?.comments]);
   const commentsDisabled = !!q.data?.commentsDisabled;
   const postOwnerId = q.data?.user?._id;
 

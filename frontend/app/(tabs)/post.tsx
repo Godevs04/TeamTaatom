@@ -27,7 +27,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as MediaLibrary from "expo-media-library/legacy";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../context/ThemeContext";
 import { useAlert } from "../../context/AlertContext";
@@ -54,6 +54,7 @@ import { searchPlace } from "../../utils/placeDetection";
 import { createPost, createPostWithProgress, createShort, createShortWithProgress, getPosts, getShorts } from "../../services/posts";
 import { getUserFromStorage, getCurrentUser } from "../../services/auth";
 import { getProfile } from "../../services/profile";
+import { getCompetitionEntryEligibility } from "../../services/community";
 import { UserType } from "../../types/user";
 import ProgressAlert from "../../components/ProgressAlert";
 import { optimizeImageForUpload, shouldOptimizeImage, getOptimalQuality, processImageToAspect } from "../../utils/imageOptimization";
@@ -395,7 +396,7 @@ const resolveAndSnapLocation = async (
 };
 
 export default function PostScreen() {
-  const { showSuccess, showError, showConfirm } = useAlert();
+  const { showSuccess, showError, showWarning, showConfirm } = useAlert();
   const isFocused = useIsFocused();
   const videoRef = useRef<AvVideo | null>(null);
   const previewSoundRef = useRef<SongSound | null>(null);
@@ -920,6 +921,45 @@ export default function PostScreen() {
   const { theme, mode } = useTheme();
   const insets = useSafeAreaInsets();
   const { handleScroll } = useScrollToHideNav();
+
+  // Event entry: block at the first step when the quota is already used up,
+  // instead of letting the user pick/edit media and fail on the final upload.
+  const eventEntryKind = eventEntryMediaKind ?? (postType === 'short' ? 'short' : 'post');
+  useFocusEffect(
+    useCallback(() => {
+      if (!eventIdParam) return;
+      let cancelled = false;
+      getCompetitionEntryEligibility(eventIdParam, eventEntryKind)
+        .then((res) => {
+          if (cancelled || res.ok) return;
+          showWarning(
+            res.reason || 'You can’t upload another entry for this event.',
+            'Entry limit reached',
+            () => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/(tabs)/home');
+            }
+          );
+        })
+        .catch(() => {
+          // Upload endpoint still enforces the quota.
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [eventIdParam, eventEntryKind, showWarning, router])
+  );
+
+  // Tab screens keep their params; without this, reopening Post from the tab bar
+  // after an event upload would still be treated as an event entry.
+  const navigation = useNavigation();
+  useFocusEffect(
+    useCallback(() => {
+      return () => {
+        navigation.setParams({ eventId: undefined, entryKind: undefined } as never);
+      };
+    }, [navigation])
+  );
   
   // Draft saving
   const DRAFT_KEY = 'postDraft';

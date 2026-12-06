@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Camera, Check, Film, ImagePlus, Loader2, Lock, UploadCloud, X } from "lucide-react";
+import { Ban, Camera, Check, Film, ImagePlus, Loader2, Lock, UploadCloud, X } from "lucide-react";
 import { getVideoCreatorStatus, uploadLongVideo } from "../../../lib/api";
+import { getCompetitionEntryEligibility } from "../../../lib/community-api";
 import { getFriendlyErrorMessage } from "../../../lib/auth-errors";
 import { Button } from "../../../components/ui/button";
 import { ImageCropModal, type AspectPreset } from "../../../components/create/image-crop-modal";
@@ -99,7 +100,22 @@ export default function UploadLongVideoPage() {
     queryFn: getVideoCreatorStatus,
     enabled: !eventScoped,
   });
-  const canUpload = eventScoped || !!statusQ.data?.canUpload;
+  // Event entries skip creator approval but must be within the entry quota — checked
+  // before the picker so users at the limit never reach the publish step.
+  const eligibilityQ = useQuery({
+    queryKey: ["event-entry-eligibility", eventId, "long_video"],
+    queryFn: () => getCompetitionEntryEligibility(eventId, "long_video"),
+    enabled: eventScoped,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: false,
+  });
+  const entryBlockedReason =
+    eventScoped && eligibilityQ.data && !eligibilityQ.data.ok
+      ? eligibilityQ.data.reason || "You can’t upload another entry for this event."
+      : null;
+  const canUpload = eventScoped ? !entryBlockedReason : !!statusQ.data?.canUpload;
 
   React.useEffect(() => {
     return () => {
@@ -232,6 +248,25 @@ export default function UploadLongVideoPage() {
       {!eventScoped && statusQ.isPending ? (
         <div className="flex items-center justify-center py-16 text-slate-500">
           <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Checking creator access…
+        </div>
+      ) : eventScoped && eligibilityQ.isPending ? (
+        <div className="flex items-center justify-center py-16 text-slate-500">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Checking your entry limit…
+        </div>
+      ) : entryBlockedReason && uploadedId === null ? (
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/90">
+          <Ban className="mx-auto h-10 w-10 text-amber-500" />
+          <p className="mt-3 font-semibold text-slate-900 dark:text-zinc-50">Entry limit reached</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">{entryBlockedReason}</p>
+          <Button
+            className="mt-4 rounded-xl"
+            onClick={() => {
+              if (window.history.length > 1) router.back();
+              else router.replace("/connect");
+            }}
+          >
+            Back to event
+          </Button>
         </div>
       ) : !canUpload ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/90">
