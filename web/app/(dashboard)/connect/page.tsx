@@ -18,7 +18,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { connectGetCommunities, connectGetMyPages, MAX_COMMUNITIES_PER_USER } from "@/lib/connect-api";
-import { listEventsFeed, type CommunityEvent } from "@/lib/community-api";
+import { listEventsFeed, type CommunityEvent, type EventListScope } from "@/lib/community-api";
 import { FindUsersPanel } from "@/components/connect/find-users-panel";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -111,7 +111,8 @@ function EventCard({ event }: { event: CommunityEvent }) {
   const mon = Number.isFinite(starts.getTime())
     ? starts.toLocaleDateString(undefined, { timeZone: evTz, month: "short" }).toUpperCase()
     : "";
-  const countdown = formatCountdown(event.startsAt);
+  const ended = !!event.isArchived || (!!event.endsAt && !!event.isCompleted);
+  const countdown = ended ? null : formatCountdown(event.startsAt);
   const imageHint = String(event.coverImage || event.page?.profileImage || "").trim();
   const href = pageId
     ? connectEventPath(String(event._id), {
@@ -179,7 +180,12 @@ function EventCard({ event }: { event: CommunityEvent }) {
                 Competition
               </span>
             ) : null}
-            {countdown ? (
+            {ended ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-500/10 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:text-zinc-300">
+                <Archive className="h-3 w-3" />
+                Completed
+              </span>
+            ) : countdown ? (
               <span className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[10px] font-bold text-sky-700 dark:text-sky-300">
                 {countdown}
               </span>
@@ -256,6 +262,7 @@ export default function ConnectHubPage() {
   const [activeTab, setActiveTab] = React.useState<TabType>("community");
   const [communitiesPage, setCommunitiesPage] = React.useState(1);
   const [eventPage, setEventPage] = React.useState(1);
+  const [eventScope, setEventScope] = React.useState<EventListScope>("active");
 
   const communitiesQuery = useQuery({
     queryKey: ["connect-communities", communitiesPage],
@@ -273,8 +280,8 @@ export default function ConnectHubPage() {
   const ownedCommunityCount = myPagesQuery.data?.ownedCount ?? 0;
 
   const eventsQuery = useQuery({
-    queryKey: ["connect-events-feed", eventPage],
-    queryFn: () => listEventsFeed(eventPage, 12),
+    queryKey: ["connect-events-feed", eventScope, eventPage],
+    queryFn: () => listEventsFeed(eventPage, 12, eventScope),
     enabled: activeTab === "event",
   });
 
@@ -403,6 +410,42 @@ export default function ConnectHubPage() {
 
         {activeTab === "event" && (
           <>
+            <div
+              role="tablist"
+              aria-label="Event list"
+              className="mb-4 flex gap-1 rounded-xl bg-slate-100/80 p-1 dark:bg-zinc-800/60"
+            >
+              {(
+                [
+                  { key: "active", label: "Upcoming", Icon: CalendarDays },
+                  { key: "completed", label: "Completed", Icon: Archive },
+                ] as const
+              ).map(({ key, label, Icon }) => {
+                const selected = eventScope === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => {
+                      if (selected) return;
+                      setEventScope(key);
+                      setEventPage(1);
+                    }}
+                    className={cn(
+                      "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm transition",
+                      selected
+                        ? "bg-white font-bold text-slate-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-50"
+                        : "font-semibold text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
             {eventsQuery.isLoading && (
               <div className="flex justify-center py-16">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -413,7 +456,9 @@ export default function ConnectHubPage() {
             )}
             {!eventsQuery.isLoading && !eventsQuery.isError && feedEvents.length === 0 && (
               <p className="text-center text-sm text-slate-500 dark:text-zinc-400">
-                No public or joined events yet.
+                {eventScope === "completed"
+                  ? "No completed events yet. Events move here 48 hours after they end."
+                  : "No public or joined events yet."}
               </p>
             )}
             <div className="space-y-3">

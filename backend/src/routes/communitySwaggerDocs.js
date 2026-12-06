@@ -309,7 +309,9 @@
  *     description: |
  *       Returns published **public** events across communities, plus any event the
  *       authenticated user has joined (registered, waitlisted, or on a team) even if
- *       visibility is members/private. Sorted by startsAt ascending.
+ *       visibility is members/private.
+ *       `scope=active` (default): upcoming, running, or ended less than 48h ago — startsAt ascending.
+ *       `scope=completed`: ended 48h+ ago (completion = endsAt, or startsAt when no end) — newest first.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -325,9 +327,17 @@
  *           type: integer
  *           default: 20
  *           maximum: 50
+ *       - in: query
+ *         name: scope
+ *         schema:
+ *           type: string
+ *           enum: [active, completed]
+ *           default: active
  *     responses:
  *       200:
- *         description: events[] (with page name/image, isRegistered, competition) + pagination
+ *         description: |
+ *           events[] (with page name/image, isRegistered, competition, isCompleted, isArchived,
+ *           completedAt, archivesAt) + scope + pagination
  */
 
 /**
@@ -335,6 +345,11 @@
  * /api/v1/connect/page/{pageId}/events:
  *   get:
  *     summary: List community events
+ *     description: |
+ *       `scope=active` (default) lists upcoming, running, and recently ended (< 48h) events.
+ *       `scope=completed` lists events that ended 48h+ ago, newest first. Completed events stay
+ *       readable via get event / entries / leaderboard / showcase; register and team creation
+ *       return 400 "This event has ended".
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -344,9 +359,26 @@
  *         required: true
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: scope
+ *         schema:
+ *           type: string
+ *           enum: [active, completed]
+ *           default: active
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 30
+ *           maximum: 50
  *     responses:
  *       200:
- *         description: events[] with isRegistered, canManage
+ *         description: events[] with isRegistered, canManage, isCompleted, isArchived, completedAt, archivesAt
  *   post:
  *     summary: Create community event
  *     description: |
@@ -533,6 +565,11 @@
  *     summary: Register for an event (individual)
  *     description: |
  *       Solo registration. Adds user to event chat + announcement channel when active.
+ *       **Registration window:** open until `startsAt`; from the start time register, create team,
+ *       accept team invite, and fresh invites return 400 "Registration is closed — the event has
+ *       started". Competition uploads open at `startsAt` and require a registration made before
+ *       then (active individual registration or a complete team) — uploading never auto-registers.
+ *       Events expose `registrationClosed` (boolean).
  *       Team-only (`group`) events must use create team instead.
  *       On `both` events: individual XOR team — blocked if the user is captain, member, or
  *       has a pending invite on any non-withdrawn team for this event.
@@ -1037,6 +1074,40 @@
  *     responses:
  *       200:
  *         description: Submission removed; entrant notified
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/competition/eligibility:
+ *   get:
+ *     summary: Pre-check whether the viewer can start a new competition entry
+ *     description: |
+ *       Read-only (claims no seat). Applies the same rules as the upload endpoints:
+ *       schedule/competition window, community membership, complete team roster,
+ *       capacity, allowed media, and entry quota (team quota is shared by all members).
+ *       Clients call this **before** opening the media picker so users at the limit are
+ *       stopped at step one. The same object is returned as `myEligibility` on
+ *       `GET /competition/entries`.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: kind
+ *         description: When set, top-level ok/reason reflect this entry kind only.
+ *         schema:
+ *           type: string
+ *           enum: [post, short, long_video, other]
+ *     responses:
+ *       200:
+ *         description: |
+ *           { ok, reason, mode, quota, used, usedByKind, allowedMedia,
+ *             kinds: { post|short|long_video|other: { ok, reason } } }
  */
 
 /**

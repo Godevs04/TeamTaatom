@@ -70,6 +70,7 @@ const {
   formatEntryQuotaLabel,
   clampEntryQuota,
   assertEventSubmissionWindow,
+  individualRegistrationGate,
 } = require('../utils/communityEventUpload');
 
 const {
@@ -643,6 +644,15 @@ describe('Event submission window', () => {
     startsAt: null,
     endsAt: null,
   };
+
+  test('uploads require a registration made before start (no auto-register)', () => {
+    expect(individualRegistrationGate({ status: 'active' }).ok).toBe(true);
+    expect(individualRegistrationGate(null).ok).toBe(false);
+    expect(individualRegistrationGate(null).reason).toMatch(/registered before the event started/i);
+    expect(individualRegistrationGate({ status: 'cancelled' }).ok).toBe(false);
+    expect(individualRegistrationGate({ status: 'waitlisted' }).reason).toMatch(/waitlist/i);
+    expect(individualRegistrationGate({ status: 'pending' }).reason).toMatch(/pending/i);
+  });
 
   test('blocks uploads before event.startsAt', () => {
     const now = new Date('2026-06-01T12:00:00.000Z');

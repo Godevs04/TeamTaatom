@@ -18,7 +18,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { confirmDestructive } from '../../utils/confirmDestructive';
 import { useTheme } from '../../context/ThemeContext';
 import DateTimeField from '../ui/DateTimeField';
@@ -75,7 +75,10 @@ import {
   CompetitionCustomColumn,
   CompetitionEntry,
   CompetitionPointsConfig,
+  EntryEligibility,
+  EventListScope,
   LeaderboardRow,
+  getCompetitionEntryEligibility,
 } from '../../services/community';
 import { contentRoute } from '../../utils/contentRoutes';
 import { connectEventPath } from '../../utils/connectRoutes';
@@ -170,6 +173,20 @@ function normalizePointsConfig(
     },
     customColumns,
   };
+}
+
+function isEventEnded(ev: Pick<CommunityEvent, 'endsAt' | 'isCompleted' | 'isArchived'>): boolean {
+  return !!ev.isArchived || (!!ev.endsAt && !!ev.isCompleted);
+}
+
+/** Mirrors backend `isEventRegistrationClosed`: registration closes at start time. */
+function isRegistrationClosed(
+  ev: Pick<CommunityEvent, 'startsAt' | 'registrationClosed'> | null | undefined
+): boolean {
+  if (!ev) return false;
+  if (ev.registrationClosed) return true;
+  const start = ev.startsAt ? new Date(ev.startsAt).getTime() : NaN;
+  return Number.isFinite(start) && Date.now() >= start;
 }
 
 function formatEventCountdown(startsAt: string | Date): string | null {
@@ -536,7 +553,7 @@ function eventSubmissionGateMessage(
 ): string | null {
   switch (gate) {
     case 'not_started':
-      return 'Uploads open when the event starts. You can browse entries meanwhile.';
+      return 'Registration is open until the event starts. Uploads open at the start time for registered participants.';
     case 'ended':
       return 'This event has ended — uploads are closed.';
     case 'closed':
@@ -631,6 +648,7 @@ export default function CommunityHub({
 
   const [groupChats, setGroupChats] = useState<CommunityGroupChat[]>([]);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const [eventScope, setEventScope] = useState<EventListScope>('active');
   const [members, setMembers] = useState<any[]>([]);
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [findQuery, setFindQuery] = useState('');
@@ -684,6 +702,9 @@ export default function CommunityHub({
   const [entriesBoardTab, setEntriesBoardTab] = useState<'entries' | 'standings'>('entries');
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
   const [eventEntries, setEventEntries] = useState<CompetitionEntry[]>([]);
+  /** Server quota snapshot (team-aware, not limited to the loaded entries page). */
+  const [myEntryEligibility, setMyEntryEligibility] = useState<EntryEligibility | null>(null);
+  const [entryCheckKind, setEntryCheckKind] = useState<AllowedEntryMedia | null>(null);
   const [eventEntriesLoading, setEventEntriesLoading] = useState(false);
   const [eventEntriesHasMore, setEventEntriesHasMore] = useState(false);
   const [eventEntriesPage, setEventEntriesPage] = useState(1);
@@ -789,7 +810,7 @@ export default function CommunityHub({
           const res = await getCommunityEvent(String(initialEventId));
           setEvents(res?.event ? [res.event] : []);
         } else {
-          const res = await listCommunityEvents(pageId);
+          const res = await listCommunityEvents(pageId, 1, 30, eventScope);
           setEvents(res.events || []);
         }
       } else {
@@ -801,7 +822,7 @@ export default function CommunityHub({
     } finally {
       setLoading(false);
     }
-  }, [isCommunity, pageId, tab, findQuery, entriesScreen, initialEventId]);
+  }, [isCommunity, pageId, tab, findQuery, entriesScreen, initialEventId, eventScope]);
 
   useEffect(() => {
     void loadTab();
@@ -1212,10 +1233,14 @@ export default function CommunityHub({
       const res = await getCompetitionEntries(eventId, page, 40);
       const next = res.entries || [];
       setEventEntries((prev) => (append ? [...prev, ...next] : next));
+      if (!append) setMyEntryEligibility(res.myEligibility ?? null);
       setEventEntriesPage(res.pageNumber || res.pagination?.page || page);
       setEventEntriesHasMore(!!(res.hasMore ?? res.pagination?.hasMore));
     } catch {
-      if (!append) setEventEntries([]);
+      if (!append) {
+        setEventEntries([]);
+        setMyEntryEligibility(null);
+      }
       setEventEntriesHasMore(false);
     } finally {
       setEventEntriesLoading(false);
@@ -1244,6 +1269,7 @@ export default function CommunityHub({
     setCompetitionFeedback(null);
     setManageEventId(null);
     setEventEntries([]);
+    setMyEntryEligibility(null);
     setEventEntriesHasMore(false);
     setEventEntriesPage(1);
     setBoardLoading(true);
@@ -1265,6 +1291,42 @@ export default function CommunityHub({
       if (competitionLoadGen.current === gen) setBoardLoading(false);
     }
   };
+
+  // Returning from an upload: reload entries + quota so a used-up limit hides the buttons.
+  const entriesFocusSeen = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!entriesScreen || !eventDetailId) return;
+      if (!entriesFocusSeen.current) {
+        entriesFocusSeen.current = true;
+        return;
+      }
+      void refreshEventEntries(eventDetailId, 1, false);
+      void refreshCompetitionBoard(eventDetailId);
+    }, [entriesScreen, eventDetailId, refreshEventEntries, refreshCompetitionBoard])
+  );
+
+  const startEntryUpload = useCallback(
+    async (eventId: string, kind: AllowedEntryMedia, href: string) => {
+      if (entryCheckKind) return;
+      setEntryCheckKind(kind);
+      try {
+        const res = await getCompetitionEntryEligibility(eventId, kind);
+        if (!res.ok) {
+          Alert.alert('Entry limit reached', res.reason || 'You can’t upload another entry for this event.');
+          void refreshEventEntries(eventId, 1, false);
+          return;
+        }
+      } catch {
+        // Network hiccup: let the upload endpoint enforce the quota.
+      } finally {
+        setEntryCheckKind(null);
+      }
+      if (!entriesScreen) setEventDetailId(null);
+      router.push(href as never);
+    },
+    [entryCheckKind, entriesScreen, refreshEventEntries, router]
+  );
 
   useEffect(() => {
     deepLinkEventHandled.current = false;
@@ -1793,18 +1855,82 @@ export default function CommunityHub({
           </View>
         ) : null}
 
+        {tab === 'events' && !(entriesScreen && initialEventId) ? (
+          <View
+            style={[
+              styles.eventScopeBar,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)' },
+            ]}
+          >
+            {(
+              [
+                { key: 'active', label: 'Upcoming', icon: 'calendar-outline' },
+                { key: 'completed', label: 'Completed', icon: 'archive-outline' },
+              ] as const
+            ).map((opt) => {
+              const selected = eventScope === opt.key;
+              return (
+                <TouchableOpacity
+                  key={opt.key}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    if (selected) return;
+                    setEvents([]);
+                    setEventScope(opt.key);
+                  }}
+                  style={[
+                    styles.eventScopeBtn,
+                    selected && {
+                      backgroundColor: isDark ? 'rgba(255,255,255,0.12)' : '#FFFFFF',
+                      ...Platform.select({
+                        ios: {
+                          shadowColor: '#0f172a',
+                          shadowOpacity: 0.08,
+                          shadowRadius: 6,
+                          shadowOffset: { width: 0, height: 2 },
+                        },
+                        android: { elevation: 1 },
+                      }),
+                    },
+                  ]}
+                >
+                  <Ionicons name={opt.icon} size={14} color={selected ? ink : muted} />
+                  <Text
+                    style={{
+                      color: selected ? ink : muted,
+                      fontSize: 13,
+                      fontWeight: selected ? '700' : '600',
+                    }}
+                  >
+                    {opt.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        ) : null}
+
         {!(loading && events.length === 0) && tab === 'events' ? (
           <View style={styles.list}>
             {events.length === 0 ? (
-              <EmptyState
-                icon="calendar-outline"
-                title="No events yet"
-                subtitle={
-                  canManageStaff
-                    ? 'Schedule a meet-up, trip, or competition for members.'
-                    : 'Upcoming community events will show up here.'
-                }
-              />
+              eventScope === 'completed' ? (
+                <EmptyState
+                  icon="archive-outline"
+                  title="No completed events"
+                  subtitle="Events move here 48 hours after they end, with their details and results."
+                />
+              ) : (
+                <EmptyState
+                  icon="calendar-outline"
+                  title="No events yet"
+                  subtitle={
+                    canManageStaff
+                      ? 'Schedule a meet-up, trip, or competition for members.'
+                      : 'Upcoming community events will show up here.'
+                  }
+                />
+              )
             ) : (
               <FlashList
                 data={events}
@@ -1822,10 +1948,16 @@ export default function CommunityHub({
                   .toUpperCase();
                 const timeLabel = formatEventTimeOnly(ev.startsAt, evTz);
                 const competitionOn = !!ev.competition?.enabled;
-                const regOpen = ev.registrationOpen !== false && ev.status !== 'cancelled';
+                const evEnded = isEventEnded(ev);
+                const regClosedByStart = isRegistrationClosed(ev);
+                const regOpen =
+                  ev.registrationOpen !== false &&
+                  ev.status !== 'cancelled' &&
+                  !evEnded &&
+                  !regClosedByStart;
                 const isWaitlisted = !!ev.isWaitlisted;
                 const joinRequestPending = !!ev.joinRequestPending;
-                const countdown = formatEventCountdown(ev.startsAt);
+                const countdown = evEnded ? 'Ended' : formatEventCountdown(ev.startsAt);
                 const invitePending = !!ev.myTeam?.invitePending;
                 const teamForming = !!(
                   ev.myTeam &&
@@ -2138,7 +2270,33 @@ export default function CommunityHub({
                               </Text>
                             </View>
                           ) : null}
-                          {!regOpen ? (
+                          {evEnded && ev.status !== 'cancelled' ? (
+                            <View
+                              style={[
+                                styles.miniBadge,
+                                {
+                                  backgroundColor: isDark
+                                    ? 'rgba(148,163,184,0.18)'
+                                    : 'rgba(71,85,105,0.1)',
+                                },
+                              ]}
+                            >
+                              <Ionicons
+                                name="checkmark-done"
+                                size={11}
+                                color={isDark ? '#CBD5E1' : '#475569'}
+                              />
+                              <Text
+                                style={{
+                                  color: isDark ? '#CBD5E1' : '#475569',
+                                  fontSize: 10,
+                                  fontWeight: '700',
+                                }}
+                              >
+                                Completed
+                              </Text>
+                            </View>
+                          ) : !regOpen ? (
                             <View
                               style={[
                                 styles.miniBadge,
@@ -2150,7 +2308,11 @@ export default function CommunityHub({
                               ]}
                             >
                               <Text style={{ color: muted, fontSize: 10, fontWeight: '700' }}>
-                                {ev.status === 'cancelled' ? 'Cancelled' : 'Closed'}
+                                {ev.status === 'cancelled'
+                                  ? 'Cancelled'
+                                  : regClosedByStart
+                                    ? 'Registration closed'
+                                    : 'Closed'}
                               </Text>
                             </View>
                           ) : null}
@@ -5654,8 +5816,47 @@ export default function CommunityHub({
                   icon: keyof typeof Ionicons.glyphMap;
                   href: string;
                 }> = [];
-                if (eventDetailId && uploadsOpen) {
-                  if (allowed.includes('post') && canUploadEntryKind(detailEv, myEntries, 'post')) {
+                const canUpload = (kind: AllowedEntryMedia) => {
+                  const serverKind = myEntryEligibility?.kinds?.[kind];
+                  return serverKind
+                    ? serverKind.ok
+                    : canUploadEntryKind(detailEv, myEntries, kind);
+                };
+                const detailTeamReady = !!detailEv?.myTeam?.isComplete;
+                const detailTeamForming = !!(
+                  detailEv?.myTeam &&
+                  detailEv.myTeam.isComplete === false &&
+                  !detailEv.myTeam.invitePending
+                );
+                const isParticipant = !!(
+                  (detailEv?.isRegistered && !detailEv?.isWaitlisted && !detailEv?.joinRequestPending) ||
+                  detailTeamReady
+                );
+                const regWindowOpen =
+                  !!detailEv &&
+                  detailEv.status !== 'cancelled' &&
+                  !isRegistrationClosed(detailEv);
+                const detailCanRegisterSolo =
+                  regWindowOpen &&
+                  isMember &&
+                  detailEv?.registrationOpen !== false &&
+                  !detailEv?.isRegistered &&
+                  !detailEv?.isWaitlisted &&
+                  !detailEv?.joinRequestPending &&
+                  !detailEv?.myTeam &&
+                  detailEv?.participationMode !== 'group';
+                const detailCanCreateTeam =
+                  regWindowOpen &&
+                  isMember &&
+                  detailEv?.registrationOpen !== false &&
+                  !detailEv?.isRegistered &&
+                  !detailEv?.isWaitlisted &&
+                  !detailEv?.joinRequestPending &&
+                  !detailEv?.myTeam &&
+                  detailEv?.participationMode !== 'individual';
+                const notRegisteredAfterStart = uploadsOpen && !isParticipant;
+                if (eventDetailId && uploadsOpen && isParticipant) {
+                  if (allowed.includes('post') && canUpload('post')) {
                     uploadActions.push({
                       key: 'post',
                       label: 'Upload post',
@@ -5664,7 +5865,7 @@ export default function CommunityHub({
                       href: `/(tabs)/post?postType=photo&eventId=${encodeURIComponent(eventDetailId)}`,
                     });
                   }
-                  if (allowed.includes('short') && canUploadEntryKind(detailEv, myEntries, 'short')) {
+                  if (allowed.includes('short') && canUpload('short')) {
                     uploadActions.push({
                       key: 'short',
                       label: 'Upload short',
@@ -5673,10 +5874,7 @@ export default function CommunityHub({
                       href: `/(tabs)/post?postType=short&eventId=${encodeURIComponent(eventDetailId)}`,
                     });
                   }
-                  if (
-                    allowed.includes('long_video') &&
-                    canUploadEntryKind(detailEv, myEntries, 'long_video')
-                  ) {
+                  if (allowed.includes('long_video') && canUpload('long_video')) {
                     uploadActions.push({
                       key: 'long_video',
                       label: 'Upload video',
@@ -5685,7 +5883,7 @@ export default function CommunityHub({
                       href: `/upload-long-video?eventId=${encodeURIComponent(eventDetailId)}`,
                     });
                   }
-                  if (allowed.includes('other') && canUploadEntryKind(detailEv, myEntries, 'other')) {
+                  if (allowed.includes('other') && canUpload('other')) {
                     uploadActions.push({
                       key: 'other',
                       label: 'Upload other',
@@ -5695,7 +5893,19 @@ export default function CommunityHub({
                     });
                   }
                 }
-                const atQuota = uploadsOpen && uploadActions.length === 0 && myEntries.length > 0;
+                const atQuota =
+                  uploadsOpen &&
+                  isParticipant &&
+                  uploadActions.length === 0 &&
+                  (myEntryEligibility ? (myEntryEligibility.used ?? 0) > 0 : myEntries.length > 0);
+                const blockedReason = notRegisteredAfterStart
+                  ? 'Registration closed when the event started — only registered participants can upload entries.'
+                  : uploadsOpen &&
+                      uploadActions.length === 0 &&
+                      myEntryEligibility &&
+                      !myEntryEligibility.ok
+                    ? myEntryEligibility.reason
+                    : null;
                 const detailTz = normalizeTimeZone(detailEv?.timezone || getDeviceTimeZone());
                 const scheduleLabel = detailEv?.startsAt
                   ? formatEventDateTime(detailEv.startsAt, detailTz)
@@ -5915,6 +6125,137 @@ export default function CommunityHub({
                       Only a <Text style={{ fontWeight: '700', color: ink }}>new upload</Text> for
                       this event counts — likes and views start fresh.
                     </Text>
+                    {regWindowOpen && detailEv ? (
+                      <View
+                        style={{
+                          borderRadius: 18,
+                          borderWidth: StyleSheet.hairlineWidth,
+                          borderColor: isParticipant
+                            ? isDark
+                              ? 'rgba(125,222,163,0.25)'
+                              : 'rgba(16,124,65,0.18)'
+                            : hairline,
+                          backgroundColor: isParticipant
+                            ? isDark
+                              ? 'rgba(80,200,120,0.1)'
+                              : 'rgba(16,124,65,0.06)'
+                            : isDark
+                              ? 'rgba(255,255,255,0.04)'
+                              : '#FFFFFF',
+                          padding: 14,
+                          marginBottom: 12,
+                          gap: 10,
+                        }}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                          <Ionicons
+                            name={isParticipant ? 'checkmark-circle' : 'ticket-outline'}
+                            size={18}
+                            color={isParticipant ? (isDark ? '#7DDEA3' : '#107C41') : accent}
+                          />
+                          <Text style={{ flex: 1, color: ink, fontSize: 14, fontWeight: '800' }}>
+                            {isParticipant ? 'You’re registered' : 'Registration open'}
+                          </Text>
+                        </View>
+                        <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
+                          {isParticipant
+                            ? `Uploads unlock at the start time${scheduleLabel ? ` (${scheduleLabel})` : ''}.`
+                            : detailTeamForming
+                              ? `Your team is forming (${Math.max(1, Number(detailEv.myTeam?.memberCount) || 1)}/${Math.max(2, Number(detailEv.myTeam?.expectedSize) || 2)}). Everyone must accept before the event starts.`
+                              : detailEv.myTeam?.invitePending
+                                ? 'You have a team invite — accept or decline it in Notifications before the event starts.'
+                                : detailEv.isWaitlisted
+                                  ? 'You’re on the waitlist. You’ll be moved in if a spot opens before the start.'
+                                  : detailEv.joinRequestPending
+                                    ? 'Your join request is waiting for host approval.'
+                                    : !isMember
+                                      ? 'Join this community to register for the event.'
+                                      : detailEv.registrationOpen === false
+                                        ? 'The host has paused registration.'
+                                        : `Register before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ''}. Registration closes at the start time and only registered participants can upload.`}
+                        </Text>
+                        {detailCanRegisterSolo || detailCanCreateTeam ? (
+                          <View style={{ flexDirection: 'row', gap: 8 }}>
+                            {detailCanRegisterSolo ? (
+                              <TouchableOpacity
+                                style={[
+                                  styles.eventPrimaryCta,
+                                  { flex: 1 },
+                                  registeringEventId === detailEv._id ? { opacity: 0.7 } : null,
+                                ]}
+                                activeOpacity={0.88}
+                                disabled={registeringEventId === detailEv._id}
+                                onPress={async () => {
+                                  if (registeringEventId) return;
+                                  setRegisteringEventId(detailEv._id);
+                                  try {
+                                    await registerForCommunityEvent(detailEv._id);
+                                    await loadTab();
+                                    void refreshEventEntries(detailEv._id, 1, false);
+                                  } catch (e: any) {
+                                    Alert.alert('Registration', e?.message || 'Register failed');
+                                  } finally {
+                                    setRegisteringEventId(null);
+                                  }
+                                }}
+                              >
+                                <LinearGradient
+                                  colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+                                  start={{ x: 0, y: 0 }}
+                                  end={{ x: 1, y: 0 }}
+                                  style={styles.eventPrimaryCtaInner}
+                                >
+                                  {registeringEventId === detailEv._id ? (
+                                    <ActivityIndicator color="#fff" size="small" />
+                                  ) : (
+                                    <Ionicons
+                                      name={
+                                        detailEv.visibility === 'private'
+                                          ? 'hand-left-outline'
+                                          : 'ticket-outline'
+                                      }
+                                      size={16}
+                                      color="#fff"
+                                    />
+                                  )}
+                                  <Text style={styles.eventPrimaryCtaText}>
+                                    {registeringEventId === detailEv._id
+                                      ? 'Please wait…'
+                                      : detailEv.visibility === 'private'
+                                        ? 'Request to join'
+                                        : detailEv.isFull
+                                          ? 'Join waitlist'
+                                          : 'Register'}
+                                  </Text>
+                                </LinearGradient>
+                              </TouchableOpacity>
+                            ) : null}
+                            {detailCanCreateTeam ? (
+                              <TouchableOpacity
+                                style={[
+                                  styles.eventSecondaryCta,
+                                  { borderColor: hairline, flex: detailCanRegisterSolo ? 0 : 1 },
+                                ]}
+                                onPress={() => {
+                                  setTeamInviteMode('create');
+                                  setTeamEventId(detailEv._id);
+                                  setTeamName('');
+                                  setTeamSize(detailEv.teamSize != null ? String(detailEv.teamSize) : '2');
+                                  setTeamMemberIds([]);
+                                  setTeamSearch('');
+                                  setTeamCandidates([]);
+                                }}
+                              >
+                                <Ionicons name="people-outline" size={15} color={accent} />
+                                <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
+                                  Create team
+                                </Text>
+                              </TouchableOpacity>
+                            ) : null}
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
                     {gateMessage ? (
                       <View
                         style={[
@@ -5948,7 +6289,7 @@ export default function CommunityHub({
                           {gateMessage}
                         </Text>
                       </View>
-                    ) : atQuota ? (
+                    ) : atQuota || blockedReason ? (
                       <View
                         style={[
                           styles.softAlert,
@@ -5966,8 +6307,11 @@ export default function CommunityHub({
                           color={isDark ? '#FBBF24' : '#B45309'}
                         />
                         <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
-                          You’ve hit the entry limit ({formatEventQuotaLabel(detailEv)}). Ask the host
-                          to remove one before uploading again.
+                          {atQuota
+                            ? myEntryEligibility?.mode === 'team'
+                              ? `Your team has hit the entry limit (${formatEventQuotaLabel(detailEv)}). Ask the host to remove one before uploading again.`
+                              : `You’ve hit the entry limit (${formatEventQuotaLabel(detailEv)}). Ask the host to remove one before uploading again.`
+                            : blockedReason}
                         </Text>
                       </View>
                     ) : (
@@ -5977,9 +6321,10 @@ export default function CommunityHub({
                             key={action.key}
                             style={{ borderRadius: 16, overflow: 'hidden' }}
                             activeOpacity={0.9}
+                            disabled={!!entryCheckKind}
                             onPress={() => {
-                              if (!entriesScreen) setEventDetailId(null);
-                              router.push(action.href as any);
+                              if (!eventDetailId) return;
+                              void startEntryUpload(eventDetailId, action.key, action.href);
                             }}
                             accessibilityLabel={action.label}
                           >
@@ -6025,7 +6370,11 @@ export default function CommunityHub({
                                   {action.hint}
                                 </Text>
                               </View>
-                              <Ionicons name="chevron-forward" size={16} color="#fff" />
+                              {entryCheckKind === action.key ? (
+                                <ActivityIndicator size="small" color="#fff" />
+                              ) : (
+                                <Ionicons name="chevron-forward" size={16} color="#fff" />
+                              )}
                             </LinearGradient>
                           </TouchableOpacity>
                         ))}
@@ -7211,6 +7560,22 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
+  },
+  eventScopeBar: {
+    flexDirection: 'row',
+    borderRadius: 12,
+    padding: 3,
+    marginBottom: 12,
+    gap: 3,
+  },
+  eventScopeBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    borderRadius: 9,
   },
   eventTitle: {
     flex: 1,

@@ -87,37 +87,29 @@ function formatEntryQuotaLabel(quota, allowedMedia) {
 }
 
 /**
- * Atomically claim an active seat (respects maxParticipants). Returns updated event or null if full.
+ * Registration closes when the event starts; only people registered before then
+ * (active individual registration or a complete team) may upload entries.
+ * @param {{ status?: string }|null|undefined} registration
  */
-async function claimActiveSeat(CommunityEvent, eventId) {
-  return CommunityEvent.findOneAndUpdate(
-    {
-      _id: eventId,
-      $or: [
-        // Unlimited events (null / missing / 0 — matches isEventFull semantics)
-        { maxParticipants: { $in: [null, 0] } },
-        { $expr: { $lt: [{ $ifNull: ['$participantCount', 0] }, '$maxParticipants'] } },
-      ],
-    },
-    { $inc: { participantCount: 1 } },
-    { new: true }
-  );
-}
-
-async function releaseActiveSeat(CommunityEvent, eventId) {
-  return CommunityEvent.findByIdAndUpdate(
-    eventId,
-    [
-      {
-        $set: {
-          participantCount: {
-            $max: [0, { $subtract: [{ $ifNull: ['$participantCount', 0] }, 1] }],
-          },
-        },
-      },
-    ],
-    { new: true }
-  );
+function individualRegistrationGate(registration) {
+  if (registration?.status === 'active') return { ok: true };
+  if (registration?.status === 'waitlisted') {
+    return {
+      ok: false,
+      reason: 'You’re on the waitlist — only confirmed participants can upload entries.',
+    };
+  }
+  if (registration?.status === 'pending') {
+    return {
+      ok: false,
+      reason: 'Your join request is still pending host approval.',
+    };
+  }
+  return {
+    ok: false,
+    reason:
+      'Only participants who registered before the event started can upload entries. Registration closed at the start time.',
+  };
 }
 
 function postTypeToEntryKind(postType) {
@@ -161,6 +153,179 @@ function assertEventSubmissionWindow(event, competition, now = new Date()) {
   return { ok: true };
 }
 
+function resolveCompetitionQuota(competition, event, allowed) {
+  return normalizeEntryQuota(
+    {
+      entryQuotaMode: competition.entryQuotaMode || event.entryQuotaMode,
+      maxEntriesTotal: competition.maxEntriesTotal ?? event.maxEntriesTotal,
+      maxEntriesByType: competition.maxEntriesByType || event.maxEntriesByType,
+    },
+    allowed
+  );
+}
+
+/** Active entry kinds owned by the uploader — the whole team's entries in team mode. */
+async function loadActiveEntryKinds(competitionId, mode, teamId, userId) {
+  const CommunityEventSubmission = require('../models/CommunityEventSubmission');
+  const Post = require('../models/Post');
+  const ownerFilter =
+    mode === 'team' && teamId
+      ? { competitionId, teamId, status: 'active' }
+      : { competitionId, userId, status: 'active' };
+
+  const existingActive = await CommunityEventSubmission.find(ownerFilter)
+    .select('_id postId entryMediaKind')
+    .lean();
+
+  const postIdsNeedingKind = existingActive
+    .filter((s) => !s.entryMediaKind)
+    .map((s) => s.postId)
+    .filter(Boolean);
+  let kindByPostId = {};
+  if (postIdsNeedingKind.length) {
+    const posts = await Post.find({ _id: { $in: postIdsNeedingKind } })
+      .select('type')
+      .lean();
+    kindByPostId = Object.fromEntries(
+      posts.map((p) => [p._id.toString(), postTypeToEntryKind(p.type)])
+    );
+  }
+  return existingActive.map(
+    (s) =>
+      s.entryMediaKind ||
+      kindByPostId[s.postId?.toString?.() || String(s.postId)] ||
+      'post'
+  );
+}
+
+/**
+ * Read-only pre-check before the upload flow starts (no seat claim, no writes).
+ * Mirrors `resolveEventCompetitionUploadContext` so clients can block at step one
+ * instead of after the user has picked and edited media.
+ * @returns {Promise<{
+ *   ok: boolean,
+ *   reason: string|null,
+ *   mode: 'individual'|'team',
+ *   quota: ReturnType<typeof normalizeEntryQuota>|null,
+ *   used: number,
+ *   usedByKind: Record<string, number>,
+ *   allowedMedia: string[],
+ *   kinds: Record<string, { ok: boolean, reason: string|null }>,
+ * }>}
+ */
+async function checkEventEntryEligibility(eventId, userId) {
+  const blocked = (reason, extra = {}) => ({
+    ok: false,
+    reason,
+    mode: 'individual',
+    quota: null,
+    used: 0,
+    usedByKind: {},
+    allowedMedia: [],
+    kinds: Object.fromEntries(ENTRY_MEDIA_KINDS.map((k) => [k, { ok: false, reason }])),
+    ...extra,
+  });
+
+  if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
+    return blocked('Invalid event ID');
+  }
+
+  const CommunityEvent = require('../models/CommunityEvent');
+  const CommunityEventCompetition = require('../models/CommunityEventCompetition');
+  const CommunityEventTeam = require('../models/CommunityEventTeam');
+  const CommunityEventRegistration = require('../models/CommunityEventRegistration');
+  const ConnectPage = require('../models/ConnectPage');
+  const ConnectFollow = require('../models/ConnectFollow');
+  const { ownerIdOf, resolveCommunityRole, isEventHost } = require('./communityRoles');
+
+  const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true }).lean();
+  if (!competition) return blocked('Competition not enabled for this event');
+
+  const event = await CommunityEvent.findById(eventId).lean();
+  const windowOk = assertEventSubmissionWindow(event, competition);
+  if (!windowOk.ok) return blocked(windowOk.error[1]);
+
+  const page = await ConnectPage.findById(event.connectPageId).lean();
+  if (!page || page.status !== 'active') return blocked('Community not found');
+
+  const uid = userId.toString();
+  const role = resolveCommunityRole(page, uid);
+  let isMember =
+    role === 'owner' ||
+    role === 'admin' ||
+    role === 'moderator' ||
+    ownerIdOf(page) === uid ||
+    isEventHost(event, uid);
+  if (!isMember) {
+    isMember = !!(await ConnectFollow.exists({
+      connectPageId: page._id,
+      followerId: uid,
+      status: 'active',
+    }));
+  }
+  if (!isMember) return blocked('Join the community before uploading for this event');
+
+  const team = await CommunityEventTeam.findOne({
+    eventId,
+    $or: [{ captainId: userId }, { memberIds: userId }],
+    status: { $ne: 'withdrawn' },
+  }).lean();
+  let mode = 'individual';
+  let teamId = null;
+  if (team) {
+    if (!isTeamRosterComplete(team)) {
+      const expected = Math.max(2, Number(team.expectedSize) || 2);
+      const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
+      return blocked(
+        `Your team is still forming (${members}/${expected} joined). Everyone must accept before you can enter the competition.`
+      );
+    }
+    mode = 'team';
+    teamId = team._id;
+  } else if (event.participationMode === 'group') {
+    return blocked(
+      'This event is team-only — only teams registered before the event started can upload entries.',
+      { notRegistered: true }
+    );
+  } else {
+    const reg = await CommunityEventRegistration.findOne({ eventId, userId })
+      .select('status')
+      .lean();
+    const regGate = individualRegistrationGate(reg);
+    if (!regGate.ok) return blocked(regGate.reason, { notRegistered: true });
+  }
+
+  const allowed = normalizeAllowedMedia(competition.allowedMedia);
+  const quota = resolveCompetitionQuota(competition, event, allowed);
+  const existingKinds = await loadActiveEntryKinds(competition._id, mode, teamId, userId);
+  const usedByKind = Object.fromEntries(
+    ENTRY_MEDIA_KINDS.map((k) => [k, existingKinds.filter((x) => x === k).length])
+  );
+
+  const kinds = {};
+  for (const kind of ENTRY_MEDIA_KINDS) {
+    if (!allowed.includes(kind)) {
+      kinds[kind] = { ok: false, reason: 'This entry type is not allowed for this event' };
+      continue;
+    }
+    const gate = evaluateEntryQuotaGate(quota, existingKinds, kind);
+    kinds[kind] = { ok: gate.ok, reason: gate.ok ? null : gate.reason };
+  }
+  const anyOk = allowed.some((k) => kinds[k]?.ok);
+  const firstReason = allowed.map((k) => kinds[k]?.reason).find(Boolean) || null;
+
+  return {
+    ok: anyOk,
+    reason: anyOk ? null : firstReason,
+    mode,
+    quota,
+    used: existingKinds.length,
+    usedByKind,
+    allowedMedia: allowed,
+    kinds,
+  };
+}
+
 async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) {
   if (!eventId || !mongoose.Types.ObjectId.isValid(eventId)) {
     return { ok: false, error: ['VAL_2001', 'Invalid event ID'] };
@@ -171,12 +336,10 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
 
   const CommunityEvent = require('../models/CommunityEvent');
   const CommunityEventCompetition = require('../models/CommunityEventCompetition');
-  const CommunityEventSubmission = require('../models/CommunityEventSubmission');
   const CommunityEventTeam = require('../models/CommunityEventTeam');
   const CommunityEventRegistration = require('../models/CommunityEventRegistration');
   const ConnectPage = require('../models/ConnectPage');
   const ConnectFollow = require('../models/ConnectFollow');
-  const Post = require('../models/Post');
   const {
     ownerIdOf,
     resolveCommunityRole,
@@ -258,87 +421,21 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   } else if (event.participationMode === 'group') {
     return {
       ok: false,
-      error: ['BIZ_7001', 'This event is team-only — create or join a team first'],
+      error: [
+        'BIZ_7001',
+        'This event is team-only — only teams registered before the event started can upload entries.',
+      ],
     };
   } else {
-    const existingReg = await CommunityEventRegistration.findOne({ eventId, userId });
-    if (!existingReg || existingReg.status !== 'active') {
-      // Atomically claim a seat first; never waitlist from the upload path.
-      const claimed = await claimActiveSeat(CommunityEvent, eventId);
-      if (!claimed) {
-        return { ok: false, error: ['BIZ_7003', 'Event is full'] };
-      }
-      try {
-        if (existingReg) {
-          const wasWaitlisted = existingReg.status === 'waitlisted';
-          existingReg.status = 'active';
-          await existingReg.save();
-          if (wasWaitlisted) {
-            await CommunityEvent.findByIdAndUpdate(eventId, [
-              {
-                $set: {
-                  waitlistCount: {
-                    $max: [0, { $subtract: [{ $ifNull: ['$waitlistCount', 0] }, 1] }],
-                  },
-                },
-              },
-            ]);
-          }
-        } else {
-          await CommunityEventRegistration.create({
-            eventId,
-            connectPageId: event.connectPageId,
-            mode: 'individual',
-            userId,
-            status: 'active',
-          });
-        }
-        event.participantCount = claimed.participantCount;
-      } catch (regErr) {
-        await releaseActiveSeat(CommunityEvent, eventId).catch(() => {});
-        throw regErr;
-      }
-    }
-  }
-
-  const quota = normalizeEntryQuota(
-    {
-      entryQuotaMode: competition.entryQuotaMode || event.entryQuotaMode,
-      maxEntriesTotal: competition.maxEntriesTotal ?? event.maxEntriesTotal,
-      maxEntriesByType: competition.maxEntriesByType || event.maxEntriesByType,
-    },
-    allowed
-  );
-
-  const ownerFilter =
-    mode === 'team' && teamId
-      ? { competitionId: competition._id, teamId, status: 'active' }
-      : { competitionId: competition._id, userId, status: 'active' };
-
-  const existingActive = await CommunityEventSubmission.find(ownerFilter)
-    .select('_id postId entryMediaKind')
-    .lean();
-
-  const postIdsNeedingKind = existingActive
-    .filter((s) => !s.entryMediaKind)
-    .map((s) => s.postId)
-    .filter(Boolean);
-  let kindByPostId = {};
-  if (postIdsNeedingKind.length) {
-    const posts = await Post.find({ _id: { $in: postIdsNeedingKind } })
-      .select('type')
+    const existingReg = await CommunityEventRegistration.findOne({ eventId, userId })
+      .select('status')
       .lean();
-    kindByPostId = Object.fromEntries(
-      posts.map((p) => [p._id.toString(), postTypeToEntryKind(p.type)])
-    );
+    const regGate = individualRegistrationGate(existingReg);
+    if (!regGate.ok) return { ok: false, error: ['BIZ_7001', regGate.reason] };
   }
-  const existingKinds = existingActive.map((s) => {
-    return (
-      s.entryMediaKind ||
-      kindByPostId[s.postId?.toString?.() || String(s.postId)] ||
-      'post'
-    );
-  });
+
+  const quota = resolveCompetitionQuota(competition, event, allowed);
+  const existingKinds = await loadActiveEntryKinds(competition._id, mode, teamId, userId);
   const quotaGate = evaluateEntryQuotaGate(quota, existingKinds, mediaKind);
   if (!quotaGate.ok) {
     return { ok: false, error: ['RES_3002', quotaGate.reason] };
@@ -390,6 +487,8 @@ module.exports = {
   formatEntryQuotaLabel,
   clampEntryQuota,
   assertEventSubmissionWindow,
+  individualRegistrationGate,
+  checkEventEntryEligibility,
   resolveEventCompetitionUploadContext,
   communityFieldsFromEventCtx,
   createEventCompetitionSubmission,

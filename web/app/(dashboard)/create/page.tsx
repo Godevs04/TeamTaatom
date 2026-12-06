@@ -43,8 +43,14 @@ import {
   Ship,
   Plane,
   TrainFront,
+  Loader2,
+  Ban,
   type LucideIcon,
 } from "lucide-react";
+import {
+  getCompetitionEntryEligibility,
+  type AllowedEntryMedia,
+} from "../../../lib/community-api";
 import { ImageCropModal } from "../../../components/create/image-crop-modal";
 import { useMentionAutocomplete } from "../../../hooks/useMentionAutocomplete";
 import { MentionSuggestions, mentionOptionId } from "../../../components/mention-suggestions";
@@ -169,6 +175,33 @@ export default function CreateTripPage() {
   const draftHydratedRef = React.useRef(false);
   const [exifHint, setExifHint] = React.useState<ExifHint | null>(null);
   const [isReadingExif, setIsReadingExif] = React.useState(false);
+  /** Event entry pre-check: null = checking / not event-scoped, string = blocked reason. */
+  const [entryBlockedReason, setEntryBlockedReason] = React.useState<string | null>(null);
+  const [entryChecking, setEntryChecking] = React.useState(false);
+
+  const eventEntryKind: AllowedEntryMedia =
+    eventEntryMediaKind ?? (mode === "short" ? "short" : "post");
+  React.useEffect(() => {
+    if (!eventId) return;
+    let cancelled = false;
+    setEntryChecking(true);
+    getCompetitionEntryEligibility(eventId, eventEntryKind)
+      .then((res) => {
+        if (cancelled) return;
+        setEntryBlockedReason(
+          res.ok ? null : res.reason || "You can’t upload another entry for this event."
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setEntryBlockedReason(null);
+      })
+      .finally(() => {
+        if (!cancelled) setEntryChecking(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [eventId, eventEntryKind]);
 
   React.useEffect(() => {
     if (mode !== "short") {
@@ -587,6 +620,42 @@ export default function CreateTripPage() {
       <div className="mx-auto max-w-3xl space-y-6">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-12 text-center shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <p className="text-slate-600 dark:text-zinc-400">Loading…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (eventScoped && (entryChecking || entryBlockedReason)) {
+    return (
+      <div className="mx-auto max-w-xl space-y-6 pt-6">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90">
+          {entryChecking ? (
+            <div className="flex items-center justify-center gap-2 text-sm text-slate-600 dark:text-zinc-400">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Checking your entry limit…
+            </div>
+          ) : (
+            <>
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                <Ban className="h-6 w-6" />
+              </div>
+              <h1 className="text-lg font-semibold text-slate-900 dark:text-zinc-50">
+                Entry limit reached
+              </h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">
+                {entryBlockedReason}
+              </p>
+              <Button
+                className="mt-6 rounded-xl"
+                onClick={() => {
+                  if (window.history.length > 1) router.back();
+                  else router.replace("/connect");
+                }}
+              >
+                Back to event
+              </Button>
+            </>
+          )}
         </div>
       </div>
     );

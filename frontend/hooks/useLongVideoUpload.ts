@@ -10,6 +10,7 @@ import {
   getVideoCreatorStatus,
   type CreatorStatusResponse,
 } from '../services/videoCreator';
+import { getCompetitionEntryEligibility } from '../services/community';
 import { parseError } from '../utils/errorCodes';
 import { createLogger } from '../utils/logger';
 
@@ -95,16 +96,31 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
   }, [uploading, video]);
 
   const canPublish =
-    !!video && !uploading && (eventScoped || !!creator?.canUpload);
+    !!video && !uploading && !!creator?.canUpload;
 
   const refreshAccess = useCallback(async () => {
     setCheckingAccess(true);
     try {
-      // Event uploads: one long video per event without global creator approval
+      // Event uploads skip creator approval but must still be within the entry quota.
       if (eventScoped) {
+        let allowed = true;
+        try {
+          const res = await getCompetitionEntryEligibility(eventId, 'long_video');
+          if (!res.ok) {
+            allowed = false;
+            Alert.alert(
+              'Entry limit reached',
+              res.reason || 'You can’t upload another entry for this event.',
+              [{ text: 'OK', onPress: () => router.back() }]
+            );
+          }
+        } catch (e: unknown) {
+          // Upload endpoint still enforces the quota.
+          logger.warn('Entry eligibility check failed', e);
+        }
         setCreator({
-          status: 'approved',
-          canUpload: true,
+          status: allowed ? 'approved' : 'none',
+          canUpload: allowed,
           canRequest: false,
         } as CreatorStatusResponse);
         return;
@@ -137,7 +153,7 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
     } finally {
       setCheckingAccess(false);
     }
-  }, [router, eventScoped]);
+  }, [router, eventScoped, eventId]);
 
   useFocusEffect(
     useCallback(() => {
@@ -244,7 +260,7 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
   }, [uploading, selectFrame, openLibrary]);
 
   const pickVideo = useCallback(async () => {
-    if ((!eventScoped && !creator?.canUpload) || uploading) return;
+    if (!creator?.canUpload || uploading) return;
 
     const asset = await openLibrary(['videos'], 'Allow photo library access to pick a video.');
     if (!asset) return;
@@ -273,10 +289,10 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
     setVideo(picked);
     resetThumbnail();
     generateFrames(picked);
-  }, [creator?.canUpload, eventScoped, uploading, resetThumbnail, generateFrames, openLibrary]);
+  }, [creator?.canUpload, uploading, resetThumbnail, generateFrames, openLibrary]);
 
   const publish = useCallback(async () => {
-    if (!video || uploading || (!eventScoped && !creator?.canUpload)) return;
+    if (!video || uploading || !creator?.canUpload) return;
     setUploading(true);
     setProgress(0);
     try {

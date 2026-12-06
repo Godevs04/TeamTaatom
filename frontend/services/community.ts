@@ -45,6 +45,14 @@ export type CommunityEvent = {
   description?: string;
   startsAt: string;
   endsAt?: string | null;
+  /** Server-computed: completion time (endsAt ?? startsAt) has passed. */
+  isCompleted?: boolean;
+  /** Server-computed: event has started, so registration/team joins are closed. */
+  registrationClosed?: boolean;
+  /** Server-computed: 48h past completion; listed under Completed only. */
+  isArchived?: boolean;
+  completedAt?: string | null;
+  archivesAt?: string | null;
   /** IANA timezone for wall-clock display (e.g. Asia/Kolkata). */
   timezone?: string | null;
   location?: { address?: string; coordinates?: { latitude?: number; longitude?: number } };
@@ -263,18 +271,28 @@ export const listGroupJoinRequests = (groupChatId: string) =>
 export const reviewGroupJoinRequest = (requestId: string, action: 'accept' | 'reject') =>
   unwrap(api.post(`/api/v1/connect/group-join-requests/${requestId}/review`, { action }));
 
-export const listCommunityEvents = (pageId: string, page = 1, limit = 30) =>
+/** `active` = upcoming/running/ended < 48h ago; `completed` = ended ≥ 48h ago. */
+export type EventListScope = 'active' | 'completed';
+
+export const listCommunityEvents = (
+  pageId: string,
+  page = 1,
+  limit = 30,
+  scope: EventListScope = 'active'
+) =>
   unwrap<{
     events: CommunityEvent[];
+    scope?: EventListScope;
     pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore?: boolean };
-  }>(api.get(`/api/v1/connect/page/${pageId}/events`, { params: { page, limit } }));
+  }>(api.get(`/api/v1/connect/page/${pageId}/events`, { params: { page, limit, scope } }));
 
 /** Public events + events the current user has joined. */
-export const listEventsFeed = (page = 1, limit = 20) =>
+export const listEventsFeed = (page = 1, limit = 20, scope: EventListScope = 'active') =>
   unwrap<{
     events: CommunityEvent[];
+    scope?: EventListScope;
     pagination: { page: number; limit: number; total: number; totalPages: number };
-  }>(api.get('/api/v1/connect/events', { params: { page, limit } }));
+  }>(api.get('/api/v1/connect/events', { params: { page, limit, scope } }));
 
 export const createCommunityEvent = (pageId: string, body: Record<string, unknown>) =>
   unwrap<{ event: CommunityEvent }>(api.post(`/api/v1/connect/page/${pageId}/events`, body));
@@ -386,12 +404,31 @@ export type CompetitionEntry = {
   isMine?: boolean;
 };
 
+/** Server-side upload pre-check (quota is shared across a team). */
+export type EntryEligibility = {
+  ok: boolean;
+  reason: string | null;
+  mode?: 'individual' | 'team';
+  used?: number;
+  usedByKind?: Partial<Record<AllowedEntryMedia, number>>;
+  allowedMedia?: AllowedEntryMedia[];
+  kinds?: Partial<Record<AllowedEntryMedia, { ok: boolean; reason: string | null }>>;
+};
+
+export const getCompetitionEntryEligibility = (eventId: string, kind?: AllowedEntryMedia) =>
+  unwrap<EntryEligibility>(
+    api.get(`/api/v1/connect/events/${eventId}/competition/eligibility`, {
+      params: kind ? { kind } : {},
+    })
+  );
+
 export const getCompetitionEntries = (eventId: string, page = 1, limit = 40) =>
   unwrap<{
     competition: CommunityCompetition;
     event?: { _id?: string; title?: string };
     page?: { _id?: string; name?: string };
     entries: CompetitionEntry[];
+    myEligibility?: EntryEligibility | null;
     total: number;
     pageNumber?: number;
     limit?: number;

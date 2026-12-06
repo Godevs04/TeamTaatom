@@ -31,6 +31,7 @@ const {
   ENTRY_MEDIA_KINDS,
   ALL_ENTRY_MEDIA,
   normalizeAllowedMedia: normalizeAllowedMediaShared,
+  checkEventEntryEligibility,
 } = require('../utils/communityEventUpload');
 const {
   validateTeamCapacity,
@@ -234,9 +235,70 @@ async function withResolvedEventMedia(serialized) {
   return out;
 }
 
+/** After an event ends it stays in the main lists this long, then moves to Completed. */
+const EVENT_ARCHIVE_GRACE_MS = 48 * 60 * 60 * 1000;
+
+/** Events without an end time are treated as ending when they start. */
+function eventCompletionAt(event) {
+  const raw = event?.endsAt || event?.startsAt;
+  const t = raw ? new Date(raw).getTime() : NaN;
+  return Number.isFinite(t) ? t : null;
+}
+
+function eventLifecycleFields(event, now = Date.now()) {
+  const completedAt = eventCompletionAt(event);
+  if (completedAt == null) {
+    return { isCompleted: false, isArchived: false, completedAt: null, archivesAt: null };
+  }
+  const archivesAt = completedAt + EVENT_ARCHIVE_GRACE_MS;
+  return {
+    isCompleted: now >= completedAt,
+    isArchived: now >= archivesAt,
+    completedAt: new Date(completedAt),
+    archivesAt: new Date(archivesAt),
+  };
+}
+
+/**
+ * Mongo clause for list scope.
+ * `active`: upcoming, running, or ended < 48h ago. `completed`: ended ≥ 48h ago.
+ */
+function eventScopeClause(scope, now = Date.now()) {
+  const cutoff = new Date(now - EVENT_ARCHIVE_GRACE_MS);
+  if (scope === 'completed') {
+    return {
+      $or: [
+        { endsAt: { $ne: null, $lte: cutoff } },
+        { endsAt: null, startsAt: { $lte: cutoff } },
+      ],
+    };
+  }
+  return {
+    $or: [{ endsAt: { $gt: cutoff } }, { endsAt: null, startsAt: { $gt: cutoff } }],
+  };
+}
+
+/**
+ * Registration window: open until the event starts, then closed for everyone
+ * (register, create team, accept/replace team invites). Uploads begin at start.
+ */
+function isEventRegistrationClosed(event, now = Date.now()) {
+  const start = event?.startsAt ? new Date(event.startsAt).getTime() : NaN;
+  return Number.isFinite(start) && now >= start;
+}
+
+const REGISTRATION_CLOSED_MESSAGE =
+  'Registration is closed — the event has started. Only registered participants can take part now.';
+
+function parseEventScope(raw) {
+  return String(raw || '').toLowerCase() === 'completed' ? 'completed' : 'active';
+}
+
 function serializeEvent(doc, extras = {}) {
   const o = doc.toObject ? doc.toObject() : { ...doc };
   return {
+    ...eventLifecycleFields(o),
+    registrationClosed: isEventRegistrationClosed(o),
     _id: o._id,
     connectPageId: o.connectPageId,
     title: o.title,
@@ -852,12 +914,11 @@ function buildCompetitionRows({
   for (const sub of submissions) {
     const post = postById[sub.postId.toString()];
     if (!post && includePostPreview) continue;
-    const likes = frozen
-      ? sub.snapshotLikes ?? 0
-      : likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
-    const views = frozen
-      ? sub.snapshotViews ?? 0
-      : post?.viewsCount || post?.views || 0;
+    const liveLikes = likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
+    const liveViews = post?.viewsCount || post?.views || 0;
+    // Missing snapshot on a frozen comp must not collapse to 0 — fall back to live.
+    const likes = frozen && sub.snapshotLikes != null ? sub.snapshotLikes : liveLikes;
+    const views = frozen && sub.snapshotViews != null ? sub.snapshotViews : liveViews;
     const engagement = competition.rankBy === 'views' ? views : likes;
     const judgeList = scoresBySub[sub._id.toString()] || [];
     const judgeScore =
@@ -1001,6 +1062,106 @@ function buildCompetitionRows({
   }
 
   return { rows, scoringSystem, rankMode, judgeWeight, pointsConfig: pointsCfg };
+}
+
+/**
+ * Persist likes/views snapshots for active submissions so a frozen competition
+ * keeps the exact numbers it had at freeze time.
+ * `onlyMissing` backfills subs whose snapshot was never written.
+ */
+async function snapshotSubmissionMetrics(competitionId, { onlyMissing = false } = {}) {
+  const filter = { competitionId, status: 'active' };
+  if (onlyMissing) {
+    filter.$or = [{ snapshotLikes: null }, { snapshotViews: null }];
+  }
+  const subs = await CommunityEventSubmission.find(filter).select('_id postId').lean();
+  if (!subs.length) return 0;
+
+  const postIds = subs.map((s) => s.postId);
+  const [posts, counts] = await Promise.all([
+    Post.find({ _id: { $in: postIds } }).select('likesCount viewsCount views').lean(),
+    Like.aggregate([
+      { $match: { post: { $in: postIds } } },
+      { $group: { _id: '$post', count: { $sum: 1 } } },
+    ]),
+  ]);
+  const postById = Object.fromEntries(posts.map((p) => [p._id.toString(), p]));
+  const likesByPost = Object.fromEntries(counts.map((c) => [c._id.toString(), c.count]));
+
+  const ops = subs.map((sub) => {
+    const key = sub.postId.toString();
+    const post = postById[key];
+    return {
+      updateOne: {
+        filter: { _id: sub._id },
+        update: {
+          $set: {
+            snapshotLikes: likesByPost[key] ?? post?.likesCount ?? 0,
+            snapshotViews: post?.viewsCount || post?.views || 0,
+          },
+        },
+      },
+    };
+  });
+  for (let i = 0; i < ops.length; i += 500) {
+    await CommunityEventSubmission.bulkWrite(ops.slice(i, i + 500), { ordered: false });
+  }
+  return ops.length;
+}
+
+/** Ranked rows for a competition using the same inputs as the points table. */
+async function computeCompetitionRanking(competition) {
+  const competitionLean = competition.toObject ? competition.toObject() : competition;
+  const submissions = await CommunityEventSubmission.find({
+    competitionId: competitionLean._id,
+    status: 'active',
+  }).lean();
+  if (!submissions.length) {
+    return { ranked: [], scoringSystem: competitionLean.scoringSystem, submissions };
+  }
+
+  const postIds = submissions.map((s) => s.postId);
+  const [posts, counts, scores] = await Promise.all([
+    Post.find({ _id: { $in: postIds } }).select('likesCount viewsCount views').lean(),
+    Like.aggregate([
+      { $match: { post: { $in: postIds } } },
+      { $group: { _id: '$post', count: { $sum: 1 } } },
+    ]),
+    CommunityEventJudgeScore.find({
+      competitionId: competitionLean._id,
+      submissionId: { $in: submissions.map((s) => s._id) },
+    }).lean(),
+  ]);
+  const postById = Object.fromEntries(posts.map((p) => [p._id.toString(), p]));
+  const likeCounts = Object.fromEntries(counts.map((c) => [c._id.toString(), c.count]));
+  const scoresBySub = {};
+  scores.forEach((s) => {
+    const key = s.submissionId.toString();
+    if (!scoresBySub[key]) scoresBySub[key] = [];
+    scoresBySub[key].push(s.score);
+  });
+
+  const { rows, scoringSystem } = buildCompetitionRows({
+    competition: competitionLean,
+    submissions,
+    postById,
+    likeCounts,
+    scoresBySub,
+    includePostPreview: false,
+  });
+  return { ranked: aggregateCompetitionLeaderboard(rows, scoringSystem), scoringSystem, submissions };
+}
+
+function showcaseScoreFields(r) {
+  return {
+    metric: r.metric,
+    viewPoints: r.viewPoints || 0,
+    likePoints: r.likePoints || 0,
+    creativePoints: r.creativePoints || 0,
+    customColumnPoints: r.customColumnPoints || 0,
+    customBreakdown: Array.isArray(r.customBreakdown) ? r.customBreakdown : [],
+    totalPoints: r.totalPoints || 0,
+  };
 }
 
 function emptyLeaderboardBucket(seed) {
@@ -1938,15 +2099,26 @@ const listEventsFeed = async (req, res) => {
       .filter((id) => mongoose.Types.ObjectId.isValid(id))
       .map((id) => new mongoose.Types.ObjectId(id));
 
+    const scope = parseEventScope(req.query.scope);
     const filter = {
       status: { $nin: ['cancelled', 'draft'] },
       connectPageId: { $in: activePageIds },
-      $or: [{ visibility: 'public' }, ...(joinedIds.length ? [{ _id: { $in: joinedIds } }] : [])],
+      $and: [
+        {
+          $or: [
+            { visibility: 'public' },
+            ...(joinedIds.length ? [{ _id: { $in: joinedIds } }] : []),
+          ],
+        },
+        eventScopeClause(scope),
+      ],
     };
+    // Completed: most recently finished first
+    const sort = scope === 'completed' ? { startsAt: -1, _id: -1 } : { startsAt: 1, _id: 1 };
 
     const [total, events] = await Promise.all([
       CommunityEvent.countDocuments(filter),
-      CommunityEvent.find(filter).sort({ startsAt: 1 }).skip(skip).limit(limit).lean(),
+      CommunityEvent.find(filter).sort(sort).skip(skip).limit(limit).lean(),
     ]);
 
     const eventIds = events.map((e) => e._id);
@@ -2047,6 +2219,7 @@ const listEventsFeed = async (req, res) => {
 
     return sendSuccess(res, 200, 'Events feed', {
       events: eventsOut,
+      scope,
       pagination: {
         page,
         limit,
@@ -2066,18 +2239,24 @@ const listEvents = async (req, res) => {
     const access = await assertCommunityMember(pageId, req.user._id);
     if (access.error) return sendError(res, access.error[0], access.error[1]);
 
-    const filter = { connectPageId: pageId, status: { $ne: 'cancelled' } };
+    const scope = parseEventScope(req.query.scope);
+    const filter = {
+      connectPageId: pageId,
+      status: { $ne: 'cancelled' },
+      ...eventScopeClause(scope),
+    };
     if (!access.isMember) {
       filter.visibility = 'public';
     }
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 30));
+    const sort = scope === 'completed' ? { startsAt: -1, _id: -1 } : { startsAt: 1, _id: 1 };
 
     const [total, events] = await Promise.all([
       CommunityEvent.countDocuments(filter),
       CommunityEvent.find(filter)
-        .sort({ startsAt: 1, _id: 1 })
+        .sort(sort)
         .skip((page - 1) * limit)
         .limit(limit)
         .lean(),
@@ -2181,6 +2360,7 @@ const listEvents = async (req, res) => {
 
     return sendSuccess(res, 200, 'Events', {
       events: eventsOut,
+      scope,
       pagination,
     });
   } catch (error) {
@@ -2623,6 +2803,9 @@ const registerForEvent = async (req, res) => {
     if (!event || event.status === 'cancelled') {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
     }
+    if (isEventRegistrationClosed(event)) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', REGISTRATION_CLOSED_MESSAGE);
+    }
     if (!event.registrationOpen) {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
     }
@@ -2894,6 +3077,9 @@ const createEventTeam = async (req, res) => {
     const { name, expectedSize, memberIds = [] } = req.body;
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (isEventRegistrationClosed(event)) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', REGISTRATION_CLOSED_MESSAGE);
+    }
     const access = await assertCommunityMember(event.connectPageId, req.user._id);
     if (!access.isMember) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Join the community first');
@@ -3047,6 +3233,14 @@ const acceptTeamInvite = async (req, res) => {
     );
     if (!pending) {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No pending invite');
+    }
+
+    const inviteEvent = await CommunityEvent.findById(team.eventId).select('startsAt status');
+    if (!inviteEvent || inviteEvent.status === 'cancelled') {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    if (isEventRegistrationClosed(inviteEvent)) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', REGISTRATION_CLOSED_MESSAGE);
     }
 
     const access = await assertCommunityMember(team.connectPageId, req.user._id);
@@ -3383,6 +3577,9 @@ const replaceTeamInvites = async (req, res) => {
     const event = await CommunityEvent.findById(team.eventId);
     if (!event || event.status === 'cancelled') {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    }
+    if (isEventRegistrationClosed(event)) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', REGISTRATION_CLOSED_MESSAGE);
     }
     if (event.registrationOpen === false) {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'Registration is closed');
@@ -3816,7 +4013,7 @@ const upsertCompetition = async (req, res) => {
       submissionsOpen = true,
       startsAt = null,
       endsAt = null,
-      frozen = false,
+      frozen,
       scoringSystem = 'legacy',
       pointsConfig,
     } = req.body;
@@ -3856,6 +4053,7 @@ const upsertCompetition = async (req, res) => {
       : undefined;
 
     let competition = await CommunityEventCompetition.findOne({ eventId });
+    const wasFrozen = !!competition?.frozen;
     const resolvedQuota = normalizeEntryQuota(
       {
         entryQuotaMode:
@@ -3926,22 +4124,8 @@ const upsertCompetition = async (req, res) => {
     await event.save();
 
     if (competition.frozen) {
-      const active = await CommunityEventSubmission.find({
-        competitionId: competition._id,
-        status: 'active',
-      });
-      for (const sub of active) {
-        const post = await Post.findById(sub.postId).select('likesCount viewsCount views').lean();
-        if (!post) continue;
-        const likes =
-          typeof post.likesCount === 'number'
-            ? post.likesCount
-            : await Like.countDocuments({ post: post._id });
-        const views = post.viewsCount || post.views || 0;
-        sub.snapshotLikes = likes;
-        sub.snapshotViews = views;
-        await sub.save();
-      }
+      // Re-saving settings must not overwrite the numbers captured at freeze time.
+      await snapshotSubmissionMetrics(competition._id, { onlyMissing: wasFrozen });
     }
 
     return sendSuccess(res, 200, 'Competition saved', { competition });
@@ -4074,6 +4258,30 @@ async function canBrowseEventCompetitionEntries(event, page, userId) {
 }
 
 /**
+ * Read-only check whether the viewer may start a new entry upload (quota, window,
+ * membership, team roster). Clients call this before opening the media picker.
+ */
+const getCompetitionEntryEligibility = async (req, res) => {
+  try {
+    const eligibility = await checkEventEntryEligibility(req.params.eventId, req.user._id);
+    const kind = String(req.query.kind || '');
+    if (kind && ENTRY_MEDIA_KINDS.includes(kind)) {
+      const k = eligibility.kinds[kind] || { ok: false, reason: null };
+      return sendSuccess(res, 200, 'Entry eligibility', {
+        ...eligibility,
+        kind,
+        ok: k.ok,
+        reason: k.ok ? null : k.reason || eligibility.reason,
+      });
+    }
+    return sendSuccess(res, 200, 'Entry eligibility', eligibility);
+  } catch (error) {
+    logger.error('getCompetitionEntryEligibility:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to check entry eligibility');
+  }
+};
+
+/**
  * Consolidated gallery of all active competition submissions (posts/shorts/videos)
  * for an event — visible to hosts and joined participants.
  */
@@ -4103,7 +4311,7 @@ const getCompetitionEntries = async (req, res) => {
     const entriesLimit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 40));
     const submissionFilter = { competitionId: competition._id, status: 'active' };
 
-    const [totalEntries, submissions] = await Promise.all([
+    const [totalEntries, submissions, myEligibility] = await Promise.all([
       CommunityEventSubmission.countDocuments(submissionFilter),
       CommunityEventSubmission.find(submissionFilter)
         .populate('userId', 'fullName username profilePic')
@@ -4112,6 +4320,7 @@ const getCompetitionEntries = async (req, res) => {
         .skip((entriesPage - 1) * entriesLimit)
         .limit(entriesLimit)
         .lean(),
+      checkEventEntryEligibility(eventId, req.user._id).catch(() => null),
     ]);
 
     const postIds = submissions.map((s) => s.postId).filter(Boolean);
@@ -4176,6 +4385,7 @@ const getCompetitionEntries = async (req, res) => {
       event: { _id: event._id, title: eventTitle },
       page: { _id: page._id, name: pageName },
       entries,
+      myEligibility,
       total: totalEntries,
       // `page` is already the community meta object above, so the page number lives in
       // `pageNumber` / `pagination.page` to keep the existing response shape intact.
@@ -4218,52 +4428,22 @@ const getCompetitionLeaderboard = async (req, res) => {
       );
       if (won) {
         try {
-          const activeSubs = await CommunityEventSubmission.find({
-            competitionId: competition._id,
-            status: 'active',
-          })
-            .select('_id postId')
-            .lean();
-          const freezePostIds = activeSubs.map((s) => s.postId);
-          const freezePosts = await Post.find({ _id: { $in: freezePostIds } })
-            .select('likesCount viewsCount views')
-            .lean();
-          const freezePostById = Object.fromEntries(
-            freezePosts.map((p) => [p._id.toString(), p])
-          );
-          const freezeLikes = {};
-          const counts = await Like.aggregate([
-            { $match: { post: { $in: freezePostIds } } },
-            { $group: { _id: '$post', count: { $sum: 1 } } },
-          ]);
-          counts.forEach((c) => {
-            freezeLikes[c._id.toString()] = c.count;
-          });
-          const snapshotOps = activeSubs.map((sub) => {
-            const post = freezePostById[sub.postId.toString()];
-            return {
-              updateOne: {
-                filter: { _id: sub._id },
-                update: {
-                  $set: {
-                    snapshotLikes: freezeLikes[sub.postId.toString()] ?? post?.likesCount ?? 0,
-                    snapshotViews: post?.viewsCount || post?.views || 0,
-                  },
-                },
-              },
-            };
-          });
-          for (let i = 0; i < snapshotOps.length; i += 500) {
-            await CommunityEventSubmission.bulkWrite(snapshotOps.slice(i, i + 500), {
-              ordered: false,
-            });
-          }
+          await snapshotSubmissionMetrics(competition._id);
         } catch (freezeErr) {
           logger.error('getCompetitionLeaderboard freeze snapshot failed:', freezeErr);
         }
       }
       // Reload so every caller (winner or not) sees the frozen competition
       competition = (await CommunityEventCompetition.findOne({ eventId })) || competition;
+    }
+
+    // Heal comps frozen without snapshots (e.g. older showcase publishes)
+    if (competition.frozen) {
+      try {
+        await snapshotSubmissionMetrics(competition._id, { onlyMissing: true });
+      } catch (healErr) {
+        logger.warn('getCompetitionLeaderboard snapshot backfill failed:', healErr?.message);
+      }
     }
 
     const competitionLean = competition.toObject ? competition.toObject() : competition;
@@ -4616,71 +4796,34 @@ const publishCompetitionShowcase = async (req, res) => {
     const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
     if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
 
-    const submissions = await CommunityEventSubmission.find({
+    const activeCount = await CommunityEventSubmission.countDocuments({
       competitionId: competition._id,
       status: 'active',
-    }).lean();
-    if (!submissions.length) {
+    });
+    if (!activeCount) {
       return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No active submissions to showcase');
     }
 
-    const postIds = submissions.map((s) => s.postId);
-    const posts = await Post.find({ _id: { $in: postIds } })
-      .select('likesCount viewsCount views')
-      .lean();
-    const postById = Object.fromEntries(posts.map((p) => [p._id.toString(), p]));
-    const likeCounts = {};
-    const counts = await Like.aggregate([
-      { $match: { post: { $in: postIds } } },
-      { $group: { _id: '$post', count: { $sum: 1 } } },
-    ]);
-    counts.forEach((c) => {
-      likeCounts[c._id.toString()] = c.count;
-    });
+    // Freezing without snapshots made the points table read 0 likes/views afterwards.
+    await snapshotSubmissionMetrics(competition._id, { onlyMissing: !!competition.frozen });
+    if (!competition.frozen) {
+      competition.frozen = true;
+      competition.submissionsOpen = false;
+    }
 
-    const scores = await CommunityEventJudgeScore.find({
-      competitionId: competition._id,
-      submissionId: { $in: submissions.map((s) => s._id) },
-    }).lean();
-    const scoresBySub = {};
-    scores.forEach((s) => {
-      const key = s.submissionId.toString();
-      if (!scoresBySub[key]) scoresBySub[key] = [];
-      scoresBySub[key].push(s.score);
-    });
-
-    const competitionLean = competition.toObject ? competition.toObject() : competition;
-    const { rows, scoringSystem } = buildCompetitionRows({
-      competition: competitionLean,
-      submissions,
-      postById,
-      likeCounts,
-      scoresBySub,
-      includePostPreview: false,
-    });
-    const ranked = aggregateCompetitionLeaderboard(rows, scoringSystem);
+    const { ranked } = await computeCompetitionRanking(competition);
     const top = ranked.slice(0, limit).map((r, idx) => ({
       submissionId: r.submissionId,
       postId: r.postId,
       userId: r.userId || r.user?._id || r.user || null,
       rank: idx + 1,
-      metric: r.metric,
-      viewPoints: r.viewPoints || 0,
-      likePoints: r.likePoints || 0,
-      creativePoints: r.creativePoints || 0,
-      customColumnPoints: r.customColumnPoints || 0,
-      customBreakdown: Array.isArray(r.customBreakdown) ? r.customBreakdown : [],
-      totalPoints: r.totalPoints || 0,
+      ...showcaseScoreFields(r),
     }));
 
     competition.showcase = {
       publishedAt: new Date(),
       entries: top,
     };
-    if (!competition.frozen) {
-      competition.frozen = true;
-      competition.submissionsOpen = false;
-    }
     sanitizeCompetitionDoc(competition);
     await competition.save();
 
@@ -4754,6 +4897,23 @@ const getCompetitionShowcase = async (req, res) => {
       return sendSuccess(res, 200, 'Showcase', { showcase: { publishedAt: null, entries: [] } });
     }
 
+    // Published order stays; points always mirror the points table.
+    try {
+      if (competition.frozen) {
+        await snapshotSubmissionMetrics(competition._id, { onlyMissing: true });
+      }
+      const { ranked } = await computeCompetitionRanking(competition);
+      const bySubmission = new Map(
+        ranked.filter((r) => r.submissionId).map((r) => [String(r.submissionId), r])
+      );
+      showcase.entries = showcase.entries.map((e) => {
+        const live = bySubmission.get(String(e.submissionId));
+        return live ? { ...e, ...showcaseScoreFields(live) } : e;
+      });
+    } catch (refreshErr) {
+      logger.warn('getCompetitionShowcase points refresh failed:', refreshErr?.message);
+    }
+
     const postIds = showcase.entries.map((e) => e.postId).filter(Boolean);
     const userIds = showcase.entries.map((e) => e.userId).filter(Boolean);
     const [posts, users] = await Promise.all([
@@ -4818,6 +4978,7 @@ module.exports = {
   submitCompetitionEntry,
   removeCompetitionSubmission,
   getCompetitionEntries,
+  getCompetitionEntryEligibility,
   getCompetitionLeaderboard,
   scoreCompetitionSubmission,
   setCompetitionCreativeScore,
