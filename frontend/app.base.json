@@ -151,6 +151,12 @@
       "description": "Taatom - Social Media App"
     },
     "plugins": [
+      [
+        "expo-dev-client",
+        {
+          "toolsButton": false
+        }
+      ],
       "expo-secure-store",
       [
         "expo-screen-orientation",

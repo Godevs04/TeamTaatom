@@ -292,6 +292,26 @@ function RootLayoutInner() {
     configureAudioSession();
   }, []);
 
+  // Hide Expo Dev Client floating Tools (gear) button — it sits above RN Modals
+  // (Likes sheet, etc.) and looks like a product bug. Dev menu still opens via
+  // shake / three-finger long-press / terminal `m`.
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS === 'web') return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const DevClient = await import('expo-dev-client');
+        if (cancelled) return;
+        DevClient.setToolsButtonVisible?.(false);
+      } catch {
+        // Expo Go / builds without the API — ignore
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   // Use default Expo splash screen (no longer hiding immediately for Lottie)
   // The native splash screen will show until app is ready
   useEffect(() => {
