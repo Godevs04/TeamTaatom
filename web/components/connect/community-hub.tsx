@@ -61,6 +61,7 @@ import {
   openEventHostDm,
   publishCompetitionShowcase,
   registerForCommunityEvent,
+  joinCompetitionForTeam,
   removeCompetitionSubmission,
   listEventJoinRequests,
   reviewEventJoinRequest,
@@ -87,9 +88,11 @@ import {
   type LeaderboardRow,
 } from "../../lib/community-api";
 import { contentHref } from "../../lib/content-routes";
-import { connectEventPath } from "../../lib/connect-routes";
+import { connectEventPath, connectPagePath } from "../../lib/connect-routes";
 import { connectUploadContentImage } from "../../lib/connect-api";
+import { searchUsers } from "../../lib/api";
 import { useConfirm } from "@/context/confirm-context";
+import { useAuth } from "@/context/auth-context";
 import { FindUsersPanel } from "./find-users-panel";
 import { TimeZonePicker } from "./timezone-picker";
 import {
@@ -551,6 +554,37 @@ const MODE_LABEL: Record<string, string> = {
   both: "Individual or team",
 };
 
+/** Roster progress + next step copy for the viewer's team (list + entries panel). */
+function teamWaitingCopy(team: NonNullable<CommunityEvent["myTeam"]>): string {
+  const members = Math.max(1, Number(team.memberCount) || 1);
+  const expected = Math.max(2, Number(team.expectedSize) || 2);
+  const progress = `${members}/${expected}`;
+  const name = team.name ? `“${team.name}” · ` : "";
+  if (team.canJoinCompetition) {
+    return `${name}Everyone has joined (${progress}). Tap Join Competition to enter.`;
+  }
+  if (team.isComplete) {
+    return team.isCaptain
+      ? `${name}Everyone has joined (${progress}). Join Competition becomes available once approvals finish.`
+      : `${name}Everyone has joined (${progress}). Waiting for the captain to tap Join Competition.`;
+  }
+  if (team.communityApprovalPending) {
+    return `${name}You accepted — waiting for community approval (${progress}). The captain can Join Competition once everyone is approved.`;
+  }
+  const pendingInvites = Number(team.pendingCount) || 0;
+  const pendingCommunity = Number(team.pendingCommunityCount) || 0;
+  if (pendingInvites > 0 && pendingCommunity > 0) {
+    return `${name}Waiting for ${pendingInvites} teammate${pendingInvites === 1 ? "" : "s"} to accept and ${pendingCommunity} community approval${pendingCommunity === 1 ? "" : "s"} (${progress}). Then the captain taps Join Competition.`;
+  }
+  if (pendingCommunity > 0) {
+    return `${name}Waiting for community approval for ${pendingCommunity} teammate${pendingCommunity === 1 ? "" : "s"} (${progress}). Then the captain taps Join Competition.`;
+  }
+  if (pendingInvites > 0) {
+    return `${name}Waiting for teammates to accept (${progress}). Then the captain taps Join Competition.`;
+  }
+  return `${name}Waiting for teammates (${progress}). Then the captain taps Join Competition.`;
+}
+
 function PrivacyIcon({ privacy, isDefault }: { privacy: string; isDefault?: boolean }) {
   if (isDefault) return <Home className="h-4 w-4" />;
   if (privacy === "invite") return <Lock className="h-4 w-4" />;
@@ -644,6 +678,16 @@ export function CommunityHub({
   const [teamQ, setTeamQ] = React.useState("");
   const [teamCandidates, setTeamCandidates] = React.useState<CommunityMember[]>([]);
   const [teamInviteBusy, setTeamInviteBusy] = React.useState(false);
+  const [joiningCompetitionTeamId, setJoiningCompetitionTeamId] = React.useState<string | null>(
+    null
+  );
+  const { user: authUser } = useAuth();
+  const myUsername = authUser?.username || "";
+  const [regWizardEventId, setRegWizardEventId] = React.useState<string | null>(null);
+  const [regWizardStep, setRegWizardStep] = React.useState<"choose" | "individual" | "group">(
+    "choose"
+  );
+  const [regAgree, setRegAgree] = React.useState(false);
   const [leaderboard, setLeaderboard] = React.useState<LeaderboardRow[]>([]);
   /** Nearby toggle: media grid vs points/standings (no long scroll). */
   const [entriesBoardTab, setEntriesBoardTab] = React.useState<"entries" | "standings">("entries");
@@ -753,6 +797,398 @@ export function CommunityHub({
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  /** Reload events and, when this event's entries panel is open, its quota snapshot too. */
+  const refreshAfterEventChange = async (eventId: string) => {
+    await load();
+    if (activeEventId === eventId) {
+      const entriesRes = await getCompetitionEntries(eventId, 1, 40).catch(() => null);
+      if (entriesRes) {
+        setEventEntries(entriesRes.entries || []);
+        setMyEntryEligibility(entriesRes.myEligibility ?? null);
+      }
+    }
+  };
+
+  const closeRegWizard = () => {
+    setRegWizardEventId(null);
+    setRegWizardStep("choose");
+    setRegAgree(false);
+  };
+
+  React.useEffect(() => {
+    if (!regWizardEventId) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setRegWizardEventId(null);
+        setRegWizardStep("choose");
+        setRegAgree(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [regWizardEventId]);
+
+  const openCreateTeamPanel = (ev: CommunityEvent) => {
+    setTeamInviteMode("create");
+    setTeamEventId(ev._id);
+    setTeamName("");
+    setTeamSize(ev.teamSize != null ? String(ev.teamSize) : "2");
+    setTeamMemberIds([]);
+    setTeamQ("");
+    setTeamCandidates([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const openFreshInvitesPanel = (ev: CommunityEvent) => {
+    if (isRegistrationClosed(ev) || ev.status === "cancelled") {
+      toast.error("Team invitations can’t be changed after the competition has started.");
+      return;
+    }
+    if (!ev.myTeam?.isCaptain) {
+      toast.error("Only the team creator can invite replacements.");
+      return;
+    }
+    setTeamInviteMode("replace");
+    setTeamEventId(ev._id);
+    setTeamName(ev.myTeam?.name || "");
+    setTeamSize(String(ev.myTeam?.expectedSize || ev.teamSize || 2));
+    setTeamMemberIds([]);
+    setTeamQ("");
+    setTeamCandidates([]);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  /** Register CTA → wizard (individual-only goes straight to details; both asks first). */
+  const openRegWizard = (ev: CommunityEvent) => {
+    setRegAgree(false);
+    if (ev.participationMode === "group") {
+      closeRegWizard();
+      openCreateTeamPanel(ev);
+      return;
+    }
+    setRegWizardEventId(ev._id);
+    setRegWizardStep(ev.participationMode === "both" ? "choose" : "individual");
+  };
+
+  const chooseRegGroup = (ev: CommunityEvent) => {
+    // "group" step = reuse the existing Create team panel (no extra wizard screen).
+    closeRegWizard();
+    openCreateTeamPanel(ev);
+  };
+
+  const submitIndividualRegistration = async (ev: CommunityEvent) => {
+    if (registeringEventId === ev._id) return;
+    setRegisteringEventId(ev._id);
+    try {
+      const res = await registerForCommunityEvent(ev._id);
+      toast.success(
+        res?.joinRequestPending
+          ? "Join request sent — waiting for host"
+          : res?.isWaitlisted || ev.isFull
+            ? "Joined waitlist"
+            : "Registered"
+      );
+      closeRegWizard();
+      await refreshAfterEventChange(ev._id);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setRegisteringEventId((id) => (id === ev._id ? null : id));
+    }
+  };
+
+  const handleJoinCompetition = async (ev: CommunityEvent) => {
+    const teamId = ev.myTeam?._id;
+    if (!teamId || joiningCompetitionTeamId === teamId) return;
+    setJoiningCompetitionTeamId(teamId);
+    try {
+      const res = await joinCompetitionForTeam(teamId);
+      toast.success(
+        res?.joinRequestPending
+          ? "Join request sent — waiting for host approval"
+          : "Your team joined the competition"
+      );
+      await refreshAfterEventChange(ev._id);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+      await refreshAfterEventChange(ev._id).catch(() => undefined);
+    } finally {
+      setJoiningCompetitionTeamId((id) => (id === teamId ? null : id));
+    }
+  };
+
+  const handleCancelTeamInvites = async (ev: CommunityEvent, userId?: string) => {
+    const teamId = ev.myTeam?._id;
+    if (!teamId) return;
+    if (isRegistrationClosed(ev) || ev.status === "cancelled") {
+      toast.error("Team invitations can’t be changed after the competition has started.");
+      return;
+    }
+    const person = userId
+      ? ev.myTeam?.pendingInvites?.find((p) => p._id === userId) ||
+        ev.myTeam?.pendingCommunityApprovals?.find((p) => p._id === userId)
+      : null;
+    const label = person
+      ? person.fullName || person.username || "this invite"
+      : "all pending invites";
+    const ok = await confirm({
+      title: userId ? "Cancel this invitation?" : "Cancel pending invites?",
+      description: userId
+        ? `${label} will be notified and can no longer accept. You can invite a replacement right away.`
+        : "Invitees will be notified and can no longer accept. You can send fresh invites after.",
+      confirmText: userId ? "Cancel invitation" : "Cancel invites",
+      cancelText: "Keep",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    setTeamInviteBusy(true);
+    try {
+      await cancelEventTeamInvite(teamId, userId ? { userId } : {});
+      toast.success(userId ? "Invitation cancelled" : "Invites cancelled");
+      await refreshAfterEventChange(ev._id);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setTeamInviteBusy(false);
+    }
+  };
+
+  const handleWithdrawTeam = async (ev: CommunityEvent) => {
+    const teamId = ev.myTeam?._id;
+    if (!teamId) return;
+    const switchSolo = ev.participationMode === "both";
+    const ok = await confirm({
+      title: switchSolo ? "Switch to individual?" : "Withdraw team?",
+      description: switchSolo
+        ? "This withdraws the team and expires pending invites so you can Register solo."
+        : "This withdraws the team and expires pending invites.",
+      confirmText: switchSolo ? "Switch to individual" : "Withdraw",
+      cancelText: "Keep team",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    setTeamInviteBusy(true);
+    try {
+      await withdrawEventTeam(teamId);
+      toast.success(
+        switchSolo ? "Team withdrawn — you can register as an individual" : "Team withdrawn"
+      );
+      await refreshAfterEventChange(ev._id);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setTeamInviteBusy(false);
+    }
+  };
+
+  const handleLeaveTeam = async (ev: CommunityEvent) => {
+    const teamId = ev.myTeam?._id;
+    if (!teamId) return;
+    const ok = await confirm({
+      title: "Leave this team?",
+      description:
+        ev.participationMode === "both"
+          ? "You can register as an individual after leaving."
+          : "You will leave this forming team.",
+      confirmText: "Leave team",
+      cancelText: "Stay",
+      variant: "destructive",
+    });
+    if (!ok) return;
+    setTeamInviteBusy(true);
+    try {
+      await leaveEventTeam(teamId);
+      toast.success("Left team");
+      await refreshAfterEventChange(ev._id);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setTeamInviteBusy(false);
+    }
+  };
+
+  /** Global Taatom user search (invitees must already have a Taatom account). */
+  const runTeamUserSearch = async () => {
+    const query = teamQ.trim();
+    if (!query) {
+      setTeamCandidates([]);
+      toast.error("Enter a name or username to search Taatom users");
+      return;
+    }
+    try {
+      const res = await searchUsers(query, 20);
+      const myId = authUser?._id;
+      setTeamCandidates(
+        (res.users || [])
+          .filter((u) => u._id !== myId)
+          .map((u) => ({
+            _id: u._id,
+            fullName: u.fullName,
+            username: u.username,
+            profilePic: u.profilePic,
+          }))
+      );
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    }
+  };
+
+  /**
+   * Team CTAs shared by the event list and the entries/detail panel.
+   * Captain: Join Competition, cancel/fresh invites, withdraw. Members: leave.
+   */
+  const renderTeamActions = (ev: CommunityEvent) => {
+    const team = ev.myTeam;
+    if (!team?._id || team.invitePending) return null;
+    const regClosed = isRegistrationClosed(ev) || ev.status === "cancelled";
+    if (!team.isCaptain) {
+      if (team.joinedCompetition || ev.isRegistered) return null;
+      return (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={teamInviteBusy}
+            onClick={() => void handleLeaveTeam(ev)}
+          >
+            {ev.participationMode === "both" ? "Leave team · go solo" : "Leave team"}
+          </Button>
+        </div>
+      );
+    }
+    const joining = joiningCompetitionTeamId === team._id;
+    const openSlots = Math.max(0, Number(team.openInviteSlots) || 0);
+    const pendingInvites = team.pendingInvites || [];
+    const pendingCommunity = team.pendingCommunityApprovals || [];
+    const canManageInvites = !regClosed && !team.joinedCompetition && !ev.isRegistered;
+    return (
+      <div className="flex w-full flex-col gap-2">
+        {canManageInvites && (pendingInvites.length > 0 || pendingCommunity.length > 0) ? (
+          <ul className="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2 dark:border-zinc-700 dark:bg-zinc-900/60">
+            {pendingInvites.map((p) => (
+              <li
+                key={`inv-${p._id}`}
+                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
+              >
+                <span className="min-w-0 truncate font-semibold text-slate-700 dark:text-zinc-200">
+                  {p.fullName || p.username || "Invitee"}
+                  <span className="ml-1.5 font-medium text-amber-700 dark:text-amber-300">
+                    · invite pending
+                  </span>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 shrink-0 px-2 text-rose-600 hover:text-rose-700"
+                  disabled={teamInviteBusy}
+                  onClick={() => void handleCancelTeamInvites(ev, p._id)}
+                >
+                  Cancel
+                </Button>
+              </li>
+            ))}
+            {pendingCommunity.map((p) => (
+              <li
+                key={`com-${p._id}`}
+                className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs"
+              >
+                <span className="min-w-0 truncate font-semibold text-slate-700 dark:text-zinc-200">
+                  {p.fullName || p.username || "Invitee"}
+                  <span className="ml-1.5 font-medium text-amber-700 dark:text-amber-300">
+                    · community approval
+                  </span>
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 shrink-0 px-2 text-rose-600 hover:text-rose-700"
+                  disabled={teamInviteBusy}
+                  onClick={() => void handleCancelTeamInvites(ev, p._id)}
+                >
+                  Cancel
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {team.isCaptain && !team.joinedCompetition && !ev.isRegistered ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                className="h-10 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 px-4 text-sm font-bold text-white shadow-sm disabled:opacity-55"
+                disabled={
+                  !team.canJoinCompetition || joining || teamInviteBusy || regClosed
+                }
+                onClick={() => void handleJoinCompetition(ev)}
+              >
+                {joining ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    Joining…
+                  </>
+                ) : (
+                  <>
+                    <Trophy className="mr-1.5 h-4 w-4" />
+                    Join Competition
+                  </>
+                )}
+              </Button>
+              {!team.canJoinCompetition ? (
+                <p className="w-full text-[11px] leading-snug text-slate-500 dark:text-zinc-400">
+                  {regClosed
+                    ? "Competition started — invitations and replacements are closed."
+                    : "Join Competition stays disabled until every teammate accepts and any community approvals land."}
+                </p>
+              ) : null}
+            </>
+          ) : null}
+          {canManageInvites &&
+          (pendingInvites.length > 0 || pendingCommunity.length > 0) ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={teamInviteBusy}
+              onClick={() => void handleCancelTeamInvites(ev)}
+            >
+              Cancel all invites
+            </Button>
+          ) : null}
+          {canManageInvites && openSlots > 0 ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={teamInviteBusy}
+              onClick={() => openFreshInvitesPanel(ev)}
+            >
+              Invite replacement
+            </Button>
+          ) : null}
+          {!regClosed &&
+          !team.joinedCompetition &&
+          !ev.isRegistered &&
+          (ev.participationMode === "both" || ev.participationMode === "group") ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={teamInviteBusy || joining}
+              onClick={() => void handleWithdrawTeam(ev)}
+            >
+              {ev.participationMode === "both" ? "Switch to individual" : "Withdraw team"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+    );
+  };
 
   const openEventCompetition = React.useCallback(async (eventId: string) => {
     if (!entriesScreen) {
@@ -2180,9 +2616,38 @@ export function CommunityHub({
                             payload.coverImage = "";
                           }
                           let savedEventId = editingEventId;
+                          let reconcileNote: string | null = null;
                           if (editingEventId) {
                             const updated = await updateCommunityEvent(editingEventId, payload);
                             savedEventId = updated?.event?._id || editingEventId;
+                            const r = updated?.participationReconcile;
+                            if (r?.eventCancelled) {
+                              reconcileNote =
+                                "Event cancelled. Teams and open registrations were cleared and participants were notified.";
+                            } else if (r?.registrationClosed) {
+                              reconcileNote =
+                                "Registration closed. Pending team invites were cleared and engaged members were notified.";
+                            } else if (
+                              r?.modeChanged &&
+                              eventMode === "individual" &&
+                              (r.teamsWithdrawn || 0) > 0
+                            ) {
+                              reconcileNote =
+                                "Event is now individual only. Existing teams were cleared and teammates were notified.";
+                            } else if (
+                              r?.modeChanged &&
+                              eventMode === "group" &&
+                              (r.individualRegsCleared || 0) > 0
+                            ) {
+                              reconcileNote =
+                                "Event is now team only. Individual registrations were cleared and members were notified.";
+                            } else if (r?.teamSizeChanged) {
+                              reconcileNote =
+                                "Team size updated. Forming teams were adjusted and members were notified.";
+                            } else if (r?.modeChanged || r?.visibilityChanged) {
+                              reconcileNote =
+                                "Event settings updated — affected members were notified.";
+                            }
                           } else {
                             const created = await createCommunityEvent(pageId, payload);
                             savedEventId = created?.event?._id || null;
@@ -2257,6 +2722,7 @@ export function CommunityHub({
                             }
                           }
                           toast.success(editingEventId ? "Event updated" : "Event created");
+                          if (reconcileNote) toast.message(reconcileNote);
                           setEventTitle("");
                           setEventDescription("");
                           setEventStarts("");
@@ -2322,6 +2788,44 @@ export function CommunityHub({
               <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading event…
+              </div>
+            ) : null}
+
+            {entriesScreen &&
+            activeEventId &&
+            (() => {
+              const gated = events.find((e) => e._id === activeEventId);
+              return !!(gated?.requiresMembership && !gated?.isCommunityMember);
+            })() ? (
+              <div className="mx-auto max-w-md rounded-3xl border border-slate-200/80 bg-white px-6 py-10 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900/70">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/10 text-primary dark:bg-sky-500/15">
+                  {events.find((e) => e._id === activeEventId)?.visibility === "private" ? (
+                    <Lock className="h-7 w-7" />
+                  ) : (
+                    <ShieldCheck className="h-7 w-7" />
+                  )}
+                </div>
+                <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-primary">
+                  {events.find((e) => e._id === activeEventId)?.visibility === "private"
+                    ? "Invite only"
+                    : "Members only"}
+                </p>
+                <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                  {events.find((e) => e._id === activeEventId)?.visibility === "private"
+                    ? "This event is private"
+                    : `Join ${communityName || "this community"} to continue`}
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-zinc-400">
+                  {events.find((e) => e._id === activeEventId)?.visibility === "private"
+                    ? "Only approved community members can open this event. Request to join, then come back to register."
+                    : "Follow the community to unlock event details, registration, and entries."}
+                </p>
+                <Button
+                  asChild
+                  className="mt-6 h-11 w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 font-bold text-white"
+                >
+                  <Link href={connectPagePath(pageId)}>Open community to join</Link>
+                </Button>
               </div>
             ) : null}
 
@@ -2391,7 +2895,15 @@ export function CommunityHub({
               </div>
             ) : !entriesScreen ? (
               <ul className="max-h-[640px] space-y-3 overflow-y-auto pr-0.5">
-                {events.map((ev) => {
+                {events.map((item) => {
+                  // Drop stale team UI if host switched to individual-only or cancelled.
+                  const ev: CommunityEvent = {
+                    ...item,
+                    myTeam:
+                      item.participationMode === "individual" || item.status === "cancelled"
+                        ? null
+                        : item.myTeam || null,
+                  };
                   const evTz = normalizeTimeZone(ev.timezone || getDeviceTimeZone());
                   const starts = new Date(ev.startsAt);
                   const dayNum = starts.toLocaleDateString(undefined, {
@@ -2421,13 +2933,33 @@ export function CommunityHub({
                     ev.myTeam.isComplete === false &&
                     !invitePending
                   );
-                  const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
+                  /** Roster complete (everyone accepted + approved). */
+                  const teamRosterReady = !!(ev.myTeam && ev.myTeam.isComplete);
+                  /** Captain tapped Join Competition (team registration exists). */
+                  const teamReady = !!(
+                    teamRosterReady &&
+                    (ev.myTeam?.joinedCompetition || ev.isRegistered)
+                  );
+                  /** Roster done but captain has not tapped Join Competition yet. */
+                  const teamAwaitingJoin = !!(
+                    teamRosterReady &&
+                    !teamReady &&
+                    !invitePending &&
+                    !joinRequestPending &&
+                    !isWaitlisted
+                  );
+                  const memberForEvent =
+                    isMember ||
+                    !!ev.isCommunityMember ||
+                    !!ev.canManage ||
+                    !!myRole ||
+                    ev.visibility === "public";
                   const canRegisterSolo =
                     !ev.isRegistered &&
                     !isWaitlisted &&
                     !joinRequestPending &&
                     !ev.myTeam &&
-                    isMember &&
+                    memberForEvent &&
                     regOpen &&
                     ev.participationMode !== "group";
                   const canCreateTeam =
@@ -2435,7 +2967,7 @@ export function CommunityHub({
                     !isWaitlisted &&
                     !joinRequestPending &&
                     !ev.myTeam &&
-                    isMember &&
+                    memberForEvent &&
                     regOpen &&
                     ev.participationMode !== "individual";
                   const bothPathsOpen = canRegisterSolo && canCreateTeam;
@@ -2513,6 +3045,22 @@ export function CommunityHub({
                               ? `  ·  ${ev.waitlistCount} waitlisted`
                               : ""}
                           </p>
+                          {ev.createdAt ? (
+                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                              Created{" "}
+                              {new Date(ev.createdAt).toLocaleDateString(undefined, {
+                                weekday: "short",
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                              })}
+                            </p>
+                          ) : null}
+                          {ev.page?.name || communityName ? (
+                            <p className="mt-0.5 truncate text-xs font-semibold text-primary">
+                              {ev.page?.name || communityName}
+                            </p>
+                          ) : null}
                           <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
                             <Globe2 className="h-3 w-3 shrink-0" />
                             Event timezone: {timeZoneCityLabel(evTz)} ·{" "}
@@ -2669,7 +3217,7 @@ export function CommunityHub({
                           ) : null}
                           {bothPathsOpen ? (
                             <p className="w-full text-xs font-medium text-slate-500 dark:text-zinc-400">
-                              Join as individual or create a team — pick one path.
+                              Register to choose individual or group participation.
                             </p>
                           ) : null}
                           {invitePending ? (
@@ -2679,30 +3227,12 @@ export function CommunityHub({
                               decline in Notifications — you can’t register solo until then.
                             </div>
                           ) : null}
-                          {canRegisterSolo ? (
+                          {canRegisterSolo || canCreateTeam ? (
                             <Button
                               size="sm"
                               className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
                               disabled={registeringEventId === ev._id}
-                              onClick={async () => {
-                                if (registeringEventId === ev._id) return;
-                                setRegisteringEventId(ev._id);
-                                try {
-                                  const res = await registerForCommunityEvent(ev._id);
-                                  toast.success(
-                                    res?.joinRequestPending
-                                      ? "Join request sent — waiting for host"
-                                      : res?.isWaitlisted || ev.isFull
-                                        ? "Joined waitlist"
-                                        : "Registered"
-                                  );
-                                  await load();
-                                } catch (e) {
-                                  toast.error(getFriendlyErrorMessage(e));
-                                } finally {
-                                  setRegisteringEventId((id) => (id === ev._id ? null : id));
-                                }
-                              }}
+                              onClick={() => openRegWizard(ev)}
                             >
                               {registeringEventId === ev._id ? (
                                 <>
@@ -2721,179 +3251,16 @@ export function CommunityHub({
                               )}
                             </Button>
                           ) : null}
-                          {canCreateTeam ? (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className={cn(
-                                "h-10 rounded-xl text-sm font-semibold",
-                                canRegisterSolo ? "px-4" : "flex-1"
-                              )}
-                              onClick={() => {
-                                setTeamInviteMode("create");
-                                setTeamEventId(ev._id);
-                                setTeamName("");
-                                setTeamSize(ev.teamSize != null ? String(ev.teamSize) : "2");
-                                setTeamMemberIds([]);
-                                setTeamQ("");
-                                setTeamCandidates([]);
-                              }}
-                            >
-                              <Users className="mr-1.5 h-4 w-4" />
-                              Create team
-                            </Button>
-                          ) : null}
-                          {teamForming && !canRegisterSolo && !canCreateTeam ? (
+                          {(teamForming || teamAwaitingJoin) &&
+                          ev.myTeam &&
+                          !canRegisterSolo &&
+                          !canCreateTeam ? (
                             <div className="flex flex-1 flex-col gap-2">
-                              <div className="flex items-center gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
-                                <Hourglass className="h-4 w-4 shrink-0" />
-                                <span>
-                                  {ev.myTeam?.name ? `“${ev.myTeam.name}” · ` : ""}
-                                  Waiting for teammates (
-                                  {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                                  {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
-                                  unlocks when everyone accepts.
-                                </span>
+                              <div className="flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-800 dark:text-amber-300">
+                                <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+                                <span>{teamWaitingCopy(ev.myTeam)}</span>
                               </div>
-                              {ev.myTeam?._id && (ev.myTeam?.isCaptain || ev.canManage) ? (
-                                <div className="flex flex-wrap gap-2">
-                                  {(Number(ev.myTeam?.pendingCount) || 0) > 0 ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={teamInviteBusy}
-                                      onClick={() => {
-                                        void (async () => {
-                                          const ok = await confirm({
-                                            title: "Cancel pending invites?",
-                                            description:
-                                              "Invitees will be notified. You can send fresh invites after.",
-                                            confirmText: "Cancel invites",
-                                            cancelText: "Keep",
-                                            variant: "destructive",
-                                          });
-                                          if (!ok || !ev.myTeam?._id) return;
-                                          setTeamInviteBusy(true);
-                                          try {
-                                            await cancelEventTeamInvite(ev.myTeam._id);
-                                            toast.success("Invites cancelled");
-                                            await load();
-                                          } catch (e) {
-                                            toast.error(getFriendlyErrorMessage(e));
-                                          } finally {
-                                            setTeamInviteBusy(false);
-                                          }
-                                        })();
-                                      }}
-                                    >
-                                      Cancel invites
-                                    </Button>
-                                  ) : null}
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => {
-                                      setTeamInviteMode("replace");
-                                      setTeamEventId(ev._id);
-                                      setTeamName(ev.myTeam?.name || "");
-                                      setTeamSize(
-                                        String(ev.myTeam?.expectedSize || ev.teamSize || 2)
-                                      );
-                                      setTeamMemberIds([]);
-                                      setTeamQ("");
-                                      setTeamCandidates([]);
-                                    }}
-                                  >
-                                    Fresh invites
-                                  </Button>
-                                  {ev.participationMode === "both" ||
-                                  ev.participationMode === "group" ? (
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      disabled={teamInviteBusy}
-                                      onClick={() => {
-                                        void (async () => {
-                                          const switchSolo = ev.participationMode === "both";
-                                          const ok = await confirm({
-                                            title: switchSolo
-                                              ? "Switch to individual?"
-                                              : "Withdraw team?",
-                                            description: switchSolo
-                                              ? "This withdraws the team and expires pending invites so you can Register solo."
-                                              : "This withdraws the team and expires pending invites.",
-                                            confirmText: switchSolo
-                                              ? "Switch to individual"
-                                              : "Withdraw",
-                                            cancelText: "Keep team",
-                                            variant: "destructive",
-                                          });
-                                          if (!ok || !ev.myTeam?._id) return;
-                                          setTeamInviteBusy(true);
-                                          try {
-                                            await withdrawEventTeam(ev.myTeam._id);
-                                            toast.success(
-                                              switchSolo
-                                                ? "Team withdrawn — you can register as an individual"
-                                                : "Team withdrawn"
-                                            );
-                                            await load();
-                                          } catch (e) {
-                                            toast.error(getFriendlyErrorMessage(e));
-                                          } finally {
-                                            setTeamInviteBusy(false);
-                                          }
-                                        })();
-                                      }}
-                                    >
-                                      {ev.participationMode === "both"
-                                        ? "Switch to individual"
-                                        : "Withdraw team"}
-                                    </Button>
-                                  ) : null}
-                                </div>
-                              ) : ev.myTeam?._id &&
-                                !ev.myTeam?.isCaptain &&
-                                !invitePending ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={teamInviteBusy}
-                                  onClick={() => {
-                                    void (async () => {
-                                      const ok = await confirm({
-                                        title: "Leave this team?",
-                                        description:
-                                          ev.participationMode === "both"
-                                            ? "You can register as an individual after leaving."
-                                            : "You will leave this forming team.",
-                                        confirmText: "Leave team",
-                                        cancelText: "Stay",
-                                        variant: "destructive",
-                                      });
-                                      if (!ok || !ev.myTeam?._id) return;
-                                      setTeamInviteBusy(true);
-                                      try {
-                                        await leaveEventTeam(ev.myTeam._id);
-                                        toast.success("Left team");
-                                        await load();
-                                      } catch (e) {
-                                        toast.error(getFriendlyErrorMessage(e));
-                                      } finally {
-                                        setTeamInviteBusy(false);
-                                      }
-                                    })();
-                                  }}
-                                >
-                                  {ev.participationMode === "both"
-                                    ? "Leave team · go solo"
-                                    : "Leave team"}
-                                </Button>
-                              ) : null}
+                              {renderTeamActions(ev)}
                             </div>
                           ) : null}
                           {(ev.isRegistered ||
@@ -3029,11 +3396,13 @@ export function CommunityHub({
                         </div>
                       ) : null}
 
-                      {teamForming && competitionOn && !ev.canManage ? (
+                      {(teamForming || teamAwaitingJoin) && competitionOn && !ev.canManage ? (
                         <p className="mt-3 rounded-xl border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-300">
-                          Competition entry unlocks when your full team has joined (
-                          {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                          {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)} accepted).
+                          {ev.myTeam?.canJoinCompetition
+                            ? "Competition entry unlocks when you tap Join Competition."
+                            : teamAwaitingJoin
+                              ? "Competition entry unlocks when the captain taps Join Competition."
+                              : `Competition entry unlocks after your full team has joined (${Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/${Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}), community approvals finish, and the captain taps Join Competition.`}
                         </p>
                       ) : null}
                       {(competitionOn || ev.canManage) &&
@@ -3112,11 +3481,226 @@ export function CommunityHub({
               </ul>
             ) : null}
 
+            {regWizardEventId
+              ? (() => {
+                  const wizEv = events.find((e) => e._id === regWizardEventId);
+                  if (!wizEv) return null;
+                  const wizTz = normalizeTimeZone(wizEv.timezone || getDeviceTimeZone());
+                  const wizStart = wizEv.startsAt
+                    ? formatEventDateTime(wizEv.startsAt, wizTz)
+                    : null;
+                  const wizEnd = wizEv.endsAt ? formatEventDateTime(wizEv.endsAt, wizTz) : null;
+                  const wizAllowed = normalizeAllowedMedia(
+                    wizEv.competition?.allowedMedia || wizEv.allowedEntryMedia
+                  );
+                  const wizBusy = registeringEventId === wizEv._id;
+                  const wizCompetitionOn = !!wizEv.competition?.enabled;
+                  const wizRows: Array<{ label: string; value: string }> = [
+                    ...(wizStart
+                      ? [
+                          {
+                            label: "Schedule",
+                            value: `${wizStart}${wizEnd ? ` → ${wizEnd}` : ""} · ${timeZoneCityLabel(wizTz)} (${getTimeZoneShortName(wizTz)})`,
+                          },
+                        ]
+                      : []),
+                    {
+                      label: "Mode",
+                      value: `${MODE_LABEL[wizEv.participationMode] || wizEv.participationMode}${
+                        wizEv.participationMode !== "individual" && wizEv.teamSize
+                          ? ` · ${wizEv.teamSize}/team`
+                          : ""
+                      }`,
+                    },
+                    ...(wizAllowed.length
+                      ? [{ label: "Allowed media", value: formatAllowedMediaLabel(wizAllowed) }]
+                      : []),
+                    { label: "Entry quota", value: formatEventQuotaLabel(wizEv) },
+                    ...((wizEv.competition?.rulesText || "").trim()
+                      ? [
+                          {
+                            label: "Rules",
+                            value: String(wizEv.competition?.rulesText || "").trim(),
+                          },
+                        ]
+                      : wizCompetitionOn
+                        ? [
+                            {
+                              label: "Scoring",
+                              value:
+                                wizEv.competition?.scoringSystem === "points_table"
+                                  ? "Points table"
+                                  : wizEv.competition?.rankMode === "judges"
+                                    ? "Judges"
+                                    : "Engagement",
+                            },
+                          ]
+                        : []),
+                  ];
+                  const wizCta = wizBusy
+                    ? "Please wait…"
+                    : wizEv.visibility === "private"
+                      ? "Request to join"
+                      : wizEv.isFull
+                        ? "Join waitlist"
+                        : "Join Competition";
+                  return (
+                    <div
+                      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
+                      role="dialog"
+                      aria-modal="true"
+                      aria-label="Event registration"
+                      onClick={(e) => {
+                        if (e.target === e.currentTarget && !wizBusy) closeRegWizard();
+                      }}
+                    >
+                      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.18)] dark:border-zinc-800 dark:bg-zinc-900 sm:rounded-3xl sm:p-5">
+                        <div className="mb-3 flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-sky-600 dark:text-sky-400">
+                              Registration
+                            </p>
+                            <p className="text-base font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+                              {wizEv.title}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-8 rounded-full text-xs"
+                            disabled={wizBusy}
+                            onClick={closeRegWizard}
+                          >
+                            Close
+                          </Button>
+                        </div>
+
+                        {regWizardStep === "choose" ? (
+                          <div className="space-y-2.5">
+                            <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
+                              This event allows individuals and teams. Pick one path — you can’t do
+                              both.
+                            </p>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                              onClick={() => setRegWizardStep("individual")}
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-700 dark:text-sky-300">
+                                <Ticket className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold text-slate-900 dark:text-zinc-50">
+                                  Individual
+                                </span>
+                                <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+                                  Compete on your own
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                            </button>
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3 text-left transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                              onClick={() => chooseRegGroup(wizEv)}
+                            >
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                <Users className="h-4 w-4" />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-sm font-extrabold text-slate-900 dark:text-zinc-50">
+                                  Group
+                                </span>
+                                <span className="block text-[11px] text-slate-500 dark:text-zinc-400">
+                                  Create a team and invite Taatom users
+                                </span>
+                              </span>
+                              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            <div className="rounded-2xl bg-slate-50 px-3.5 py-2.5 dark:bg-zinc-800/60">
+                              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                                Registering as
+                              </p>
+                              <p className="text-sm font-extrabold text-slate-900 dark:text-zinc-50">
+                                {myUsername ? `@${myUsername}` : "Your Taatom account"}
+                              </p>
+                            </div>
+                            {wizEv.description ? (
+                              <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
+                                {wizEv.description}
+                              </p>
+                            ) : null}
+                            <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 px-3.5 dark:divide-zinc-800 dark:border-zinc-800">
+                              {wizRows.map((row) => (
+                                <div key={row.label} className="py-2.5">
+                                  <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                                    {row.label}
+                                  </p>
+                                  <p className="mt-0.5 text-sm font-semibold text-slate-800 dark:text-zinc-100">
+                                    {row.value}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                            <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-slate-600 dark:text-zinc-300">
+                              <input
+                                type="checkbox"
+                                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300"
+                                checked={regAgree}
+                                onChange={(e) => setRegAgree(e.target.checked)}
+                              />
+                              <span>
+                                I agree to the competition rules and understand only new uploads
+                                made for this event count toward my entry.
+                              </span>
+                            </label>
+                            <div className="flex gap-2">
+                              {wizEv.participationMode === "both" ? (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-10 rounded-xl px-4 text-sm font-semibold"
+                                  disabled={wizBusy}
+                                  onClick={() => {
+                                    setRegWizardStep("choose");
+                                    setRegAgree(false);
+                                  }}
+                                >
+                                  Back
+                                </Button>
+                              ) : null}
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
+                                disabled={!regAgree || wizBusy}
+                                onClick={() => void submitIndividualRegistration(wizEv)}
+                              >
+                                {wizBusy ? (
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                ) : (
+                                  <Trophy className="mr-1.5 h-4 w-4" />
+                                )}
+                                {wizCta}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()
+              : null}
+
             {teamEventId ? (
               <div className="rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="text-sm font-semibold">
-                    {teamInviteMode === "replace" ? "Fresh invites" : "Create team"}
+                    {teamInviteMode === "replace" ? "Invite replacement" : "Register as a group"}
                   </p>
                   <Button
                     size="sm"
@@ -3146,10 +3730,10 @@ export function CommunityHub({
                       {teamInviteMode === "replace"
                         ? `Previous pending invites expire when you send these. Invite exactly ${invitesNeeded} teammate${
                             invitesNeeded === 1 ? "" : "s"
-                          }. Competition unlocks only after everyone accepts.`
-                        : `Name your team (shown on invites, chat, and the points table), then invite exactly ${invitesNeeded} teammate${
+                          }. Once everyone has joined, tap Join Competition to enter.`
+                        : `Enter Group Name (shown on invites, chat, and the points table), then Invite Team Members — exactly ${invitesNeeded} teammate${
                             invitesNeeded === 1 ? "" : "s"
-                          }. Competition unlocks after everyone accepts.`}
+                          }. Once everyone has joined, tap Join Competition to enter.`}
                     </p>
                   );
                 })()}
@@ -3158,7 +3742,7 @@ export function CommunityHub({
                     <Input
                       value={teamName}
                       onChange={(e) => setTeamName(e.target.value)}
-                      placeholder="Team name (required)"
+                      placeholder="Enter Group Name"
                       autoFocus
                     />
                     {(() => {
@@ -3176,37 +3760,32 @@ export function CommunityHub({
                   </div>
                 ) : (
                   <p className="mb-2 text-xs font-medium text-slate-600 dark:text-zinc-300">
-                    Team “{teamName || "Team"}” — pick replacements for open slots.
+                    Team “{teamName || "Team"}” — Invite Team Members for open slots.
                   </p>
                 )}
+                <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                  Invite Team Members
+                </p>
                 <div className="mb-2 flex gap-2">
                   <Input
                     value={teamQ}
                     onChange={(e) => setTeamQ(e.target.value)}
-                    placeholder="Search members to invite"
+                    placeholder="Search existing Taatom users"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        void searchCommunityMembers(pageId, teamQ.trim())
-                          .then((res) => setTeamCandidates(res.members || []))
-                          .catch((err) => toast.error(getFriendlyErrorMessage(err)));
-                      }
+                      if (e.key === "Enter") void runTeamUserSearch();
                     }}
                   />
                   <Button
                     size="sm"
                     variant="outline"
-                    onClick={async () => {
-                      try {
-                        const res = await searchCommunityMembers(pageId, teamQ.trim());
-                        setTeamCandidates(res.members || []);
-                      } catch (e) {
-                        toast.error(getFriendlyErrorMessage(e));
-                      }
-                    }}
+                    onClick={() => void runTeamUserSearch()}
                   >
                     Search
                   </Button>
                 </div>
+                <p className="mb-2 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+                  Only existing Taatom users can be invited. Invitees outside this community may need community approval after they accept.
+                </p>
                 <div className="mb-3 space-y-1">
                   {teamCandidates.map((m) => {
                     const selected = teamMemberIds.includes(m._id);
@@ -3221,7 +3800,12 @@ export function CommunityHub({
                           )
                         }
                       >
-                        <span>{m.fullName || m.username}</span>
+                        <span>
+                          {m.fullName || m.username}
+                          {m.fullName && m.username ? (
+                            <span className="ml-1 text-xs text-slate-500">@{m.username}</span>
+                          ) : null}
+                        </span>
                         <span className="text-xs text-slate-500">{selected ? "Selected" : "Add"}</span>
                       </button>
                     );
@@ -3287,7 +3871,7 @@ export function CommunityHub({
                           memberIds: teamMemberIds,
                         });
                         toast.success(
-                          `Team “${trimmedName}” created — invites sent. Competition unlocks when everyone accepts.`
+                          `Team “${trimmedName}” created — invites sent. Tap Join Competition once everyone has joined.`
                         );
                       }
                       setTeamEventId(null);
@@ -3301,7 +3885,7 @@ export function CommunityHub({
                     }
                   }}
                 >
-                  {teamInviteMode === "replace" ? "Send fresh invites" : "Create & invite"}
+                  {teamInviteMode === "replace" ? "Send invites" : "Send invitations"}
                 </Button>
               </div>
             ) : null}
@@ -3952,8 +4536,14 @@ export function CommunityHub({
                             });
                             if (!ok) return;
                             try {
-                              await updateCommunityEvent(manageEventId, { registrationOpen: false });
-                              toast.success("Registration closed");
+                              const updated = await updateCommunityEvent(manageEventId, {
+                                registrationOpen: false,
+                              });
+                              toast.success(
+                                updated?.participationReconcile?.registrationClosed
+                                  ? "Registration closed — members notified"
+                                  : "Registration closed"
+                              );
                               await load();
                             } catch (e) {
                               toast.error(getFriendlyErrorMessage(e));
@@ -3980,8 +4570,14 @@ export function CommunityHub({
                             });
                             if (!ok) return;
                             try {
-                              await upsertEventCompetition(manageEventId, { submissionsOpen: false });
-                              toast.success("Competition entries closed");
+                              const saved = await upsertEventCompetition(manageEventId, {
+                                submissionsOpen: false,
+                              });
+                              toast.success(
+                                saved?.competitionReconcile?.submissionsClosed
+                                  ? "Entries closed — participants notified"
+                                  : "Competition entries closed"
+                              );
                               await load();
                             } catch (e) {
                               toast.error(getFriendlyErrorMessage(e));
@@ -4007,8 +4603,14 @@ export function CommunityHub({
                             });
                             if (!ok) return;
                             try {
-                              await updateCommunityEvent(manageEventId, { status: "cancelled" });
-                              toast.success("Event cancelled");
+                              const updated = await updateCommunityEvent(manageEventId, {
+                                status: "cancelled",
+                              });
+                              toast.success(
+                                updated?.participationReconcile?.eventCancelled
+                                  ? "Event cancelled — participants notified"
+                                  : "Event cancelled"
+                              );
                               setManageEventId(null);
                               await load();
                             } catch (e) {
@@ -4072,7 +4674,11 @@ export function CommunityHub({
               </div>
             ) : null}
 
-            {activeEventId ? (
+            {activeEventId &&
+            !(
+              events.find((e) => e._id === activeEventId)?.requiresMembership &&
+              !events.find((e) => e._id === activeEventId)?.isCommunityMember
+            ) ? (
               <div
                 className={cn(
                   entriesScreen
@@ -4096,7 +4702,17 @@ export function CommunityHub({
                   </div>
                 ) : null}
                 {(() => {
-                  const activeEv = events.find((e) => e._id === activeEventId);
+                  const rawActive = events.find((e) => e._id === activeEventId);
+                  const activeEv = rawActive
+                    ? {
+                        ...rawActive,
+                        myTeam:
+                          rawActive.participationMode === "individual" ||
+                          rawActive.status === "cancelled"
+                            ? null
+                            : rawActive.myTeam || null,
+                      }
+                    : undefined;
                   const allowed = normalizeAllowedMedia(
                     activeEv?.competition?.allowedMedia || activeEv?.allowedEntryMedia
                   );
@@ -4126,11 +4742,22 @@ export function CommunityHub({
                       ? serverKind.ok
                       : canUploadEntryKind(activeEv, myEntries, kind);
                   };
-                  const detailTeamReady = !!activeEv?.myTeam?.isComplete;
+                  // Team counts as entered only after the captain taps Join Competition.
+                  const detailTeamReady = !!(
+                    activeEv?.myTeam?.isComplete &&
+                    (activeEv.myTeam.joinedCompetition || activeEv.isRegistered)
+                  );
                   const detailTeamForming = !!(
                     activeEv?.myTeam &&
                     activeEv.myTeam.isComplete === false &&
                     !activeEv.myTeam.invitePending
+                  );
+                  const detailTeamAwaitingJoin = !!(
+                    activeEv?.myTeam?.isComplete &&
+                    !detailTeamReady &&
+                    !activeEv.myTeam.invitePending &&
+                    !activeEv.joinRequestPending &&
+                    !activeEv.isWaitlisted
                   );
                   const isParticipant = !!(
                     (activeEv?.isRegistered &&
@@ -4142,9 +4769,15 @@ export function CommunityHub({
                     !!activeEv &&
                     activeEv.status !== "cancelled" &&
                     !isRegistrationClosed(activeEv);
+                  const detailMemberForEvent =
+                    isMember ||
+                    !!activeEv?.isCommunityMember ||
+                    !!activeEv?.canManage ||
+                    !!myRole ||
+                    activeEv?.visibility === "public";
                   const canJoinNow =
                     regWindowOpen &&
-                    isMember &&
+                    detailMemberForEvent &&
                     activeEv?.registrationOpen !== false &&
                     !activeEv?.isRegistered &&
                     !activeEv?.isWaitlisted &&
@@ -4349,8 +4982,8 @@ export function CommunityHub({
                           <p className="text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
                             {isParticipant
                               ? `Uploads unlock at the start time${scheduleLabel ? ` (${scheduleLabel})` : ""}.`
-                              : detailTeamForming
-                                ? `Your team is forming (${Math.max(1, Number(activeEv.myTeam?.memberCount) || 1)}/${Math.max(2, Number(activeEv.myTeam?.expectedSize) || 2)}). Everyone must accept before the event starts.`
+                              : (detailTeamForming || detailTeamAwaitingJoin) && activeEv.myTeam
+                                ? `${teamWaitingCopy(activeEv.myTeam)} Do this before the event starts.`
                                 : activeEv.myTeam?.invitePending
                                   ? "You have a team invite — accept or decline it in Notifications before the event starts."
                                   : activeEv.isWaitlisted
@@ -4364,87 +4997,34 @@ export function CommunityHub({
                                           : `Register before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ""}. Registration closes at the start time and only registered participants can upload.`}
                           </p>
                           {detailCanRegisterSolo || detailCanCreateTeam ? (
-                            <div className="flex gap-2">
-                              {detailCanRegisterSolo ? (
-                                <Button
-                                  size="sm"
-                                  className="h-10 flex-1 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
-                                  disabled={registeringEventId === activeEv._id}
-                                  onClick={async () => {
-                                    if (registeringEventId === activeEv._id) return;
-                                    setRegisteringEventId(activeEv._id);
-                                    try {
-                                      const res = await registerForCommunityEvent(activeEv._id);
-                                      toast.success(
-                                        res?.joinRequestPending
-                                          ? "Join request sent — waiting for host"
-                                          : res?.isWaitlisted || activeEv.isFull
-                                            ? "Joined waitlist"
-                                            : "Registered"
-                                      );
-                                      await load();
-                                      const entriesRes = await getCompetitionEntries(
-                                        activeEv._id,
-                                        1,
-                                        40
-                                      ).catch(() => null);
-                                      if (entriesRes) {
-                                        setEventEntries(entriesRes.entries || []);
-                                        setMyEntryEligibility(entriesRes.myEligibility ?? null);
-                                      }
-                                    } catch (e) {
-                                      toast.error(getFriendlyErrorMessage(e));
-                                    } finally {
-                                      setRegisteringEventId((id) =>
-                                        id === activeEv._id ? null : id
-                                      );
-                                    }
-                                  }}
-                                >
-                                  {registeringEventId === activeEv._id ? (
-                                    <>
-                                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                                      Please wait…
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Ticket className="mr-1.5 h-4 w-4" />
-                                      {activeEv.visibility === "private"
-                                        ? "Request to join"
-                                        : activeEv.isFull
-                                          ? "Join waitlist"
-                                          : "Register"}
-                                    </>
-                                  )}
-                                </Button>
-                              ) : null}
-                              {detailCanCreateTeam ? (
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className={cn(
-                                    "h-10 rounded-xl text-sm font-semibold",
-                                    detailCanRegisterSolo ? "px-4" : "flex-1"
-                                  )}
-                                  onClick={() => {
-                                    setTeamInviteMode("create");
-                                    setTeamEventId(activeEv._id);
-                                    setTeamName("");
-                                    setTeamSize(
-                                      activeEv.teamSize != null ? String(activeEv.teamSize) : "2"
-                                    );
-                                    setTeamMemberIds([]);
-                                    setTeamQ("");
-                                    setTeamCandidates([]);
-                                    window.scrollTo({ top: 0, behavior: "smooth" });
-                                  }}
-                                >
-                                  <Users className="mr-1.5 h-4 w-4" />
-                                  Create team
-                                </Button>
-                              ) : null}
-                            </div>
+                            <Button
+                              size="sm"
+                              className="h-10 w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 text-sm font-bold text-white shadow-sm"
+                              disabled={registeringEventId === activeEv._id}
+                              onClick={() => openRegWizard(activeEv)}
+                            >
+                              {registeringEventId === activeEv._id ? (
+                                <>
+                                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                                  Please wait…
+                                </>
+                              ) : (
+                                <>
+                                  <Ticket className="mr-1.5 h-4 w-4" />
+                                  {activeEv.visibility === "private"
+                                    ? "Request to join"
+                                    : activeEv.isFull
+                                      ? "Join waitlist"
+                                      : "Register"}
+                                </>
+                              )}
+                            </Button>
                           ) : null}
+                          {(detailTeamForming || detailTeamAwaitingJoin) &&
+                          !detailCanRegisterSolo &&
+                          !detailCanCreateTeam
+                            ? renderTeamActions(activeEv)
+                            : null}
                         </div>
                       ) : null}
                       {gateMessage ? (

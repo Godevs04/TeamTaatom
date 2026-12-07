@@ -1715,7 +1715,7 @@ export default function ConnectPageDetailScreen() {
           <CommunityHub
             pageId={String(id)}
             canManage={!!isOwner}
-            isMember={!!(isOwner || isFollowing)}
+            isMember={!!(isOwner || isFollowing || myCommunityRole)}
             isCommunity
             communityName={page.name}
             communityProfileImage={page.profileImage}

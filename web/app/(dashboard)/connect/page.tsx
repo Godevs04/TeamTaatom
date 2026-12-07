@@ -62,6 +62,22 @@ function formatWhen(startsAt: string, timezone?: string | null) {
   }
 }
 
+function formatCreatedAt(createdAt?: string | null) {
+  if (!createdAt) return "";
+  try {
+    const d = new Date(createdAt);
+    if (!Number.isFinite(d.getTime())) return "";
+    return d.toLocaleDateString(undefined, {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return "";
+  }
+}
+
 function PageCard({ p }: { p: ConnectPage }) {
   return (
     <Link href={`/connect/page/${p._id}`}>
@@ -160,6 +176,11 @@ function EventCard({ event }: { event: CommunityEvent }) {
             {formatWhen(event.startsAt, event.timezone)}
             {event.location?.address ? ` · ${event.location.address}` : ""}
           </p>
+          {formatCreatedAt(event.createdAt) ? (
+            <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-zinc-400">
+              Created {formatCreatedAt(event.createdAt)}
+            </p>
+          ) : null}
           {event.page?.name ? (
             <p className="mt-1.5 truncate text-xs font-medium text-primary">{event.page.name}</p>
           ) : null}

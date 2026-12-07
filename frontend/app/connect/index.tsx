@@ -101,6 +101,22 @@ function formatFeedEventWhen(startsAt: string | Date, timezone?: string | null):
   }
 }
 
+function formatFeedCreatedAt(createdAt?: string | Date | null): string {
+  if (!createdAt) return '';
+  try {
+    const d = new Date(createdAt);
+    if (!Number.isFinite(d.getTime())) return '';
+    return d.toLocaleDateString(undefined, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  } catch {
+    return '';
+  }
+}
+
 interface FoundUser {
   _id: string;
   username: string;
@@ -1041,6 +1057,11 @@ export default function ConnectHubScreen() {
               {formatFeedEventWhen(item.startsAt, item.timezone)}
               {item.location?.address ? ` · ${item.location.address}` : ''}
             </Text>
+            {formatFeedCreatedAt(item.createdAt) ? (
+              <Text style={{ color: muted, fontSize: 11, marginTop: 1 }} numberOfLines={1}>
+                Created {formatFeedCreatedAt(item.createdAt)}
+              </Text>
+            ) : null}
             {item.page?.name ? (
               <Text style={{ color: accent, fontSize: 12, fontWeight: '600', marginTop: 2 }} numberOfLines={1}>
                 {item.page.name}

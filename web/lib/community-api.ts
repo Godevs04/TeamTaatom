@@ -92,6 +92,7 @@ export type CommunityCompetition = {
   judgeWeight?: number;
   scoringSystem?: "legacy" | "points_table";
   pointsConfig?: CompetitionPointsConfig;
+  rulesText?: string;
   judgeIds?: string[];
   frozen?: boolean;
   allowedMedia?: AllowedEntryMedia[] | AllowedEntryMedia | "all" | "both" | string;
@@ -220,6 +221,10 @@ export type CommunityEvent = {
   isFull?: boolean;
   registrationStatus?: "active" | "waitlisted" | "cancelled" | "pending" | "rejected" | null;
   canManage?: boolean;
+  /** Viewer is community owner, staff, or active follower. */
+  isCommunityMember?: boolean;
+  /** True when event is members-only/private and viewer is not a community member. */
+  requiresMembership?: boolean;
   chatId?: string | null;
   announcementChatId?: string | null;
   hostIds?: string[];
@@ -241,11 +246,28 @@ export type CommunityEvent = {
     isCaptain?: boolean;
     isMember?: boolean;
     invitePending?: boolean;
+    communityApprovalPending?: boolean;
     isComplete?: boolean;
+    canJoinCompetition?: boolean;
+    joinedCompetition?: boolean;
     expectedSize?: number;
     memberCount?: number;
     pendingCount?: number;
+    pendingCommunityCount?: number;
     pendingInviteIds?: string[];
+    pendingCommunityApprovalIds?: string[];
+    pendingInvites?: Array<{
+      _id: string;
+      username?: string;
+      fullName?: string;
+      profilePic?: string;
+    }>;
+    pendingCommunityApprovals?: Array<{
+      _id: string;
+      username?: string;
+      fullName?: string;
+      profilePic?: string;
+    }>;
     openInviteSlots?: number;
     status?: string;
   } | null;
@@ -255,7 +277,10 @@ export type CommunityEvent = {
     name?: string;
     profileImage?: string;
     category?: string;
+    type?: string;
   } | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export async function searchCommunityMembers(pageId: string, q = "") {
@@ -294,7 +319,20 @@ export async function getCommunityEvent(eventId: string) {
 
 export async function updateCommunityEvent(eventId: string, body: Record<string, unknown>) {
   const res = await api.patch(`/connect/events/${eventId}`, body);
-  return unwrap<{ event: CommunityEvent }>(res);
+  return unwrap<{
+    event: CommunityEvent;
+    participationReconcile?: {
+      modeChanged?: boolean;
+      teamSizeChanged?: boolean;
+      visibilityChanged?: boolean;
+      registrationClosed?: boolean;
+      eventCancelled?: boolean;
+      teamsWithdrawn?: number;
+      individualRegsCleared?: number;
+      teamRegsCleared?: number;
+      notifiedUserIds?: string[];
+    } | null;
+  }>(res);
 }
 
 export async function openEventHostDm(eventId: string, hostUserId: string) {
@@ -399,6 +437,7 @@ export async function acceptEventTeamInvite(teamId: string) {
   return unwrap<{
     team?: unknown;
     joinRequestPending?: boolean;
+    communityApprovalPending?: boolean;
     isRegistered?: boolean;
   }>(res);
 }
@@ -428,6 +467,16 @@ export async function leaveEventTeam(teamId: string) {
   return unwrap<{ team?: unknown }>(res);
 }
 
+export async function joinCompetitionForTeam(teamId: string) {
+  const res = await api.post(`/connect/event-teams/${teamId}/join-competition`);
+  return unwrap<{
+    team?: unknown;
+    registration?: unknown;
+    isRegistered?: boolean;
+    joinRequestPending?: boolean;
+  }>(res);
+}
+
 export async function listEventJoinRequests(eventId: string) {
   const res = await api.get(`/connect/events/${eventId}/join-requests`);
   return unwrap<{ requests: CommunityJoinRequest[] }>(res);
@@ -440,7 +489,14 @@ export async function reviewEventJoinRequest(requestId: string, action: "accept"
 
 export async function upsertEventCompetition(eventId: string, body: Record<string, unknown>) {
   const res = await api.post(`/connect/events/${eventId}/competition`, body);
-  return unwrap<Record<string, unknown>>(res);
+  return unwrap<{
+    competition?: Record<string, unknown>;
+    competitionReconcile?: {
+      submissionsClosed?: boolean;
+      competitionDisabled?: boolean;
+      notifiedUserIds?: string[];
+    } | null;
+  }>(res);
 }
 
 export async function submitCompetitionEntry(eventId: string, postId: string) {

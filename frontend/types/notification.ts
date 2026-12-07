@@ -32,6 +32,7 @@ export interface Notification {
     | 'community_event_showcase_published'
     | 'community_admin_removed'
     | 'community_event_admin_cancelled'
+    | 'community_event_settings_updated'
     | 'connect_admin_nomination'
     | 'connect_admin_accepted'
     | 'connect_admin_rejected'

@@ -151,7 +151,8 @@ export function getNotificationLink(n: Notification): { href: string; label: str
     case "community_event_waitlist_promoted":
     case "community_event_showcase_published":
     case "community_admin_removed":
-    case "community_event_admin_cancelled": {
+    case "community_event_admin_cancelled":
+    case "community_event_settings_updated": {
       const href = notificationConnectHref(n);
       return href ? { href, label: "Open community" } : null;
     }

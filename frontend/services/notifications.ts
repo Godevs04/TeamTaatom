@@ -286,7 +286,8 @@ export const handleNotificationClick = async (notification: any): Promise<{
       case 'community_event_waitlist_promoted':
       case 'community_event_showcase_published':
       case 'community_admin_removed':
-      case 'community_event_admin_cancelled': {
+      case 'community_event_admin_cancelled':
+      case 'community_event_settings_updated': {
         const navigationPath = notificationConnectPath(notification);
         if (navigationPath) {
           return {

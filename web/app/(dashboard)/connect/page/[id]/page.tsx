@@ -210,8 +210,9 @@ export default function ConnectPageDetailPage() {
   const communityRolesQ = useQuery({
     queryKey: ["community-roles", id],
     queryFn: () => listCommunityRoles(id),
-    enabled: !!id && followersOpen && isCommunityPage,
+    enabled: !!id && isCommunityPage,
   });
+  const myCommunityRole = communityRolesQ.data?.myRole || null;
 
   // Backend may lazily create group chat when owner opens Members — sync into page cache
   // so Group Chat link + promote buttons stay available without a full reload.
@@ -677,7 +678,7 @@ export default function ConnectPageDetailPage() {
             <CommunityHub
               pageId={page._id}
               canManage={!!isOwner}
-              isMember={!!(isOwner || isFollowing)}
+              isMember={!!(isOwner || isFollowing || myCommunityRole)}
               enabled
               communityName={page.name}
               communityProfileImage={page.profileImage}

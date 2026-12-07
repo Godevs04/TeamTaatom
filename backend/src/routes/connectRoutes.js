@@ -254,6 +254,12 @@ router.post(
   communityController.replaceTeamInvites
 );
 router.post(
+  '/event-teams/:teamId/join-competition',
+  validateTeamId,
+  authMiddleware,
+  communityController.joinCompetitionForTeam
+);
+router.post(
   '/event-teams/:teamId/withdraw',
   validateTeamId,
   authMiddleware,

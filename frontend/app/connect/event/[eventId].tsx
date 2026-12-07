@@ -63,24 +63,105 @@ export default function ConnectEventScreen() {
     void load();
   }, [load]);
 
-  const pageId = pageIdParam || String(event?.connectPageId || '');
+  const pageId = pageIdParam || String(event?.connectPageId || event?.page?._id || '');
   const title = event?.title || 'Event';
-  const communityName = event?.page?.name || title;
+  const communityName = event?.page?.name || 'this community';
   const canManage = !!event?.canManage;
+  const requiresMembership = !!(event?.requiresMembership && !event?.isCommunityMember);
+  // Real community membership (follow/role/owner) — not just already-registered.
   const isMember = !!(
+    event?.isCommunityMember ||
+    event?.canManage ||
     event?.isRegistered ||
     event?.isWaitlisted ||
     event?.myTeam ||
-    event?.canManage ||
-    event?.joinRequestPending
+    event?.joinRequestPending ||
+    event?.visibility === 'public'
   );
   const accent = isDark ? '#38BDF8' : '#1C73B4';
+  const muted = theme.colors.textSecondary;
+  const ink = theme.colors.text;
   // Prefer the event's own cover; fall back to community profile (API or route hint).
   const rawProfile = String(
     event?.coverImage || event?.page?.profileImage || imageParam || ''
   ).trim();
   const profileUri = /^https?:\/\//i.test(rawProfile) ? rawProfile : '';
   const profileInitial = (title || '?').trim().charAt(0).toUpperCase();
+  const isPrivateEvent = event?.visibility === 'private';
+  const membersOnlyError =
+    !!error &&
+    /members only|join the community|permission|insufficient/i.test(error);
+
+  const openCommunity = () => {
+    if (!pageId) return;
+    router.push(connectPagePath(pageId) as never);
+  };
+
+  const renderGateCard = ({
+    icon,
+    eyebrow,
+    headline,
+    body,
+    primaryLabel,
+    onPrimary,
+    secondaryLabel,
+    onSecondary,
+  }: {
+    icon: keyof typeof Ionicons.glyphMap;
+    eyebrow: string;
+    headline: string;
+    body: string;
+    primaryLabel: string;
+    onPrimary: () => void;
+    secondaryLabel?: string;
+    onSecondary?: () => void;
+  }) => (
+    <View style={styles.gateWrap}>
+      <View
+        style={[
+          styles.gateCard,
+          {
+            backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF',
+            borderColor: isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)',
+          },
+        ]}
+      >
+        <View
+          style={[
+            styles.gateIcon,
+            {
+              backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.1)',
+            },
+          ]}
+        >
+          <Ionicons name={icon} size={28} color={accent} />
+        </View>
+        <Text style={[styles.gateEyebrow, { color: accent }]}>{eyebrow}</Text>
+        <Text style={[styles.gateHeadline, { color: ink }]}>{headline}</Text>
+        <Text style={[styles.gateBody, { color: muted }]}>{body}</Text>
+        <TouchableOpacity
+          activeOpacity={0.88}
+          onPress={onPrimary}
+          style={styles.gatePrimaryWrap}
+        >
+          <LinearGradient
+            colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.gatePrimary}
+          >
+            <Ionicons name="people-outline" size={18} color="#fff" />
+            <Text style={styles.gatePrimaryText}>{primaryLabel}</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+        {secondaryLabel && onSecondary ? (
+          <TouchableOpacity onPress={onSecondary} hitSlop={10} style={{ marginTop: 14 }}>
+            <Text style={{ color: accent, fontWeight: '700', fontSize: 14 }}>{secondaryLabel}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </View>
+  );
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.colors.background }]} edges={['top']}>
@@ -140,7 +221,7 @@ export default function ConnectEventScreen() {
         </View>
         {pageId ? (
           <TouchableOpacity
-            onPress={() => router.push(connectPagePath(pageId) as never)}
+            onPress={openCommunity}
             hitSlop={8}
             style={[
               styles.communityChip,
@@ -160,15 +241,36 @@ export default function ConnectEventScreen() {
         <View style={styles.centered}>
           <ActivityIndicator color={theme.colors.primary} />
         </View>
+      ) : requiresMembership || membersOnlyError ? (
+        renderGateCard({
+          icon: isPrivateEvent ? 'lock-closed-outline' : 'shield-checkmark-outline',
+          eyebrow: isPrivateEvent ? 'Invite only' : 'Members only',
+          headline: isPrivateEvent
+            ? 'This event is private'
+            : `Join ${communityName} to continue`,
+          body: isPrivateEvent
+            ? `Only approved members of ${communityName} can open this event. Request to join the community, then come back to register.`
+            : `Event details, registration, and entries unlock after you follow ${communityName}. It only takes a moment.`,
+          primaryLabel: pageId
+            ? isPrivateEvent
+              ? 'Request to join community'
+              : 'Open community to join'
+            : 'Go back',
+          onPrimary: pageId ? openCommunity : () => router.back(),
+          secondaryLabel: 'Try again',
+          onSecondary: () => void load(),
+        })
       ) : error || !event || !pageId ? (
-        <View style={styles.centered}>
-          <Text style={{ color: theme.colors.text, fontWeight: '700', marginBottom: 8 }}>
-            {error || 'Event not found'}
-          </Text>
-          <TouchableOpacity onPress={() => void load()}>
-            <Text style={{ color: theme.colors.primary, fontWeight: '600' }}>Retry</Text>
-          </TouchableOpacity>
-        </View>
+        renderGateCard({
+          icon: 'alert-circle-outline',
+          eyebrow: 'Something went wrong',
+          headline: error || 'Event not found',
+          body: 'We couldn’t load this event. Check your connection, then try again — or head back to Connect.',
+          primaryLabel: 'Try again',
+          onPrimary: () => void load(),
+          secondaryLabel: pageId ? 'Open community' : 'Go back',
+          onSecondary: pageId ? openCommunity : () => router.back(),
+        })
       ) : (
         <ScrollView
           style={{ flex: 1 }}
@@ -265,5 +367,65 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
+  },
+  gateWrap: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 40,
+  },
+  gateCard: {
+    borderRadius: 24,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingVertical: 28,
+    alignItems: 'center',
+  },
+  gateIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  gateEyebrow: {
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  gateHeadline: {
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  gateBody: {
+    fontSize: 14,
+    lineHeight: 21,
+    textAlign: 'center',
+    marginBottom: 22,
+  },
+  gatePrimaryWrap: {
+    alignSelf: 'stretch',
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
+  gatePrimary: {
+    minHeight: 48,
+    borderRadius: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+  },
+  gatePrimaryText: {
+    color: '#fff',
+    fontWeight: '800',
+    fontSize: 15,
   },
 });

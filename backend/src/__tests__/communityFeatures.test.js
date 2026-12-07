@@ -60,6 +60,8 @@ const {
   individualsFromActiveRegistrations,
   openInviteSlots,
   canManageTeamInvites,
+  canCaptainManageInvites,
+  canTeamJoinCompetition,
   validateReplaceTeamInvitesPayload,
   resolveMyEventRegistrationFlags,
 } = require('../utils/communityLimits');
@@ -132,13 +134,41 @@ describe('Team roster complete gate', () => {
     ).toBe(true);
   });
 
-  test('isComplete flag short-circuits', () => {
+  test('isComplete alone does not override pending invites or community approvals', () => {
     expect(
       isTeamRosterComplete({
         isComplete: true,
         expectedSize: 5,
         memberIds: ['a'],
         pendingInviteIds: ['b', 'c'],
+      })
+    ).toBe(false);
+    expect(
+      isTeamRosterComplete({
+        isComplete: true,
+        expectedSize: 3,
+        memberIds: ['a', 'b'],
+        pendingInviteIds: [],
+        pendingCommunityApprovalIds: ['c'],
+      })
+    ).toBe(false);
+  });
+
+  test('pending community approval keeps roster incomplete', () => {
+    expect(
+      isTeamRosterComplete({
+        expectedSize: 3,
+        memberIds: ['a', 'b'],
+        pendingInviteIds: [],
+        pendingCommunityApprovalIds: ['c'],
+      })
+    ).toBe(false);
+    expect(
+      isTeamRosterComplete({
+        expectedSize: 3,
+        memberIds: ['a', 'b', 'c'],
+        pendingInviteIds: [],
+        pendingCommunityApprovalIds: [],
       })
     ).toBe(true);
   });
@@ -391,13 +421,20 @@ describe('Team invite cancel / fresh replace', () => {
     return String(page?.userId) === String(userId) || !!role;
   };
 
-  test('openInviteSlots = expected − accepted members', () => {
+  test('openInviteSlots = expected − members − pending community approvals', () => {
     expect(openInviteSlots({ expectedSize: 4, memberIds: ['a'] })).toBe(3);
     expect(openInviteSlots({ expectedSize: 3, memberIds: ['a', 'b'] })).toBe(1);
     expect(openInviteSlots({ expectedSize: 2, memberIds: ['a', 'b'] })).toBe(0);
+    expect(
+      openInviteSlots({
+        expectedSize: 4,
+        memberIds: ['a'],
+        pendingCommunityApprovalIds: ['b', 'c'],
+      })
+    ).toBe(1);
   });
 
-  test('captain, owner, and co-admin can manage invites; others cannot', () => {
+  test('captain, owner, and co-admin can manage team (withdraw); cancel/replace are captain-only', () => {
     const page = {
       userId: 'owner1',
       communityRoles: [{ userId: 'coadmin1', role: 'admin', status: 'active' }],
@@ -432,6 +469,38 @@ describe('Team invite cancel / fresh replace', () => {
         page,
         userId: 'member9',
         canManageCommunityFn,
+      })
+    ).toBe(false);
+
+    expect(canCaptainManageInvites({ captainId: 'captain1', userId: 'captain1' })).toBe(true);
+    expect(canCaptainManageInvites({ captainId: 'captain1', userId: 'owner1' })).toBe(false);
+    expect(canCaptainManageInvites({ captainId: 'captain1', userId: 'coadmin1' })).toBe(false);
+  });
+
+  test('canTeamJoinCompetition requires full roster and no community pending', () => {
+    expect(
+      canTeamJoinCompetition({
+        expectedSize: 3,
+        memberIds: ['a', 'b', 'c'],
+        pendingInviteIds: [],
+        pendingCommunityApprovalIds: [],
+        status: 'forming',
+      })
+    ).toBe(true);
+    expect(
+      canTeamJoinCompetition({
+        expectedSize: 3,
+        memberIds: ['a', 'b'],
+        pendingInviteIds: ['c'],
+        status: 'forming',
+      })
+    ).toBe(false);
+    expect(
+      canTeamJoinCompetition({
+        expectedSize: 3,
+        memberIds: ['a', 'b', 'c'],
+        pendingInviteIds: [],
+        status: 'withdrawn',
       })
     ).toBe(false);
   });
@@ -563,14 +632,14 @@ describe('Event feed / list registration flags (private pending parity)', () => 
     expect(flags.pendingEventIds.has('ev2')).toBe(false);
   });
 
-  test('legacy complete team with no registration row counts as active', () => {
+  test('complete roster without registration is not registered (awaiting Join Competition)', () => {
     const flags = resolveMyEventRegistrationFlags({
       registrations: [],
       teams: [completeTeam],
       userId: 'u1',
     });
-    expect(flags.registeredEventIds.has('ev1')).toBe(true);
-    expect(flags.regStatusByEvent.ev1).toBe('active');
+    expect(flags.registeredEventIds.has('ev1')).toBe(false);
+    expect(flags.regStatusByEvent.ev1).toBeUndefined();
   });
 });
 
@@ -898,12 +967,32 @@ describe('Notification model includes admin moderation types', () => {
     );
     expect(src).toMatch(/community_admin_removed/);
     expect(src).toMatch(/community_event_admin_cancelled/);
+    expect(src).toMatch(/community_event_settings_updated/);
     expect(src).toMatch(/connect_admin_nomination/);
     expect(src).toMatch(/connect_admin_accepted/);
     expect(src).toMatch(/connect_admin_rejected/);
     expect(src).toMatch(/connect_admin_change_request/);
     expect(src).toMatch(/connect_admin_change_accepted/);
     expect(src).toMatch(/connect_admin_change_rejected/);
+  });
+});
+
+describe('Event settings reconcile covers cancel / registration / competition close', () => {
+  test('communityController notifies on registration close, cancel, and submissions close', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(
+      path.join(__dirname, '../controllers/communityController.js'),
+      'utf8'
+    );
+    expect(src).toMatch(/registrationClosed/);
+    expect(src).toMatch(/eventCancelled/);
+    expect(src).toMatch(/changeKind = 'cancelled'/);
+    expect(src).toMatch(/changeKind = 'registration_closed'/);
+    expect(src).toMatch(/submissions_closed/);
+    expect(src).toMatch(/competition_disabled/);
+    expect(src).toMatch(/competitionReconcile/);
+    expect(src).toMatch(/hasField\('submissionsOpen'\)/);
   });
 });
 

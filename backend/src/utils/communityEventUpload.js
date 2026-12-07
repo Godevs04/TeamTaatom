@@ -280,6 +280,27 @@ async function checkEventEntryEligibility(eventId, userId) {
         `Your team is still forming (${members}/${expected} joined). Everyone must accept before you can enter the competition.`
       );
     }
+    const teamReg = await CommunityEventRegistration.findOne({
+      eventId,
+      teamId: team._id,
+      status: { $in: ['active', 'pending', 'waitlisted'] },
+    })
+      .select('status')
+      .lean();
+    if (!teamReg) {
+      return blocked(
+        'Your team is ready — the team creator must tap Join Competition before entries can be uploaded.',
+        { notRegistered: true }
+      );
+    }
+    if (teamReg.status === 'pending') {
+      return blocked('Your team’s join request is still pending host approval.', {
+        notRegistered: true,
+      });
+    }
+    if (teamReg.status === 'waitlisted') {
+      return blocked('Your team is on the waitlist for this event.', { notRegistered: true });
+    }
     mode = 'team';
     teamId = team._id;
   } else if (event.participationMode === 'group') {
@@ -414,6 +435,34 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
           'BIZ_7001',
           `Your team is still forming (${members}/${expected} joined). Everyone must accept before you can enter the competition.`,
         ],
+      };
+    }
+    const teamReg = await CommunityEventRegistration.findOne({
+      eventId,
+      teamId: team._id,
+      status: { $in: ['active', 'pending', 'waitlisted'] },
+    })
+      .select('status')
+      .lean();
+    if (!teamReg) {
+      return {
+        ok: false,
+        error: [
+          'BIZ_7001',
+          'Your team is ready — the team creator must tap Join Competition before entries can be uploaded.',
+        ],
+      };
+    }
+    if (teamReg.status === 'pending') {
+      return {
+        ok: false,
+        error: ['BIZ_7001', 'Your team’s join request is still pending host approval.'],
+      };
+    }
+    if (teamReg.status !== 'active') {
+      return {
+        ok: false,
+        error: ['BIZ_7001', 'Your team is on the waitlist for this event.'],
       };
     }
     mode = 'team';

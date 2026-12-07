@@ -135,6 +135,7 @@ const CONNECT_NOTIFICATION_TYPES = new Set([
   'community_event_showcase_published',
   'community_admin_removed',
   'community_event_admin_cancelled',
+  'community_event_settings_updated',
 ]);
 const REQUEST_INBOX_TYPES = new Set([
   'follow_request',

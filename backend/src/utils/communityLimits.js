@@ -23,16 +23,24 @@ function evaluateCommunityCreateQuota(ownedActiveCount) {
 }
 
 /**
- * Team must be full (accepted members) before competition / registration counts.
- * @param {{ expectedSize?: number, memberIds?: unknown[], pendingInviteIds?: unknown[], isComplete?: boolean }|null|undefined} team
+ * Team roster is full when every seat is an accepted member and nothing is still
+ * waiting on invite accept or community follow approval.
+ * @param {{ expectedSize?: number, memberIds?: unknown[], pendingInviteIds?: unknown[], pendingCommunityApprovalIds?: unknown[], isComplete?: boolean }|null|undefined} team
  */
 function isTeamRosterComplete(team) {
   if (!team) return false;
-  if (team.isComplete) return true;
   const expected = Math.max(2, Number(team.expectedSize) || 2);
   const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
   const pending = Array.isArray(team.pendingInviteIds) ? team.pendingInviteIds.length : 0;
-  return members >= expected && pending === 0;
+  const pendingCommunity = Array.isArray(team.pendingCommunityApprovalIds)
+    ? team.pendingCommunityApprovalIds.length
+    : 0;
+  if (members >= expected && pending === 0 && pendingCommunity === 0) return true;
+  // Legacy docs may already have isComplete=true with empty pending lists.
+  if (team.isComplete && pending === 0 && pendingCommunity === 0 && members >= expected) {
+    return true;
+  }
+  return false;
 }
 
 /**
@@ -247,17 +255,21 @@ function individualsFromActiveRegistrations(activeRegs) {
 }
 
 /**
- * Open invite slots for a forming team (expected − accepted members).
+ * Open invite slots for a forming team
+ * (expected − accepted members − pending community approvals).
  */
 function openInviteSlots(team) {
   if (!team) return 0;
   const expected = Math.max(2, Number(team.expectedSize) || 2);
   const members = Array.isArray(team.memberIds) ? team.memberIds.length : 0;
-  return Math.max(0, expected - members);
+  const pendingCommunity = Array.isArray(team.pendingCommunityApprovalIds)
+    ? team.pendingCommunityApprovalIds.length
+    : 0;
+  return Math.max(0, expected - members - pendingCommunity);
 }
 
 /**
- * Captain, community owner, or community admin (co-admin) may manage invites.
+ * Captain, community owner, or community admin (co-admin) may withdraw a team, etc.
  * @param {{ captainId?: unknown, page?: object|null, userId?: unknown, canManageCommunityFn?: Function }} args
  */
 function canManageTeamInvites({ captainId, page, userId, canManageCommunityFn }) {
@@ -269,6 +281,25 @@ function canManageTeamInvites({ captainId, page, userId, canManageCommunityFn })
     return true;
   }
   return false;
+}
+
+/**
+ * Only the captain who sent invites may cancel or replace them.
+ */
+function canCaptainManageInvites({ captainId, userId }) {
+  const uid = userId != null ? String(userId) : '';
+  if (!uid) return false;
+  const captain = captainId != null ? String(captainId._id || captainId) : '';
+  return !!(captain && captain === uid);
+}
+
+/**
+ * Roster is full and ready for the captain to tap Join Competition
+ * (no pending invites or community approvals; not yet withdrawn).
+ */
+function canTeamJoinCompetition(team) {
+  if (!team || team.status === 'withdrawn') return false;
+  return isTeamRosterComplete(team);
 }
 
 /**
@@ -379,17 +410,8 @@ function resolveMyEventRegistrationFlags({
     }
   }
 
-  Object.keys(teamByEvent).forEach((eid) => {
-    const team = teamByEvent[eid];
-    if (!completeFn(team)) return;
-    if (registeredEventIds.has(eid) || pendingEventIds.has(eid) || waitlistedEventIds.has(eid)) {
-      return;
-    }
-    if (!regStatusByEvent[eid]) {
-      registeredEventIds.add(eid);
-      regStatusByEvent[eid] = 'active';
-    }
-  });
+  // Roster-complete teams are not registered until the captain joins the competition
+  // (CommunityEventRegistration row). No legacy auto-register fallback.
 
   return {
     teamByEvent,
@@ -414,6 +436,8 @@ module.exports = {
   individualsFromActiveRegistrations,
   openInviteSlots,
   canManageTeamInvites,
+  canCaptainManageInvites,
+  canTeamJoinCompetition,
   validateReplaceTeamInvitesPayload,
   resolveMyEventRegistrationFlags,
 };
