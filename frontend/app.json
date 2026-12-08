@@ -2,7 +2,7 @@
   "expo": {
     "name": "taatom",
     "slug": "taatom",
-    "version": "26.4.37",
+    "version": "26.4.38",
     "orientation": "default",
     "icon": "./assets/icon-1024.png",
     "userInterfaceStyle": "automatic",
@@ -200,6 +200,12 @@
       "description": "Taatom - Social Media App"
     },
     "plugins": [
+      [
+        "expo-dev-client",
+        {
+          "toolsButton": false
+        }
+      ],
       "expo-secure-store",
       [
         "expo-screen-orientation",

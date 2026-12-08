@@ -112,5 +112,7 @@ const CommunityEventSchema = new Schema(
 );
 
 CommunityEventSchema.index({ connectPageId: 1, status: 1, startsAt: 1 });
+CommunityEventSchema.index({ connectPageId: 1, status: 1, createdAt: -1 });
+CommunityEventSchema.index({ status: 1, createdAt: -1 });
 
 module.exports = mongoose.model('CommunityEvent', CommunityEventSchema);

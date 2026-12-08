@@ -1,6 +1,15 @@
 import React from 'react';
-import { View, StyleSheet, Modal, TouchableWithoutFeedback, ViewProps, KeyboardAvoidingView, Platform } from 'react-native';
-import { BlurView } from 'expo-blur';
+import {
+  View,
+  StyleSheet,
+  Modal,
+  Pressable,
+  ViewProps,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
 
@@ -8,44 +17,70 @@ export interface GlassModalProps extends ViewProps {
   visible: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  /** Minimum sheet height as a fraction of the window (0–1). Default 0.42 */
+  minHeightRatio?: number;
 }
 
-export const GlassModal = ({ visible, onClose, children, style, ...props }: GlassModalProps) => {
+/**
+ * Bottom sheet modal used for Likes, Shorts actions, etc.
+ * Opaque sheet + dimmed backdrop so content stays readable and isn't washed out.
+ */
+export const GlassModal = ({
+  visible,
+  onClose,
+  children,
+  style,
+  minHeightRatio = 0.42,
+  ...props
+}: GlassModalProps) => {
   const { theme, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const minSheetHeight = Math.round(windowHeight * Math.min(0.85, Math.max(0.28, minHeightRatio)));
+  const sheetBg = isDark ? theme.colors.surface : '#FFFFFF';
+  const hairline = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)';
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.overlay}>
-          <BlurView intensity={20} tint="dark" style={StyleSheet.absoluteFill} />
-        </View>
-      </TouchableWithoutFeedback>
-      <KeyboardAvoidingView 
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      statusBarTranslucent
+    >
+      <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.modalContainer} 
-        pointerEvents="box-none"
+        style={styles.root}
       >
-        <Animated.View 
-          entering={SlideInDown.duration(300)}
-          exiting={SlideOutDown}
+        <Pressable
+          style={styles.backdrop}
+          onPress={onClose}
+          accessibilityLabel="Dismiss"
+          accessibilityRole="button"
+        />
+        <Animated.View
+          entering={SlideInDown.duration(280)}
+          exiting={SlideOutDown.duration(200)}
           style={[
-            styles.modalContent,
+            styles.sheet,
             {
-              backgroundColor: isDark ? theme.colors.frostTintStrong : theme.colors.glassBackground,
-              borderColor: theme.glass.border.color,
-              borderWidth: theme.glass.border.width,
-              borderRadius: theme.borderRadius.lg,
-              ...theme.shadows.medium,
+              backgroundColor: sheetBg,
+              borderColor: hairline,
+              minHeight: minSheetHeight,
+              maxHeight: Math.round(windowHeight * 0.88),
+              paddingBottom: Math.max(insets.bottom, 16),
             },
-            style
+            style,
           ]}
           {...props}
         >
-          <BlurView intensity={0.9} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
-          <View style={styles.indicator} />
-          <View style={styles.innerContent}>
-            {children}
-          </View>
+          <View
+            style={[
+              styles.handle,
+              { backgroundColor: isDark ? 'rgba(255,255,255,0.28)' : 'rgba(15,23,42,0.18)' },
+            ]}
+          />
+          <View style={styles.innerContent}>{children}</View>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -53,30 +88,32 @@ export const GlassModal = ({ visible, onClose, children, style, ...props }: Glas
 };
 
 const styles = StyleSheet.create({
-  overlay: {
+  root: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
-  modalContainer: {
-    ...StyleSheet.absoluteFill,
     justifyContent: 'flex-end',
   },
-  modalContent: {
-    overflow: 'hidden',
-    paddingBottom: 40, // safe area 
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  indicator: {
+  sheet: {
+    width: '100%',
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  handle: {
     width: 40,
     height: 4,
     borderRadius: 2,
-    backgroundColor: 'rgba(150, 150, 150, 0.4)',
     alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 8,
-    zIndex: 1,
+    marginTop: 10,
+    marginBottom: 4,
   },
   innerContent: {
-    padding: 24,
-    zIndex: 1,
-  }
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    flexGrow: 1,
+  },
 });

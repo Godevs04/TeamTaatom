@@ -600,13 +600,13 @@
  *     description: |
  *       Captain creates a named team and invites memberIds. **name** is required.
  *       Invite count must fill open slots (expectedSize − 1 captain), matching event.teamSize
- *       when set. Every teammate must be a Taatom user and community member.
- *       Team stays `forming` / incomplete until the full roster accepts — blocks competition
- *       entry and does not count as registered until complete. Complete teams appear on standings.
+ *       when set. Invitees must be existing Taatom users (need not be community members yet).
+ *       Team stays `forming` until the full roster accepts (and any private/followers community
+ *       approvals land). Captain then calls `/event-teams/{teamId}/join-competition` to register.
  *       On `both` events: blocked if the captain (or any invitee) already has an individual
  *       registration / pending join request, or is already on another team.
- *       Pending invites can later be cancelled or replaced (old invites expire) by the captain
- *       or community admin via `/event-teams/{teamId}/invites*`.
+ *       Pending invites can later be cancelled or replaced (old invites expire) by the **captain
+ *       only** via `/event-teams/{teamId}/invites*` while registration is still open.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -650,8 +650,10 @@
  *   post:
  *     summary: Accept event team invite
  *     description: |
- *       Invitee joins team chat. When roster reaches expectedSize, marks team complete,
- *       creates team registration, and adds all members to event chat / announcement.
+ *       Invitee accepts. Public communities auto-join; private/followers create a pending
+ *       Connect follow and keep the user in `pendingCommunityApprovalIds` until the page owner
+ *       approves. Existing members join the roster immediately. Does **not** create a team
+ *       registration — the captain must call join-competition once the roster is ready.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -663,9 +665,9 @@
  *           type: string
  *     responses:
  *       200:
- *         description: Invite accepted
+ *         description: Invite accepted (or accepted pending community approval)
  *       400:
- *         description: No pending invite / team withdrawn
+ *         description: No pending invite / registration closed / team withdrawn
  */
 
 /**
@@ -698,9 +700,10 @@
  *   post:
  *     summary: Cancel pending team invite(s)
  *     description: |
- *       Captain, community owner, or co-admin. Cancels one invite (`userId`) or all pending
- *       invites (omit userId). Expires invite notifications and notifies cancelled invitees.
- *       Only allowed while the team is incomplete / forming.
+ *       **Captain only** (the user who sent the invite). Cancels one invite (`userId`) or all
+ *       pending invites / community-approval waits (omit userId). Expires invite notifications
+ *       and notifies cancelled invitees. Blocked once registration closes (event started) or
+ *       the team roster is already complete.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -724,9 +727,9 @@
  *       200:
  *         description: Invite cancelled; team + cancelledUserIds
  *       400:
- *         description: Team complete, no pending invites, or user not pending
+ *         description: Team complete, registration closed, no pending invites, or user not pending
  *       403:
- *         description: Not captain / community admin
+ *         description: Not the team captain
  */
 
 /**
@@ -735,10 +738,11 @@
  *   post:
  *     summary: Replace pending team invites (fresh set)
  *     description: |
- *       Captain, community owner, or co-admin. Replaces all pending invites with a new memberIds
- *       list. Count must equal open slots (expectedSize − current members). Old pending invite
- *       notifications expire; new invitees are notified. Registration must still be open.
- *       Invitees must be community members and not already on another team / solo registration.
+ *       **Captain only.** Replaces all pending invites with a new memberIds list. Count must
+ *       equal open slots (expectedSize − current members − pending community approvals).
+ *       Old pending invite notifications expire; new invitees are notified. Registration must
+ *       still be open. Invitees must be existing Taatom users and not already on another team /
+ *       solo registration.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -767,7 +771,37 @@
  *       400:
  *         description: Wrong invite count, registration closed, or invitee conflict
  *       403:
- *         description: Not captain / community admin
+ *         description: Not the team captain
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/event-teams/{teamId}/join-competition:
+ *   post:
+ *     summary: Join competition as a complete team
+ *     description: |
+ *       **Captain only.** Finalizes group registration after the full roster has accepted and
+ *       any community follow approvals have landed (`canJoinCompetition`). Creates the team
+ *       `CommunityEventRegistration` (or a pending host join request for private events).
+ *       Blocked once the event has started / registration is closed.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: teamId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       201:
+ *         description: Group joined the competition
+ *       200:
+ *         description: Already registered / pending host approval
+ *       400:
+ *         description: Roster incomplete, community approvals pending, or registration closed
+ *       403:
+ *         description: Not the team captain
  */
 
 /**

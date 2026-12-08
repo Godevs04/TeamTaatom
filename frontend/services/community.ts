@@ -85,6 +85,10 @@ export type CommunityEvent = {
   isFull?: boolean;
   registrationStatus?: 'active' | 'waitlisted' | 'cancelled' | 'pending' | 'rejected' | null;
   canManage?: boolean;
+  /** Viewer is community owner, staff, or active follower. */
+  isCommunityMember?: boolean;
+  /** True when event is members-only/private and viewer is not a community member. */
+  requiresMembership?: boolean;
   myTeam?: {
     _id?: string;
     chatId?: string;
@@ -93,11 +97,28 @@ export type CommunityEvent = {
     isCaptain?: boolean;
     isMember?: boolean;
     invitePending?: boolean;
+    communityApprovalPending?: boolean;
     isComplete?: boolean;
+    canJoinCompetition?: boolean;
+    joinedCompetition?: boolean;
     expectedSize?: number;
     memberCount?: number;
     pendingCount?: number;
+    pendingCommunityCount?: number;
     pendingInviteIds?: string[];
+    pendingCommunityApprovalIds?: string[];
+    pendingInvites?: Array<{
+      _id: string;
+      username?: string;
+      fullName?: string;
+      profilePic?: string;
+    }>;
+    pendingCommunityApprovals?: Array<{
+      _id: string;
+      username?: string;
+      fullName?: string;
+      profilePic?: string;
+    }>;
     openInviteSlots?: number;
     status?: string;
   } | null;
@@ -108,7 +129,10 @@ export type CommunityEvent = {
     name?: string;
     profileImage?: string;
     category?: string;
+    type?: string;
   } | null;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type PointsAxisMethod = 'absolute' | 'ratio';
@@ -301,7 +325,20 @@ export const getCommunityEvent = (eventId: string) =>
   unwrap<{ event: CommunityEvent }>(api.get(`/api/v1/connect/events/${eventId}`));
 
 export const updateCommunityEvent = (eventId: string, body: Record<string, unknown>) =>
-  unwrap<{ event: CommunityEvent }>(api.patch(`/api/v1/connect/events/${eventId}`, body));
+  unwrap<{
+    event: CommunityEvent;
+    participationReconcile?: {
+      modeChanged?: boolean;
+      teamSizeChanged?: boolean;
+      visibilityChanged?: boolean;
+      registrationClosed?: boolean;
+      eventCancelled?: boolean;
+      teamsWithdrawn?: number;
+      individualRegsCleared?: number;
+      teamRegsCleared?: number;
+      notifiedUserIds?: string[];
+    } | null;
+  }>(api.patch(`/api/v1/connect/events/${eventId}`, body));
 
 export const registerForCommunityEvent = (eventId: string) =>
   unwrap<{
@@ -323,6 +360,7 @@ export const acceptEventTeamInvite = (teamId: string) =>
   unwrap<{
     team?: any;
     joinRequestPending?: boolean;
+    communityApprovalPending?: boolean;
     isRegistered?: boolean;
   }>(api.post(`/api/v1/connect/event-teams/${teamId}/accept`));
 
@@ -348,6 +386,14 @@ export const withdrawEventTeam = (teamId: string) =>
 export const leaveEventTeam = (teamId: string) =>
   unwrap<{ team?: any }>(api.post(`/api/v1/connect/event-teams/${teamId}/leave`));
 
+export const joinCompetitionForTeam = (teamId: string) =>
+  unwrap<{
+    team?: any;
+    registration?: any;
+    isRegistered?: boolean;
+    joinRequestPending?: boolean;
+  }>(api.post(`/api/v1/connect/event-teams/${teamId}/join-competition`));
+
 export const listEventJoinRequests = (eventId: string) =>
   unwrap<{ requests: any[] }>(api.get(`/api/v1/connect/events/${eventId}/join-requests`));
 
@@ -358,9 +404,14 @@ export const openEventHostDm = (eventId: string, hostUserId: string) =>
   unwrap<{ chatId: string }>(api.post(`/api/v1/connect/events/${eventId}/host-dm`, { hostUserId }));
 
 export const upsertEventCompetition = (eventId: string, body: Record<string, unknown>) =>
-  unwrap<{ competition: CommunityCompetition }>(
-    api.post(`/api/v1/connect/events/${eventId}/competition`, body)
-  );
+  unwrap<{
+    competition: CommunityCompetition;
+    competitionReconcile?: {
+      submissionsClosed?: boolean;
+      competitionDisabled?: boolean;
+      notifiedUserIds?: string[];
+    } | null;
+  }>(api.post(`/api/v1/connect/events/${eventId}/competition`, body));
 
 export const submitCompetitionEntry = (eventId: string, postId: string) =>
   unwrap(api.post(`/api/v1/connect/events/${eventId}/competition/submissions`, { postId }));

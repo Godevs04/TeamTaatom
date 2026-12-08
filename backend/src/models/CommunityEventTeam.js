@@ -30,6 +30,11 @@ const CommunityEventTeamSchema = new Schema(
     /** Expected roster size; team is complete when memberIds.length >= expectedSize and all accepted. */
     expectedSize: { type: Number, required: true, min: 2, max: 50 },
     pendingInviteIds: [{ type: Types.ObjectId, ref: 'User' }],
+    /**
+     * Accepted the invite but waiting on community follow approval
+     * (private / followers-only pages). Not yet on memberIds.
+     */
+    pendingCommunityApprovalIds: [{ type: Types.ObjectId, ref: 'User' }],
     isComplete: { type: Boolean, default: false },
     teamChatId: { type: Types.ObjectId, ref: 'Chat', default: null },
     status: {

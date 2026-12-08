@@ -83,6 +83,12 @@ function actionCopy(n: Notification): string {
       const teamName = (n.metadata?.teamName as string) || "a team";
       const eventTitle = (n.metadata?.eventTitle as string) || "an event";
       if (n.metadata?.inviteDecision === "accepted") {
+        if (
+          n.metadata?.communityApprovalPending ||
+          n.metadata?.inviteStatus === "pending_community"
+        ) {
+          return `— you accepted team ${teamName}; waiting for community approval for ${eventTitle}`;
+        }
         return n.metadata?.joinRequestPending
           ? `— you joined team ${teamName}; waiting for host approval for ${eventTitle}`
           : `— you joined team ${teamName} for ${eventTitle}`;
@@ -155,6 +161,10 @@ function actionCopy(n: Notification): string {
         n.metadata?.message ||
         `cancelled event "${eventTitle}"${reason ? `. Reason: ${reason}` : ""}`
       );
+    }
+    case "community_event_settings_updated": {
+      const eventTitle = (n.metadata?.eventTitle as string) || "an event";
+      return n.metadata?.message || `updated settings for ${eventTitle}`;
     }
     case "connect_admin_nomination":
       return `nominated a member as co-admin of ${pageName}`;
@@ -290,11 +300,15 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
           ...(n.metadata || {}),
           inviteDecision: "accepted",
           joinRequestPending: !!res?.joinRequestPending,
+          communityApprovalPending: !!res?.communityApprovalPending,
+          inviteStatus: res?.communityApprovalPending ? "pending_community" : "accepted",
         };
         toast.success(
-          res?.joinRequestPending
-            ? "Joined the team — waiting for host approval"
-            : "Joined the event team",
+          res?.communityApprovalPending
+            ? "Invite accepted — waiting for community approval"
+            : res?.joinRequestPending
+              ? "Joined the team — waiting for host approval"
+              : "Joined the event team",
         );
       }
       openTeamInviteTarget();

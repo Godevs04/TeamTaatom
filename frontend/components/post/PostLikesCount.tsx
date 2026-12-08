@@ -107,10 +107,15 @@ function PostLikesCount({
         </TouchableOpacity>
       )}
 
-      <GlassModal visible={showModal} onClose={() => setShowModal(false)} style={styles.modalContentStyle}>
+      <GlassModal visible={showModal} onClose={() => setShowModal(false)} minHeightRatio={0.48}>
         <View style={styles.modalHeader}>
           <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Likes</Text>
-          <TouchableOpacity onPress={() => setShowModal(false)} style={styles.closeButton}>
+          <TouchableOpacity
+            onPress={() => setShowModal(false)}
+            style={styles.closeButton}
+            hitSlop={10}
+            accessibilityLabel="Close likes"
+          >
             <Ionicons name="close" size={24} color={theme.colors.text} />
           </TouchableOpacity>
         </View>
@@ -121,7 +126,9 @@ function PostLikesCount({
           </View>
         ) : likers.length === 0 ? (
           <View style={styles.emptyContainer}>
-            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>No likes yet</Text>
+            <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+              No likes yet
+            </Text>
           </View>
         ) : (
           <FlatList
@@ -134,25 +141,34 @@ function PostLikesCount({
                   setShowModal(false);
                   router.push(`/profile/${item._id}`);
                 }}
+                activeOpacity={0.7}
               >
                 {item.profilePic ? (
                   <Image source={{ uri: item.profilePic }} style={styles.avatar} />
                 ) : (
-                  <View style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.border }]}>
+                  <View
+                    style={[styles.avatarPlaceholder, { backgroundColor: theme.colors.border }]}
+                  >
                     <Ionicons name="person" size={20} color={theme.colors.textSecondary} />
                   </View>
                 )}
                 <View style={styles.userInfo}>
-                  <Text style={[styles.fullName, { color: theme.colors.text }]}>{item.fullName}</Text>
-                  {item.username && (
-                    <Text style={[styles.username, { color: theme.colors.textSecondary }]}>@{item.username}</Text>
-                  )}
+                  <Text style={[styles.fullName, { color: theme.colors.text }]}>
+                    {item.fullName}
+                  </Text>
+                  {item.username ? (
+                    <Text style={[styles.username, { color: theme.colors.textSecondary }]}>
+                      @{item.username}
+                    </Text>
+                  ) : null}
                 </View>
               </TouchableOpacity>
             )}
             style={styles.list}
             contentContainerStyle={styles.listContent}
-            nestedScrollEnabled={true}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
           />
         )}
       </GlassModal>
@@ -177,14 +193,11 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginHorizontal: 4,
   },
-  modalContentStyle: {
-    maxHeight: '80%',
-  },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 16,
+    marginBottom: 12,
   },
   modalTitle: {
     fontSize: 18,
@@ -194,11 +207,13 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   loadingContainer: {
+    minHeight: 180,
     paddingVertical: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyContainer: {
+    minHeight: 180,
     paddingVertical: 40,
     alignItems: 'center',
     justifyContent: 'center',
@@ -207,10 +222,11 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   list: {
-    maxHeight: 500,
+    flexGrow: 1,
   },
   listContent: {
-    paddingBottom: 24,
+    paddingBottom: 16,
+    flexGrow: 1,
   },
   userRow: {
     flexDirection: 'row',

@@ -545,7 +545,7 @@ export default function NotificationsScreen() {
     }
     confirmAction(
       'Join this team?',
-      'You will join the event team only after you confirm.',
+      'You will join the event team after you confirm. If you are not already in the community, public communities add you automatically; private or followers-only communities need admin approval first.',
       'Accept',
       async () => {
         setTeamInviteBusyId(notification._id);
@@ -562,6 +562,10 @@ export default function NotificationsScreen() {
                       ...(n.metadata || {}),
                       inviteDecision: 'accepted',
                       joinRequestPending: !!res?.joinRequestPending,
+                      communityApprovalPending: !!res?.communityApprovalPending,
+                      inviteStatus: res?.communityApprovalPending
+                        ? 'pending_community'
+                        : 'accepted',
                     },
                   }
                 : n
@@ -693,6 +697,7 @@ export default function NotificationsScreen() {
       case 'community_admin_removed':
       case 'community_event_admin_cancelled':
       case 'community_event_join_rejected':
+      case 'community_event_settings_updated':
       case 'connect_admin_rejected':
       case 'connect_admin_change_rejected':
         return '#8E8E93'; // Grey for rejected / admin removals
@@ -742,6 +747,8 @@ export default function NotificationsScreen() {
       case 'connect_admin_rejected':
       case 'connect_admin_change_rejected':
         return 'close-circle';
+      case 'community_event_settings_updated':
+        return 'settings-outline';
       case 'route_access_request':
         return 'map-outline';
       case 'subscription_active':
@@ -831,6 +838,9 @@ export default function NotificationsScreen() {
         const teamName = (metadata?.teamName as string) || 'a team';
         const eventTitle = (metadata?.eventTitle as string) || 'an event';
         if (metadata?.inviteDecision === 'accepted') {
+          if (metadata?.communityApprovalPending || metadata?.inviteStatus === 'pending_community') {
+            return `${userName} — you accepted team ${teamName}; waiting for community approval for ${eventTitle}`;
+          }
           return metadata?.joinRequestPending
             ? `${userName} — you joined team ${teamName}; waiting for host approval for ${eventTitle}`
             : `${userName} — you joined team ${teamName} for ${eventTitle}`;
@@ -918,6 +928,11 @@ export default function NotificationsScreen() {
         return metadata?.message
           ? `${userName} ${metadata.message}`
           : `Taatom Admin cancelled "${eventTitle}"${reason ? `. Reason: ${reason}` : ''}`;
+      }
+      case 'community_event_settings_updated': {
+        const eventTitle = (metadata?.eventTitle as string) || 'an event';
+        if (metadata?.message) return String(metadata.message);
+        return `${userName} updated settings for ${eventTitle}`;
       }
       case 'connect_admin_nomination':
       case 'connect_admin_accepted':

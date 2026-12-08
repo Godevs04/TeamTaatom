@@ -17,6 +17,9 @@ const Notification = require('../models/Notification');
 const { sendNotificationToUser } = require('../utils/sendNotification');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { canManageCommunity } = require('../utils/communityRoles');
+const {
+  settleTeamPendingCommunityApproval,
+} = require('../utils/communityTeamCommunityGate');
 
 /** Audience-restricted Connect page types (profile-like privacy). */
 const isAudienceRestrictedType = (type) => type === 'private' || type === 'followers';
@@ -1531,6 +1534,19 @@ const acceptFollowRequest = async (req, res) => {
       });
     }
 
+    try {
+      await settleTeamPendingCommunityApproval({
+        connectPageId,
+        followerId,
+        approved: true,
+      });
+    } catch (settleErr) {
+      logger.warn(
+        'Team community-approval settle on accept failed (non-fatal):',
+        settleErr?.message || settleErr
+      );
+    }
+
     const pageName = page.name || 'community';
     try {
       // Flip owner's pending join-request notifications so Members + Notifications stay in sync
@@ -1625,6 +1641,19 @@ const rejectFollowRequest = async (req, res) => {
     });
     if (!follow) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'No pending follow request');
+    }
+
+    try {
+      await settleTeamPendingCommunityApproval({
+        connectPageId,
+        followerId,
+        approved: false,
+      });
+    } catch (settleErr) {
+      logger.warn(
+        'Team community-approval settle on reject failed (non-fatal):',
+        settleErr?.message || settleErr
+      );
     }
 
     try {

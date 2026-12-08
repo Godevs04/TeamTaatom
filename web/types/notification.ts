@@ -32,6 +32,7 @@ export type NotificationType =
   | "community_event_showcase_published"
   | "community_admin_removed"
   | "community_event_admin_cancelled"
+  | "community_event_settings_updated"
   | "connect_admin_nomination"
   | "connect_admin_accepted"
   | "connect_admin_rejected"
@@ -73,8 +74,16 @@ export type Notification = {
     submissionId?: string;
     /** Decision after Accept/Deny/cancel/expiry on a team invite notification. */
     inviteDecision?: "accepted" | "rejected" | "cancelled" | "expired";
-    inviteStatus?: "pending" | "cancelled" | "declined" | "expired" | "superseded";
+    inviteStatus?:
+      | "pending"
+      | "accepted"
+      | "pending_community"
+      | "cancelled"
+      | "declined"
+      | "expired"
+      | "superseded";
     joinRequestPending?: boolean;
+    communityApprovalPending?: boolean;
     /** SuperAdmin delete/cancel reason for community_admin_* notifications */
     reason?: string;
   };

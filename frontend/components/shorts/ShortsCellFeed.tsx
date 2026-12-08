@@ -1708,7 +1708,7 @@ const LocalShortsActionRail = React.memo(({
       </View>
 
       {/* Likes Detail View Modal */}
-      <GlassModal visible={showModal} onClose={() => setShowModal(false)} style={styles.modalContentStyle}>
+      <GlassModal visible={showModal} onClose={() => setShowModal(false)} minHeightRatio={0.48}>
         <View style={styles.modalHeader}>
           <Text style={[styles.modalTitle, { color: theme.colors.text }]}>Likes</Text>
           <TouchableOpacity onPress={() => setShowModal(false)} style={styles.closeButton}>
@@ -2401,9 +2401,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 10,
     fontWeight: '700',
-  },
-  modalContentStyle: {
-    maxHeight: '80%',
   },
   modalHeader: {
     flexDirection: 'row',

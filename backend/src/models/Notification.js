@@ -43,6 +43,8 @@ const notificationSchema = new mongoose.Schema({
       // SuperAdmin moderation — community / event removed with reason
       'community_admin_removed',
       'community_event_admin_cancelled',
+      // Host changed participation / visibility / team rules after people joined
+      'community_event_settings_updated',
       // Connect page co-admin nominations (owner + max 2)
       'connect_admin_nomination',
       'connect_admin_accepted',

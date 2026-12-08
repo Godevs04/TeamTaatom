@@ -57,6 +57,7 @@ import {
   openEventHostDm,
   registerForCommunityEvent,
   leaveCommunityEvent,
+  joinCompetitionForTeam,
   listEventJoinRequests,
   reviewEventJoinRequest,
   reviewGroupJoinRequest,
@@ -81,9 +82,11 @@ import {
   getCompetitionEntryEligibility,
 } from '../../services/community';
 import { contentRoute } from '../../utils/contentRoutes';
-import { connectEventPath } from '../../utils/connectRoutes';
+import { connectEventPath, connectPagePath } from '../../utils/connectRoutes';
 import { optimizeMediaUrl } from '../../utils/optimizeMediaUrl';
 import { uploadContentImage } from '../../services/connect';
+import { searchUsers } from '../../services/profile';
+import { getCurrentUser } from '../../services/auth';
 import FindTravelersPanel from './FindTravelersPanel';
 import * as ImagePicker from 'expo-image-picker';
 
@@ -778,6 +781,47 @@ export default function CommunityHub({
   const [teamSearch, setTeamSearch] = useState('');
   const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
   const [teamInviteBusy, setTeamInviteBusy] = useState(false);
+  const [regWizardEventId, setRegWizardEventId] = useState<string | null>(null);
+  const [regWizardStep, setRegWizardStep] = useState<'choose' | 'individual'>('choose');
+  const [regAgree, setRegAgree] = useState(false);
+  const [regUsername, setRegUsername] = useState('');
+  const [myUserId, setMyUserId] = useState<string | null>(null);
+
+  const openTeamCreateModal = useCallback((ev: CommunityEvent) => {
+    setTeamInviteMode('create');
+    setTeamEventId(ev._id);
+    setTeamName('');
+    setTeamSize(ev.teamSize != null ? String(ev.teamSize) : '2');
+    setTeamMemberIds([]);
+    setTeamSearch('');
+    setTeamCandidates([]);
+  }, []);
+
+  const openRegWizard = useCallback(
+    (ev: CommunityEvent, forcePath?: 'individual' | 'group') => {
+      const mode = ev.participationMode || 'individual';
+      setRegUsername('');
+      void getCurrentUser().then((u) => {
+        if (u && u !== 'network-error') {
+          setRegUsername(String(u.username || '').replace(/^@/, '') || String(u.fullName || '').trim());
+          setMyUserId(u._id ? String(u._id) : null);
+        }
+      });
+      if (forcePath === 'group' || (!forcePath && mode === 'group')) {
+        setRegWizardEventId(null);
+        openTeamCreateModal(ev);
+        return;
+      }
+      setRegAgree(false);
+      setRegWizardEventId(ev._id);
+      if (forcePath === 'individual' || mode === 'individual') {
+        setRegWizardStep('individual');
+      } else {
+        setRegWizardStep('choose');
+      }
+    },
+    [openTeamCreateModal]
+  );
 
   const surface = isDark ? 'rgba(22, 28, 38, 0.92)' : 'rgba(255, 255, 255, 0.92)';
   const hairline = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15, 23, 42, 0.08)';
@@ -1187,9 +1231,29 @@ export default function CommunityHub({
         payload.coverImage = '';
       }
       let savedEventId = editingEventId;
+      let reconcileNote: string | null = null;
       if (editingEventId) {
         const updated = await updateCommunityEvent(editingEventId, payload);
         savedEventId = updated?.event?._id || editingEventId;
+        const r = updated?.participationReconcile;
+        if (r?.eventCancelled) {
+          reconcileNote =
+            'This event was cancelled. Teams and open registrations were cleared and participants were notified.';
+        } else if (r?.registrationClosed) {
+          reconcileNote =
+            'Registration is closed. Pending team invites were cleared and engaged members were notified.';
+        } else if (r?.modeChanged && eventMode === 'individual' && (r.teamsWithdrawn || 0) > 0) {
+          reconcileNote =
+            'This event is now individual only. Existing teams were cleared and teammates were notified to register solo.';
+        } else if (r?.modeChanged && eventMode === 'group' && (r.individualRegsCleared || 0) > 0) {
+          reconcileNote =
+            'This event is now team only. Individual registrations were cleared and those members were notified.';
+        } else if (r?.teamSizeChanged) {
+          reconcileNote =
+            'Team size was updated. Forming teams were adjusted and members were notified.';
+        } else if (r?.modeChanged || r?.visibilityChanged) {
+          reconcileNote = 'Event settings were updated and affected members were notified.';
+        }
       } else {
         const created = await createCommunityEvent(pageId, payload);
         savedEventId = created?.event?._id || null;
@@ -1201,6 +1265,9 @@ export default function CommunityHub({
       setCreateEventFeedback(null);
       resetEventForm();
       await loadTab();
+      if (reconcileNote) {
+        Alert.alert('Members notified', reconcileNote);
+      }
     } catch (e: any) {
       const msg = e?.message || (editingEventId ? 'Failed to update event' : 'Failed to create event');
       setCreateEventFeedback(msg);
@@ -1730,7 +1797,65 @@ export default function CommunityHub({
           </View>
         ) : null}
 
-        {error ? <Text style={[styles.error, { color: theme.colors.error }]}>{error}</Text> : null}
+        {error ? (
+          <View
+            style={[
+              styles.softAlert,
+              {
+                backgroundColor: /community|members only|permission|invite only|join/i.test(error)
+                  ? isDark
+                    ? 'rgba(56,189,248,0.12)'
+                    : 'rgba(224,242,254,0.95)'
+                  : isDark
+                    ? 'rgba(248,113,113,0.12)'
+                    : 'rgba(254,226,226,0.95)',
+                borderColor: /community|members only|permission|invite only|join/i.test(error)
+                  ? isDark
+                    ? 'rgba(56,189,248,0.28)'
+                    : 'rgba(14,165,233,0.22)'
+                  : isDark
+                    ? 'rgba(248,113,113,0.28)'
+                    : 'rgba(239,68,68,0.22)',
+                marginBottom: 10,
+              },
+            ]}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10, flex: 1 }}>
+              <Ionicons
+                name={
+                  /community|members only|permission|invite only|join/i.test(error)
+                    ? 'people-outline'
+                    : 'alert-circle-outline'
+                }
+                size={18}
+                color={
+                  /community|members only|permission|invite only|join/i.test(error)
+                    ? accent
+                    : theme.colors.error
+                }
+                style={{ marginTop: 1 }}
+              />
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: ink,
+                    fontWeight: '700',
+                    fontSize: 13,
+                    marginBottom: 2,
+                  }}
+                >
+                  {/community|members only|permission|invite only|join/i.test(error)
+                    ? 'Join required'
+                    : 'Something needs attention'}
+                </Text>
+                <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>{error}</Text>
+              </View>
+              <TouchableOpacity onPress={() => setError(null)} hitSlop={10} accessibilityLabel="Dismiss">
+                <Ionicons name="close" size={16} color={muted} />
+              </TouchableOpacity>
+            </View>
+          </View>
+        ) : null}
 
         {loading &&
         ((tab === 'chats' && groupChats.length === 0) ||
@@ -1936,7 +2061,15 @@ export default function CommunityHub({
                 data={events}
                 keyExtractor={(ev) => String(ev._id)}
                 style={{ maxHeight: 640 }}
-                renderItem={({ item: ev }) => {
+                renderItem={({ item }) => {
+                // Drop stale team UI if host switched to individual-only or cancelled the event.
+                const ev: CommunityEvent = {
+                  ...item,
+                  myTeam:
+                    item.participationMode === 'individual' || item.status === 'cancelled'
+                      ? null
+                      : item.myTeam || null,
+                };
                 const evTz = normalizeTimeZone(ev.timezone || getDeviceTimeZone());
                 const starts = new Date(ev.startsAt);
                 const dayNum = starts.toLocaleDateString(undefined, {
@@ -1959,18 +2092,34 @@ export default function CommunityHub({
                 const joinRequestPending = !!ev.joinRequestPending;
                 const countdown = evEnded ? 'Ended' : formatEventCountdown(ev.startsAt);
                 const invitePending = !!ev.myTeam?.invitePending;
+                const communityApprovalPending = !!ev.myTeam?.communityApprovalPending;
+                // Forming until the team has an actual event registration (Join Competition).
                 const teamForming = !!(
                   ev.myTeam &&
-                  ev.myTeam.isComplete === false &&
+                  !invitePending &&
+                  !communityApprovalPending &&
+                  !ev.isRegistered &&
+                  !joinRequestPending &&
+                  !isWaitlisted
+                );
+                const teamReady = !!(
+                  ev.myTeam &&
+                  (ev.isRegistered || joinRequestPending) &&
                   !invitePending
                 );
-                const teamReady = !!(ev.myTeam && ev.myTeam.isComplete);
+                // Prefer API membership; also allow public event visibility for non-followers.
+                const memberForEvent =
+                  isMember ||
+                  !!ev.isCommunityMember ||
+                  !!ev.canManage ||
+                  !!myRole ||
+                  ev.visibility === 'public';
                 const canRegisterSolo =
                   !ev.isRegistered &&
                   !isWaitlisted &&
                   !joinRequestPending &&
                   !ev.myTeam &&
-                  isMember &&
+                  memberForEvent &&
                   regOpen &&
                   ev.participationMode !== 'group';
                 const canCreateTeam =
@@ -1978,17 +2127,17 @@ export default function CommunityHub({
                   !isWaitlisted &&
                   !joinRequestPending &&
                   !ev.myTeam &&
-                  isMember &&
+                  memberForEvent &&
                   regOpen &&
                   ev.participationMode !== 'individual';
                 const bothPathsOpen = canRegisterSolo && canCreateTeam;
                 const showChat = !!(
                   ev.chatId &&
-                  (ev.isRegistered || (teamReady && !joinRequestPending) || ev.canManage)
+                  (ev.isRegistered || ev.canManage)
                 );
                 const showAnnounce = !!(
                   ev.announcementChatId &&
-                  (ev.isRegistered || (teamReady && !joinRequestPending) || ev.canManage)
+                  (ev.isRegistered || ev.canManage)
                 );
                 const showTeam = !!ev.myTeam?.chatId;
                 const iconRailBg = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)';
@@ -2121,6 +2270,28 @@ export default function CommunityHub({
                           {countdown ? `  ·  ${countdown}` : ''}
                           {ev.waitlistCount ? `  ·  ${ev.waitlistCount} waitlisted` : ''}
                         </Text>
+                        {ev.createdAt ? (
+                          <Text style={[styles.eventWhen, { color: muted, marginTop: 2 }]} numberOfLines={1}>
+                            Created{' '}
+                            {new Date(ev.createdAt).toLocaleDateString(undefined, {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })}
+                          </Text>
+                        ) : null}
+                        {(ev.page?.name || communityName) ? (
+                          <Text
+                            style={[
+                              styles.eventWhen,
+                              { color: accent, fontWeight: '600', marginTop: 2 },
+                            ]}
+                            numberOfLines={1}
+                          >
+                            {ev.page?.name || communityName}
+                          </Text>
+                        ) : null}
                         <View style={styles.eventLocRow}>
                           <Ionicons name="globe-outline" size={13} color={muted} />
                           <Text style={[styles.eventWhen, { color: muted, marginTop: 0 }]} numberOfLines={1}>
@@ -2389,31 +2560,16 @@ export default function CommunityHub({
                             </Text>
                           </View>
                         ) : null}
-                        {canRegisterSolo ? (
+                        {canRegisterSolo || canCreateTeam ? (
                           <TouchableOpacity
                             style={[
                               styles.eventPrimaryCta,
+                              { flex: 1 },
                               registeringEventId === ev._id ? { opacity: 0.7 } : null,
                             ]}
                             activeOpacity={0.88}
                             disabled={registeringEventId === ev._id}
-                            onPress={async () => {
-                              if (registeringEventId) return;
-                              setRegisteringEventId(ev._id);
-                              try {
-                                const res = await registerForCommunityEvent(ev._id);
-                                await loadTab();
-                                if (res?.joinRequestPending) {
-                                  setError(null);
-                                } else if (res?.isWaitlisted) {
-                                  setError(null);
-                                }
-                              } catch (e: any) {
-                                setError(e?.message || 'Register failed');
-                              } finally {
-                                setRegisteringEventId(null);
-                              }
-                            }}
+                            onPress={() => openRegWizard(ev)}
                           >
                             <LinearGradient
                               colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
@@ -2421,51 +2577,21 @@ export default function CommunityHub({
                               end={{ x: 1, y: 0 }}
                               style={styles.eventPrimaryCtaInner}
                             >
-                              {registeringEventId === ev._id ? (
-                                <ActivityIndicator color="#fff" size="small" />
-                              ) : (
-                                <Ionicons
-                                  name={
-                                    ev.visibility === 'private' ? 'hand-left-outline' : 'ticket-outline'
-                                  }
-                                  size={16}
-                                  color="#fff"
-                                />
-                              )}
+                              <Ionicons
+                                name={
+                                  ev.visibility === 'private' ? 'hand-left-outline' : 'ticket-outline'
+                                }
+                                size={16}
+                                color="#fff"
+                              />
                               <Text style={styles.eventPrimaryCtaText}>
-                                {registeringEventId === ev._id
-                                  ? 'Please wait…'
-                                  : ev.visibility === 'private'
-                                    ? 'Request to join'
-                                    : ev.isFull
-                                      ? 'Join waitlist'
-                                      : 'Register'}
+                                {ev.visibility === 'private'
+                                  ? 'Request to join'
+                                  : ev.isFull
+                                    ? 'Join waitlist'
+                                    : 'Register'}
                               </Text>
                             </LinearGradient>
-                          </TouchableOpacity>
-                        ) : null}
-                        {canCreateTeam ? (
-                          <TouchableOpacity
-                            style={[
-                              styles.eventSecondaryCta,
-                              { borderColor: hairline, flex: canRegisterSolo ? 0 : 1 },
-                            ]}
-                            onPress={() => {
-                              setTeamInviteMode('create');
-                              setTeamEventId(ev._id);
-                              setTeamName('');
-                              setTeamSize(
-                                ev.teamSize != null ? String(ev.teamSize) : '2'
-                              );
-                              setTeamMemberIds([]);
-                              setTeamSearch('');
-                              setTeamCandidates([]);
-                            }}
-                          >
-                            <Ionicons name="people-outline" size={15} color={accent} />
-                            <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
-                              Create team
-                            </Text>
                           </TouchableOpacity>
                         ) : null}
                         {teamForming && !canRegisterSolo && !canCreateTeam ? (
@@ -2496,16 +2622,192 @@ export default function CommunityHub({
                                   ]}
                                 >
                                   {ev.myTeam?.name ? `“${ev.myTeam.name}” · ` : ''}
-                                  Waiting for teammates (
-                                  {Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/
-                                  {Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}). Competition
-                                  unlocks when everyone accepts.
+                                  {(Number(ev.myTeam?.pendingCommunityCount) || 0) > 0
+                                    ? `Waiting for community approval (${Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/${Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}).`
+                                    : `Waiting for teammates (${Math.max(1, Number(ev.myTeam?.memberCount) || 1)}/${Math.max(2, Number(ev.myTeam?.expectedSize) || 2)}).`}{' '}
+                                  Join Competition unlocks when everyone has accepted
+                                  {((Number(ev.myTeam?.pendingCommunityCount) || 0) > 0
+                                    ? ' and community approvals land'
+                                    : '')}
+                                  .
                                 </Text>
                               </View>
                             </View>
-                            {ev.myTeam?._id && (ev.myTeam?.isCaptain || ev.canManage) ? (
+                            {ev.myTeam?._id &&
+                            ev.myTeam?.isCaptain &&
+                            regOpen &&
+                            ((ev.myTeam.pendingInvites?.length || 0) > 0 ||
+                              (ev.myTeam.pendingCommunityApprovals?.length || 0) > 0) ? (
+                              <View style={{ gap: 6 }}>
+                                {(ev.myTeam.pendingInvites || []).map((p) => (
+                                  <View
+                                    key={`inv-${p._id}`}
+                                    style={[
+                                      styles.eventSecondaryCta,
+                                      {
+                                        borderColor: hairline,
+                                        justifyContent: 'space-between',
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[styles.eventSecondaryCtaText, { color: ink, flex: 1 }]}
+                                      numberOfLines={1}
+                                    >
+                                      {p.fullName || p.username || 'Invitee'} · pending
+                                    </Text>
+                                    <TouchableOpacity
+                                      disabled={teamInviteBusy}
+                                      onPress={() => {
+                                        Alert.alert(
+                                          'Cancel this invitation?',
+                                          'They will be notified and can no longer accept. You can invite a replacement right away.',
+                                          [
+                                            { text: 'Keep', style: 'cancel' },
+                                            {
+                                              text: 'Cancel invitation',
+                                              style: 'destructive',
+                                              onPress: async () => {
+                                                if (!ev.myTeam?._id) return;
+                                                setTeamInviteBusy(true);
+                                                try {
+                                                  await cancelEventTeamInvite(ev.myTeam._id, {
+                                                    userId: p._id,
+                                                  });
+                                                  await loadTab();
+                                                } catch (e: any) {
+                                                  setError(e?.message || 'Could not cancel invite');
+                                                } finally {
+                                                  setTeamInviteBusy(false);
+                                                }
+                                              },
+                                            },
+                                          ]
+                                        );
+                                      }}
+                                      hitSlop={8}
+                                    >
+                                      <Text style={{ color: '#E11D48', fontWeight: '700', fontSize: 12 }}>
+                                        Cancel
+                                      </Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                ))}
+                                {(ev.myTeam.pendingCommunityApprovals || []).map((p) => (
+                                  <View
+                                    key={`com-${p._id}`}
+                                    style={[
+                                      styles.eventSecondaryCta,
+                                      {
+                                        borderColor: hairline,
+                                        justifyContent: 'space-between',
+                                      },
+                                    ]}
+                                  >
+                                    <Text
+                                      style={[styles.eventSecondaryCtaText, { color: ink, flex: 1 }]}
+                                      numberOfLines={1}
+                                    >
+                                      {p.fullName || p.username || 'Invitee'} · community approval
+                                    </Text>
+                                    <TouchableOpacity
+                                      disabled={teamInviteBusy}
+                                      onPress={() => {
+                                        Alert.alert(
+                                          'Cancel this invitation?',
+                                          'They will be notified and removed from the wait for community approval. You can invite a replacement right away.',
+                                          [
+                                            { text: 'Keep', style: 'cancel' },
+                                            {
+                                              text: 'Cancel invitation',
+                                              style: 'destructive',
+                                              onPress: async () => {
+                                                if (!ev.myTeam?._id) return;
+                                                setTeamInviteBusy(true);
+                                                try {
+                                                  await cancelEventTeamInvite(ev.myTeam._id, {
+                                                    userId: p._id,
+                                                  });
+                                                  await loadTab();
+                                                } catch (e: any) {
+                                                  setError(e?.message || 'Could not cancel invite');
+                                                } finally {
+                                                  setTeamInviteBusy(false);
+                                                }
+                                              },
+                                            },
+                                          ]
+                                        );
+                                      }}
+                                      hitSlop={8}
+                                    >
+                                      <Text style={{ color: '#E11D48', fontWeight: '700', fontSize: 12 }}>
+                                        Cancel
+                                      </Text>
+                                    </TouchableOpacity>
+                                  </View>
+                                ))}
+                              </View>
+                            ) : null}
+                            {ev.myTeam?._id && ev.myTeam?.isCaptain ? (
+                              <>
+                                <TouchableOpacity
+                                  style={[
+                                    styles.eventPrimaryCta,
+                                    !ev.myTeam.canJoinCompetition || teamInviteBusy || !regOpen
+                                      ? { opacity: 0.55 }
+                                      : null,
+                                  ]}
+                                  disabled={
+                                    !ev.myTeam.canJoinCompetition || teamInviteBusy || !regOpen
+                                  }
+                                  onPress={async () => {
+                                    if (!ev.myTeam?._id || !ev.myTeam.canJoinCompetition) return;
+                                    setTeamInviteBusy(true);
+                                    try {
+                                      await joinCompetitionForTeam(ev.myTeam._id);
+                                      await loadTab();
+                                    } catch (e: any) {
+                                      setError(e?.message || 'Could not join competition');
+                                    } finally {
+                                      setTeamInviteBusy(false);
+                                    }
+                                  }}
+                                >
+                                  <LinearGradient
+                                    colors={
+                                      isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']
+                                    }
+                                    start={{ x: 0, y: 0 }}
+                                    end={{ x: 1, y: 0 }}
+                                    style={styles.eventPrimaryCtaInner}
+                                  >
+                                    {teamInviteBusy ? (
+                                      <ActivityIndicator color="#fff" size="small" />
+                                    ) : (
+                                      <Ionicons
+                                        name="checkmark-circle-outline"
+                                        size={16}
+                                        color="#fff"
+                                      />
+                                    )}
+                                    <Text style={styles.eventPrimaryCtaText}>Join Competition</Text>
+                                  </LinearGradient>
+                                </TouchableOpacity>
+                                {!ev.myTeam.canJoinCompetition ? (
+                                  <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                                    {regOpen
+                                      ? 'Join Competition stays disabled until every teammate accepts and any community approvals land.'
+                                      : 'Competition started — invitations and replacements are closed.'}
+                                  </Text>
+                                ) : null}
+                              </>
+                            ) : null}
+                            {ev.myTeam?._id && ev.myTeam?.isCaptain && regOpen ? (
                               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                                {(Number(ev.myTeam?.pendingCount) || 0) > 0 ? (
+                                {(Number(ev.myTeam?.pendingCount) || 0) +
+                                  (Number(ev.myTeam?.pendingCommunityCount) || 0) >
+                                0 ? (
                                   <TouchableOpacity
                                     style={[
                                       styles.eventSecondaryCta,
@@ -2514,12 +2816,12 @@ export default function CommunityHub({
                                     disabled={teamInviteBusy}
                                     onPress={() => {
                                       Alert.alert(
-                                        'Cancel pending invites?',
-                                        'Invitees will be notified. You can send fresh invites after.',
+                                        'Cancel all pending invites?',
+                                        'Invitees will be notified and can no longer accept. You can invite replacements right away.',
                                         [
                                           { text: 'Keep', style: 'cancel' },
                                           {
-                                            text: 'Cancel invites',
+                                            text: 'Cancel all',
                                             style: 'destructive',
                                             onPress: async () => {
                                               if (!ev.myTeam?._id) return;
@@ -2539,10 +2841,11 @@ export default function CommunityHub({
                                     }}
                                   >
                                     <Text style={[styles.eventSecondaryCtaText, { color: muted }]}>
-                                      Cancel invites
+                                      Cancel all
                                     </Text>
                                   </TouchableOpacity>
                                 ) : null}
+                                {(Number(ev.myTeam?.openInviteSlots) || 0) > 0 ? (
                                 <TouchableOpacity
                                   style={[
                                     styles.eventSecondaryCta,
@@ -2562,9 +2865,10 @@ export default function CommunityHub({
                                 >
                                   <Ionicons name="refresh-outline" size={15} color={accent} />
                                   <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
-                                    Fresh invites
+                                    Invite replacement
                                   </Text>
                                 </TouchableOpacity>
+                                ) : null}
                                 {ev.participationMode === 'both' ||
                                 ev.participationMode === 'group' ? (
                                   <TouchableOpacity
@@ -3072,74 +3376,139 @@ export default function CommunityHub({
       ) : null}
 
       {/* Create chat modal */}
-      <Modal visible={createChatOpen} transparent animationType="fade" onRequestClose={() => setCreateChatOpen(false)}>
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackdropHit}
-            onPress={() => setCreateChatOpen(false)}
-            accessibilityLabel="Close"
-          />
-          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>New group chat</Text>
-              <TouchableOpacity
-                onPress={() => setCreateChatOpen(false)}
-                hitSlop={10}
-                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                accessibilityLabel="Close"
-              >
-                <Ionicons name="close" size={18} color={muted} />
-              </TouchableOpacity>
-            </View>
-            <Text style={[styles.modalHint, { color: muted }]}>
-              Name the space and choose who can join.
-            </Text>
-            <TextInput
-              value={chatName}
-              onChangeText={setChatName}
-              placeholder="Chat name"
-              placeholderTextColor={muted}
-              style={[styles.input, { color: ink, borderColor: hairline, backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)' }]}
+      <Modal
+        visible={createChatOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setCreateChatOpen(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
+            <Pressable
+              style={styles.modalBackdropHit}
+              onPress={() => {
+                Keyboard.dismiss();
+                setCreateChatOpen(false);
+              }}
+              accessibilityLabel="Close"
             />
-            <View style={styles.rowWrap}>
-              {(['public', 'request', 'invite'] as const).map((p) => (
+            <View
+              style={[
+                styles.modalCard,
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <View style={styles.modalHeaderRow}>
+                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                  New group chat
+                </Text>
                 <TouchableOpacity
-                  key={p}
-                  onPress={() => setChatPrivacy(p)}
+                  onPress={() => setCreateChatOpen(false)}
+                  hitSlop={10}
                   style={[
-                    styles.chip,
-                    { borderColor: hairline },
-                    chatPrivacy === p && { backgroundColor: accent, borderColor: accent },
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(15,23,42,0.06)',
+                    },
                   ]}
+                  accessibilityLabel="Close"
                 >
-                  <Text style={{ color: chatPrivacy === p ? '#fff' : ink, fontSize: 12, fontWeight: '600' }}>
-                    {PRIVACY_LABEL[p]}
-                  </Text>
+                  <Ionicons name="close" size={18} color={muted} />
                 </TouchableOpacity>
-              ))}
-            </View>
-            {chatPrivacy === 'request' ? (
-              <>
-                <TouchableOpacity onPress={() => setChatProof((v) => !v)} style={styles.rowWrap}>
-                  <Ionicons name={chatProof ? 'checkbox' : 'square-outline'} size={18} color={accent} />
-                  <Text style={{ color: ink, marginLeft: 8 }}>Require proof</Text>
-                </TouchableOpacity>
-                {chatProof ? (
-                  <TextInput
-                    value={chatProofPrompt}
-                    onChangeText={setChatProofPrompt}
-                    placeholder="Proof prompt (e.g. upload student ID)"
-                    placeholderTextColor={muted}
-                    style={[styles.input, { color: ink, borderColor: hairline }]}
-                  />
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
+              >
+                <Text style={[styles.modalHint, { color: muted }]}>
+                  Name the space and choose who can join.
+                </Text>
+                <TextInput
+                  value={chatName}
+                  onChangeText={setChatName}
+                  placeholder="Chat name"
+                  placeholderTextColor={muted}
+                  style={[
+                    styles.input,
+                    {
+                      color: ink,
+                      borderColor: hairline,
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.04)'
+                        : 'rgba(15,23,42,0.03)',
+                    },
+                  ]}
+                />
+                <View style={styles.rowWrap}>
+                  {(['public', 'request', 'invite'] as const).map((p) => (
+                    <TouchableOpacity
+                      key={p}
+                      onPress={() => setChatPrivacy(p)}
+                      style={[
+                        styles.chip,
+                        { borderColor: hairline },
+                        chatPrivacy === p && { backgroundColor: accent, borderColor: accent },
+                      ]}
+                    >
+                      <Text
+                        style={{
+                          color: chatPrivacy === p ? '#fff' : ink,
+                          fontSize: 12,
+                          fontWeight: '600',
+                        }}
+                      >
+                        {PRIVACY_LABEL[p]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                {chatPrivacy === 'request' ? (
+                  <>
+                    <TouchableOpacity
+                      onPress={() => setChatProof((v) => !v)}
+                      style={styles.rowWrap}
+                    >
+                      <Ionicons
+                        name={chatProof ? 'checkbox' : 'square-outline'}
+                        size={18}
+                        color={accent}
+                      />
+                      <Text style={{ color: ink, marginLeft: 8 }}>Require proof</Text>
+                    </TouchableOpacity>
+                    {chatProof ? (
+                      <TextInput
+                        value={chatProofPrompt}
+                        onChangeText={setChatProofPrompt}
+                        placeholder="Proof prompt (e.g. upload student ID)"
+                        placeholderTextColor={muted}
+                        style={[styles.input, { color: ink, borderColor: hairline }]}
+                      />
+                    ) : null}
+                  </>
                 ) : null}
-              </>
-            ) : null}
-            <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: accent }]} onPress={handleCreateChat}>
-              <Text style={styles.primaryBtnText}>Create chat</Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: accent }]}
+                  onPress={handleCreateChat}
+                >
+                  <Text style={styles.primaryBtnText}>Create chat</Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Create / edit event modal — only closes via X or successful save */}
@@ -3157,7 +3526,7 @@ export default function CommunityHub({
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
             <Pressable
               style={styles.modalBackdropHit}
               onPress={Keyboard.dismiss}
@@ -4462,259 +4831,566 @@ export default function CommunityHub({
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Registration wizard: choose path / individual review + Join Competition */}
+      <Modal
+        visible={!!regWizardEventId}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setRegWizardEventId(null);
+          setRegAgree(false);
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
+            <Pressable
+              style={styles.modalBackdropHit}
+              onPress={() => {
+                Keyboard.dismiss();
+                setRegWizardEventId(null);
+                setRegAgree(false);
+              }}
+              accessibilityLabel="Dismiss"
+            />
+            <View
+              style={[
+                styles.modalCard,
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              {(() => {
+                const wizEv = events.find((e) => e._id === regWizardEventId);
+                if (!wizEv) return null;
+                const wizTz = normalizeTimeZone(wizEv.timezone || getDeviceTimeZone());
+                const scheduleLabel = formatEventDateTime(wizEv.startsAt, wizTz, {
+                  includeZone: true,
+                });
+                const endLabel = wizEv.endsAt
+                  ? formatEventDateTime(wizEv.endsAt, wizTz, { includeZone: true })
+                  : '';
+                const wizAllowed = normalizeAllowedMedia(
+                  wizEv.competition?.allowedMedia || wizEv.allowedEntryMedia
+                );
+                const wizRules =
+                  (wizEv.competition?.rulesText || '').trim() ||
+                  [
+                    wizAllowed.length
+                      ? `Allowed: ${formatAllowedMediaLabel(wizAllowed)}`
+                      : null,
+                    `Quota: ${formatEventQuotaLabel(wizEv)}`,
+                    wizEv.competition?.scoringSystem === 'points_table'
+                      ? 'Scoring: points table'
+                      : wizEv.competition?.rankMode === 'judges'
+                        ? 'Scoring: judges'
+                        : wizEv.competition?.enabled
+                          ? 'Scoring: engagement'
+                          : null,
+                  ]
+                    .filter(Boolean)
+                    .join('. ');
+                if (regWizardStep === 'choose') {
+                  return (
+                    <ScrollView
+                      style={styles.modalScroll}
+                      contentContainerStyle={styles.modalScrollContent}
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator={false}
+                    >
+                      <View style={styles.modalHeaderRow}>
+                        <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                          How will you participate?
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => {
+                            setRegWizardEventId(null);
+                            setRegAgree(false);
+                          }}
+                          hitSlop={10}
+                          style={[
+                            styles.modalCloseBtn,
+                            {
+                              backgroundColor: isDark
+                                ? 'rgba(255,255,255,0.08)'
+                                : 'rgba(15,23,42,0.06)',
+                            },
+                          ]}
+                          accessibilityLabel="Close"
+                        >
+                          <Ionicons name="close" size={18} color={muted} />
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={[styles.modalHint, { color: muted }]}>
+                        Pick one path for “{wizEv.title}”. You can’t register as both individual and
+                        group.
+                      </Text>
+                      <TouchableOpacity
+                        style={[styles.primaryBtn, { backgroundColor: accent, marginBottom: 10 }]}
+                        onPress={() => setRegWizardStep('individual')}
+                      >
+                        <Text style={styles.primaryBtnText}>Individual</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.eventSecondaryCta, { borderColor: hairline }]}
+                        onPress={() => {
+                          setRegWizardEventId(null);
+                          openTeamCreateModal(wizEv);
+                        }}
+                      >
+                        <Ionicons name="people-outline" size={15} color={accent} />
+                        <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>Group</Text>
+                      </TouchableOpacity>
+                    </ScrollView>
+                  );
+                }
+                return (
+                  <ScrollView
+                    style={styles.modalScroll}
+                    contentContainerStyle={styles.modalScrollContent}
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
+                    showsVerticalScrollIndicator={false}
+                  >
+                    <View style={styles.modalHeaderRow}>
+                      <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                        Join Competition
+                      </Text>
+                      <TouchableOpacity
+                        onPress={() => {
+                          setRegWizardEventId(null);
+                          setRegAgree(false);
+                        }}
+                        hitSlop={10}
+                        style={[
+                          styles.modalCloseBtn,
+                          {
+                            backgroundColor: isDark
+                              ? 'rgba(255,255,255,0.08)'
+                              : 'rgba(15,23,42,0.06)',
+                          },
+                        ]}
+                        accessibilityLabel="Close"
+                      >
+                        <Ionicons name="close" size={18} color={muted} />
+                      </TouchableOpacity>
+                    </View>
+                    <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
+                      Registering as
+                    </Text>
+                    <View
+                      style={[
+                        styles.input,
+                        {
+                          borderColor: hairline,
+                          justifyContent: 'center',
+                          marginBottom: 12,
+                        },
+                      ]}
+                    >
+                      <Text style={{ color: ink, fontWeight: '700' }}>
+                        {regUsername
+                          ? regUsername.includes(' ')
+                            ? regUsername
+                            : `@${regUsername}`
+                          : 'Your Taatom account'}
+                      </Text>
+                    </View>
+                    <Text style={[styles.rowMeta, { color: muted, marginBottom: 4 }]}>
+                      Competition details
+                    </Text>
+                    <View style={{ marginBottom: 12 }}>
+                      <Text style={{ color: ink, fontWeight: '700', fontSize: 16, marginBottom: 6 }}>
+                        {wizEv.title}
+                      </Text>
+                      {wizEv.description ? (
+                        <Text style={{ color: muted, fontSize: 13, marginBottom: 8 }}>
+                          {wizEv.description}
+                        </Text>
+                      ) : null}
+                      <Text style={{ color: muted, fontSize: 12, marginBottom: 4 }}>
+                        Starts {scheduleLabel || '—'}
+                      </Text>
+                      {endLabel ? (
+                        <Text style={{ color: muted, fontSize: 12, marginBottom: 4 }}>
+                          Ends {endLabel}
+                        </Text>
+                      ) : null}
+                      <Text style={{ color: muted, fontSize: 12, marginBottom: 4 }}>
+                        Mode:{' '}
+                        {MODE_LABEL[wizEv.participationMode] ||
+                          wizEv.participationMode ||
+                          'individual'}
+                        {wizEv.teamSize ? ` · team of ${wizEv.teamSize}` : ''}
+                      </Text>
+                      {wizAllowed.length ? (
+                        <Text style={{ color: muted, fontSize: 12, marginBottom: 4 }}>
+                          Allowed media: {formatAllowedMediaLabel(wizAllowed)}
+                        </Text>
+                      ) : null}
+                      <Text style={{ color: muted, fontSize: 12, marginBottom: 4 }}>
+                        Entry quota: {formatEventQuotaLabel(wizEv)}
+                      </Text>
+                      {wizRules ? (
+                        <Text style={{ color: muted, fontSize: 12, marginTop: 4 }}>
+                          Rules: {wizRules}
+                        </Text>
+                      ) : null}
+                    </View>
+                    <TouchableOpacity
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: 10,
+                        marginBottom: 14,
+                      }}
+                      onPress={() => setRegAgree((v) => !v)}
+                      activeOpacity={0.8}
+                    >
+                      <Ionicons
+                        name={regAgree ? 'checkbox' : 'square-outline'}
+                        size={22}
+                        color={regAgree ? accent : muted}
+                      />
+                      <Text style={{ color: ink, flex: 1, fontSize: 13 }}>
+                        I reviewed the competition details and agree to the rules and timeline.
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[
+                        styles.primaryBtn,
+                        {
+                          backgroundColor: accent,
+                          opacity: !regAgree || registeringEventId === wizEv._id ? 0.55 : 1,
+                        },
+                      ]}
+                      disabled={!regAgree || registeringEventId === wizEv._id}
+                      onPress={async () => {
+                        if (!regAgree || registeringEventId) return;
+                        setRegisteringEventId(wizEv._id);
+                        try {
+                          await registerForCommunityEvent(wizEv._id);
+                          setRegWizardEventId(null);
+                          setRegAgree(false);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Register failed');
+                        } finally {
+                          setRegisteringEventId(null);
+                        }
+                      }}
+                    >
+                      {registeringEventId === wizEv._id ? (
+                        <ActivityIndicator color="#fff" />
+                      ) : (
+                        <Text style={styles.primaryBtnText}>Join Competition</Text>
+                      )}
+                    </TouchableOpacity>
+                  </ScrollView>
+                );
+              })()}
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
       {/* Create team / fresh invites modal */}
       <Modal
         visible={!!teamEventId}
         transparent
         animationType="fade"
         onRequestClose={() => {
+          Keyboard.dismiss();
           setTeamEventId(null);
           setTeamInviteMode('create');
         }}
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackdropHit}
-            onPress={() => {
-              setTeamEventId(null);
-              setTeamInviteMode('create');
-            }}
-            accessibilityLabel="Dismiss"
-          />
-          <View
-            style={[
-              styles.modalCard,
-              styles.modalCardSheet,
-              { backgroundColor: theme.colors.surface },
-            ]}
-          >
-            <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
-                {teamInviteMode === 'replace' ? 'Fresh invites' : 'Create team'}
-              </Text>
-              <TouchableOpacity
-                onPress={() => {
-                  setTeamEventId(null);
-                  setTeamInviteMode('create');
-                }}
-                hitSlop={10}
-                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                accessibilityLabel="Close"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
+            <Pressable
+              style={styles.modalBackdropHit}
+              onPress={() => {
+                Keyboard.dismiss();
+                setTeamEventId(null);
+                setTeamInviteMode('create');
+              }}
+              accessibilityLabel="Dismiss"
+            />
+            <View
+              style={[
+                styles.modalCard,
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <View style={styles.modalHeaderRow}>
+                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                  {teamInviteMode === 'replace' ? 'Invite replacement' : 'Register as a group'}
+                </Text>
+                <TouchableOpacity
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setTeamEventId(null);
+                    setTeamInviteMode('create');
+                  }}
+                  hitSlop={10}
+                  style={[
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(15,23,42,0.06)',
+                    },
+                  ]}
+                  accessibilityLabel="Close"
+                >
+                  <Ionicons name="close" size={18} color={muted} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
               >
-                <Ionicons name="close" size={18} color={muted} />
-              </TouchableOpacity>
-            </View>
-            {(() => {
-              const teamEv = events.find((e) => e._id === teamEventId);
-              const required =
-                teamInviteMode === 'replace'
-                  ? Math.max(
-                      1,
-                      Number(teamEv?.myTeam?.openInviteSlots) ||
-                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
-                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
-                    )
-                  : Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1;
-              return (
-                <Text style={[styles.modalHint, { color: muted }]}>
-                  {teamInviteMode === 'replace'
-                    ? `Previous pending invites expire when you send these. Invite exactly ${required} teammate${
-                        required === 1 ? '' : 's'
-                      }. Competition unlocks only after everyone accepts.`
-                    : `Only community members can join. Invite exactly ${required} teammate${
-                        required === 1 ? '' : 's'
-                      }. The team is eligible for the competition only after every invite is accepted${
-                        teamEv?.maxParticipants
-                          ? ` · max ${teamEv.maxParticipants}`
-                          : ''
-                      }.`}
-                </Text>
-              );
-            })()}
-            {teamInviteMode === 'create' ? (
-              <>
-                <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
-                  Pick a team name — it shows on invites, chat, and the points table.
-                </Text>
-                <TextInput
-                  value={teamName}
-                  onChangeText={setTeamName}
-                  placeholder="Team name (required)"
-                  placeholderTextColor={muted}
-                  autoFocus
-                  style={[styles.input, { color: ink, borderColor: hairline }]}
-                />
                 {(() => {
                   const teamEv = events.find((e) => e._id === teamEventId);
-                  const locked = teamEv?.teamSize != null;
+                  const required =
+                    teamInviteMode === 'replace'
+                      ? Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        )
+                      : Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1;
                   return (
-                    <TextInput
-                      value={locked ? String(teamEv!.teamSize) : teamSize}
-                      onChangeText={locked ? undefined : setTeamSize}
-                      editable={!locked}
-                      placeholder="Members per team"
-                      placeholderTextColor={muted}
-                      keyboardType="number-pad"
-                      style={[
-                        styles.input,
-                        {
-                          color: ink,
-                          borderColor: hairline,
-                          opacity: locked ? 0.7 : 1,
-                        },
-                      ]}
-                    />
+                    <Text style={[styles.modalHint, { color: muted }]}>
+                      {teamInviteMode === 'replace'
+                        ? `Previous pending invites expire when you send these. Invite exactly ${required} teammate${
+                            required === 1 ? '' : 's'
+                          }. After everyone accepts (and any community approvals), tap Join Competition.`
+                        : `Only existing Taatom users can be invited. Invite exactly ${required} teammate${
+                            required === 1 ? '' : 's'
+                          }. After everyone accepts, the team creator taps Join Competition${
+                            teamEv?.maxParticipants
+                              ? ` · max ${teamEv.maxParticipants}`
+                              : ''
+                          }.`}
+                    </Text>
                   );
                 })()}
-              </>
-            ) : (
-              <Text style={[styles.rowMeta, { color: muted, marginBottom: 8 }]}>
-                Team “{teamName || 'Team'}” — pick replacements for open slots.
-              </Text>
-            )}
-            <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
-              <Ionicons name="search" size={16} color={muted} />
-              <TextInput
-                value={teamSearch}
-                onChangeText={setTeamSearch}
-                placeholder="Search members to invite"
-                placeholderTextColor={muted}
-                style={[styles.searchInput, { color: ink }]}
-                onSubmitEditing={async () => {
-                  try {
-                    const res = await searchCommunityMembers(pageId, teamSearch.trim());
-                    setTeamCandidates(res.members || []);
-                  } catch (e: any) {
-                    setError(e?.message || 'Search failed');
-                  }
-                }}
-                returnKeyType="search"
-              />
-              <TouchableOpacity
-                onPress={async () => {
-                  try {
-                    const res = await searchCommunityMembers(pageId, teamSearch.trim());
-                    setTeamCandidates(res.members || []);
-                  } catch (e: any) {
-                    setError(e?.message || 'Search failed');
-                  }
-                }}
-                hitSlop={8}
-              >
-                <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: 220 }}>
-              {teamCandidates.map((m) => {
-                const selected = teamMemberIds.includes(m._id);
-                return (
-                  <TouchableOpacity
-                    key={m._id}
-                    style={[styles.requestRow, { borderColor: hairline }]}
-                    onPress={() => {
-                      setTeamMemberIds((prev) =>
-                        selected ? prev.filter((id) => id !== m._id) : [...prev, m._id]
-                      );
-                    }}
-                  >
-                    <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
-                      {m.fullName || m.username}
+                {teamInviteMode === 'create' ? (
+                  <>
+                    <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
+                      Enter Group Name — it shows on invites, chat, and the points table.
                     </Text>
-                    <Ionicons
-                      name={selected ? 'checkbox' : 'square-outline'}
-                      size={18}
-                      color={selected ? accent : muted}
+                    <TextInput
+                      value={teamName}
+                      onChangeText={setTeamName}
+                      placeholder="Enter Group Name"
+                      placeholderTextColor={muted}
+                      autoFocus
+                      style={[styles.input, { color: ink, borderColor: hairline }]}
                     />
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-            {(() => {
-              const teamEv = events.find((e) => e._id === teamEventId);
-              const invitesNeeded =
-                teamInviteMode === 'replace'
-                  ? Math.max(
-                      1,
-                      Number(teamEv?.myTeam?.openInviteSlots) ||
-                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
-                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
-                    )
-                  : Math.max(0, Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1);
-              return (
-                <Text style={[styles.rowMeta, { color: muted, marginVertical: 8 }]}>
-                  {teamMemberIds.length}/{invitesNeeded} invite
-                  {invitesNeeded === 1 ? '' : 's'} selected
+                    {(() => {
+                      const teamEv = events.find((e) => e._id === teamEventId);
+                      const locked = teamEv?.teamSize != null;
+                      return (
+                        <TextInput
+                          value={locked ? String(teamEv!.teamSize) : teamSize}
+                          onChangeText={locked ? undefined : setTeamSize}
+                          editable={!locked}
+                          placeholder="Members per team"
+                          placeholderTextColor={muted}
+                          keyboardType="number-pad"
+                          style={[
+                            styles.input,
+                            {
+                              color: ink,
+                              borderColor: hairline,
+                              opacity: locked ? 0.7 : 1,
+                            },
+                          ]}
+                        />
+                      );
+                    })()}
+                  </>
+                ) : (
+                  <Text style={[styles.rowMeta, { color: muted, marginBottom: 8 }]}>
+                    Team “{teamName || 'Team'}” — Invite Team Members for open slots.
+                  </Text>
+                )}
+                <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
+                  Invite Team Members
                 </Text>
-              );
-            })()}
-            <TouchableOpacity
-              style={[styles.primaryBtn, { backgroundColor: accent, opacity: teamInviteBusy ? 0.7 : 1 }]}
-              disabled={teamInviteBusy}
-              onPress={async () => {
-                if (!teamEventId) return;
-                const teamEv = events.find((e) => e._id === teamEventId);
-                try {
-                  setTeamInviteBusy(true);
-                  if (teamInviteMode === 'replace') {
-                    const teamId = teamEv?.myTeam?._id;
-                    if (!teamId) {
-                      setError('Team not found');
-                      return;
-                    }
-                    const slots = Math.max(
-                      1,
-                      Number(teamEv?.myTeam?.openInviteSlots) ||
-                        Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
-                          Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
-                    );
-                    if (teamMemberIds.length !== slots) {
-                      setError(
-                        `Invite exactly ${slots} teammate${slots === 1 ? '' : 's'}. Old pending invites expire when you send these.`
-                      );
-                      return;
-                    }
-                    await replaceEventTeamInvites(teamId, { memberIds: teamMemberIds });
-                  } else {
-                    const trimmedName = teamName.trim().replace(/\s+/g, ' ');
-                    if (!trimmedName) {
-                      Alert.alert('Team name', 'Enter a team name before inviting teammates.');
-                      return;
-                    }
-                    const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
-                    if (teamMemberIds.length !== size - 1) {
-                      setError(
-                        `Invite exactly ${size - 1} teammate${
-                          size - 1 === 1 ? '' : 's'
-                        }. The team can enter the competition only after everyone accepts.`
-                      );
-                      return;
-                    }
-                    await createEventTeam(teamEventId, {
-                      name: trimmedName,
-                      expectedSize: size,
-                      memberIds: teamMemberIds,
-                    });
-                  }
-                  setTeamEventId(null);
-                  setTeamInviteMode('create');
-                  setTeamName('');
-                  await loadTab();
-                } catch (e: any) {
-                  setError(
-                    e?.message ||
-                      (teamInviteMode === 'replace' ? 'Could not update invites' : 'Team create failed')
+                <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+                  <Ionicons name="search" size={16} color={muted} />
+                  <TextInput
+                    value={teamSearch}
+                    onChangeText={setTeamSearch}
+                    placeholder="Search existing Taatom users"
+                    placeholderTextColor={muted}
+                    style={[styles.searchInput, { color: ink }]}
+                    onSubmitEditing={async () => {
+                      try {
+                        const res = await searchUsers(teamSearch.trim(), 1, 20);
+                        const users = (res?.users || []).filter(
+                          (u: any) => u?._id && (!myUserId || String(u._id) !== myUserId)
+                        );
+                        setTeamCandidates(users);
+                      } catch (e: any) {
+                        setError(e?.message || 'Search failed');
+                      }
+                    }}
+                    returnKeyType="search"
+                  />
+                  <TouchableOpacity
+                    onPress={async () => {
+                      try {
+                        const res = await searchUsers(teamSearch.trim(), 1, 20);
+                        const users = (res?.users || []).filter(
+                          (u: any) => u?._id && (!myUserId || String(u._id) !== myUserId)
+                        );
+                        setTeamCandidates(users);
+                      } catch (e: any) {
+                        setError(e?.message || 'Search failed');
+                      }
+                    }}
+                    hitSlop={8}
+                  >
+                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+                  </TouchableOpacity>
+                </View>
+                {teamCandidates.map((m) => {
+                  const selected = teamMemberIds.includes(m._id);
+                  return (
+                    <TouchableOpacity
+                      key={m._id}
+                      style={[styles.requestRow, { borderColor: hairline }]}
+                      onPress={() => {
+                        setTeamMemberIds((prev) =>
+                          selected ? prev.filter((id) => id !== m._id) : [...prev, m._id]
+                        );
+                      }}
+                    >
+                      <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                        {m.fullName || m.username}
+                      </Text>
+                      <Ionicons
+                        name={selected ? 'checkbox' : 'square-outline'}
+                        size={18}
+                        color={selected ? accent : muted}
+                      />
+                    </TouchableOpacity>
                   );
-                } finally {
-                  setTeamInviteBusy(false);
-                }
-              }}
-            >
-              <Text style={styles.primaryBtnText}>
-                {teamInviteMode === 'replace' ? 'Send fresh invites' : 'Create & invite'}
-              </Text>
-            </TouchableOpacity>
+                })}
+                {(() => {
+                  const teamEv = events.find((e) => e._id === teamEventId);
+                  const invitesNeeded =
+                    teamInviteMode === 'replace'
+                      ? Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        )
+                      : Math.max(0, Math.max(2, Number(teamEv?.teamSize || teamSize) || 2) - 1);
+                  return (
+                    <Text style={[styles.rowMeta, { color: muted, marginVertical: 8 }]}>
+                      {teamMemberIds.length}/{invitesNeeded} invite
+                      {invitesNeeded === 1 ? '' : 's'} selected
+                    </Text>
+                  );
+                })()}
+                <TouchableOpacity
+                  style={[
+                    styles.primaryBtn,
+                    { backgroundColor: accent, opacity: teamInviteBusy ? 0.7 : 1 },
+                  ]}
+                  disabled={teamInviteBusy}
+                  onPress={async () => {
+                    if (!teamEventId) return;
+                    const teamEv = events.find((e) => e._id === teamEventId);
+                    try {
+                      setTeamInviteBusy(true);
+                      if (teamInviteMode === 'replace') {
+                        const teamId = teamEv?.myTeam?._id;
+                        if (!teamId) {
+                          setError('Team not found');
+                          return;
+                        }
+                        const slots = Math.max(
+                          1,
+                          Number(teamEv?.myTeam?.openInviteSlots) ||
+                            Math.max(2, Number(teamEv?.myTeam?.expectedSize) || 2) -
+                              Math.max(1, Number(teamEv?.myTeam?.memberCount) || 1)
+                        );
+                        if (teamMemberIds.length !== slots) {
+                          setError(
+                            `Invite exactly ${slots} teammate${slots === 1 ? '' : 's'}. Old pending invites expire when you send these.`
+                          );
+                          return;
+                        }
+                        await replaceEventTeamInvites(teamId, { memberIds: teamMemberIds });
+                      } else {
+                        const trimmedName = teamName.trim().replace(/\s+/g, ' ');
+                        if (!trimmedName) {
+                          Alert.alert(
+                            'Group name',
+                            'Enter a group name before inviting teammates.'
+                          );
+                          return;
+                        }
+                        const size = Math.max(2, Number(teamEv?.teamSize || teamSize) || 2);
+                        if (teamMemberIds.length !== size - 1) {
+                          setError(
+                            `Invite exactly ${size - 1} teammate${
+                              size - 1 === 1 ? '' : 's'
+                            }. The team can enter the competition only after everyone accepts.`
+                          );
+                          return;
+                        }
+                        await createEventTeam(teamEventId, {
+                          name: trimmedName,
+                          expectedSize: size,
+                          memberIds: teamMemberIds,
+                        });
+                      }
+                      Keyboard.dismiss();
+                      setTeamEventId(null);
+                      setTeamInviteMode('create');
+                      setTeamName('');
+                      await loadTab();
+                    } catch (e: any) {
+                      setError(
+                        e?.message ||
+                          (teamInviteMode === 'replace'
+                            ? 'Could not update invites'
+                            : 'Team create failed')
+                      );
+                    } finally {
+                      setTeamInviteBusy(false);
+                    }
+                  }}
+                >
+                  <Text style={styles.primaryBtnText}>
+                    {teamInviteMode === 'replace' ? 'Send invites' : 'Send invitations'}
+                  </Text>
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Invite to invite-only chat */}
@@ -4722,91 +5398,124 @@ export default function CommunityHub({
         visible={!!inviteGroupId}
         transparent
         animationType="fade"
-        onRequestClose={() => setInviteGroupId(null)}
+        onRequestClose={() => {
+          Keyboard.dismiss();
+          setInviteGroupId(null);
+        }}
       >
-        <View style={styles.modalOverlay}>
-          <Pressable
-            style={styles.modalBackdropHit}
-            onPress={() => setInviteGroupId(null)}
-            accessibilityLabel="Close"
-          />
-          <View style={[styles.modalCard, { backgroundColor: theme.colors.surface }]}>
-            <View style={styles.modalHeaderRow}>
-              <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>Invite member</Text>
-              <TouchableOpacity
-                onPress={() => setInviteGroupId(null)}
-                hitSlop={10}
-                style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                accessibilityLabel="Close"
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{ flex: 1 }}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
+            <Pressable
+              style={styles.modalBackdropHit}
+              onPress={() => {
+                Keyboard.dismiss();
+                setInviteGroupId(null);
+              }}
+              accessibilityLabel="Close"
+            />
+            <View
+              style={[
+                styles.modalCard,
+                styles.modalCardSheet,
+                { backgroundColor: theme.colors.surface },
+              ]}
+            >
+              <View style={styles.modalHeaderRow}>
+                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
+                  Invite member
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setInviteGroupId(null)}
+                  hitSlop={10}
+                  style={[
+                    styles.modalCloseBtn,
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(255,255,255,0.08)'
+                        : 'rgba(15,23,42,0.06)',
+                    },
+                  ]}
+                  accessibilityLabel="Close"
+                >
+                  <Ionicons name="close" size={18} color={muted} />
+                </TouchableOpacity>
+              </View>
+              <ScrollView
+                style={styles.modalScroll}
+                contentContainerStyle={styles.modalScrollContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
+                showsVerticalScrollIndicator={false}
               >
-                <Ionicons name="close" size={18} color={muted} />
-              </TouchableOpacity>
-            </View>
-            <Text style={[styles.modalHint, { color: muted }]}>
-              Search community members to invite into this invite-only chat.
-            </Text>
-            <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
-              <Ionicons name="search" size={16} color={muted} />
-              <TextInput
-                value={inviteQuery}
-                onChangeText={setInviteQuery}
-                placeholder="Search members"
-                placeholderTextColor={muted}
-                style={[styles.searchInput, { color: ink }]}
-                onSubmitEditing={async () => {
-                  try {
-                    const res = await searchCommunityMembers(pageId, inviteQuery.trim());
-                    setInviteCandidates(res.members || []);
-                  } catch (e: any) {
-                    setError(e?.message || 'Search failed');
-                  }
-                }}
-                returnKeyType="search"
-              />
-              <TouchableOpacity
-                onPress={async () => {
-                  try {
-                    const res = await searchCommunityMembers(pageId, inviteQuery.trim());
-                    setInviteCandidates(res.members || []);
-                  } catch (e: any) {
-                    setError(e?.message || 'Search failed');
-                  }
-                }}
-                hitSlop={8}
-              >
-                <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: 280 }}>
-              {inviteCandidates.map((m) => (
-                <View key={m._id} style={[styles.requestRow, { borderColor: hairline }]}>
-                  <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
-                    {m.fullName || m.username}
-                  </Text>
-                  <TouchableOpacity
-                    onPress={async () => {
-                      if (!inviteGroupId) return;
+                <Text style={[styles.modalHint, { color: muted }]}>
+                  Search community members to invite into this invite-only chat.
+                </Text>
+                <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+                  <Ionicons name="search" size={16} color={muted} />
+                  <TextInput
+                    value={inviteQuery}
+                    onChangeText={setInviteQuery}
+                    placeholder="Search members"
+                    placeholderTextColor={muted}
+                    style={[styles.searchInput, { color: ink }]}
+                    onSubmitEditing={async () => {
                       try {
-                        await inviteToGroupChat(inviteGroupId, m._id);
-                        setInviteGroupId(null);
-                        await loadTab();
+                        const res = await searchCommunityMembers(pageId, inviteQuery.trim());
+                        setInviteCandidates(res.members || []);
                       } catch (e: any) {
-                        setError(e?.message || 'Invite failed');
+                        setError(e?.message || 'Search failed');
                       }
                     }}
+                    returnKeyType="search"
+                  />
+                  <TouchableOpacity
+                    onPress={async () => {
+                      try {
+                        const res = await searchCommunityMembers(pageId, inviteQuery.trim());
+                        setInviteCandidates(res.members || []);
+                      } catch (e: any) {
+                        setError(e?.message || 'Search failed');
+                      }
+                    }}
+                    hitSlop={8}
                   >
-                    <Text style={{ color: accent, fontWeight: '700' }}>Invite</Text>
+                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
                   </TouchableOpacity>
                 </View>
-              ))}
-              {inviteCandidates.length === 0 ? (
-                <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>
-                  Search to find members
-                </Text>
-              ) : null}
-            </ScrollView>
+                {inviteCandidates.map((m) => (
+                  <View key={m._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                    <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
+                      {m.fullName || m.username}
+                    </Text>
+                    <TouchableOpacity
+                      onPress={async () => {
+                        if (!inviteGroupId) return;
+                        try {
+                          await inviteToGroupChat(inviteGroupId, m._id);
+                          setInviteGroupId(null);
+                          await loadTab();
+                        } catch (e: any) {
+                          setError(e?.message || 'Invite failed');
+                        }
+                      }}
+                    >
+                      <Text style={{ color: accent, fontWeight: '700' }}>Invite</Text>
+                    </TouchableOpacity>
+                  </View>
+                ))}
+                {inviteCandidates.length === 0 ? (
+                  <Text style={{ color: muted, textAlign: 'center', paddingVertical: 16 }}>
+                    Search to find members
+                  </Text>
+                ) : null}
+              </ScrollView>
+            </View>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Join requests */}
@@ -4970,7 +5679,7 @@ export default function CommunityHub({
           style={{ flex: 1 }}
           keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
         >
-          <View style={styles.modalOverlay}>
+          <View style={[styles.modalOverlay, styles.modalOverlaySheet]}>
             <Pressable
               style={styles.modalBackdropHit}
               onPress={() => {
@@ -5705,9 +6414,17 @@ export default function CommunityHub({
                       'Close registration',
                       async () => {
                         try {
-                          await updateCommunityEvent(manageEvent._id, { registrationOpen: false });
+                          const updated = await updateCommunityEvent(manageEvent._id, {
+                            registrationOpen: false,
+                          });
                           setManageEventId(null);
                           await loadTab();
+                          if (updated?.participationReconcile?.registrationClosed) {
+                            Alert.alert(
+                              'Members notified',
+                              'Registration is closed. Pending team invites were cleared and engaged members were notified.'
+                            );
+                          }
                         } catch (e: any) {
                           setError(e?.message || 'Failed');
                         }
@@ -5730,9 +6447,17 @@ export default function CommunityHub({
                       'Close entries',
                       async () => {
                         try {
-                          await upsertEventCompetition(manageEvent._id, { submissionsOpen: false });
+                          const saved = await upsertEventCompetition(manageEvent._id, {
+                            submissionsOpen: false,
+                          });
                           setManageEventId(null);
                           await loadTab();
+                          if (saved?.competitionReconcile?.submissionsClosed) {
+                            Alert.alert(
+                              'Members notified',
+                              'Competition entries are closed and registered participants were notified.'
+                            );
+                          }
                         } catch (e: any) {
                           setError(e?.message || 'Failed');
                         }
@@ -5755,9 +6480,17 @@ export default function CommunityHub({
                       'Cancel event',
                       async () => {
                         try {
-                          await updateCommunityEvent(manageEvent._id, { status: 'cancelled' });
+                          const updated = await updateCommunityEvent(manageEvent._id, {
+                            status: 'cancelled',
+                          });
                           setManageEventId(null);
                           await loadTab();
+                          if (updated?.participationReconcile?.eventCancelled) {
+                            Alert.alert(
+                              'Members notified',
+                              'This event was cancelled. Teams and open registrations were cleared and participants were notified.'
+                            );
+                          }
                         } catch (e: any) {
                           setError(e?.message || 'Failed');
                         }
@@ -5784,7 +6517,88 @@ export default function CommunityHub({
           <Text style={{ color: muted, marginTop: 12, fontWeight: '600' }}>Loading event…</Text>
         </View>
       ) : null}
-      {eventDetailId && entriesScreen ? (
+      {entriesScreen &&
+      eventDetailId &&
+      (() => {
+        const gated = events.find((e) => e._id === eventDetailId);
+        return !!(gated?.requiresMembership && !gated?.isCommunityMember);
+      })() ? (
+        <View style={{ flex: 1, justifyContent: 'center', paddingHorizontal: 20, paddingBottom: 32 }}>
+          <View
+            style={[
+              styles.empty,
+              {
+                backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF',
+                borderColor: hairline,
+                paddingVertical: 28,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.emptyIcon,
+                {
+                  width: 64,
+                  height: 64,
+                  borderRadius: 20,
+                  backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.1)',
+                },
+              ]}
+            >
+              <Ionicons
+                name={
+                  events.find((e) => e._id === eventDetailId)?.visibility === 'private'
+                    ? 'lock-closed-outline'
+                    : 'shield-checkmark-outline'
+                }
+                size={28}
+                color={accent}
+              />
+            </View>
+            <Text style={[styles.emptyTitle, { color: ink, fontSize: 18 }]}>
+              {events.find((e) => e._id === eventDetailId)?.visibility === 'private'
+                ? 'This event is private'
+                : `Join ${communityName || 'this community'} to continue`}
+            </Text>
+            <Text style={[styles.emptySub, { color: muted, marginBottom: 18 }]}>
+              {events.find((e) => e._id === eventDetailId)?.visibility === 'private'
+                ? 'Only approved community members can open this event. Request to join, then come back to register.'
+                : 'Follow the community to unlock event details, registration, and entries.'}
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.88}
+              onPress={() => router.push(connectPagePath(pageId) as never)}
+              style={{ alignSelf: 'stretch', borderRadius: 16, overflow: 'hidden' }}
+            >
+              <LinearGradient
+                colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={{
+                  minHeight: 48,
+                  borderRadius: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  paddingHorizontal: 16,
+                }}
+              >
+                <Ionicons name="people-outline" size={18} color="#fff" />
+                <Text style={{ color: '#fff', fontWeight: '800', fontSize: 15 }}>
+                  Open community to join
+                </Text>
+              </LinearGradient>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
+      {eventDetailId &&
+      entriesScreen &&
+      !(
+        events.find((e) => e._id === eventDetailId)?.requiresMembership &&
+        !events.find((e) => e._id === eventDetailId)?.isCommunityMember
+      ) ? (
           <View style={{ flex: 1, paddingHorizontal: 16 }}>
             <ScrollView
               style={styles.modalScroll}
@@ -5796,7 +6610,17 @@ export default function CommunityHub({
               scrollEventThrottle={16}
             >
               {(() => {
-                const detailEv = events.find((e) => e._id === eventDetailId);
+                const rawDetail = events.find((e) => e._id === eventDetailId);
+                const detailEv = rawDetail
+                  ? {
+                      ...rawDetail,
+                      myTeam:
+                        rawDetail.participationMode === 'individual' ||
+                        rawDetail.status === 'cancelled'
+                          ? null
+                          : rawDetail.myTeam || null,
+                    }
+                  : undefined;
                 const allowed = normalizeAllowedMedia(
                   detailEv?.competition?.allowedMedia || detailEv?.allowedEntryMedia
                 );
@@ -5822,23 +6646,38 @@ export default function CommunityHub({
                     ? serverKind.ok
                     : canUploadEntryKind(detailEv, myEntries, kind);
                 };
-                const detailTeamReady = !!detailEv?.myTeam?.isComplete;
+                const detailTeamReady = !!(
+                  detailEv?.myTeam &&
+                  detailEv.isRegistered &&
+                  !detailEv.isWaitlisted &&
+                  !detailEv.joinRequestPending
+                );
                 const detailTeamForming = !!(
                   detailEv?.myTeam &&
-                  detailEv.myTeam.isComplete === false &&
-                  !detailEv.myTeam.invitePending
+                  !detailEv.myTeam.invitePending &&
+                  !detailEv.myTeam.communityApprovalPending &&
+                  !detailEv.isRegistered &&
+                  !detailEv.joinRequestPending &&
+                  !detailEv.isWaitlisted
                 );
                 const isParticipant = !!(
-                  (detailEv?.isRegistered && !detailEv?.isWaitlisted && !detailEv?.joinRequestPending) ||
-                  detailTeamReady
+                  detailEv?.isRegistered &&
+                  !detailEv?.isWaitlisted &&
+                  !detailEv?.joinRequestPending
                 );
                 const regWindowOpen =
                   !!detailEv &&
                   detailEv.status !== 'cancelled' &&
                   !isRegistrationClosed(detailEv);
+                const detailMemberForEvent =
+                  isMember ||
+                  !!detailEv?.isCommunityMember ||
+                  !!detailEv?.canManage ||
+                  !!myRole ||
+                  detailEv?.visibility === 'public';
                 const detailCanRegisterSolo =
                   regWindowOpen &&
-                  isMember &&
+                  detailMemberForEvent &&
                   detailEv?.registrationOpen !== false &&
                   !detailEv?.isRegistered &&
                   !detailEv?.isWaitlisted &&
@@ -5847,7 +6686,7 @@ export default function CommunityHub({
                   detailEv?.participationMode !== 'group';
                 const detailCanCreateTeam =
                   regWindowOpen &&
-                  isMember &&
+                  detailMemberForEvent &&
                   detailEv?.registrationOpen !== false &&
                   !detailEv?.isRegistered &&
                   !detailEv?.isWaitlisted &&
@@ -6161,98 +7000,300 @@ export default function CommunityHub({
                           {isParticipant
                             ? `Uploads unlock at the start time${scheduleLabel ? ` (${scheduleLabel})` : ''}.`
                             : detailTeamForming
-                              ? `Your team is forming (${Math.max(1, Number(detailEv.myTeam?.memberCount) || 1)}/${Math.max(2, Number(detailEv.myTeam?.expectedSize) || 2)}). Everyone must accept before the event starts.`
+                              ? `Your team is forming (${Math.max(1, Number(detailEv.myTeam?.memberCount) || 1)}/${Math.max(2, Number(detailEv.myTeam?.expectedSize) || 2)}).${
+                                  detailEv.myTeam?.canJoinCompetition
+                                    ? ' Roster is ready — tap Join Competition.'
+                                    : (Number(detailEv.myTeam?.pendingCommunityCount) || 0) > 0
+                                      ? ' Waiting for community approvals.'
+                                      : ' Everyone must accept, then the creator taps Join Competition.'
+                                }`
                               : detailEv.myTeam?.invitePending
                                 ? 'You have a team invite — accept or decline it in Notifications before the event starts.'
-                                : detailEv.isWaitlisted
+                                : detailEv.myTeam?.communityApprovalPending
+                                  ? 'You accepted the team invite — waiting for community admin approval.'
+                                  : detailEv.isWaitlisted
                                   ? 'You’re on the waitlist. You’ll be moved in if a spot opens before the start.'
                                   : detailEv.joinRequestPending
                                     ? 'Your join request is waiting for host approval.'
-                                    : !isMember
+                                    : !detailMemberForEvent
                                       ? 'Join this community to register for the event.'
                                       : detailEv.registrationOpen === false
                                         ? 'The host has paused registration.'
                                         : `Register before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ''}. Registration closes at the start time and only registered participants can upload.`}
                         </Text>
-                        {detailCanRegisterSolo || detailCanCreateTeam ? (
-                          <View style={{ flexDirection: 'row', gap: 8 }}>
-                            {detailCanRegisterSolo ? (
-                              <TouchableOpacity
-                                style={[
-                                  styles.eventPrimaryCta,
-                                  { flex: 1 },
-                                  registeringEventId === detailEv._id ? { opacity: 0.7 } : null,
-                                ]}
-                                activeOpacity={0.88}
-                                disabled={registeringEventId === detailEv._id}
-                                onPress={async () => {
-                                  if (registeringEventId) return;
-                                  setRegisteringEventId(detailEv._id);
-                                  try {
-                                    await registerForCommunityEvent(detailEv._id);
-                                    await loadTab();
-                                    void refreshEventEntries(detailEv._id, 1, false);
-                                  } catch (e: any) {
-                                    Alert.alert('Registration', e?.message || 'Register failed');
-                                  } finally {
-                                    setRegisteringEventId(null);
-                                  }
-                                }}
-                              >
-                                <LinearGradient
-                                  colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
-                                  start={{ x: 0, y: 0 }}
-                                  end={{ x: 1, y: 0 }}
-                                  style={styles.eventPrimaryCtaInner}
-                                >
-                                  {registeringEventId === detailEv._id ? (
-                                    <ActivityIndicator color="#fff" size="small" />
-                                  ) : (
-                                    <Ionicons
-                                      name={
-                                        detailEv.visibility === 'private'
-                                          ? 'hand-left-outline'
-                                          : 'ticket-outline'
-                                      }
-                                      size={16}
-                                      color="#fff"
-                                    />
-                                  )}
-                                  <Text style={styles.eventPrimaryCtaText}>
-                                    {registeringEventId === detailEv._id
-                                      ? 'Please wait…'
-                                      : detailEv.visibility === 'private'
-                                        ? 'Request to join'
-                                        : detailEv.isFull
-                                          ? 'Join waitlist'
-                                          : 'Register'}
-                                  </Text>
-                                </LinearGradient>
-                              </TouchableOpacity>
-                            ) : null}
-                            {detailCanCreateTeam ? (
-                              <TouchableOpacity
+                        {detailTeamForming &&
+                        detailEv.myTeam?.isCaptain &&
+                        regWindowOpen &&
+                        ((detailEv.myTeam.pendingInvites?.length || 0) > 0 ||
+                          (detailEv.myTeam.pendingCommunityApprovals?.length || 0) > 0) ? (
+                          <View style={{ gap: 6 }}>
+                            {(detailEv.myTeam.pendingInvites || []).map((p) => (
+                              <View
+                                key={`d-inv-${p._id}`}
                                 style={[
                                   styles.eventSecondaryCta,
-                                  { borderColor: hairline, flex: detailCanRegisterSolo ? 0 : 1 },
+                                  { borderColor: hairline, justifyContent: 'space-between' },
                                 ]}
+                              >
+                                <Text
+                                  style={[styles.eventSecondaryCtaText, { color: ink, flex: 1 }]}
+                                  numberOfLines={1}
+                                >
+                                  {p.fullName || p.username || 'Invitee'} · pending
+                                </Text>
+                                <TouchableOpacity
+                                  disabled={teamInviteBusy}
+                                  onPress={() => {
+                                    Alert.alert(
+                                      'Cancel this invitation?',
+                                      'They will be notified and can no longer accept. You can invite a replacement right away.',
+                                      [
+                                        { text: 'Keep', style: 'cancel' },
+                                        {
+                                          text: 'Cancel invitation',
+                                          style: 'destructive',
+                                          onPress: async () => {
+                                            if (!detailEv.myTeam?._id) return;
+                                            setTeamInviteBusy(true);
+                                            try {
+                                              await cancelEventTeamInvite(detailEv.myTeam._id, {
+                                                userId: p._id,
+                                              });
+                                              await loadTab();
+                                            } catch (e: any) {
+                                              setError(e?.message || 'Could not cancel invite');
+                                            } finally {
+                                              setTeamInviteBusy(false);
+                                            }
+                                          },
+                                        },
+                                      ]
+                                    );
+                                  }}
+                                  hitSlop={8}
+                                >
+                                  <Text style={{ color: '#E11D48', fontWeight: '700', fontSize: 12 }}>
+                                    Cancel
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            ))}
+                            {(detailEv.myTeam.pendingCommunityApprovals || []).map((p) => (
+                              <View
+                                key={`d-com-${p._id}`}
+                                style={[
+                                  styles.eventSecondaryCta,
+                                  { borderColor: hairline, justifyContent: 'space-between' },
+                                ]}
+                              >
+                                <Text
+                                  style={[styles.eventSecondaryCtaText, { color: ink, flex: 1 }]}
+                                  numberOfLines={1}
+                                >
+                                  {p.fullName || p.username || 'Invitee'} · community approval
+                                </Text>
+                                <TouchableOpacity
+                                  disabled={teamInviteBusy}
+                                  onPress={() => {
+                                    Alert.alert(
+                                      'Cancel this invitation?',
+                                      'They will be notified and removed from the community-approval wait. You can invite a replacement right away.',
+                                      [
+                                        { text: 'Keep', style: 'cancel' },
+                                        {
+                                          text: 'Cancel invitation',
+                                          style: 'destructive',
+                                          onPress: async () => {
+                                            if (!detailEv.myTeam?._id) return;
+                                            setTeamInviteBusy(true);
+                                            try {
+                                              await cancelEventTeamInvite(detailEv.myTeam._id, {
+                                                userId: p._id,
+                                              });
+                                              await loadTab();
+                                            } catch (e: any) {
+                                              setError(e?.message || 'Could not cancel invite');
+                                            } finally {
+                                              setTeamInviteBusy(false);
+                                            }
+                                          },
+                                        },
+                                      ]
+                                    );
+                                  }}
+                                  hitSlop={8}
+                                >
+                                  <Text style={{ color: '#E11D48', fontWeight: '700', fontSize: 12 }}>
+                                    Cancel
+                                  </Text>
+                                </TouchableOpacity>
+                              </View>
+                            ))}
+                          </View>
+                        ) : null}
+                        {detailTeamForming && detailEv.myTeam?.isCaptain ? (
+                          <>
+                            <TouchableOpacity
+                              style={[
+                                styles.eventPrimaryCta,
+                                !detailEv.myTeam.canJoinCompetition ||
+                                teamInviteBusy ||
+                                !regWindowOpen
+                                  ? { opacity: 0.55 }
+                                  : null,
+                              ]}
+                              disabled={
+                                !detailEv.myTeam.canJoinCompetition ||
+                                teamInviteBusy ||
+                                !regWindowOpen
+                              }
+                              onPress={async () => {
+                                if (
+                                  !detailEv.myTeam?._id ||
+                                  !detailEv.myTeam.canJoinCompetition
+                                ) {
+                                  return;
+                                }
+                                setTeamInviteBusy(true);
+                                try {
+                                  await joinCompetitionForTeam(detailEv.myTeam._id);
+                                  await loadTab();
+                                  void refreshEventEntries(detailEv._id, 1, false);
+                                } catch (e: any) {
+                                  Alert.alert(
+                                    'Join Competition',
+                                    e?.message || 'Could not join'
+                                  );
+                                } finally {
+                                  setTeamInviteBusy(false);
+                                }
+                              }}
+                            >
+                              <LinearGradient
+                                colors={
+                                  isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']
+                                }
+                                start={{ x: 0, y: 0 }}
+                                end={{ x: 1, y: 0 }}
+                                style={styles.eventPrimaryCtaInner}
+                              >
+                                {teamInviteBusy ? (
+                                  <ActivityIndicator color="#fff" size="small" />
+                                ) : (
+                                  <Ionicons
+                                    name="checkmark-circle-outline"
+                                    size={16}
+                                    color="#fff"
+                                  />
+                                )}
+                                <Text style={styles.eventPrimaryCtaText}>Join Competition</Text>
+                              </LinearGradient>
+                            </TouchableOpacity>
+                            {!detailEv.myTeam.canJoinCompetition ? (
+                              <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                                {regWindowOpen
+                                  ? 'Join Competition stays disabled until every teammate accepts and any community approvals land.'
+                                  : 'Competition started — invitations and replacements are closed.'}
+                              </Text>
+                            ) : null}
+                          </>
+                        ) : null}
+                        {detailTeamForming && detailEv.myTeam?.isCaptain && regWindowOpen ? (
+                          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                            {(Number(detailEv.myTeam?.pendingCount) || 0) +
+                              (Number(detailEv.myTeam?.pendingCommunityCount) || 0) >
+                            0 ? (
+                              <TouchableOpacity
+                                style={[styles.eventSecondaryCta, { borderColor: hairline, flexGrow: 1 }]}
+                                disabled={teamInviteBusy}
                                 onPress={() => {
-                                  setTeamInviteMode('create');
+                                  Alert.alert(
+                                    'Cancel all pending invites?',
+                                    'Invitees will be notified and can no longer accept. You can invite replacements right away.',
+                                    [
+                                      { text: 'Keep', style: 'cancel' },
+                                      {
+                                        text: 'Cancel all',
+                                        style: 'destructive',
+                                        onPress: async () => {
+                                          if (!detailEv.myTeam?._id) return;
+                                          setTeamInviteBusy(true);
+                                          try {
+                                            await cancelEventTeamInvite(detailEv.myTeam._id);
+                                            await loadTab();
+                                          } catch (e: any) {
+                                            setError(e?.message || 'Could not cancel invites');
+                                          } finally {
+                                            setTeamInviteBusy(false);
+                                          }
+                                        },
+                                      },
+                                    ]
+                                  );
+                                }}
+                              >
+                                <Text style={[styles.eventSecondaryCtaText, { color: muted }]}>
+                                  Cancel all
+                                </Text>
+                              </TouchableOpacity>
+                            ) : null}
+                            {(Number(detailEv.myTeam?.openInviteSlots) || 0) > 0 ? (
+                              <TouchableOpacity
+                                style={[styles.eventSecondaryCta, { borderColor: hairline, flexGrow: 1 }]}
+                                onPress={() => {
+                                  setTeamInviteMode('replace');
                                   setTeamEventId(detailEv._id);
-                                  setTeamName('');
-                                  setTeamSize(detailEv.teamSize != null ? String(detailEv.teamSize) : '2');
+                                  setTeamName(detailEv.myTeam?.name || '');
+                                  setTeamSize(
+                                    String(detailEv.myTeam?.expectedSize || detailEv.teamSize || 2)
+                                  );
                                   setTeamMemberIds([]);
                                   setTeamSearch('');
                                   setTeamCandidates([]);
                                 }}
                               >
-                                <Ionicons name="people-outline" size={15} color={accent} />
+                                <Ionicons name="refresh-outline" size={15} color={accent} />
                                 <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>
-                                  Create team
+                                  Invite replacement
                                 </Text>
                               </TouchableOpacity>
                             ) : null}
                           </View>
+                        ) : null}
+                        {detailCanRegisterSolo || detailCanCreateTeam ? (
+                          <TouchableOpacity
+                            style={[
+                              styles.eventPrimaryCta,
+                              registeringEventId === detailEv._id ? { opacity: 0.7 } : null,
+                            ]}
+                            activeOpacity={0.88}
+                            disabled={registeringEventId === detailEv._id}
+                            onPress={() => openRegWizard(detailEv)}
+                          >
+                            <LinearGradient
+                              colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 0 }}
+                              style={styles.eventPrimaryCtaInner}
+                            >
+                              <Ionicons
+                                name={
+                                  detailEv.visibility === 'private'
+                                    ? 'hand-left-outline'
+                                    : 'ticket-outline'
+                                }
+                                size={16}
+                                color="#fff"
+                              />
+                              <Text style={styles.eventPrimaryCtaText}>
+                                {detailEv.visibility === 'private'
+                                  ? 'Request to join'
+                                  : detailEv.isFull
+                                    ? 'Join waitlist'
+                                    : 'Register'}
+                              </Text>
+                            </LinearGradient>
+                          </TouchableOpacity>
                         ) : null}
                       </View>
                     ) : null}
@@ -7970,6 +9011,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 20,
   },
+  /** Bottom-anchored sheets stay above the keyboard more reliably. */
+  modalOverlaySheet: {
+    justifyContent: 'flex-end',
+    paddingBottom: Platform.OS === 'ios' ? 12 : 20,
+  },
   modalBackdropHit: {
     position: 'absolute',
     top: 0,
@@ -7989,7 +9035,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   modalScrollContent: {
-    paddingBottom: 12,
+    paddingBottom: 28,
     flexGrow: 1,
   },
   modalTitle: { fontSize: 18, fontWeight: '800', marginBottom: 4, letterSpacing: -0.2 },

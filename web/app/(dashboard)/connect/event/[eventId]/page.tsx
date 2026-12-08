@@ -3,7 +3,14 @@
 import * as React from "react";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { ChevronLeft, Loader2, Users } from "lucide-react";
+import {
+  ChevronLeft,
+  Loader2,
+  Users,
+  Lock,
+  ShieldCheck,
+  AlertCircle,
+} from "lucide-react";
 import { CommunityHub } from "@/components/connect/community-hub";
 import { getCommunityEvent, type CommunityEvent } from "@/lib/community-api";
 import { connectPagePath } from "@/lib/connect-routes";
@@ -52,17 +59,24 @@ export default function ConnectEventPage() {
     void load();
   }, [load]);
 
-  const pageId = pageIdParam || String(event?.connectPageId || "");
+  const pageId = pageIdParam || String(event?.connectPageId || event?.page?._id || "");
   const title = event?.title || "Event";
-  const communityName = event?.page?.name || title;
+  const communityName = event?.page?.name || "this community";
   const canManage = !!event?.canManage;
+  const requiresMembership = !!(event?.requiresMembership && !event?.isCommunityMember);
+  // Real community membership (follow/role/owner) — not just already-registered.
   const isMember = !!(
+    event?.isCommunityMember ||
+    event?.canManage ||
     event?.isRegistered ||
     event?.isWaitlisted ||
     event?.myTeam ||
-    event?.canManage ||
-    event?.joinRequestPending
+    event?.joinRequestPending ||
+    event?.visibility === "public"
   );
+  const isPrivateEvent = event?.visibility === "private";
+  const membersOnlyError =
+    !!error && /members only|join the community|permission|insufficient/i.test(error);
 
   return (
     <div className="relative mx-auto w-full max-w-3xl px-3 pb-12 pt-3 sm:px-4">
@@ -137,12 +151,78 @@ export default function ConnectEventPage() {
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading event…
         </div>
+      ) : requiresMembership || membersOnlyError ? (
+        <div className="mx-auto mt-6 max-w-md rounded-3xl border border-slate-200/80 bg-white/90 px-6 py-10 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900/70">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-sky-500/10 text-primary dark:bg-sky-500/15">
+            {isPrivateEvent ? <Lock className="h-7 w-7" /> : <ShieldCheck className="h-7 w-7" />}
+          </div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-primary">
+            {isPrivateEvent ? "Invite only" : "Members only"}
+          </p>
+          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+            {isPrivateEvent
+              ? "This event is private"
+              : `Join ${communityName} to continue`}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-zinc-400">
+            {isPrivateEvent
+              ? `Only approved members of ${communityName} can open this event. Request to join the community, then come back to register.`
+              : `Event details, registration, and entries unlock after you follow ${communityName}. It only takes a moment.`}
+          </p>
+          <div className="mt-6 flex flex-col items-center gap-3">
+            {pageId ? (
+              <Button asChild className="h-11 w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 font-bold text-white">
+                <Link href={connectPagePath(pageId)}>
+                  {isPrivateEvent ? "Request to join community" : "Open community to join"}
+                </Link>
+              </Button>
+            ) : (
+              <Button type="button" className="h-11 w-full rounded-xl" onClick={() => router.back()}>
+                Go back
+              </Button>
+            )}
+            <button
+              type="button"
+              className="text-sm font-semibold text-primary"
+              onClick={() => void load()}
+            >
+              Try again
+            </button>
+          </div>
+        </div>
       ) : error || !event || !pageId ? (
-        <div className="rounded-2xl border border-slate-200 px-4 py-10 text-center dark:border-zinc-800">
-          <p className="font-semibold text-slate-900 dark:text-zinc-50">{error || "Event not found"}</p>
-          <Button type="button" size="sm" className="mt-3" onClick={() => void load()}>
-            Retry
-          </Button>
+        <div className="mx-auto mt-6 max-w-md rounded-3xl border border-slate-200/80 bg-white/90 px-6 py-10 text-center shadow-sm dark:border-zinc-800 dark:bg-zinc-900/70">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+            <AlertCircle className="h-7 w-7" />
+          </div>
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+            Something went wrong
+          </p>
+          <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
+            {error || "Event not found"}
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-500 dark:text-zinc-400">
+            We couldn’t load this event. Check your connection, then try again — or head back to
+            Connect.
+          </p>
+          <div className="mt-6 flex flex-col items-center gap-3">
+            <Button
+              type="button"
+              className="h-11 w-full rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 font-bold text-white"
+              onClick={() => void load()}
+            >
+              Try again
+            </Button>
+            {pageId ? (
+              <Button asChild variant="ghost" className="text-primary">
+                <Link href={connectPagePath(pageId)}>Open community</Link>
+              </Button>
+            ) : (
+              <Button type="button" variant="ghost" className="text-primary" onClick={() => router.back()}>
+                Go back
+              </Button>
+            )}
+          </div>
         </div>
       ) : (
         <CommunityHub
