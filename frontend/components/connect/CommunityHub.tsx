@@ -192,6 +192,17 @@ function isRegistrationClosed(
   return Number.isFinite(start) && Date.now() >= start;
 }
 
+function newEventIdempotencyKey(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fall through
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 function formatEventCountdown(startsAt: string | Date): string | null {
   const start = new Date(startsAt).getTime();
   if (!Number.isFinite(start)) return null;
@@ -399,13 +410,17 @@ function buildStandingsColumns(opts: {
       key: 'likes',
       label: 'Likes',
       width: 52,
-      value: (row) => Math.round(Number(row.likes) || 0),
+      value: (row) => Math.max(0, Math.round(Number(row.likes) || 0)),
     });
     cols.push({
       key: 'views',
       label: 'Views',
       width: 52,
-      value: (row) => Math.round(Number(row.views) || 0),
+      value: (row) => {
+        const likes = Math.max(0, Math.round(Number(row.likes) || 0));
+        const views = Math.max(0, Math.round(Number(row.views) || 0));
+        return Math.max(views, likes);
+      },
     });
     cols.push({
       key: 'judge',
@@ -717,6 +732,9 @@ export default function CommunityHub({
   const competitionLoadGen = useRef(0);
   const createEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const manageEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const savingEventRef = useRef(false);
+  const eventIdempotencyKeyRef = useRef(newEventIdempotencyKey());
+  const [savingEvent, setSavingEvent] = useState(false);
   /** Stable "now" while create/edit event is open — avoids date spinner minDate churn. */
   const [createEventMinNow, setCreateEventMinNow] = useState(() => new Date());
   const [keyboardPad, setKeyboardPad] = useState(0);
@@ -756,6 +774,8 @@ export default function CommunityHub({
   const [pointsConfigDraft, setPointsConfigDraft] =
     useState<CompetitionPointsConfig>(DEFAULT_POINTS_CONFIG);
   const [pointsSaving, setPointsSaving] = useState(false);
+  const [publishingShowcase, setPublishingShowcase] = useState(false);
+  const publishingShowcaseRef = useRef(false);
   const [newColumnLabel, setNewColumnLabel] = useState('');
   const [competitionFeedback, setCompetitionFeedback] = useState<{
     type: 'success' | 'error';
@@ -781,6 +801,20 @@ export default function CommunityHub({
   const [teamSearch, setTeamSearch] = useState('');
   const [teamCandidates, setTeamCandidates] = useState<any[]>([]);
   const [teamInviteBusy, setTeamInviteBusy] = useState(false);
+  const teamInviteBusyRef = useRef(false);
+  const beginTeamBusy = () => {
+    if (teamInviteBusyRef.current) return false;
+    teamInviteBusyRef.current = true;
+    setTeamInviteBusy(true);
+    return true;
+  };
+  const endTeamBusy = () => {
+    teamInviteBusyRef.current = false;
+    setTeamInviteBusy(false);
+  };
+  const [joiningChatId, setJoiningChatId] = useState<string | null>(null);
+  const joiningChatRef = useRef(false);
+  const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
   const [regWizardEventId, setRegWizardEventId] = useState<string | null>(null);
   const [regWizardStep, setRegWizardStep] = useState<'choose' | 'individual'>('choose');
   const [regAgree, setRegAgree] = useState(false);
@@ -908,6 +942,9 @@ export default function CommunityHub({
   };
 
   const handleJoinChat = async (g: CommunityGroupChat) => {
+    if (joiningChatRef.current) return;
+    joiningChatRef.current = true;
+    setJoiningChatId(g._id);
     try {
       setLoading(true);
       const res: any = await joinGroupChat(g._id, {
@@ -922,6 +959,8 @@ export default function CommunityHub({
       setError(e?.message || 'Failed to join');
     } finally {
       setLoading(false);
+      joiningChatRef.current = false;
+      setJoiningChatId(null);
     }
   };
 
@@ -974,6 +1013,7 @@ export default function CommunityHub({
     setScoringSystemDraft('legacy');
     setPointsConfigDraft(DEFAULT_POINTS_CONFIG);
     setNewColumnLabel('');
+    eventIdempotencyKeyRef.current = newEventIdempotencyKey();
   };
 
   const openCreateEvent = () => {
@@ -1174,6 +1214,7 @@ export default function CommunityHub({
   };
 
   const handleSaveEvent = async () => {
+    if (savingEventRef.current) return;
     setCreateEventFeedback(null);
     if (!eventTitle.trim() || !eventStarts || Number.isNaN(eventStarts.getTime())) {
       setError('Pick a start date and time');
@@ -1200,8 +1241,9 @@ export default function CommunityHub({
         return;
       }
     }
+    savingEventRef.current = true;
+    setSavingEvent(true);
     try {
-      setLoading(true);
       const quota = buildEntryQuotaPayload();
       const tz = normalizeTimeZone(eventTimeZone);
       const startsUtc = pickerDateToUtc(eventStarts, tz);
@@ -1225,6 +1267,9 @@ export default function CommunityHub({
         ...quota,
         registrationOpen: eventRegistrationOpen,
       };
+      if (!editingEventId) {
+        payload.idempotencyKey = eventIdempotencyKeyRef.current;
+      }
       if (eventCoverStorageKey) {
         payload.coverImage = eventCoverStorageKey;
       } else if (eventCoverCleared) {
@@ -1273,7 +1318,8 @@ export default function CommunityHub({
       setCreateEventFeedback(msg);
       setError(msg);
     } finally {
-      setLoading(false);
+      savingEventRef.current = false;
+      setSavingEvent(false);
     }
   };
 
@@ -1896,7 +1942,10 @@ export default function CommunityHub({
                     ]}
                     onPress={onPress}
                     activeOpacity={0.7}
-                    disabled={!canOpen && !(isMember && g.privacy !== 'invite')}
+                    disabled={
+                      joiningChatId === g._id ||
+                      (!canOpen && !(isMember && g.privacy !== 'invite'))
+                    }
                   >
                     <View
                       style={[
@@ -2669,7 +2718,7 @@ export default function CommunityHub({
                                               style: 'destructive',
                                               onPress: async () => {
                                                 if (!ev.myTeam?._id) return;
-                                                setTeamInviteBusy(true);
+                                                if (!beginTeamBusy()) return;
                                                 try {
                                                   await cancelEventTeamInvite(ev.myTeam._id, {
                                                     userId: p._id,
@@ -2678,7 +2727,7 @@ export default function CommunityHub({
                                                 } catch (e: any) {
                                                   setError(e?.message || 'Could not cancel invite');
                                                 } finally {
-                                                  setTeamInviteBusy(false);
+                                                  endTeamBusy();
                                                 }
                                               },
                                             },
@@ -2723,7 +2772,7 @@ export default function CommunityHub({
                                               style: 'destructive',
                                               onPress: async () => {
                                                 if (!ev.myTeam?._id) return;
-                                                setTeamInviteBusy(true);
+                                                if (!beginTeamBusy()) return;
                                                 try {
                                                   await cancelEventTeamInvite(ev.myTeam._id, {
                                                     userId: p._id,
@@ -2732,7 +2781,7 @@ export default function CommunityHub({
                                                 } catch (e: any) {
                                                   setError(e?.message || 'Could not cancel invite');
                                                 } finally {
-                                                  setTeamInviteBusy(false);
+                                                  endTeamBusy();
                                                 }
                                               },
                                             },
@@ -2763,14 +2812,14 @@ export default function CommunityHub({
                                   }
                                   onPress={async () => {
                                     if (!ev.myTeam?._id || !ev.myTeam.canJoinCompetition) return;
-                                    setTeamInviteBusy(true);
+                                    if (!beginTeamBusy()) return;
                                     try {
                                       await joinCompetitionForTeam(ev.myTeam._id);
                                       await loadTab();
                                     } catch (e: any) {
                                       setError(e?.message || 'Could not join competition');
                                     } finally {
-                                      setTeamInviteBusy(false);
+                                      endTeamBusy();
                                     }
                                   }}
                                 >
@@ -2825,14 +2874,14 @@ export default function CommunityHub({
                                             style: 'destructive',
                                             onPress: async () => {
                                               if (!ev.myTeam?._id) return;
-                                              setTeamInviteBusy(true);
+                                              if (!beginTeamBusy()) return;
                                               try {
                                                 await cancelEventTeamInvite(ev.myTeam._id);
                                                 await loadTab();
                                               } catch (e: any) {
                                                 setError(e?.message || 'Could not cancel invites');
                                               } finally {
-                                                setTeamInviteBusy(false);
+                                                endTeamBusy();
                                               }
                                             },
                                           },
@@ -2891,14 +2940,14 @@ export default function CommunityHub({
                                             style: 'destructive',
                                             onPress: async () => {
                                               if (!ev.myTeam?._id) return;
-                                              setTeamInviteBusy(true);
+                                              if (!beginTeamBusy()) return;
                                               try {
                                                 await withdrawEventTeam(ev.myTeam._id);
                                                 await loadTab();
                                               } catch (e: any) {
                                                 setError(e?.message || 'Could not withdraw team');
                                               } finally {
-                                                setTeamInviteBusy(false);
+                                                endTeamBusy();
                                               }
                                             },
                                           },
@@ -2936,14 +2985,14 @@ export default function CommunityHub({
                                         style: 'destructive',
                                         onPress: async () => {
                                           if (!ev.myTeam?._id) return;
-                                          setTeamInviteBusy(true);
+                                          if (!beginTeamBusy()) return;
                                           try {
                                             await leaveEventTeam(ev.myTeam._id);
                                             await loadTab();
                                           } catch (e: any) {
                                             setError(e?.message || 'Could not leave team');
                                           } finally {
-                                            setTeamInviteBusy(false);
+                                            endTeamBusy();
                                           }
                                         },
                                       },
@@ -3562,10 +3611,12 @@ export default function CommunityHub({
                 </View>
                 <TouchableOpacity
                   onPress={() => {
+                    if (savingEventRef.current) return;
                     Keyboard.dismiss();
                     setCreateEventOpen(false);
                     resetEventForm();
                   }}
+                  disabled={savingEvent}
                   hitSlop={10}
                   style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
                   accessibilityLabel="Close"
@@ -4774,6 +4825,7 @@ export default function CommunityHub({
                 {createEventStep > 0 ? (
                   <TouchableOpacity
                     onPress={() => setCreateEventStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : s))}
+                    disabled={savingEvent}
                     activeOpacity={0.8}
                     style={[
                       styles.wizardNavBtn,
@@ -4812,15 +4864,28 @@ export default function CommunityHub({
                     </LinearGradient>
                   </TouchableOpacity>
                 ) : (
-                  <TouchableOpacity onPress={handleSaveEvent} activeOpacity={0.88} style={{ flex: 1 }}>
+                  <TouchableOpacity
+                    onPress={handleSaveEvent}
+                    activeOpacity={0.88}
+                    style={{ flex: 1, opacity: savingEvent ? 0.7 : 1 }}
+                    disabled={savingEvent}
+                    accessibilityState={{ busy: savingEvent, disabled: savingEvent }}
+                  >
                     <LinearGradient
                       colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
-                      style={[styles.primaryBtn, { marginTop: 0 }]}
+                      style={[styles.primaryBtn, { marginTop: 0, flexDirection: 'row', gap: 8 }]}
                     >
+                      {savingEvent ? <ActivityIndicator color="#fff" /> : null}
                       <Text style={styles.primaryBtnText}>
-                        {editingEventId ? 'Save changes' : 'Create event'}
+                        {savingEvent
+                          ? editingEventId
+                            ? 'Saving…'
+                            : 'Creating…'
+                          : editingEventId
+                            ? 'Save changes'
+                            : 'Create event'}
                       </Text>
                     </LinearGradient>
                   </TouchableOpacity>
@@ -5322,7 +5387,7 @@ export default function CommunityHub({
                     if (!teamEventId) return;
                     const teamEv = events.find((e) => e._id === teamEventId);
                     try {
-                      setTeamInviteBusy(true);
+                      if (!beginTeamBusy()) return;
                       if (teamInviteMode === 'replace') {
                         const teamId = teamEv?.myTeam?._id;
                         if (!teamId) {
@@ -5379,7 +5444,7 @@ export default function CommunityHub({
                             : 'Team create failed')
                       );
                     } finally {
-                      setTeamInviteBusy(false);
+                      endTeamBusy();
                     }
                   }}
                 >
@@ -5545,10 +5610,19 @@ export default function CommunityHub({
                     {r.userId?.fullName || r.userId?.username || 'User'}
                   </Text>
                   <TouchableOpacity
+                    disabled={reviewingRequestId === r._id}
                     onPress={async () => {
-                      await reviewGroupJoinRequest(r._id, 'accept');
-                      if (requestsGroupId) await loadJoinRequests(requestsGroupId);
-                      await loadTab();
+                      if (reviewingRequestId) return;
+                      setReviewingRequestId(r._id);
+                      try {
+                        await reviewGroupJoinRequest(r._id, 'accept');
+                        if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                        await loadTab();
+                      } catch (e: any) {
+                        setError(e?.message || 'Failed to accept');
+                      } finally {
+                        setReviewingRequestId(null);
+                      }
                     }}
                   >
                     <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
@@ -5560,8 +5634,16 @@ export default function CommunityHub({
                         `${r.userId?.fullName || r.userId?.username || 'This member'} will not be added to the chat.`,
                         'Reject',
                         async () => {
-                          await reviewGroupJoinRequest(r._id, 'reject');
-                          if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                          if (reviewingRequestId) return;
+                          setReviewingRequestId(r._id);
+                          try {
+                            await reviewGroupJoinRequest(r._id, 'reject');
+                            if (requestsGroupId) await loadJoinRequests(requestsGroupId);
+                          } catch (e: any) {
+                            setError(e?.message || 'Failed to reject');
+                          } finally {
+                            setReviewingRequestId(null);
+                          }
                         }
                       );
                     }}
@@ -5619,7 +5701,10 @@ export default function CommunityHub({
                       {label}
                     </Text>
                     <TouchableOpacity
+                      disabled={reviewingRequestId === r._id}
                       onPress={async () => {
+                        if (reviewingRequestId) return;
+                        setReviewingRequestId(r._id);
                         try {
                           await reviewEventJoinRequest(r._id, 'accept');
                           if (requestsEventId) {
@@ -5629,6 +5714,8 @@ export default function CommunityHub({
                           await loadTab();
                         } catch (e: any) {
                           setError(e?.message || 'Failed to accept');
+                        } finally {
+                          setReviewingRequestId(null);
                         }
                       }}
                     >
@@ -5641,6 +5728,8 @@ export default function CommunityHub({
                           `${label} will not be added to this event.`,
                           'Deny',
                           async () => {
+                            if (reviewingRequestId) return;
+                            setReviewingRequestId(r._id);
                             try {
                               await reviewEventJoinRequest(r._id, 'reject');
                               if (requestsEventId) {
@@ -5650,6 +5739,8 @@ export default function CommunityHub({
                               await loadTab();
                             } catch (e: any) {
                               setError(e?.message || 'Failed to deny');
+                            } finally {
+                              setReviewingRequestId(null);
                             }
                           }
                         );
@@ -6345,13 +6436,17 @@ export default function CommunityHub({
                 <TouchableOpacity
                   activeOpacity={0.88}
                   style={{ marginTop: 6 }}
+                  disabled={publishingShowcase}
                   onPress={() => {
-                    if (!manageEvent) return;
+                    if (!manageEvent || publishingShowcaseRef.current) return;
                     confirmDestructive(
                       'Publish winner showcase?',
                       'Top entries will be shown publicly on this event for members to see.',
                       'Publish',
                       async () => {
+                        if (publishingShowcaseRef.current) return;
+                        publishingShowcaseRef.current = true;
+                        setPublishingShowcase(true);
                         setManageFeedback(null);
                         try {
                           const res = await publishCompetitionShowcase(manageEvent._id, 5);
@@ -6370,6 +6465,9 @@ export default function CommunityHub({
                             e?.message ||
                             'Could not publish winners. Add competition entries first, then try again.';
                           setManageFeedback({ type: 'error', text: msg });
+                        } finally {
+                          publishingShowcaseRef.current = false;
+                          setPublishingShowcase(false);
                         }
                       },
                       'Go back'
@@ -6383,7 +6481,9 @@ export default function CommunityHub({
                     style={[styles.primaryBtn, { flexDirection: 'row', gap: 8, marginTop: 0 }]}
                   >
                     <Ionicons name="ribbon" size={18} color="#fff" />
-                    <Text style={styles.primaryBtnText}>Publish winner showcase</Text>
+                    <Text style={styles.primaryBtnText}>
+                      {publishingShowcase ? 'Publishing…' : 'Publish winner showcase'}
+                    </Text>
                   </LinearGradient>
                 </TouchableOpacity>
               ) : null}
@@ -7054,7 +7154,7 @@ export default function CommunityHub({
                                           style: 'destructive',
                                           onPress: async () => {
                                             if (!detailEv.myTeam?._id) return;
-                                            setTeamInviteBusy(true);
+                                            if (!beginTeamBusy()) return;
                                             try {
                                               await cancelEventTeamInvite(detailEv.myTeam._id, {
                                                 userId: p._id,
@@ -7063,7 +7163,7 @@ export default function CommunityHub({
                                             } catch (e: any) {
                                               setError(e?.message || 'Could not cancel invite');
                                             } finally {
-                                              setTeamInviteBusy(false);
+                                              endTeamBusy();
                                             }
                                           },
                                         },
@@ -7105,7 +7205,7 @@ export default function CommunityHub({
                                           style: 'destructive',
                                           onPress: async () => {
                                             if (!detailEv.myTeam?._id) return;
-                                            setTeamInviteBusy(true);
+                                            if (!beginTeamBusy()) return;
                                             try {
                                               await cancelEventTeamInvite(detailEv.myTeam._id, {
                                                 userId: p._id,
@@ -7114,7 +7214,7 @@ export default function CommunityHub({
                                             } catch (e: any) {
                                               setError(e?.message || 'Could not cancel invite');
                                             } finally {
-                                              setTeamInviteBusy(false);
+                                              endTeamBusy();
                                             }
                                           },
                                         },
@@ -7154,7 +7254,7 @@ export default function CommunityHub({
                                 ) {
                                   return;
                                 }
-                                setTeamInviteBusy(true);
+                                if (!beginTeamBusy()) return;
                                 try {
                                   await joinCompetitionForTeam(detailEv.myTeam._id);
                                   await loadTab();
@@ -7165,7 +7265,7 @@ export default function CommunityHub({
                                     e?.message || 'Could not join'
                                   );
                                 } finally {
-                                  setTeamInviteBusy(false);
+                                  endTeamBusy();
                                 }
                               }}
                             >
@@ -7217,14 +7317,14 @@ export default function CommunityHub({
                                         style: 'destructive',
                                         onPress: async () => {
                                           if (!detailEv.myTeam?._id) return;
-                                          setTeamInviteBusy(true);
+                                          if (!beginTeamBusy()) return;
                                           try {
                                             await cancelEventTeamInvite(detailEv.myTeam._id);
                                             await loadTab();
                                           } catch (e: any) {
                                             setError(e?.message || 'Could not cancel invites');
                                           } finally {
-                                            setTeamInviteBusy(false);
+                                            endTeamBusy();
                                           }
                                         },
                                       },

@@ -2603,10 +2603,22 @@ const toggleLike = async (req, res) => {
         await Like.create({ post: req.params.id, user: req.user._id });
         operationExecuted = true;
         finalIsLiked = true;
-        // Atomically increment likesCount
+        // Atomically increment likesCount; a like implies a view so views >= likes.
         const updatedPost = await Post.findByIdAndUpdate(
           req.params.id,
-          { $inc: { likesCount: 1 } },
+          [
+            {
+              $set: {
+                likesCount: { $add: [{ $ifNull: ['$likesCount', 0] }, 1] },
+                views: {
+                  $max: [
+                    { $ifNull: ['$views', 0] },
+                    { $add: [{ $ifNull: ['$likesCount', 0] }, 1] },
+                  ],
+                },
+              },
+            },
+          ],
           { new: true }
         );
         updatedLikesCount = updatedPost ? updatedPost.likesCount : 0;

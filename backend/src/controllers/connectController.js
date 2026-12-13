@@ -14,7 +14,7 @@ const { uploadObject, buildMediaKey } = require('../services/storage');
 const { generateSignedUrl, isSignedUrl, extractStorageKeyFromUrl } = require('../services/mediaService');
 const { escapeRegex } = require('../utils/regexEscape');
 const Notification = require('../models/Notification');
-const { sendNotificationToUser } = require('../utils/sendNotification');
+const { notifyUsersOnce } = require('../utils/notifyOnce');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { canManageCommunity } = require('../utils/communityRoles');
 const {
@@ -1402,24 +1402,21 @@ const followPage = async (req, res) => {
         const actorName = fromUser?.fullName || fromUser?.username || 'Someone';
         const pageName = page.name || 'community';
         const body = `${actorName} requested to join ${pageName}`;
-        await Notification.createNotification({
+        await notifyUsersOnce({
           type: 'follow_request',
           fromUser: followerId,
-          toUser: ownerId,
+          userIds: [ownerId],
+          matchFromUser: true,
           metadata: {
             connectPageId: page._id.toString(),
             pageName,
             kind: 'connect_page_follow',
           },
-        });
-        await sendNotificationToUser({
-          userId: ownerId.toString(),
           title: 'Community join request',
           body,
           data: {
             type: 'connect_follow_request',
             connectPageId: page._id.toString(),
-            fromUserId: followerId.toString(),
             pageName,
             kind: 'connect_page_follow',
           },
@@ -1570,30 +1567,25 @@ const acceptFollowRequest = async (req, res) => {
         }
       );
 
-      // Notify the requester (same type pattern as profile follow_approved)
-      await Notification.createNotification({
+      const ownerUser = await User.findById(ownerId).select('fullName username').lean();
+      const ownerName = ownerUser?.fullName || ownerUser?.username || 'The owner';
+      const body = `${ownerName} accepted your request to join ${pageName}`;
+      await notifyUsersOnce({
         type: 'follow_approved',
         fromUser: ownerId,
-        toUser: followerId,
+        userIds: [followerId],
+        matchFromUser: true,
         metadata: {
           connectPageId: page._id.toString(),
           pageName,
           kind: 'connect_page_follow',
           audience: 'requester',
         },
-      });
-
-      const ownerUser = await User.findById(ownerId).select('fullName username').lean();
-      const ownerName = ownerUser?.fullName || ownerUser?.username || 'The owner';
-      const body = `${ownerName} accepted your request to join ${pageName}`;
-      await sendNotificationToUser({
-        userId: followerId.toString(),
         title: 'Join request accepted',
         body,
         data: {
           type: 'connect_follow_accepted',
           connectPageId: page._id.toString(),
-          fromUserId: ownerId.toString(),
           pageName,
           kind: 'connect_page_follow',
         },

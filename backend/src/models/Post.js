@@ -444,6 +444,9 @@ postSchema.methods.toggleLike = async function(userId) {
   } else {
     await Like.create({ post: this._id, user: userId });
     this.likesCount = (this.likesCount || 0) + 1;
+    if ((this.views || 0) < this.likesCount) {
+      this.views = this.likesCount;
+    }
     await this.save();
     return true; // liked
   }

@@ -89,6 +89,16 @@ const CommunityEventSchema = new Schema(
     },
     hostIds: [{ type: Types.ObjectId, ref: 'User' }],
     createdBy: { type: Types.ObjectId, ref: 'User', required: true },
+    /**
+     * Client-generated key so a double-tap Create cannot insert two events.
+     * Sparse unique with connectPageId + createdBy.
+     */
+    createIdempotencyKey: {
+      type: String,
+      trim: true,
+      maxlength: 64,
+      default: undefined,
+    },
     registrationOpen: { type: Boolean, default: true },
     participantCount: { type: Number, default: 0 },
     waitlistCount: { type: Number, default: 0 },
@@ -114,5 +124,13 @@ const CommunityEventSchema = new Schema(
 CommunityEventSchema.index({ connectPageId: 1, status: 1, startsAt: 1 });
 CommunityEventSchema.index({ connectPageId: 1, status: 1, createdAt: -1 });
 CommunityEventSchema.index({ status: 1, createdAt: -1 });
+CommunityEventSchema.index(
+  { connectPageId: 1, createdBy: 1, createIdempotencyKey: 1 },
+  {
+    unique: true,
+    sparse: true,
+    name: 'event_create_idempotency',
+  }
+);
 
 module.exports = mongoose.model('CommunityEvent', CommunityEventSchema);

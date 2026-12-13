@@ -3,9 +3,8 @@
  * notify host + co-admins and post a system chat message with the admin reason.
  */
 
-const Notification = require('../models/Notification');
 const ChatModel = require('../models/Chat');
-const { sendNotificationToUser } = require('./sendNotification');
+const { notifyUsersOnce } = require('./notifyOnce');
 const { ownerIdOf, listStaff } = require('./communityRoles');
 const { TAATOM_OFFICIAL_USER_ID } = require('../constants/taatomOfficial');
 const logger = require('./logger');
@@ -115,36 +114,27 @@ async function notifyRecipients({
   fromUserId = TAATOM_OFFICIAL_USER_ID,
 }) {
   const from = fromUserId || TAATOM_OFFICIAL_USER_ID;
-  for (const toUser of uniqueIds(recipientIds)) {
-    try {
-      await Notification.createNotification({
-        type,
-        fromUser: from,
-        toUser,
-        metadata: {
-          ...metadata,
-          message: metadata.message || body,
-        },
-      });
-      await sendNotificationToUser({
-        userId: toUser,
-        title,
-        body,
-        data: {
-          type,
-          connectPageId: metadata.connectPageId || '',
-          eventId: metadata.eventId || '',
-          fromUserId: String(from),
-          kind: type,
-          reason: metadata.reason || '',
-          pageName: metadata.pageName || '',
-          eventTitle: metadata.eventTitle || '',
-        },
-      });
-    } catch (err) {
-      logger.warn(`notifyRecipients ${type} → ${toUser}:`, err?.message || err);
-    }
-  }
+  await notifyUsersOnce({
+    type,
+    fromUser: from,
+    userIds: uniqueIds(recipientIds),
+    metadata: {
+      ...metadata,
+      message: metadata.message || body,
+    },
+    title,
+    body,
+    data: {
+      connectPageId: metadata.connectPageId || '',
+      eventId: metadata.eventId || '',
+      kind: type,
+      reason: metadata.reason || '',
+      pageName: metadata.pageName || '',
+      eventTitle: metadata.eventTitle || '',
+    },
+  }).catch((err) => {
+    logger.warn(`notifyRecipients ${type}:`, err?.message || err);
+  });
 }
 
 /**

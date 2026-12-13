@@ -9,8 +9,7 @@ const CommunityEvent = require('../models/CommunityEvent');
 const CommunityEventCompetition = require('../models/CommunityEventCompetition');
 const CommunityEventRegistration = require('../models/CommunityEventRegistration');
 const ConnectPage = require('../models/ConnectPage');
-const Notification = require('../models/Notification');
-const { sendNotificationToUser } = require('../utils/sendNotification');
+const { notifyUsersOnce } = require('../utils/notifyOnce');
 const logger = require('../utils/logger');
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
@@ -24,6 +23,7 @@ async function notifyRegistrants({
   title,
   body,
   kind,
+  changeKind,
 }) {
   const cursor = CommunityEventRegistration.find({
     eventId: event._id,
@@ -40,48 +40,61 @@ async function notifyRegistrants({
   for await (const reg of cursor) {
     chunk.push(reg);
     if (chunk.length >= MAX_RECIPIENTS) {
-      await notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs: chunk });
+      await notifyRegistrantChunk({
+        event,
+        pageName,
+        type,
+        title,
+        body,
+        kind,
+        changeKind,
+        regs: chunk,
+      });
       chunk = [];
     }
   }
   if (chunk.length) {
-    await notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs: chunk });
+    await notifyRegistrantChunk({
+      event,
+      pageName,
+      type,
+      title,
+      body,
+      kind,
+      changeKind,
+      regs: chunk,
+    });
   }
 }
 
-async function notifyRegistrantChunk({ event, pageName, type, title, body, kind, regs }) {
-  await Promise.all(
-    regs.map(async (reg) => {
-      if (!reg.userId) return;
-      await Notification.createNotification({
-        type,
-        fromUser: event.createdBy,
-        toUser: reg.userId,
-        metadata: {
-          kind,
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          pageName,
-          eventTitle: event.title,
-          message: body.replace(/^[^ ]+ /, ''), // keep metadata short
-        },
-      }).catch(() => null);
-      await sendNotificationToUser({
-        userId: reg.userId.toString(),
-        title,
-        body,
-        data: {
-          type,
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          fromUserId: event.createdBy.toString(),
-          pageName,
-          eventTitle: event.title,
-          kind,
-        },
-      }).catch(() => null);
-    })
-  );
+async function notifyRegistrantChunk({ event, pageName, type, title, body, kind, changeKind, regs }) {
+  const userIds = [
+    ...new Set(regs.map((reg) => String(reg.userId?._id || reg.userId || '')).filter(Boolean)),
+  ];
+  await notifyUsersOnce({
+    type,
+    fromUser: event.createdBy,
+    userIds,
+    metadata: {
+      kind,
+      changeKind: changeKind || kind,
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      pageName,
+      eventTitle: event.title,
+      message: body.replace(/^[^ ]+ /, ''),
+    },
+    title,
+    body,
+    data: {
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      pageName,
+      eventTitle: event.title,
+      kind,
+      changeKind: changeKind || kind,
+    },
+  });
 }
 
 const pollEventReminders = async () => {
@@ -116,6 +129,7 @@ const pollEventReminders = async () => {
           title: 'Event tomorrow',
           body: `${event.title} starts in about 24 hours`,
           kind: 'community_event_reminder',
+          changeKind: 'start24h',
         });
         event.remindersSent = { ...reminders, start24h: new Date() };
         await event.save();
@@ -135,6 +149,7 @@ const pollEventReminders = async () => {
           title: 'Event starting soon',
           body: `${event.title} starts in about 1 hour`,
           kind: 'community_event_reminder',
+          changeKind: 'start1h',
         });
         event.remindersSent = {
           ...(event.remindersSent || {}),
@@ -177,6 +192,7 @@ const pollEventReminders = async () => {
         title: 'Submissions closing soon',
         body: `Competition for ${event.title} closes in about 2 hours`,
         kind: 'community_competition_closing',
+        changeKind: 'submissions2h',
       });
       competition.remindersSent = {
         ...(competition.remindersSent || {}),

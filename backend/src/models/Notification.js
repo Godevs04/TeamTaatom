@@ -91,6 +91,7 @@ const notificationSchema = new mongoose.Schema({
 // Index for efficient queries
 notificationSchema.index({ toUser: 1, createdAt: -1 });
 notificationSchema.index({ toUser: 1, isRead: 1 });
+notificationSchema.index({ toUser: 1, type: 1, 'metadata.eventId': 1, createdAt: -1 });
 
 // Static method to create notification
 notificationSchema.statics.createNotification = async function(data) {

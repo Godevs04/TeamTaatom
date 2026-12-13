@@ -14,7 +14,6 @@ const CommunityEventCompetition = require('../models/CommunityEventCompetition')
 const CommunityEventSubmission = require('../models/CommunityEventSubmission');
 const CommunityEventJudgeScore = require('../models/CommunityEventJudgeScore');
 const Notification = require('../models/Notification');
-const { sendNotificationToUser } = require('../utils/sendNotification');
 const { sendSuccess, sendError } = require('../utils/errorCodes');
 const logger = require('../utils/logger');
 const {
@@ -33,6 +32,8 @@ const {
   normalizeAllowedMedia: normalizeAllowedMediaShared,
   checkEventEntryEligibility,
 } = require('../utils/communityEventUpload');
+const { coerceViewsAtLeastLikes } = require('../utils/engagementCounts');
+const { notifyUsersOnce } = require('../utils/notifyOnce');
 const {
   validateTeamCapacity,
   validateCreateEventTeamPayload,
@@ -436,39 +437,32 @@ async function notifyEventJoinRequest({ event, page, fromUser, registrationId })
   const notifyIds = eventJoinReviewerIds(page, event).filter(
     (id) => id !== fromUser._id?.toString?.()
   );
-  await Promise.all(
-    notifyIds.map(async (toUser) => {
-      await Notification.createNotification({
-        type: 'community_event_join',
-        fromUser: fromUser._id,
-        toUser,
-        metadata: {
-          kind: 'community_event_join',
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          registrationId: registrationId?.toString?.() || '',
-          pageName: page.name,
-          eventTitle: event.title,
-          message: `requested to join ${event.title}`,
-        },
-      }).catch(() => null);
-      await sendNotificationToUser({
-        userId: toUser.toString(),
-        title: 'Event join request',
-        body,
-        data: {
-          type: 'community_event_join',
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          registrationId: registrationId?.toString?.() || '',
-          fromUserId: fromUser._id.toString(),
-          pageName: page.name,
-          eventTitle: event.title,
-          kind: 'community_event_join',
-        },
-      }).catch(() => null);
-    })
-  );
+  const registrationIdStr = registrationId?.toString?.() || '';
+  await notifyCommunityEventOnce({
+    type: 'community_event_join',
+    fromUser: fromUser._id,
+    userIds: notifyIds,
+    matchFromUser: true,
+    metadata: {
+      kind: 'community_event_join',
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      registrationId: registrationIdStr,
+      pageName: page.name,
+      eventTitle: event.title,
+      message: `requested to join ${event.title}`,
+    },
+    title: 'Event join request',
+    body,
+    data: {
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      registrationId: registrationIdStr,
+      pageName: page.name,
+      eventTitle: event.title,
+      kind: 'community_event_join',
+    },
+  });
 }
 
 /**
@@ -482,10 +476,29 @@ async function activatePendingEventRegistration(registration, event, reviewerId)
     nextStatus = 'waitlisted';
     claimedEvent = await claimWaitlistSlot(event._id);
   }
-  registration.status = nextStatus;
-  registration.reviewedBy = reviewerId || null;
-  registration.reviewedAt = new Date();
-  await registration.save();
+  const updated = await CommunityEventRegistration.findOneAndUpdate(
+    { _id: registration._id, status: 'pending' },
+    {
+      $set: {
+        status: nextStatus,
+        reviewedBy: reviewerId || null,
+        reviewedAt: new Date(),
+      },
+    },
+    { new: true }
+  );
+  if (!updated) {
+    if (nextStatus === 'active') await releaseActiveSeat(event._id).catch(() => null);
+    else await releaseWaitlistSlot(event._id).catch(() => null);
+    const current = await CommunityEventRegistration.findById(registration._id);
+    return {
+      registration: current || registration,
+      isRegistered: current?.status === 'active',
+      isWaitlisted: current?.status === 'waitlisted',
+      already: true,
+    };
+  }
+  Object.assign(registration, updated.toObject ? updated.toObject() : updated);
   syncEventCounts(event, claimedEvent);
   if (nextStatus === 'active') {
     if (registration.mode === 'team' && registration.teamId) {
@@ -511,6 +524,7 @@ async function activatePendingEventRegistration(registration, event, reviewerId)
     registration,
     isRegistered: nextStatus === 'active',
     isWaitlisted: nextStatus === 'waitlisted',
+    already: false,
   };
 }
 
@@ -759,12 +773,14 @@ async function ensureCommunityAccessForTeamInvite({ page, userId, fromUser }) {
   if (existingFollow?.status === 'active') {
     return { ok: true, ready: true };
   }
+  let shouldNotifyJoin = false;
   if (existingFollow) {
     if (existingFollow.status !== 'pending') {
       existingFollow.status = 'pending';
       existingFollow.archivedAt = null;
       existingFollow.followedAt = new Date();
       await existingFollow.save();
+      shouldNotifyJoin = true;
     }
   } else {
     await ConnectFollow.create({
@@ -773,42 +789,42 @@ async function ensureCommunityAccessForTeamInvite({ page, userId, fromUser }) {
       status: 'pending',
       followedAt: new Date(),
     });
+    shouldNotifyJoin = true;
   }
 
-  try {
-    const ownerId = page.userId;
-    if (ownerId) {
-      const actorName =
-        fromUser?.fullName || fromUser?.username || 'Someone';
-      const pageName = page.name || 'community';
-      const body = `${actorName} requested to join ${pageName}`;
-      await Notification.createNotification({
-        type: 'follow_request',
-        fromUser: userId,
-        toUser: ownerId,
-        metadata: {
-          connectPageId: page._id.toString(),
-          pageName,
-          kind: 'connect_page_follow',
-          viaTeamInvite: true,
-        },
-      });
-      await sendNotificationToUser({
-        userId: ownerId.toString(),
-        title: 'Community join request',
-        body,
-        data: {
-          type: 'connect_follow_request',
-          connectPageId: page._id.toString(),
-          fromUserId: String(userId),
-          pageName,
-          kind: 'connect_page_follow',
-          viaTeamInvite: true,
-        },
-      });
+  if (shouldNotifyJoin) {
+    try {
+      const ownerId = page.userId;
+      if (ownerId) {
+        const actorName =
+          fromUser?.fullName || fromUser?.username || 'Someone';
+        const pageName = page.name || 'community';
+        const body = `${actorName} requested to join ${pageName}`;
+        await notifyUsersOnce({
+          type: 'follow_request',
+          fromUser: userId,
+          userIds: [ownerId],
+          matchFromUser: true,
+          metadata: {
+            connectPageId: page._id.toString(),
+            pageName,
+            kind: 'connect_page_follow',
+            viaTeamInvite: true,
+          },
+          title: 'Community join request',
+          body,
+          data: {
+            type: 'connect_follow_request',
+            connectPageId: page._id.toString(),
+            pageName,
+            kind: 'connect_page_follow',
+            viaTeamInvite: true,
+          },
+        });
+      }
+    } catch (_) {
+      /* non-critical */
     }
-  } catch (_) {
-    /* non-critical */
   }
 
   return { ok: true, ready: false };
@@ -965,6 +981,14 @@ async function expireTeamInviteNotifications({ teamId, inviteeIds, reason = 'exp
 }
 
 /**
+ * One in-app + push per recipient per event+type within 24h.
+ * Stops double-publish / double-create from stacking identical rows.
+ */
+async function notifyCommunityEventOnce(opts) {
+  return notifyUsersOnce(opts);
+}
+
+/**
  * Notify users that event settings changed (mode / visibility / team size).
  */
 async function notifyEventSettingsUpdated({
@@ -985,39 +1009,32 @@ async function notifyEventSettingsUpdated({
   ];
   if (!unique.length || !event) return;
   const connectPageId = String(event.connectPageId || page?._id || '');
-  await Promise.all(
-    unique.map(async (toUser) => {
-      await Notification.createNotification({
-        type: 'community_event_settings_updated',
-        fromUser: fromUser._id || fromUser,
-        toUser,
-        metadata: {
-          kind: 'community_event_settings_updated',
-          changeKind: changeKind || 'settings',
-          connectPageId,
-          eventId: String(event._id),
-          pageName: page?.name || '',
-          eventTitle: event.title || '',
-          message: body,
-        },
-      }).catch(() => null);
-      await sendNotificationToUser({
-        userId: toUser,
-        title: title || 'Event settings updated',
-        body,
-        data: {
-          type: 'community_event_settings_updated',
-          kind: 'community_event_settings_updated',
-          changeKind: changeKind || 'settings',
-          connectPageId,
-          eventId: String(event._id),
-          pageName: page?.name || '',
-          eventTitle: event.title || '',
-          fromUserId: String(fromUser._id || fromUser),
-        },
-      }).catch(() => null);
-    })
-  );
+  const kind = changeKind || 'settings';
+  await notifyCommunityEventOnce({
+    type: 'community_event_settings_updated',
+    fromUser,
+    userIds: unique,
+    metadata: {
+      kind: 'community_event_settings_updated',
+      changeKind: kind,
+      connectPageId,
+      eventId: String(event._id),
+      pageName: page?.name || '',
+      eventTitle: event.title || '',
+      message: body,
+    },
+    title: title || 'Event settings updated',
+    body,
+    data: {
+      kind: 'community_event_settings_updated',
+      changeKind: kind,
+      connectPageId,
+      eventId: String(event._id),
+      pageName: page?.name || '',
+      eventTitle: event.title || '',
+    },
+    dedupeHours: 6,
+  });
 }
 
 /**
@@ -1349,43 +1366,36 @@ async function sendTeamInviteNotifications({
   const actorName = fromUser.fullName || fromUser.username || 'Someone';
   const teamName = team.name || 'Team';
   const body = `${actorName} invited you to join team ${teamName} for ${event.title}`;
-  await Promise.all(
-    inviteIds.map(async (toUser) => {
-      await Notification.createNotification({
-        type: 'community_event_team_invite',
-        fromUser: fromUser._id,
-        toUser,
-        metadata: {
-          kind: 'community_event_team_invite',
-          inviteStatus: 'pending',
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          teamId: team._id.toString(),
-          pageName: page?.name,
-          eventTitle: event.title,
-          teamName,
-          message: `invited you to join team ${teamName} for ${event.title}`,
-        },
-      }).catch(() => null);
-      await sendNotificationToUser({
-        userId: toUser.toString(),
-        title: 'Event team invite',
-        body,
-        data: {
-          type: 'community_event_team_invite',
-          connectPageId: event.connectPageId.toString(),
-          eventId: event._id.toString(),
-          teamId: team._id.toString(),
-          fromUserId: fromUser._id.toString(),
-          pageName: page?.name,
-          eventTitle: event.title,
-          teamName,
-          kind: 'community_event_team_invite',
-          inviteStatus: 'pending',
-        },
-      }).catch(() => null);
-    })
-  );
+  const uniqueInviteIds = [...new Set((inviteIds || []).map((id) => String(id)).filter(Boolean))];
+  await notifyCommunityEventOnce({
+    type: 'community_event_team_invite',
+    fromUser: fromUser._id,
+    userIds: uniqueInviteIds,
+    matchFromUser: true,
+    metadata: {
+      kind: 'community_event_team_invite',
+      inviteStatus: 'pending',
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      teamId: team._id.toString(),
+      pageName: page?.name,
+      eventTitle: event.title,
+      teamName,
+      message: `invited you to join team ${teamName} for ${event.title}`,
+    },
+    title: 'Event team invite',
+    body,
+    data: {
+      connectPageId: event.connectPageId.toString(),
+      eventId: event._id.toString(),
+      teamId: team._id.toString(),
+      pageName: page?.name,
+      eventTitle: event.title,
+      teamName,
+      kind: 'community_event_team_invite',
+      inviteStatus: 'pending',
+    },
+  });
 }
 
 async function addUserToEventChats(event, userId) {
@@ -1435,10 +1445,10 @@ async function promoteNextWaitlisted(event) {
     const page = await loadPage(event.connectPageId);
     const pageName = page?.name || 'community';
     const body = `A spot opened — you're in for ${event.title}`;
-    await Notification.createNotification({
+    await notifyCommunityEventOnce({
       type: 'community_event_waitlist_promoted',
       fromUser: event.createdBy,
-      toUser: next.userId,
+      userIds: [next.userId],
       metadata: {
         kind: 'community_event_waitlist_promoted',
         connectPageId: event.connectPageId.toString(),
@@ -1447,21 +1457,16 @@ async function promoteNextWaitlisted(event) {
         eventTitle: event.title,
         message: `A spot opened — you're in for ${event.title}`,
       },
-    }).catch(() => null);
-    await sendNotificationToUser({
-      userId: next.userId.toString(),
       title: "You're off the waitlist",
       body,
       data: {
-        type: 'community_event_waitlist_promoted',
         connectPageId: event.connectPageId.toString(),
         eventId: event._id.toString(),
-        fromUserId: event.createdBy.toString(),
         pageName,
         eventTitle: event.title,
         kind: 'community_event_waitlist_promoted',
       },
-    }).catch(() => null);
+    });
   } catch (e) {
     logger.warn('promoteNextWaitlisted notify failed:', e?.message);
   }
@@ -1621,8 +1626,9 @@ function buildCompetitionRows({
     const liveLikes = likeCounts[sub.postId.toString()] ?? post?.likesCount ?? 0;
     const liveViews = post?.viewsCount || post?.views || 0;
     // Missing snapshot on a frozen comp must not collapse to 0 — fall back to live.
-    const likes = frozen && sub.snapshotLikes != null ? sub.snapshotLikes : liveLikes;
-    const views = frozen && sub.snapshotViews != null ? sub.snapshotViews : liveViews;
+    const rawLikes = frozen && sub.snapshotLikes != null ? sub.snapshotLikes : liveLikes;
+    const rawViews = frozen && sub.snapshotViews != null ? sub.snapshotViews : liveViews;
+    const { likes, views } = coerceViewsAtLeastLikes(rawViews, rawLikes);
     const engagement = competition.rankBy === 'views' ? views : likes;
     const judgeList = scoresBySub[sub._id.toString()] || [];
     const judgeScore =
@@ -1795,13 +1801,17 @@ async function snapshotSubmissionMetrics(competitionId, { onlyMissing = false } 
   const ops = subs.map((sub) => {
     const key = sub.postId.toString();
     const post = postById[key];
+    const snapped = coerceViewsAtLeastLikes(
+      post?.viewsCount || post?.views || 0,
+      likesByPost[key] ?? post?.likesCount ?? 0
+    );
     return {
       updateOne: {
         filter: { _id: sub._id },
         update: {
           $set: {
-            snapshotLikes: likesByPost[key] ?? post?.likesCount ?? 0,
-            snapshotViews: post?.viewsCount || post?.views || 0,
+            snapshotLikes: snapped.likes,
+            snapshotViews: snapped.views,
           },
         },
       },
@@ -2583,37 +2593,29 @@ const joinGroupChat = async (req, res) => {
         const notifyIds = [...new Set([ownerId, ...staff.map((s) => s.toString())].filter(Boolean))];
         const actorName = req.user.fullName || req.user.username || 'Someone';
         const body = `${actorName} requested to join ${group.name}`;
-        await Promise.all(
-          notifyIds.map(async (toUser) => {
-            await Notification.createNotification({
-              type: 'community_group_join',
-              fromUser: req.user._id,
-              toUser,
-              metadata: {
-                kind: 'community_group_join',
-                connectPageId: group.connectPageId.toString(),
-                groupChatId: group._id.toString(),
-                pageName: access.page.name,
-                groupName: group.name,
-                message: `requested to join ${group.name}`,
-              },
-            }).catch(() => null);
-            await sendNotificationToUser({
-              userId: toUser.toString(),
-              title: 'Group chat join request',
-              body,
-              data: {
-                type: 'community_group_join',
-                connectPageId: group.connectPageId.toString(),
-                groupChatId: group._id.toString(),
-                fromUserId: req.user._id.toString(),
-                pageName: access.page.name,
-                groupName: group.name,
-                kind: 'community_group_join',
-              },
-            }).catch(() => null);
-          })
-        );
+        await notifyCommunityEventOnce({
+          type: 'community_group_join',
+          fromUser: req.user._id,
+          userIds: notifyIds,
+          matchFromUser: true,
+          metadata: {
+            kind: 'community_group_join',
+            connectPageId: group.connectPageId.toString(),
+            groupChatId: group._id.toString(),
+            pageName: access.page.name,
+            groupName: group.name,
+            message: `requested to join ${group.name}`,
+          },
+          title: 'Group chat join request',
+          body,
+          data: {
+            connectPageId: group.connectPageId.toString(),
+            groupChatId: group._id.toString(),
+            pageName: access.page.name,
+            groupName: group.name,
+            kind: 'community_group_join',
+          },
+        });
       } catch (e) {
         logger.warn('joinGroupChat notify failed:', e?.message);
       }
@@ -2665,20 +2667,29 @@ const reviewGroupJoinRequest = async (req, res) => {
     if (!['accept', 'reject'].includes(action)) {
       return sendError(res, 'VALIDATION_FAILED', 'action must be accept or reject');
     }
-    const request = await CommunityGroupJoinRequest.findById(requestId);
-    if (!request || request.status !== 'pending') {
+    const pending = await CommunityGroupJoinRequest.findById(requestId);
+    if (!pending || pending.status !== 'pending') {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Request not found');
     }
-    const group = await CommunityGroupChat.findById(request.groupChatId);
-    const page = await loadPage(request.connectPageId);
+    const group = await CommunityGroupChat.findById(pending.groupChatId);
+    const page = await loadPage(pending.connectPageId);
     if (!group || !page || !canModerateCommunity(page, req.user._id)) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
     }
-
-    request.status = action === 'accept' ? 'accepted' : 'rejected';
-    request.reviewedBy = req.user._id;
-    request.reviewedAt = new Date();
-    await request.save();
+    const request = await CommunityGroupJoinRequest.findOneAndUpdate(
+      { _id: requestId, status: 'pending' },
+      {
+        $set: {
+          status: action === 'accept' ? 'accepted' : 'rejected',
+          reviewedBy: req.user._id,
+          reviewedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+    if (!request) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Request not found');
+    }
 
     if (action === 'accept') {
       const chat = await Chat.findById(group.chatId);
@@ -2696,10 +2707,10 @@ const reviewGroupJoinRequest = async (req, res) => {
       try {
         const actorName = req.user.fullName || req.user.username || 'Someone';
         const body = `${actorName} accepted your request to join ${group.name}`;
-        await Notification.createNotification({
+        await notifyCommunityEventOnce({
           type: 'community_group_join_approved',
           fromUser: req.user._id,
-          toUser: request.userId,
+          userIds: [request.userId],
           metadata: {
             kind: 'community_group_join',
             connectPageId: group.connectPageId.toString(),
@@ -2708,16 +2719,11 @@ const reviewGroupJoinRequest = async (req, res) => {
             groupName: group.name,
             message: `accepted your request to join ${group.name}`,
           },
-        });
-        await sendNotificationToUser({
-          userId: request.userId.toString(),
           title: 'Group chat request accepted',
           body,
           data: {
-            type: 'community_group_join_approved',
             connectPageId: group.connectPageId.toString(),
             groupChatId: group._id.toString(),
-            fromUserId: req.user._id.toString(),
             pageName: page.name,
             groupName: group.name,
             kind: 'community_group_join',
@@ -3124,6 +3130,32 @@ const listEvents = async (req, res) => {
   }
 };
 
+function normalizeCreateIdempotencyKey(raw) {
+  const s = String(raw || '').trim().slice(0, 64);
+  return s.length >= 8 ? s : '';
+}
+
+async function findDuplicateCreateEvent({ pageId, userId, idempotencyKey, title, startsAt }) {
+  if (idempotencyKey) {
+    const byKey = await CommunityEvent.findOne({
+      connectPageId: pageId,
+      createdBy: userId,
+      createIdempotencyKey: idempotencyKey,
+    });
+    if (byKey) return byKey;
+  }
+  const start = startsAt ? new Date(startsAt) : null;
+  if (!title || !start || Number.isNaN(start.getTime())) return null;
+  return CommunityEvent.findOne({
+    connectPageId: pageId,
+    createdBy: userId,
+    title: String(title).trim().slice(0, 120),
+    startsAt: start,
+    status: { $ne: 'cancelled' },
+    createdAt: { $gte: new Date(Date.now() - 90 * 1000) },
+  }).sort({ createdAt: 1 });
+}
+
 const createEvent = async (req, res) => {
   try {
     const { pageId } = req.params;
@@ -3152,7 +3184,11 @@ const createEvent = async (req, res) => {
       templateKey = null,
       hostIds = [],
       registrationOpen = true,
+      idempotencyKey: idempotencyKeyRaw,
     } = req.body;
+    const createIdempotencyKey = normalizeCreateIdempotencyKey(
+      idempotencyKeyRaw || req.get('Idempotency-Key')
+    );
 
     if (!title || !startsAt) {
       return sendError(res, 'VALIDATION_FAILED', 'title and startsAt are required');
@@ -3204,6 +3240,20 @@ const createEvent = async (req, res) => {
       ),
     ].map((id) => new mongoose.Types.ObjectId(id));
 
+    const existing = await findDuplicateCreateEvent({
+      pageId,
+      userId: req.user._id,
+      idempotencyKey: createIdempotencyKey,
+      title,
+      startsAt,
+    });
+    if (existing) {
+      return sendSuccess(res, 200, 'Event already created', {
+        event: await withResolvedEventMedia(serializeEvent(existing)),
+        idempotent: true,
+      });
+    }
+
     const eventChat = await createChatRoom({
       type: 'community_event',
       title: `${String(title).trim()} · Event`,
@@ -3222,41 +3272,62 @@ const createEvent = async (req, res) => {
       relatedType: 'community_event',
     });
 
-    const event = await CommunityEvent.create({
-      connectPageId: pageId,
-      title: String(title).trim().slice(0, 120),
-      description: String(description || '').slice(0, 5000),
-      startsAt: new Date(startsAt),
-      endsAt: endsAt ? new Date(endsAt) : null,
-      timezone: normalizeTimeZone(timezone || 'UTC'),
-      location: {
-        address: location?.address || '',
-        coordinates: {
-          latitude: Number(location?.coordinates?.latitude) || 0,
-          longitude: Number(location?.coordinates?.longitude) || 0,
+    let event;
+    try {
+      event = await CommunityEvent.create({
+        connectPageId: pageId,
+        title: String(title).trim().slice(0, 120),
+        description: String(description || '').slice(0, 5000),
+        startsAt: new Date(startsAt),
+        endsAt: endsAt ? new Date(endsAt) : null,
+        timezone: normalizeTimeZone(timezone || 'UTC'),
+        location: {
+          address: location?.address || '',
+          coordinates: {
+            latitude: Number(location?.coordinates?.latitude) || 0,
+            longitude: Number(location?.coordinates?.longitude) || 0,
+          },
         },
-      },
-      coverImage: normalizeCoverImageInput(coverImage) || '',
-      maxParticipants: maxParticipants ? Number(maxParticipants) : null,
-      teamSize:
-        participationMode === 'individual'
-          ? null
-          : Math.max(2, Math.min(50, Number(teamSize) || 2)),
-      visibility,
-      participationMode,
-      allowedEntryMedia: resolvedEntryMedia,
-      entryQuotaMode: resolvedQuota.entryQuotaMode,
-      maxEntriesTotal: resolvedQuota.maxEntriesTotal,
-      maxEntriesByType: resolvedQuota.maxEntriesByType,
-      templateKey: templateKey || undefined,
-      hostIds: hosts,
-      createdBy: req.user._id,
-      registrationOpen: registrationOpen !== false,
-      chatId: eventChat._id,
-      announcementChatId: announceChat._id,
-      status: 'published',
-      waitlistCount: 0,
-    });
+        coverImage: normalizeCoverImageInput(coverImage) || '',
+        maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+        teamSize:
+          participationMode === 'individual'
+            ? null
+            : Math.max(2, Math.min(50, Number(teamSize) || 2)),
+        visibility,
+        participationMode,
+        allowedEntryMedia: resolvedEntryMedia,
+        entryQuotaMode: resolvedQuota.entryQuotaMode,
+        maxEntriesTotal: resolvedQuota.maxEntriesTotal,
+        maxEntriesByType: resolvedQuota.maxEntriesByType,
+        templateKey: templateKey || undefined,
+        hostIds: hosts,
+        createdBy: req.user._id,
+        createIdempotencyKey: createIdempotencyKey || undefined,
+        registrationOpen: registrationOpen !== false,
+        chatId: eventChat._id,
+        announcementChatId: announceChat._id,
+        status: 'published',
+        waitlistCount: 0,
+      });
+    } catch (createErr) {
+      if (createErr?.code === 11000 && createIdempotencyKey) {
+        const raced = await findDuplicateCreateEvent({
+          pageId,
+          userId: req.user._id,
+          idempotencyKey: createIdempotencyKey,
+          title,
+          startsAt,
+        });
+        if (raced) {
+          return sendSuccess(res, 200, 'Event already created', {
+            event: await withResolvedEventMedia(serializeEvent(raced)),
+            idempotent: true,
+          });
+        }
+      }
+      throw createErr;
+    }
 
     eventChat.relatedEntity = { type: 'community_event', refId: event._id };
     announceChat.relatedEntity = { type: 'community_event', refId: event._id };
@@ -3286,37 +3357,28 @@ const createEvent = async (req, res) => {
               .filter((id) => id && id !== req.user._id.toString())
           ),
         ];
-        await Promise.all(
-          recipientIds.map(async (toUser) => {
-            await Notification.createNotification({
-              type: 'community_event_published',
-              fromUser: req.user._id,
-              toUser,
-              metadata: {
-                kind: 'community_event_published',
-                connectPageId: pageId.toString(),
-                eventId: event._id.toString(),
-                pageName: page.name,
-                eventTitle: event.title,
-                message: `published ${event.title}`,
-              },
-            }).catch(() => null);
-            await sendNotificationToUser({
-              userId: toUser,
-              title: 'New community event',
-              body,
-              data: {
-                type: 'community_event_published',
-                connectPageId: pageId.toString(),
-                eventId: event._id.toString(),
-                fromUserId: req.user._id.toString(),
-                pageName: page.name,
-                eventTitle: event.title,
-                kind: 'community_event_published',
-              },
-            }).catch(() => null);
-          })
-        );
+        await notifyCommunityEventOnce({
+          type: 'community_event_published',
+          fromUser: req.user._id,
+          userIds: recipientIds,
+          metadata: {
+            kind: 'community_event_published',
+            connectPageId: pageId.toString(),
+            eventId: event._id.toString(),
+            pageName: page.name,
+            eventTitle: event.title,
+            message: `published ${event.title}`,
+          },
+          title: 'New community event',
+          body,
+          data: {
+            connectPageId: pageId.toString(),
+            eventId: event._id.toString(),
+            pageName: page.name,
+            eventTitle: event.title,
+            kind: 'community_event_published',
+          },
+        });
       });
     } catch (e) {
       logger.warn('createEvent notify failed:', e?.message);
@@ -4334,45 +4396,38 @@ const cancelTeamInvite = async (req, res) => {
       const body = `${actorName} cancelled your invite to team ${teamName}${
         event?.title ? ` for ${event.title}` : ''
       }`;
-      await Promise.all(
-        cancelledIds.map(async (toUser) => {
-          await Notification.createNotification({
-            type: 'community_event_team_invite',
-            fromUser: req.user._id,
-            toUser,
-            metadata: {
-              kind: 'community_event_team_invite',
-              inviteStatus: 'cancelled',
-              inviteDecision: 'cancelled',
-              connectPageId: String(team.connectPageId),
-              eventId: String(team.eventId),
-              teamId: String(team._id),
-              pageName: page?.name,
-              eventTitle: event?.title,
-              teamName,
-              message: `cancelled your invite to team ${teamName}`,
-            },
-          }).catch(() => null);
-          await sendNotificationToUser({
-            userId: String(toUser),
-            title: 'Team invite cancelled',
-            body,
-            data: {
-              type: 'community_event_team_invite',
-              inviteStatus: 'cancelled',
-              inviteDecision: 'cancelled',
-              connectPageId: String(team.connectPageId),
-              eventId: String(team.eventId),
-              teamId: String(team._id),
-              fromUserId: req.user._id.toString(),
-              pageName: page?.name,
-              eventTitle: event?.title,
-              teamName,
-              kind: 'community_event_team_invite',
-            },
-          }).catch(() => null);
-        })
-      );
+      await notifyCommunityEventOnce({
+        type: 'community_event_team_invite',
+        fromUser: req.user._id,
+        userIds: cancelledIds,
+        matchFromUser: true,
+        metadata: {
+          kind: 'community_event_team_invite',
+          inviteStatus: 'cancelled',
+          inviteDecision: 'cancelled',
+          connectPageId: String(team.connectPageId),
+          eventId: String(team.eventId),
+          teamId: String(team._id),
+          pageName: page?.name,
+          eventTitle: event?.title,
+          teamName,
+          message: `cancelled your invite to team ${teamName}`,
+        },
+        title: 'Team invite cancelled',
+        body,
+        data: {
+          inviteStatus: 'cancelled',
+          inviteDecision: 'cancelled',
+          connectPageId: String(team.connectPageId),
+          eventId: String(team.eventId),
+          teamId: String(team._id),
+          pageName: page?.name,
+          eventTitle: event?.title,
+          teamName,
+          kind: 'community_event_team_invite',
+        },
+        dedupeHours: 1,
+      });
     } catch (_) {
       /* non-critical */
     }
@@ -4753,12 +4808,12 @@ const reviewEventJoinRequest = async (req, res) => {
     if (!['accept', 'reject'].includes(action)) {
       return sendError(res, 'VALIDATION_FAILED', 'action must be accept or reject');
     }
-    const registration = await CommunityEventRegistration.findById(registrationId);
-    if (!registration || registration.status !== 'pending') {
+    const pending = await CommunityEventRegistration.findById(registrationId);
+    if (!pending || pending.status !== 'pending') {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Join request not found');
     }
-    const event = await CommunityEvent.findById(registration.eventId);
-    const page = await loadPage(registration.connectPageId);
+    const event = await CommunityEvent.findById(pending.eventId);
+    const page = await loadPage(pending.connectPageId);
     if (
       !event ||
       !page ||
@@ -4767,103 +4822,104 @@ const reviewEventJoinRequest = async (req, res) => {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Not allowed');
     }
 
-    if (action === 'reject') {
-      registration.status = 'rejected';
-      registration.reviewedBy = req.user._id;
-      registration.reviewedAt = new Date();
-      await registration.save();
+    const collectJoinNotifyIds = async (registration) => {
       const notifyUserIds = [];
       if (registration.userId) notifyUserIds.push(registration.userId.toString());
       if (registration.teamId) {
-        const team = await CommunityEventTeam.findById(registration.teamId).select('memberIds');
-        (team?.memberIds || []).forEach((id) => {
+        const team = await CommunityEventTeam.findById(registration.teamId).select(
+          'captainId memberIds'
+        );
+        [team?.captainId, ...(team?.memberIds || [])].forEach((id) => {
           const s = id?.toString?.();
           if (s) notifyUserIds.push(s);
         });
       }
+      return notifyUserIds;
+    };
+
+    if (action === 'reject') {
+      const registration = await CommunityEventRegistration.findOneAndUpdate(
+        { _id: registrationId, status: 'pending' },
+        {
+          $set: {
+            status: 'rejected',
+            reviewedBy: req.user._id,
+            reviewedAt: new Date(),
+          },
+        },
+        { new: true }
+      );
+      if (!registration) {
+        return sendError(res, 'RESOURCE_NOT_FOUND', 'Join request not found');
+      }
       const actorName = req.user.fullName || req.user.username || 'Someone';
       const body = `${actorName} declined your request to join ${event.title}`;
-      await Promise.all(
-        [...new Set(notifyUserIds)].map(async (toUser) => {
-          await Notification.createNotification({
-            type: 'community_event_join_rejected',
-            fromUser: req.user._id,
-            toUser,
-            metadata: {
-              kind: 'community_event_join',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              pageName: page.name,
-              eventTitle: event.title,
-              message: `declined your request to join ${event.title}`,
-            },
-          }).catch(() => null);
-          await sendNotificationToUser({
-            userId: toUser,
-            title: 'Event join declined',
-            body,
-            data: {
-              type: 'community_event_join_rejected',
-              connectPageId: event.connectPageId.toString(),
-              eventId: event._id.toString(),
-              fromUserId: req.user._id.toString(),
-              pageName: page.name,
-              eventTitle: event.title,
-              kind: 'community_event_join',
-            },
-          }).catch(() => null);
-        })
-      );
+      await notifyCommunityEventOnce({
+        type: 'community_event_join_rejected',
+        fromUser: req.user._id,
+        userIds: await collectJoinNotifyIds(registration),
+        metadata: {
+          kind: 'community_event_join',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          pageName: page.name,
+          eventTitle: event.title,
+          message: `declined your request to join ${event.title}`,
+        },
+        title: 'Event join declined',
+        body,
+        data: {
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          pageName: page.name,
+          eventTitle: event.title,
+          kind: 'community_event_join',
+        },
+      });
       return sendSuccess(res, 200, 'Join request rejected', { registration });
     }
 
-    const activated = await activatePendingEventRegistration(registration, event, req.user._id);
-    const notifyUserIds = [];
-    if (registration.userId) notifyUserIds.push(registration.userId.toString());
-    if (registration.teamId) {
-      const team = await CommunityEventTeam.findById(registration.teamId).select('memberIds');
-      (team?.memberIds || []).forEach((id) => {
-        const s = id?.toString?.();
-        if (s) notifyUserIds.push(s);
-      });
+    const activated = await activatePendingEventRegistration(pending, event, req.user._id);
+    if (activated.already) {
+      return sendSuccess(
+        res,
+        200,
+        activated.isWaitlisted ? 'Already waitlisted' : 'Already accepted',
+        {
+          registration: activated.registration,
+          isRegistered: activated.isRegistered,
+          isWaitlisted: activated.isWaitlisted,
+        }
+      );
     }
     const actorName = req.user.fullName || req.user.username || 'Someone';
     const body = activated.isWaitlisted
       ? `${actorName} approved your request — you're on the waitlist for ${event.title}`
       : `${actorName} accepted your request to join ${event.title}`;
-    await Promise.all(
-      [...new Set(notifyUserIds)].map(async (toUser) => {
-        await Notification.createNotification({
-          type: 'community_event_join_approved',
-          fromUser: req.user._id,
-          toUser,
-          metadata: {
-            kind: 'community_event_join',
-            connectPageId: event.connectPageId.toString(),
-            eventId: event._id.toString(),
-            pageName: page.name,
-            eventTitle: event.title,
-            message: activated.isWaitlisted
-              ? `approved your request — you're on the waitlist for ${event.title}`
-              : `accepted your request to join ${event.title}`,
-          },
-        }).catch(() => null);
-        await sendNotificationToUser({
-          userId: toUser,
-          title: activated.isWaitlisted ? 'Event waitlist approved' : 'Event join accepted',
-          body,
-          data: {
-            type: 'community_event_join_approved',
-            connectPageId: event.connectPageId.toString(),
-            eventId: event._id.toString(),
-            fromUserId: req.user._id.toString(),
-            pageName: page.name,
-            eventTitle: event.title,
-            kind: 'community_event_join',
-          },
-        }).catch(() => null);
-      })
-    );
+    await notifyCommunityEventOnce({
+      type: 'community_event_join_approved',
+      fromUser: req.user._id,
+      userIds: await collectJoinNotifyIds(activated.registration),
+      metadata: {
+        kind: 'community_event_join',
+        connectPageId: event.connectPageId.toString(),
+        eventId: event._id.toString(),
+        pageName: page.name,
+        eventTitle: event.title,
+        message: activated.isWaitlisted
+          ? `approved your request — you're on the waitlist for ${event.title}`
+          : `accepted your request to join ${event.title}`,
+      },
+      title: activated.isWaitlisted ? 'Event waitlist approved' : 'Event join accepted',
+      body,
+      data: {
+        connectPageId: event.connectPageId.toString(),
+        eventId: event._id.toString(),
+        pageName: page.name,
+        eventTitle: event.title,
+        kind: 'community_event_join',
+      },
+    });
 
     return sendSuccess(res, 200, activated.isWaitlisted ? 'Approved — waitlisted' : 'Join request accepted', {
       registration: activated.registration,
@@ -5211,19 +5267,21 @@ const removeCompetitionSubmission = async (req, res) => {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can remove entries');
     }
 
-    const submission = await CommunityEventSubmission.findOne({
-      _id: submissionId,
-      eventId,
-    });
-    if (!submission || submission.status !== 'active') {
+    const submission = await CommunityEventSubmission.findOneAndUpdate(
+      { _id: submissionId, eventId, status: 'active' },
+      {
+        $set: {
+          status: 'removed_by_host',
+          removedBy: req.user._id,
+          removedAt: new Date(),
+          removeReason: String(reason || '').slice(0, 500),
+        },
+      },
+      { new: true }
+    );
+    if (!submission) {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Submission not found');
     }
-
-    submission.status = 'removed_by_host';
-    submission.removedBy = req.user._id;
-    submission.removedAt = new Date();
-    submission.removeReason = String(reason || '').slice(0, 500);
-    await submission.save();
 
     try {
       if (submission.postId) {
@@ -5247,10 +5305,10 @@ const removeCompetitionSubmission = async (req, res) => {
       if (submission.userId) {
         const actorName = req.user.fullName || req.user.username || 'Someone';
         const body = `${actorName} removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`;
-        await Notification.createNotification({
+        await notifyCommunityEventOnce({
           type: 'community_competition_removed',
           fromUser: req.user._id,
-          toUser: submission.userId,
+          userIds: [submission.userId],
           metadata: {
             kind: 'community_competition_removed',
             connectPageId: event.connectPageId.toString(),
@@ -5259,17 +5317,12 @@ const removeCompetitionSubmission = async (req, res) => {
             eventTitle: event.title,
             message: `removed your competition entry for ${event.title}. Upload a new post, short, or video for this event — counts start fresh.`,
           },
-        });
-        await sendNotificationToUser({
-          userId: submission.userId.toString(),
           title: 'Competition entry removed',
           body,
           data: {
-            type: 'community_competition_removed',
             connectPageId: event.connectPageId.toString(),
             eventId: event._id.toString(),
             submissionId: submission._id.toString(),
-            fromUserId: req.user._id.toString(),
             eventTitle: event.title,
             kind: 'community_competition_removed',
           },
@@ -5881,50 +5934,53 @@ const publishCompetitionShowcase = async (req, res) => {
     await competition.save();
 
     try {
-      const registrantCursor = CommunityEventRegistration.find({
+      const regs = await CommunityEventRegistration.find({
         eventId,
         status: 'active',
-        userId: { $ne: null },
       })
-        .select('userId')
-        .sort({ _id: 1 })
-        .lean()
-        .cursor();
+        .select('userId teamId')
+        .lean();
+      const recipientIds = new Set();
+      regs.forEach((reg) => {
+        const uid = String(reg.userId?._id || reg.userId || '');
+        if (uid) recipientIds.add(uid);
+      });
+      const teamIds = [
+        ...new Set(regs.map((r) => String(r.teamId?._id || r.teamId || '')).filter(Boolean)),
+      ];
+      if (teamIds.length) {
+        const teams = await CommunityEventTeam.find({ _id: { $in: teamIds } })
+          .select('captainId memberIds')
+          .lean();
+        teams.forEach((team) => {
+          [team.captainId, ...(team.memberIds || [])].forEach((id) => {
+            const s = String(id?._id || id || '');
+            if (s) recipientIds.add(s);
+          });
+        });
+      }
       const pageName = page.name || 'community';
-      const body = `Winners are up for ${event.title}`;
-      await forEachInChunks(registrantCursor, NOTIFY_CHUNK_SIZE, async (registrants) => {
-        await Promise.all(
-          registrants.map(async (reg) => {
-            if (!reg.userId) return;
-            await Notification.createNotification({
-              type: 'community_event_showcase_published',
-              fromUser: req.user._id,
-              toUser: reg.userId,
-              metadata: {
-                kind: 'community_event_showcase_published',
-                connectPageId: event.connectPageId.toString(),
-                eventId: event._id.toString(),
-                pageName,
-                eventTitle: event.title,
-                message: `published winners for ${event.title}`,
-              },
-            }).catch(() => null);
-            await sendNotificationToUser({
-              userId: reg.userId.toString(),
-              title: 'Event winners',
-              body,
-              data: {
-                type: 'community_event_showcase_published',
-                connectPageId: event.connectPageId.toString(),
-                eventId: event._id.toString(),
-                fromUserId: req.user._id.toString(),
-                pageName,
-                eventTitle: event.title,
-                kind: 'community_event_showcase_published',
-              },
-            }).catch(() => null);
-          })
-        );
+      await notifyCommunityEventOnce({
+        type: 'community_event_showcase_published',
+        fromUser: req.user._id,
+        userIds: [...recipientIds],
+        metadata: {
+          kind: 'community_event_showcase_published',
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          pageName,
+          eventTitle: event.title,
+          message: `published winners for ${event.title}`,
+        },
+        title: 'Event winners',
+        body: `Winners are up for ${event.title}`,
+        data: {
+          connectPageId: event.connectPageId.toString(),
+          eventId: event._id.toString(),
+          pageName,
+          eventTitle: event.title,
+          kind: 'community_event_showcase_published',
+        },
       });
     } catch (e) {
       logger.warn('showcase notify failed:', e?.message);
