@@ -2712,6 +2712,7 @@ export function CommunityHub({
                             savedEventId = created?.event?._id || null;
                           }
                           if (savedEventId) {
+                            const eventId = savedEventId;
                             const allowedMedia = normalizeAllowedMedia(eventAllowedMedia);
                             const quotaHint =
                               eventQuotaMode === "per_type"
@@ -2731,7 +2732,7 @@ export function CommunityHub({
                                     quota.maxEntriesTotal === 1 ? "y" : "ies"
                                   } total`;
                             if (!eventCompetitionEnabled) {
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: false,
                                 allowedMedia,
                                 ...quota,
@@ -2751,7 +2752,7 @@ export function CommunityHub({
                                   "Enable at least one scoring axis — views, likes, creative, or a custom column."
                                 );
                               }
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: true,
                                 scoringSystem: "points_table",
                                 pointsConfig: cfg,
@@ -2766,7 +2767,7 @@ export function CommunityHub({
                             } else {
                               const rankByJudges = eventLegacyRankBy === "judges";
                               const rankBy = eventLegacyRankBy === "views" ? "views" : "likes";
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: true,
                                 scoringSystem: "legacy",
                                 rankBy,
