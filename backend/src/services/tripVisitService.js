@@ -286,6 +286,10 @@ const findExistingVisit = async (userId, lat, lng, tolerance = 0.01) => {
  * @returns {Object|null} Created TripVisit or null if invalid
  */
 const createTripVisitFromPost = async (post, metadata = {}) => {
+  if (post?._id) {
+    const existingForPost = await TripVisit.findOne({ post: post._id });
+    if (existingForPost) return existingForPost;
+  }
   try {
     // Validate post has location data (address or coordinates)
     // Scenario 5: No location object at all - skip TripVisit creation
@@ -547,7 +551,15 @@ const createTripVisitFromPost = async (post, metadata = {}) => {
       }
     });
     
-    await tripVisit.save();
+    try {
+      await tripVisit.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000 && post?._id) {
+        const raced = await TripVisit.findOne({ post: post._id });
+        if (raced) return raced;
+      }
+      throw saveErr;
+    }
     logger.info(`✅ Created TripVisit ${tripVisit._id} for post ${post._id}: source=${source}, trustLevel=${trustLevel}, verificationStatus=${verificationStatus}, lat=${lat}, lng=${lng}`);
     
     // Log if this will contribute to TripScore

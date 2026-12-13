@@ -2489,9 +2489,20 @@ const createGroupChat = async (req, res) => {
     }
 
     const ownerId = ownerIdOf(page);
+    const groupName = String(name).trim();
+    const existingGroup = await CommunityGroupChat.findOne({
+      connectPageId: pageId,
+      name: groupName,
+    });
+    if (existingGroup) {
+      return sendSuccess(res, 200, 'Group chat already exists', {
+        groupChat: existingGroup,
+        idempotent: true,
+      });
+    }
     const chat = await createChatRoom({
       type: 'community_group',
-      title: String(name).trim(),
+      title: groupName,
       connectPageId: pageId,
       participants: [ownerId, req.user._id].filter(Boolean),
       ownerId,
@@ -2500,7 +2511,7 @@ const createGroupChat = async (req, res) => {
 
     const group = await CommunityGroupChat.create({
       connectPageId: pageId,
-      name: String(name).trim(),
+      name: groupName,
       description: String(description || '').slice(0, 500),
       privacy,
       requireJoinProof: privacy === 'request' ? !!requireJoinProof : false,
@@ -2517,6 +2528,18 @@ const createGroupChat = async (req, res) => {
       groupChat: serializeGroupChat(group, { isMember: true, chatId: chat._id }),
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      const raced = await CommunityGroupChat.findOne({
+        connectPageId: req.params.pageId,
+        name: String(req.body?.name || '').trim(),
+      });
+      if (raced) {
+        return sendSuccess(res, 200, 'Group chat already exists', {
+          groupChat: raced,
+          idempotent: true,
+        });
+      }
+    }
     logger.error('createGroupChat error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to create group chat');
   }

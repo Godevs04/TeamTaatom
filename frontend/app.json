@@ -65,6 +65,7 @@
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "resize",
       "icon": "./assets/icon-1024.png",
       "package": "com.taatom.app",
       "playStoreUrl": "https://play.google.com/store/apps/details?id=com.taatom.app",

@@ -86,6 +86,14 @@ const OrderSchema = new Schema({
 // Indexes for quick lookup
 OrderSchema.index({ connectPageId: 1, createdAt: -1 });
 OrderSchema.index({ userId: 1, createdAt: -1 });
+OrderSchema.index(
+  { userId: 1, connectPageId: 1, itemId: 1 },
+  {
+    unique: true,
+    name: 'one_pending_order_per_item',
+    partialFilterExpression: { paymentStatus: 'pending' },
+  }
+);
 
 module.exports = mongoose.model('Order', OrderSchema);
 

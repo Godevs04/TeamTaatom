@@ -84,6 +84,7 @@ const Locales = () => {
   const [locales, setLocales] = useState([])
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const uploadingRef = useRef(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCountryCode, setSelectedCountryCode] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
@@ -1074,6 +1075,7 @@ const Locales = () => {
 
   const handleUpload = async (e) => {
     e.preventDefault()
+    if (uploadingRef.current) return
     
     if (!formData.files || formData.files.length === 0) {
       toast.error('Please select at least one image')
@@ -1143,6 +1145,7 @@ const Locales = () => {
       return
     }
 
+    uploadingRef.current = true
     setUploading(true)
     try {
       const uploadFormData = new FormData()
@@ -1206,6 +1209,7 @@ const Locales = () => {
       handleError(error, toast, 'Failed to upload locale')
       logger.error('Upload error:', error)
     } finally {
+      uploadingRef.current = false
       setUploading(false)
     }
   }

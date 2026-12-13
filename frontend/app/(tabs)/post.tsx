@@ -15,6 +15,7 @@ import {
   BackHandler,
   Dimensions,
   KeyboardAvoidingView,
+  Keyboard,
   useWindowDimensions,
   FlatList,
   PermissionsAndroid,
@@ -81,6 +82,7 @@ import { Song } from '../../services/songs';
 import { theme } from '../../constants/theme';
 import { ErrorBoundary } from '../../utils/errorBoundary';
 import { validateAndSanitizeCaption } from '../../utils/sanitize';
+import { scrollInputAboveKeyboard } from '../../utils/scrollInputAboveKeyboard';
 import CopyrightConfirmationModal from '../../components/CopyrightConfirmationModal';
 import CustomAlert from '../../components/CustomAlert';
 import { trackFeatureUsage } from '../../services/analytics';
@@ -921,6 +923,55 @@ export default function PostScreen() {
   const { theme, mode } = useTheme();
   const insets = useSafeAreaInsets();
   const { handleScroll } = useScrollToHideNav();
+  const detailsScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const detailsScrollYRef = useRef(0);
+  const focusedComposerInputRef = useRef<ComponentRef<typeof TextInput> | null>(null);
+  const keyboardHeightRef = useRef(0);
+  const [composerKeyboardHeight, setComposerKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = Keyboard.addListener(showEvt, (e) => {
+      const height = e.endCoordinates?.height || 0;
+      keyboardHeightRef.current = height;
+      setComposerKeyboardHeight(height);
+      scrollInputAboveKeyboard(
+        detailsScrollRef,
+        focusedComposerInputRef.current,
+        height,
+        detailsScrollYRef.current,
+        80
+      );
+    });
+    const onHide = Keyboard.addListener(hideEvt, () => {
+      keyboardHeightRef.current = 0;
+      setComposerKeyboardHeight(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
+
+  const onDetailsScroll = useCallback(
+    (e: any) => {
+      detailsScrollYRef.current = e?.nativeEvent?.contentOffset?.y || 0;
+      handleScroll(e);
+    },
+    [handleScroll]
+  );
+
+  const focusComposerInput = useCallback((input: ComponentRef<typeof TextInput> | null) => {
+    focusedComposerInputRef.current = input;
+    scrollInputAboveKeyboard(
+      detailsScrollRef,
+      input,
+      keyboardHeightRef.current,
+      detailsScrollYRef.current,
+      80
+    );
+  }, []);
 
   // Event entry: block at the first step when the quota is already used up,
   // instead of letting the user pick/edit media and fail on the final upload.
@@ -3915,9 +3966,9 @@ export default function PostScreen() {
   return (
     <ErrorBoundary level="route">
     <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       style={{ flex: 1, backgroundColor: theme.colors.background || '#000000' }}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >
       <View style={{ flex: 1, backgroundColor: theme.colors.background || '#000000' }}>
         <View style={StyleSheet.absoluteFill}>
@@ -3939,14 +3990,18 @@ export default function PostScreen() {
               }}
             />
             <ScrollView 
+              ref={detailsScrollRef}
               style={{ flex: 1 }} 
-              contentContainerStyle={{ paddingBottom: Math.max(insets.bottom + 80, 100) }}
+              contentContainerStyle={{
+                paddingBottom: Math.max(insets.bottom + 80, 100) + composerKeyboardHeight,
+              }}
               showsVerticalScrollIndicator={false}
-              onScroll={handleScroll}
+              onScroll={onDetailsScroll}
               scrollEventThrottle={16}
               nestedScrollEnabled={true}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets
             >
 
           <CloudGlassCard
@@ -4321,6 +4376,7 @@ export default function PostScreen() {
                   const [commentCursorPosition, setCommentCursorPosition] = useState<number | undefined>();
                   const [isCommentExpanded, setIsCommentExpanded] = useState(false);
                   const commentInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+                  const placeNameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
                   
                   // Calculate number of lines in comment
                   const commentLines = values.comment ? values.comment.split('\n').length : 0;
@@ -4438,7 +4494,13 @@ export default function PostScreen() {
                             onSelectionChange={(e) => {
                               setCommentCursorPosition(e.nativeEvent.selection.start);
                             }}
-                            onBlur={handleBlur("comment")}
+                            onFocus={() => focusComposerInput(commentInputRef.current)}
+                            onBlur={(e) => {
+                              if (focusedComposerInputRef.current === commentInputRef.current) {
+                                focusedComposerInputRef.current = null;
+                              }
+                              handleBlur("comment")(e);
+                            }}
                             multiline
                             numberOfLines={isCommentExpanded ? undefined : MAX_COLLAPSED_LINES}
                           />
@@ -4575,6 +4637,7 @@ export default function PostScreen() {
                           </LinearGradient>
                         </TouchableOpacity>
                       <TextInput
+                        ref={placeNameInputRef}
                         style={{ 
                           backgroundColor: theme.colors.surfaceSecondary, 
                           borderRadius: theme.borderRadius.lg, 
@@ -4595,6 +4658,7 @@ export default function PostScreen() {
                             setDetectedPlaceData(null);
                           }
                         }}
+                        onFocus={() => focusComposerInput(placeNameInputRef.current)}
                         onBlur={handleBlur("placeName")}
                       />
                       {errors.placeName && touched.placeName && (
@@ -4895,6 +4959,8 @@ export default function PostScreen() {
                   const [captionCursorPosition, setCaptionCursorPosition] = useState<number | undefined>();
                   const [isCaptionExpanded, setIsCaptionExpanded] = useState(false);
                   const captionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+                  const tagsInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+                  const shortPlaceNameInputRef = useRef<ComponentRef<typeof TextInput>>(null);
                   
                   // Calculate number of lines in caption
                   const captionLines = values.caption ? values.caption.split('\n').length : 0;
@@ -5016,7 +5082,13 @@ export default function PostScreen() {
                             onSelectionChange={(e) => {
                               setCaptionCursorPosition(e.nativeEvent.selection.start);
                             }}
-                            onBlur={handleBlur("caption")}
+                            onFocus={() => focusComposerInput(captionInputRef.current)}
+                            onBlur={(e) => {
+                              if (focusedComposerInputRef.current === captionInputRef.current) {
+                                focusedComposerInputRef.current = null;
+                              }
+                              handleBlur("caption")(e);
+                            }}
                             multiline
                             numberOfLines={isCaptionExpanded ? undefined : MAX_COLLAPSED_LINES}
                           />
@@ -5111,6 +5183,7 @@ export default function PostScreen() {
                         <Text style={{ fontSize: theme.typography.small.fontSize, color: theme.colors.textSecondary, marginLeft: theme.spacing.xs }}>(Optional)</Text>
                       </View>
                       <TextInput
+                        ref={tagsInputRef}
                         style={{ 
                           backgroundColor: theme.colors.surfaceSecondary, 
                           borderRadius: theme.borderRadius.lg, 
@@ -5125,6 +5198,7 @@ export default function PostScreen() {
                         placeholderTextColor={theme.colors.textSecondary}
                         value={values.tags}
                         onChangeText={handleChange("tags")}
+                        onFocus={() => focusComposerInput(tagsInputRef.current)}
                         onBlur={handleBlur("tags")}
                       />
                       {errors.tags && touched.tags && (
@@ -5180,6 +5254,7 @@ export default function PostScreen() {
                          </LinearGradient>
                        </TouchableOpacity>
                       <TextInput
+                        ref={shortPlaceNameInputRef}
                         style={{ 
                           backgroundColor: theme.colors.surfaceSecondary, 
                           borderRadius: theme.borderRadius.lg, 
@@ -5199,6 +5274,7 @@ export default function PostScreen() {
                             setDetectedPlaceData(null);
                           }
                         }}
+                        onFocus={() => focusComposerInput(shortPlaceNameInputRef.current)}
                         onBlur={handleBlur("placeName")}
                       />
                       {errors.placeName && touched.placeName && (

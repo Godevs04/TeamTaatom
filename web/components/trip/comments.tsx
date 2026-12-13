@@ -41,6 +41,7 @@ export function TripComments({ postId }: { postId: string }) {
   const [text, setText] = React.useState("");
   const [replyTo, setReplyTo] = React.useState<Comment | null>(null);
   const mentions = useMentionAutocomplete<HTMLInputElement>();
+  const submittingCommentRef = React.useRef(false);
   const validId =
     typeof postId === "string" &&
     postId.length > 0 &&
@@ -80,6 +81,9 @@ export function TripComments({ postId }: { postId: string }) {
       await qc.invalidateQueries({ queryKey: ["post", postId] });
     },
     onError: (e: unknown) => toast.error(getFriendlyErrorMessage(e)),
+    onSettled: () => {
+      submittingCommentRef.current = false;
+    },
   });
 
   const del = useMutation({
@@ -428,7 +432,11 @@ export function TripComments({ postId }: { postId: string }) {
               </div>
               <Button
                 disabled={m.isPending || text.trim().length === 0}
-                onClick={() => m.mutate()}
+                onClick={() => {
+                  if (submittingCommentRef.current) return;
+                  submittingCommentRef.current = true;
+                  m.mutate();
+                }}
               >
                 {m.isPending ? "Posting…" : replyTo ? "Reply" : "Post"}
               </Button>

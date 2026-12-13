@@ -757,9 +757,11 @@ export function CommunityHub({
     if (!manageEventId) return;
     const ev = events.find((e) => e._id === manageEventId);
     if (!ev) return;
-    setScoringSystemDraft(
-      ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
-    );
+    // NEXT RELEASE: restore Points table draft from event
+    // setScoringSystemDraft(
+    //   ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
+    // );
+    setScoringSystemDraft("legacy");
     setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally manageEventId only
   }, [manageEventId]);
@@ -2211,6 +2213,8 @@ export function CommunityHub({
                     </label>
                     {eventCompetitionEnabled ? (
                       <div className="space-y-3">
+                        {/* NEXT RELEASE: uncomment Scoring system tabs (Ranking | Points table). */}
+                        {false && (
                         <div className="flex flex-wrap gap-2">
                           {(
                             [
@@ -2233,6 +2237,7 @@ export function CommunityHub({
                             </button>
                           ))}
                         </div>
+                        )}
                         {scoringSystemDraft === "legacy" ? (
                           <div className="flex flex-wrap gap-2">
                             {(
@@ -2732,7 +2737,8 @@ export function CommunityHub({
                                 ...quota,
                                 submissionsOpen: false,
                               });
-                            } else if (scoringSystemDraft === "points_table") {
+                            } else if (false && scoringSystemDraft === "points_table") {
+                              // NEXT RELEASE: restore Points table save path (remove `false &&`).
                               const cfg = normalizePointsConfig(pointsConfigDraft);
                               const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
                               if (
@@ -4030,11 +4036,13 @@ export function CommunityHub({
                         setEventRegistrationOpen(ev.registrationOpen !== false);
                         setEventCompetitionEnabled(!!ev.competition?.enabled);
                         setEventSubmissionsOpen(ev.competition?.submissionsOpen !== false);
-                        setScoringSystemDraft(
-                          ev.competition?.scoringSystem === "points_table"
-                            ? "points_table"
-                            : "legacy"
-                        );
+                        // NEXT RELEASE: restore Points table draft from event
+                        // setScoringSystemDraft(
+                        //   ev.competition?.scoringSystem === "points_table"
+                        //     ? "points_table"
+                        //     : "legacy"
+                        // );
+                        setScoringSystemDraft("legacy");
                         setPointsConfigDraft(
                           normalizePointsConfig(ev.competition?.pointsConfig)
                         );
@@ -4078,6 +4086,8 @@ export function CommunityHub({
                         Choose how entries are ranked on this event.
                       </p>
                     </div>
+                    {/* NEXT RELEASE: uncomment Scoring mode tabs (Ranking | Points table). */}
+                    {false && (
                     <div className="flex rounded-full bg-slate-200/60 p-1 dark:bg-zinc-800">
                           {(
                             [
@@ -4100,6 +4110,7 @@ export function CommunityHub({
                             </button>
                           ))}
                     </div>
+                    )}
 
                     {scoringSystemDraft === "legacy" ? (
                       <div className="flex flex-wrap gap-2">

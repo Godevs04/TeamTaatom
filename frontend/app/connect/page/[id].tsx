@@ -248,6 +248,8 @@ export default function ConnectPageDetailScreen() {
   // Stores the pending subscription response so onVerify can optimistically
   // flip the UI before the webhook arrives and DB status updates to 'active'.
   const pendingSubscriptionRef = useRef<{ subscriptionId: string; amount: number } | null>(null);
+  const subscribingRef = useRef(false);
+  const checkoutBusyRef = useRef(false);
   const [showPriceModal, setShowPriceModal] = useState(false);
    const [priceInput, setPriceInput] = useState('');
   const [showPayoutInfo, setShowPayoutInfo] = useState(false);
@@ -363,6 +365,8 @@ export default function ConnectPageDetailScreen() {
       onVerify(orderID: string): void {
         logger.info('Cashfree payment verified, orderID:', orderID);
         // Reset loading states on verify
+        checkoutBusyRef.current = false;
+        subscribingRef.current = false;
         setCheckingOut(false);
         setSubscribing(false);
         try {
@@ -438,6 +442,8 @@ export default function ConnectPageDetailScreen() {
         } catch (err) {
           logger.error('Error handling Cashfree onError callback:', err);
         } finally {
+          checkoutBusyRef.current = false;
+          subscribingRef.current = false;
           setCheckingOut(false);
           setSubscribing(false);
         }
@@ -491,8 +497,10 @@ export default function ConnectPageDetailScreen() {
   };
 
   const handleSubscribe = async () => {
-    if (!page || subscribing) return;
+    if (!page || subscribing || subscribingRef.current) return;
+    subscribingRef.current = true;
     if (!isCashfreeNativeAvailable) {
+      subscribingRef.current = false;
       Alert.alert(
         'Dev build required',
         'Subscriptions need the Cashfree native module, which is not available in Expo Go. Install the development build to subscribe.',
@@ -519,11 +527,13 @@ export default function ConnectPageDetailScreen() {
         CFPaymentGatewayService.doSubscriptionPayment(session);
       } else {
         Alert.alert('Error', 'Unable to initiate payment session. Please try again.');
+        subscribingRef.current = false;
         setSubscribing(false);
       }
     } catch (error: any) {
       logger.error('Error creating subscription:', error);
       Alert.alert('Error', error.message || 'Failed to initiate subscription.');
+      subscribingRef.current = false;
       setSubscribing(false);
     }
   };
@@ -577,7 +587,8 @@ export default function ConnectPageDetailScreen() {
   };
 
   const handleBuyItem = async () => {
-    if (!selectedItem) return;
+    if (!selectedItem || checkingOut || checkoutBusyRef.current) return;
+    checkoutBusyRef.current = true;
     
     // Set all fields as touched to trigger any validation indicators
     setBuyerNameTouched(true);
@@ -591,11 +602,13 @@ export default function ConnectPageDetailScreen() {
       deliveryAddress.trim().length >= 10;
 
     if (!isFormValid) {
+      checkoutBusyRef.current = false;
       setCheckoutError('Please resolve the errors below before placing your order.');
       return;
     }
 
     if (!isCashfreeNativeAvailable) {
+      checkoutBusyRef.current = false;
       setCheckoutError('Payments need the Cashfree native module, which is not available in Expo Go. Use a development build to complete purchases.');
       return;
     }
@@ -635,6 +648,7 @@ export default function ConnectPageDetailScreen() {
     } catch (error: any) {
       logger.error('Failed to initiate buy payment:', error);
       setCheckoutError(error.message || 'Failed to initiate payment. Please try again.');
+      checkoutBusyRef.current = false;
       setCheckingOut(false);
     }
   };

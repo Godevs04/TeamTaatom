@@ -1,4 +1,5 @@
 import { api } from "./axios";
+import { newClientRequestId } from "./client-request-id";
 import type { Post } from "../types/post";
 import type { User } from "../types/user";
 import type { Chat, ChatAttachment, ChatMessage } from "../types/chat";
@@ -132,7 +133,10 @@ export async function addComment(
   text: string,
   parentCommentId?: string | null
 ) {
-  const body: { text: string; parentCommentId?: string } = { text };
+  const body: { text: string; parentCommentId?: string; clientRequestId?: string } = {
+    text,
+    clientRequestId: newClientRequestId(),
+  };
   if (parentCommentId) body.parentCommentId = parentCommentId;
   const res = await api.post(`/posts/${postId}/comments`, body);
   return res.data;
@@ -418,6 +422,8 @@ export async function uploadLongVideo(
   onUploadProgress?: (pct: number) => void
 ) {
   const form = new FormData();
+  const { newClientRequestId } = await import("./client-request-id");
+  form.append("clientRequestId", newClientRequestId());
   form.append("video", params.video, params.video.name || "long-video.mp4");
   if (params.caption) form.append("caption", params.caption);
   if (params.durationSeconds != null) form.append("durationSeconds", String(params.durationSeconds));
@@ -515,6 +521,10 @@ export async function createJourneyShortUrl(journeyId: string): Promise<string |
 }
 
 export async function createPost(form: FormData, onUploadProgress?: (pct: number) => void) {
+  if (!form.get("clientRequestId")) {
+    const { newClientRequestId } = await import("./client-request-id");
+    form.append("clientRequestId", newClientRequestId());
+  }
   const res = await api.post("/posts", form, {
     headers: { "Content-Type": undefined } as unknown as Record<string, string>,
     onUploadProgress: (e) => {
@@ -532,6 +542,10 @@ export async function createPost(form: FormData, onUploadProgress?: (pct: number
 }
 
 export async function createShort(form: FormData, onUploadProgress?: (pct: number) => void) {
+  if (!form.get("clientRequestId")) {
+    const { newClientRequestId } = await import("./client-request-id");
+    form.append("clientRequestId", newClientRequestId());
+  }
   const res = await api.post("/shorts", form, {
     headers: { "Content-Type": undefined } as unknown as Record<string, string>,
     timeout: 120_000,

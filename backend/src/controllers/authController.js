@@ -86,6 +86,9 @@ const signup = async (req, res) => {
     return sendSuccess(res, 201, 'Signup successful, please verify OTP sent to your email', { email });
 
   } catch (error) {
+    if (error?.code === 11000) {
+      return sendError(res, 'VAL_2001', 'An account with this email already exists. Please sign in or use a different email.');
+    }
     logger.error('Signup error:', error);
     return sendError(res, 'SRV_6001', 'Error creating account');
   }

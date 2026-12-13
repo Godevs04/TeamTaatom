@@ -390,25 +390,27 @@ const addPostToCollection = async (req, res) => {
       return sendError(res, 'RES_3001', 'Post is not available');
     }
 
-    // Check if post is already in the collection
-    if (collection.posts.some(p => p.toString() === postId)) {
+    const updated = await Collection.findOneAndUpdate(
+      { _id: id, user: req.user._id },
+      {
+        $addToSet: { posts: postId },
+        ...(!collection.coverImage
+          ? { $set: { coverImage: post.imageUrl || post.images?.[0] || post.videoUrl || '' } }
+          : {}),
+      },
+      { new: true }
+    );
+    if (!updated) {
+      return sendError(res, 'RES_3001', 'Collection not found');
+    }
+    if ((collection.posts || []).some((p) => p.toString() === postId.toString())) {
       return sendError(res, 'VAL_2001', 'Post is already in this collection');
     }
-
-    // Add post to collection
-    collection.addPost(postId);
-
-    // Update cover image if collection is empty
-    if (!collection.coverImage) {
-      collection.coverImage = post.imageUrl || post.images?.[0] || post.videoUrl || '';
-    }
-
-    await collection.save();
 
     // Invalidate cache
     await deleteCache(CacheKeys.user(req.user._id.toString()));
 
-    return sendSuccess(res, 200, 'Post added to collection successfully', { collection });
+    return sendSuccess(res, 200, 'Post added to collection successfully', { collection: updated });
   } catch (error) {
     logger.error('Add post to collection error:', error);
     return sendError(res, 'SRV_6001', 'Error adding post to collection');

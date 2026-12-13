@@ -1824,15 +1824,16 @@ const styles = StyleSheet.create({
   editModalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.55)',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     alignItems: 'center',
   },
   editModalOverlayTouchable: {
     flex: 1,
     width: '100%',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     padding: 20,
+    paddingBottom: 28,
   },
   editModalContainerTouchable: {
     width: '100%',

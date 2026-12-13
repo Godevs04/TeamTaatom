@@ -22,9 +22,15 @@ const { cacheWrapper, CacheKeys, CACHE_TTL, deleteCache, deleteCacheByPattern, g
 const { cascadeDeletePost } = require('../utils/cascadeDelete');
 const { sendNotificationToUser } = require('../utils/sendNotification');
 const { startTranscodeWorker, triggerTranscode } = require('../services/videoTranscode');
+const { readClientRequestId } = require('../utils/clientRequestId');
 
 // Start MongoDB-backed transcoding worker
 startTranscodeWorker();
+
+async function findPostByClientRequestId(userId, clientRequestId) {
+  if (!clientRequestId) return null;
+  return Post.findOne({ user: userId, clientRequestId });
+}
 
 /** What notifications call a piece of content: "your video", "your short", "your post". */
 const contentNoun = (postType) => {
@@ -1136,6 +1142,18 @@ const createPost = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Validation failed', { validationErrors: errors.array() });
     }
 
+    const clientRequestId = readClientRequestId(req);
+    const existingPost = await findPostByClientRequestId(req.user._id, clientRequestId);
+    if (existingPost) {
+      const populatedPost = await Post.findById(existingPost._id)
+        .populate('user', 'fullName profilePic')
+        .lean();
+      return sendSuccess(res, 200, 'Post already created', {
+        post: populatedPost,
+        idempotent: true,
+      });
+    }
+
     const {
       resolveEventCompetitionUploadContext,
       communityFieldsFromEventCtx,
@@ -1293,6 +1311,7 @@ const createPost = async (req, res) => {
     // Create post with multiple images - ONLY store storage keys, NOT signed URLs
     const post = new Post({
       user: req.user._id,
+      clientRequestId: clientRequestId || undefined,
       caption,
       // DO NOT store imageUrl or images - they will be generated dynamically
       storageKey: storageKeys[0], // Primary storage key
@@ -1343,7 +1362,23 @@ const createPost = async (req, res) => {
       ...communityFields,
     });
 
-    await post.save();
+    try {
+      await post.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000 && clientRequestId) {
+        const raced = await findPostByClientRequestId(req.user._id, clientRequestId);
+        if (raced) {
+          const populatedPost = await Post.findById(raced._id)
+            .populate('user', 'fullName profilePic')
+            .lean();
+          return sendSuccess(res, 200, 'Post already created', {
+            post: populatedPost,
+            idempotent: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     let eventSubmission = null;
     if (eventCtx) {
@@ -2817,6 +2852,32 @@ const addComment = async (req, res) => {
     }
 
     const { text, parentCommentId = null } = req.body;
+    const clientRequestId = readClientRequestId(req);
+    if (clientRequestId) {
+      const existingByKey = (post.comments || []).find(
+        (c) => String(c.clientRequestId || '') === clientRequestId
+      );
+      if (existingByKey) {
+        return sendSuccess(res, 200, 'Comment already added', {
+          comment: existingByKey,
+          idempotent: true,
+        });
+      }
+    }
+    const normalizedText = String(text || '').trim();
+    const fiveSecAgo = Date.now() - 5000;
+    const recentDup = (post.comments || []).find((c) => {
+      if (String(c.user) !== String(req.user._id)) return false;
+      if (String(c.text || '').trim() !== normalizedText) return false;
+      const created = new Date(c.createdAt).getTime();
+      return Number.isFinite(created) && created >= fiveSecAgo;
+    });
+    if (recentDup) {
+      return sendSuccess(res, 200, 'Comment already added', {
+        comment: recentDup,
+        idempotent: true,
+      });
+    }
 
     // Extract mentions from comment
     const extractedMentions = extractMentions(text || '');
@@ -2832,7 +2893,9 @@ const addComment = async (req, res) => {
 
     let newComment;
     try {
-      newComment = post.addComment(req.user._id, text, parentCommentId || null);
+      newComment = post.addComment(req.user._id, text, parentCommentId || null, {
+        clientRequestId: clientRequestId || undefined,
+      });
     } catch (err) {
       if (err?.code === 'RESOURCE_NOT_FOUND') {
         return sendError(res, 'RES_3001', 'Parent comment not found');
@@ -4088,6 +4151,16 @@ const createShort = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Validation failed', { validationErrors: errors.array() });
     }
 
+    const clientRequestId = readClientRequestId(req);
+    const existingShort = await findPostByClientRequestId(req.user._id, clientRequestId);
+    if (existingShort) {
+      return sendSuccess(res, 200, 'Short already created', {
+        short: existingShort,
+        post: existingShort,
+        idempotent: true,
+      });
+    }
+
     const {
       resolveEventCompetitionUploadContext,
       communityFieldsFromEventCtx,
@@ -4292,6 +4365,7 @@ const createShort = async (req, res) => {
     const postData = {
       _id: shortId,
       user: req.user._id,
+      clientRequestId: clientRequestId || undefined,
       caption,
       imageUrl: thumbnailUrl || '', // Backward compatibility
       thumbnailUrl: thumbnailUrl || '', // New field for clarity
@@ -4354,7 +4428,21 @@ const createShort = async (req, res) => {
     
     const short = new Post(postData);
 
-    await short.save();
+    try {
+      await short.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000 && clientRequestId) {
+        const raced = await findPostByClientRequestId(req.user._id, clientRequestId);
+        if (raced) {
+          return sendSuccess(res, 200, 'Short already created', {
+            short: raced,
+            post: raced,
+            idempotent: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     let eventSubmission = null;
     if (eventCtx) {

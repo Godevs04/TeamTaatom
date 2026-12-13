@@ -296,11 +296,29 @@ const approveTripVisit = async (req, res) => {
       }
     }
 
-    // Update verification status
-    tripVisit.verificationStatus = 'approved';
-    tripVisit.reviewedBy = adminId;
-    tripVisit.reviewedAt = new Date();
-    await tripVisit.save();
+    const claimed = await TripVisit.findOneAndUpdate(
+      {
+        _id: tripVisitId,
+        verificationStatus: { $nin: ['approved', 'rejected'] },
+      },
+      {
+        $set: {
+          verificationStatus: 'approved',
+          reviewedBy: adminId,
+          reviewedAt: new Date(),
+          lat: tripVisit.lat,
+          lng: tripVisit.lng,
+          city: tripVisit.city,
+          country: tripVisit.country,
+          continent: tripVisit.continent,
+        },
+      },
+      { new: true }
+    );
+    if (!claimed) {
+      return sendError(res, 'VAL_2001', 'TripVisit has already been processed');
+    }
+    Object.assign(tripVisit, claimed.toObject ? claimed.toObject() : claimed);
 
     logger.info(`TripVisit ${tripVisitId} approved by admin ${adminId}`);
 
@@ -406,11 +424,24 @@ const rejectTripVisit = async (req, res) => {
       return sendError(res, 'VAL_2001', 'TripVisit is not pending review');
     }
 
-    // Update verification status
-    tripVisit.verificationStatus = 'rejected';
-    tripVisit.reviewedBy = adminId;
-    tripVisit.reviewedAt = new Date();
-    await tripVisit.save();
+    const claimed = await TripVisit.findOneAndUpdate(
+      {
+        _id: tripVisitId,
+        verificationStatus: { $nin: ['approved', 'rejected'] },
+      },
+      {
+        $set: {
+          verificationStatus: 'rejected',
+          reviewedBy: adminId,
+          reviewedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
+    if (!claimed) {
+      return sendError(res, 'VAL_2001', 'TripVisit has already been processed');
+    }
+    Object.assign(tripVisit, claimed.toObject ? claimed.toObject() : claimed);
 
     logger.info(`TripVisit ${tripVisitId} rejected by admin ${adminId}`);
 

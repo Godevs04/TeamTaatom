@@ -297,6 +297,7 @@ export default function CurrentLocationMap() {
   const { isTracking, startJourneyRecording, stopJourneyRecording } = useJourney();
   const [isUploadingWaypoint, setIsUploadingWaypoint] = useState(false);
   const hasPromptedArrivalRef = useRef(false);
+  const captureBusyRef = useRef(false);
   
   const isTrackingRef = useRef(isTracking);
   useEffect(() => {
@@ -811,10 +812,12 @@ export default function CurrentLocationMap() {
   };
 
   const handleCapture = async (type: 'photo' | 'short') => {
+    if (captureBusyRef.current) return;
     if (!userCoords) {
       Alert.alert('GPS Signal Required', 'Please wait for a GPS lock before capturing waypoints.');
       return;
     }
+    captureBusyRef.current = true;
     
     try {
       const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -915,6 +918,7 @@ export default function CurrentLocationMap() {
       logger.error('Failed to upload waypoint:', err);
       Alert.alert('Error', err.message || 'Failed to post waypoint.');
     } finally {
+      captureBusyRef.current = false;
       setIsUploadingWaypoint(false);
     }
   };

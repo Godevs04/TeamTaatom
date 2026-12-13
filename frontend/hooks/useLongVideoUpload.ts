@@ -80,6 +80,7 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
   const [caption, setCaption] = useState('');
   const [video, setVideo] = useState<PickedLongVideo | null>(null);
   const [uploading, setUploading] = useState(false);
+  const publishingRef = useRef(false);
   const [progress, setProgress] = useState(0);
   const [creator, setCreator] = useState<CreatorStatusResponse | null>(null);
   const [checkingAccess, setCheckingAccess] = useState(true);
@@ -292,7 +293,8 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
   }, [creator?.canUpload, uploading, resetThumbnail, generateFrames, openLibrary]);
 
   const publish = useCallback(async () => {
-    if (!video || uploading || !creator?.canUpload) return;
+    if (!video || uploading || publishingRef.current || !creator?.canUpload) return;
+    publishingRef.current = true;
     setUploading(true);
     setProgress(0);
     try {
@@ -340,6 +342,7 @@ export function useLongVideoUpload(options?: { eventId?: string | null }) {
         e instanceof Error ? e.message : parseError(e as any).userMessage || 'Please try again.';
       Alert.alert('Upload failed', message);
     } finally {
+      publishingRef.current = false;
       setUploading(false);
     }
   }, [video, caption, thumbnail, uploading, creator?.canUpload, eventScoped, eventId, router]);

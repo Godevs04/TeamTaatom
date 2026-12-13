@@ -5,6 +5,7 @@ import { isRateLimitError, handleRateLimitError } from '../utils/rateLimitHandle
 import { getApiUrl } from '../utils/config';
 import logger from '../utils/logger';
 import { parseError } from '../utils/errorCodes';
+import { newClientRequestId } from '../utils/clientRequestId';
 
 // Simple in-memory cache and rate-limit friendly helpers
 const postByIdCache = new Map<string, { data: any; expiresAt: number }>();
@@ -244,6 +245,7 @@ export const createPostWithProgress = async (
 ): Promise<{ message: string; post: PostType }> => {
   try {
     const formData = new FormData();
+    formData.append('clientRequestId', newClientRequestId());
     
     // Add all images
     data.images.forEach((image) => {
@@ -332,6 +334,7 @@ export const createPostWithProgress = async (
 export const createPost = async (data: CreatePostData): Promise<{ message: string; post: PostType }> => {
   try {
     const formData = new FormData();
+    formData.append('clientRequestId', newClientRequestId());
     
     // Add all images
     data.images.forEach((image) => {
@@ -476,7 +479,10 @@ export const addComment = async (
 ): Promise<{ message: string; comment: any }> => {
   try {
     postByIdCache.delete(postId);
-    const body: { text: string; parentCommentId?: string } = { text };
+    const body: { text: string; parentCommentId?: string; clientRequestId?: string } = {
+      text,
+      clientRequestId: newClientRequestId(),
+    };
     if (parentCommentId) body.parentCommentId = parentCommentId;
     const response = await api.post(`/api/v1/posts/${postId}/comments`, body);
     postByIdCache.delete(postId);
@@ -693,6 +699,7 @@ export const createShortWithProgress = async (
   try {
     logger.debug('createShortWithProgress service called with data:', data);
     const formData = new FormData();
+    formData.append('clientRequestId', newClientRequestId());
     
     // Add video
     formData.append('video', {
@@ -796,6 +803,7 @@ export const createShort = async (data: CreateShortData): Promise<{ message: str
   try {
     logger.debug('createShort service called with data:', data);
     const formData = new FormData();
+    formData.append('clientRequestId', newClientRequestId());
     
     // Add video
     formData.append('video', {

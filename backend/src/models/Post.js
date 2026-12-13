@@ -28,7 +28,13 @@ const commentSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now
-  }
+  },
+  clientRequestId: {
+    type: String,
+    trim: true,
+    maxlength: 64,
+    default: undefined,
+  },
 });
 
 const postSchema = new mongoose.Schema({
@@ -36,6 +42,13 @@ const postSchema = new mongoose.Schema({
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
     required: true
+  },
+  /** Client-generated key so a double-tap publish cannot insert two posts. */
+  clientRequestId: {
+    type: String,
+    trim: true,
+    maxlength: 64,
+    default: undefined,
   },
   caption: {
     type: String,
@@ -400,6 +413,14 @@ postSchema.index({ tags: 1 }); // For hashtag/tag searches
 postSchema.index({ 'location.coordinates': '2dsphere' }); // For geospatial location queries
 postSchema.index({ likesCount: -1, createdAt: -1 }); // Compound index for sorting popular feed
 postSchema.index({ isHidden: 1, isActive: 1 }); // For filtering visible posts
+postSchema.index(
+  { user: 1, clientRequestId: 1 },
+  {
+    unique: true,
+    sparse: true,
+    name: 'post_create_idempotency',
+  }
+);
 
 // Virtual for comments count
 postSchema.virtual('commentsCount').get(function() {
@@ -457,7 +478,7 @@ postSchema.methods.toggleLike = async function(userId) {
  * Instagram-style: replies nest one level under the root thread
  * (replying to a reply still attaches to the root parent).
  */
-postSchema.methods.addComment = function (userId, text, parentCommentId = null) {
+postSchema.methods.addComment = function (userId, text, parentCommentId = null, extra = {}) {
   if (!this.comments) {
     this.comments = [];
   }
@@ -480,6 +501,7 @@ postSchema.methods.addComment = function (userId, text, parentCommentId = null) 
     text,
     parentCommentId: rootParentId,
     likes: [],
+    clientRequestId: extra.clientRequestId || undefined,
   });
   return this.comments[this.comments.length - 1];
 };

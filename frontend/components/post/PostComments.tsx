@@ -85,6 +85,7 @@ export default function PostComments({
   const insets = useSafeAreaInsets();
   const [newComment, setNewComment] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingCommentRef = useRef(false);
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [likingIds, setLikingIds] = useState<Set<string>>(new Set());
@@ -297,7 +298,8 @@ export default function PostComments({
       return;
     }
 
-    if (isSubmitting) return;
+    if (isSubmitting || submittingCommentRef.current) return;
+    submittingCommentRef.current = true;
 
     const commentText = newComment.trim();
     // One-level threads: reply-to-reply still attaches under the root parent
@@ -342,6 +344,7 @@ export default function PostComments({
         showCustomAlertMessage('Error', 'Failed to add comment. Please try again.', 'error');
       }
     } finally {
+      submittingCommentRef.current = false;
       setIsSubmitting(false);
     }
   };

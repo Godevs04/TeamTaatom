@@ -77,17 +77,34 @@ async function getOrCreateSupportConversation({ userId, reason, refId = null }) 
     });
 
     if (!convo) {
-      // Create new support conversation
-      convo = await Chat.create({
-        type: 'admin_support',
-        participants: [userIdObj, officialUserIdObj],
-        messages: [],
-        relatedEntity: {
-          type: reason,
-          refId: refId ? new mongoose.Types.ObjectId(refId) : null
+      try {
+        convo = await Chat.create({
+          type: 'admin_support',
+          participants: [userIdObj, officialUserIdObj],
+          messages: [],
+          dmPairKey: `support:${userIdObj.toString()}`,
+          relatedEntity: {
+            type: reason,
+            refId: refId ? new mongoose.Types.ObjectId(refId) : null
+          }
+        });
+        logger.info(`Created new admin support conversation for user ${userId}, reason: ${reason}`);
+      } catch (createErr) {
+        if (createErr?.code === 11000) {
+          convo = await Chat.findOne({
+            type: 'admin_support',
+            $or: [
+              { dmPairKey: `support:${userIdObj.toString()}` },
+              { participants: { $all: [userIdObj, officialUserIdObj] } },
+            ],
+          });
+        } else {
+          throw createErr;
         }
-      });
-      logger.info(`Created new admin support conversation for user ${userId}, reason: ${reason}`);
+      }
+      if (!convo) {
+        throw new Error('Failed to create support conversation');
+      }
     } else {
       // Update relatedEntity if refId is provided and different
       if (refId && (!convo.relatedEntity || !convo.relatedEntity.refId || 

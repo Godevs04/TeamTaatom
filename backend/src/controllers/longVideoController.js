@@ -20,6 +20,7 @@ const { buildLongVideoAdSchedule } = require('../services/longVideoAdSchedule');
 const { findRecentView, LONG_VIDEO_VIEW_WINDOW_MS } = require('../services/viewWindow');
 const { deleteCache, deleteCacheByPattern, CacheKeys } = require('../utils/cache');
 const { cascadeDeletePost } = require('../utils/cascadeDelete');
+const { readClientRequestId } = require('../utils/clientRequestId');
 const { getFollowers } = require('../utils/socketBus');
 const { getIO } = require('../socket');
 const {
@@ -349,6 +350,19 @@ async function createLongVideoUpload(req, res) {
       createEventCompetitionSubmission,
     } = require('../utils/communityEventUpload');
 
+    const clientRequestId = readClientRequestId(req);
+    if (clientRequestId) {
+      const existing = await Post.findOne({ user: req.user._id, clientRequestId });
+      if (existing) {
+        const serialized = await hydrateLongVideoUrls(existing, { req });
+        return sendSuccess(res, 200, 'Long video already uploaded', {
+          video: serialized,
+          post: serialized,
+          idempotent: true,
+        });
+      }
+    }
+
     const eventIdRaw = (req.body?.eventId || req.query?.eventId || '').toString().trim();
     let eventCtx = null;
     if (eventIdRaw) {
@@ -436,9 +450,12 @@ async function createLongVideoUpload(req, res) {
 
     const communityFields = eventCtx ? communityFieldsFromEventCtx(eventCtx) : {};
 
-    const post = await Post.create({
+    let post;
+    try {
+    post = await Post.create({
       _id: postId,
       user: req.user._id,
+      clientRequestId: clientRequestId || undefined,
       type: LONG_VIDEO,
       caption,
       source: 'upload',
@@ -457,6 +474,20 @@ async function createLongVideoUpload(req, res) {
       },
       ...communityFields,
     });
+    } catch (createErr) {
+      if (createErr?.code === 11000 && clientRequestId) {
+        const raced = await Post.findOne({ user: req.user._id, clientRequestId });
+        if (raced) {
+          const serialized = await hydrateLongVideoUrls(raced, { req });
+          return sendSuccess(res, 200, 'Long video already uploaded', {
+            video: serialized,
+            post: serialized,
+            idempotent: true,
+          });
+        }
+      }
+      throw createErr;
+    }
 
     // Ensure legacy YouTube unique index never sees nulls on upload posts
     if (post.youtubeVideoId == null || post.youtubeUrl == null || post.youtubeChannelTitle == null) {

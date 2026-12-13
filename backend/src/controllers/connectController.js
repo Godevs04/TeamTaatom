@@ -2576,6 +2576,24 @@ const createBuyOrder = async (req, res) => {
     }
 
     const currency = page.subscriptionCurrency || 'INR';
+    const existingPending = await Order.findOne({
+      userId,
+      connectPageId: pageId,
+      itemId: item._id,
+      paymentStatus: 'pending',
+    }).sort({ createdAt: -1 });
+    if (existingPending?.paymentSessionId) {
+      return sendSuccess(res, 200, 'Existing payment order found', {
+        orderId: existingPending._id,
+        cashfreeOrderId: existingPending.cashfreeOrderId,
+        paymentSessionId: existingPending.paymentSessionId,
+        amount: existingPending.price,
+        currency: existingPending.currency,
+        cashfreeEnvironment: existingPending.cashfreeEnvironment,
+        itemName: existingPending.itemName,
+        idempotent: true,
+      });
+    }
     const ts = Date.now();
     const cashfreeOrderId = `item_ord_${userId}_${ts}`;
 
@@ -2619,7 +2637,31 @@ const createBuyOrder = async (req, res) => {
       paymentStatus: 'pending',
       deliveryStatus: 'pending',
     });
-    await order.save();
+    try {
+      await order.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000) {
+        const raced = await Order.findOne({
+          userId,
+          connectPageId: pageId,
+          itemId: item._id,
+          paymentStatus: 'pending',
+        }).sort({ createdAt: -1 });
+        if (raced) {
+          return sendSuccess(res, 200, 'Existing payment order found', {
+            orderId: raced._id,
+            cashfreeOrderId: raced.cashfreeOrderId,
+            paymentSessionId: raced.paymentSessionId,
+            amount: raced.price,
+            currency: raced.currency,
+            cashfreeEnvironment: raced.cashfreeEnvironment,
+            itemName: raced.itemName,
+            idempotent: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     return sendSuccess(res, 201, 'Payment order created', {
       orderId: order._id,

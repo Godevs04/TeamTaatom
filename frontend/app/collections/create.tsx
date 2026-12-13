@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   View,
   Text,
@@ -70,11 +70,14 @@ export default function CreateCollectionScreen() {
     }
   };
 
+  const submittingRef = useRef(false);
   const handleSubmit = async () => {
     if (!name.trim()) {
       showError('Collection name is required');
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
 
     try {
       setLoading(true);
@@ -89,6 +92,7 @@ export default function CreateCollectionScreen() {
     } catch (error: any) {
       showError(error.message || 'Failed to save collection');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };

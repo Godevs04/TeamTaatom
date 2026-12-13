@@ -814,6 +814,7 @@ export default function CommunityHub({
   };
   const [joiningChatId, setJoiningChatId] = useState<string | null>(null);
   const joiningChatRef = useRef(false);
+  const creatingChatRef = useRef(false);
   const [reviewingRequestId, setReviewingRequestId] = useState<string | null>(null);
   const [regWizardEventId, setRegWizardEventId] = useState<string | null>(null);
   const [regWizardStep, setRegWizardStep] = useState<'choose' | 'individual'>('choose');
@@ -966,6 +967,8 @@ export default function CommunityHub({
 
   const handleCreateChat = async () => {
     if (!chatName.trim()) return;
+    if (creatingChatRef.current) return;
+    creatingChatRef.current = true;
     try {
       setLoading(true);
       await createGroupChat(pageId, {
@@ -980,6 +983,7 @@ export default function CommunityHub({
     } catch (e: any) {
       setError(e?.message || 'Failed to create chat');
     } finally {
+      creatingChatRef.current = false;
       setLoading(false);
     }
   };
@@ -1071,7 +1075,9 @@ export default function CommunityHub({
     const comp = ev.competition;
     setEventCompetitionEnabled(!!comp?.enabled);
     setEventSubmissionsOpen(comp?.submissionsOpen !== false);
-    setScoringSystemDraft(comp?.scoringSystem === 'points_table' ? 'points_table' : 'legacy');
+    // NEXT RELEASE: restore Points table draft from event
+    // setScoringSystemDraft(comp?.scoringSystem === 'points_table' ? 'points_table' : 'legacy');
+    setScoringSystemDraft('legacy');
     setPointsConfigDraft(normalizePointsConfig(comp?.pointsConfig));
     setEventLegacyRankBy(
       comp?.rankMode === 'judges' || comp?.rankMode === 'hybrid'
@@ -1176,26 +1182,27 @@ export default function CommunityHub({
       });
       return;
     }
-    if (scoringSystemDraft === 'points_table') {
-      const cfg = normalizePointsConfig(pointsConfigDraft);
-      const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
-      if (!cfg.views.enabled && !cfg.likes.enabled && !cfg.creative.enabled && !anyCustom) {
-        throw new Error('Enable at least one scoring axis — views, likes, creative, or a custom column.');
-      }
-      await upsertEventCompetition(eventId, {
-        enabled: true,
-        scoringSystem: 'points_table',
-        pointsConfig: cfg,
-        rankBy: 'likes',
-        rankMode: 'engagement',
-        judgeWeight: 50,
-        allowedMedia,
-        ...quota,
-        submissionsOpen: eventSubmissionsOpen,
-        rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${formatEntryQuotaHint()}.`,
-      });
-      return;
-    }
+    // NEXT RELEASE: restore Points table save path
+    // if (scoringSystemDraft === 'points_table') {
+    //   const cfg = normalizePointsConfig(pointsConfigDraft);
+    //   const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
+    //   if (!cfg.views.enabled && !cfg.likes.enabled && !cfg.creative.enabled && !anyCustom) {
+    //     throw new Error('Enable at least one scoring axis — views, likes, creative, or a custom column.');
+    //   }
+    //   await upsertEventCompetition(eventId, {
+    //     enabled: true,
+    //     scoringSystem: 'points_table',
+    //     pointsConfig: cfg,
+    //     rankBy: 'likes',
+    //     rankMode: 'engagement',
+    //     judgeWeight: 50,
+    //     allowedMedia,
+    //     ...quota,
+    //     submissionsOpen: eventSubmissionsOpen,
+    //     rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${formatEntryQuotaHint()}.`,
+    //   });
+    //   return;
+    // }
     const rankByJudges = eventLegacyRankBy === 'judges';
     const rankBy = eventLegacyRankBy === 'views' ? 'views' : 'likes';
     await upsertEventCompetition(eventId, {
@@ -1502,9 +1509,11 @@ export default function CommunityHub({
     if (!manageEventId) return;
     const ev = events.find((e) => e._id === manageEventId);
     if (!ev) return;
-    setScoringSystemDraft(
-      ev.competition?.scoringSystem === 'points_table' ? 'points_table' : 'legacy'
-    );
+    // NEXT RELEASE: restore Points table draft from event
+    // setScoringSystemDraft(
+    //   ev.competition?.scoringSystem === 'points_table' ? 'points_table' : 'legacy'
+    // );
+    setScoringSystemDraft('legacy');
     setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally manageEventId only
   }, [manageEventId]);
@@ -4311,6 +4320,9 @@ export default function CommunityHub({
 
                 {eventCompetitionEnabled ? (
                   <View style={{ gap: 12, marginTop: 12 }}>
+                    {/* NEXT RELEASE: uncomment Scoring system tabs (Ranking | Points table). */}
+                    {false && (
+                    <>
                     <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
                       Scoring system
                     </Text>
@@ -4349,6 +4361,8 @@ export default function CommunityHub({
                         );
                       })}
                     </View>
+                    </>
+                    )}
 
                     {scoringSystemDraft === 'legacy' ? (
                       <View style={{ gap: 8 }}>
@@ -5937,6 +5951,9 @@ export default function CommunityHub({
                   },
                 ]}
               >
+              {/* NEXT RELEASE: uncomment Scoring mode tabs (Ranking | Points table). */}
+              {false && (
+              <>
               <Text style={[styles.rowMeta, { color: muted, fontWeight: '700' }]}>
                 Scoring mode
               </Text>
@@ -5977,6 +5994,8 @@ export default function CommunityHub({
                   );
                 })}
               </View>
+              </>
+              )}
 
               {scoringSystemDraft === 'legacy' ? (
                 <>

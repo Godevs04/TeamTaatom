@@ -9,6 +9,8 @@ const { TAATOM_OFFICIAL_USER_ID, TAATOM_OFFICIAL_USER } = require('../constants/
 const { generateSignedUrl, resolveProfilePic } = require('../services/mediaService');
 const { buildMediaKey, uploadObject, getDownloadUrl } = require('../services/storage');
 const { sendNotificationToUser } = require('../utils/sendNotification');
+const { findOrCreateUserChat } = require('../utils/findOrCreateDmChat');
+const { readClientRequestId } = require('../utils/clientRequestId');
 
 /**
  * Block open/send when the linked Connect community was archived/removed.
@@ -526,7 +528,7 @@ exports.getChat = async (req, res) => {
         } else {
           // Regular user chat
           logger.info('📝 [getChat] Creating user_chat');
-          const newChat = await Chat.create({ participants: [userIdObj, otherUserIdObj], messages: [] });
+          const newChat = await findOrCreateUserChat(userIdObj, otherUserIdObj);
           // Populate the newly created chat
           chat = await Chat.findById(newChat._id)
             .populate('participants', 'fullName username profilePic profilePicStorageKey')
@@ -1010,10 +1012,24 @@ exports.sendMessageToRoom = async (req, res) => {
     }
 
     // Add message
+    const clientMessageId = readClientRequestId(req);
+    if (clientMessageId) {
+      const existingMsg = (chat.messages || []).find(
+        (m) => String(m.clientMessageId || '') === clientMessageId
+      );
+      if (existingMsg) {
+        return sendSuccess(res, 200, 'Message already sent', {
+          message: existingMsg,
+          chatId: chat._id,
+          idempotent: true,
+        });
+      }
+    }
     const message = { sender: userId, text: text || '', timestamp: new Date() };
     if (attachments && attachments.length > 0) {
       message.attachments = attachments;
     }
+    if (clientMessageId) message.clientMessageId = clientMessageId;
     chat.messages.push(message);
     await chat.save();
 
@@ -1487,11 +1503,7 @@ exports.sendMessage = async (req, res) => {
       } else {
         // Regular user chat
         logger.info('📝 [sendMessage] Creating user_chat');
-        chat = await Chat.create({ 
-          type: 'user_chat',
-          participants: [userIdObj, otherUserIdObj], 
-          messages: [] 
-        });
+        chat = await findOrCreateUserChat(userIdObj, otherUserIdObj);
         logger.info('✅ [sendMessage] Created user_chat', {
           chatId: chat._id.toString()
         });
@@ -1525,10 +1537,24 @@ exports.sendMessage = async (req, res) => {
       chatId: chat._id.toString()
     });
 
+    const clientMessageId = readClientRequestId(req);
+    if (clientMessageId) {
+      const existingMsg = (chat.messages || []).find(
+        (m) => String(m.clientMessageId || '') === clientMessageId
+      );
+      if (existingMsg) {
+        return sendSuccess(res, 200, 'Message already sent', {
+          message: existingMsg,
+          chatId: chat._id,
+          idempotent: true,
+        });
+      }
+    }
     const message = { sender: userId, text: text || '', timestamp: new Date() };
     if (attachments && attachments.length > 0) {
       message.attachments = attachments;
     }
+    if (clientMessageId) message.clientMessageId = clientMessageId;
     chat.messages.push(message);
     
     // Update conversation status for admin_support chats

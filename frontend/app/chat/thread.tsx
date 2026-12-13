@@ -206,6 +206,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
     [isDark, theme]
   );
   const [input, setInput] = useState('');
+  const sendingRef = useRef(false);
   const [isTyping, setIsTyping] = useState(false);
   const [isOnline, setIsOnline] = useState(false);
   const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
@@ -1037,6 +1038,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
   }, [sortedMessages, otherUser, chatId]);
 
   const handleSend = async () => {
+    if (sendingRef.current) return;
     if (isRoomBasedChat(chatType) && !canSendMessages) {
       Alert.alert(
         'Messaging restricted',
@@ -1047,6 +1049,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
       return;
     }
     if (!input.trim() && pendingAttachments.length === 0) return;
+    sendingRef.current = true;
     // Trim so trailing newlines don't inflate bubble height
     const messageText = input.trim();
     const attachmentsToSend = [...pendingAttachments];
@@ -1087,9 +1090,10 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
       const endpoint = isGroupChat
         ? `/chat/room/${chatId}/messages`
         : `/chat/${otherUser._id}/messages`;
-      const payload: { text?: string; attachments?: ChatAttachment[] } = {};
+      const payload: { text?: string; attachments?: ChatAttachment[]; clientRequestId?: string } = {};
       if (messageText) payload.text = messageText;
       if (attachmentsToSend.length > 0) payload.attachments = attachmentsToSend;
+      payload.clientRequestId = `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
       const res = await api.post(endpoint, payload);
       
       if ((window as any).messageFallbackTimeout) {
@@ -1110,6 +1114,8 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
       logger.error('Error sending message:', e);
       setInput(messageText);
       Alert.alert('Error', 'Failed to send message. Please try again.');
+    } finally {
+      sendingRef.current = false;
     }
   };
 
