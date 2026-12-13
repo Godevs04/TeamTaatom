@@ -50,6 +50,7 @@ const MessageSchema = new Schema({
   deletedAt: { type: Date, default: null },
   // Group system lines (admin promote/demote announcements)
   isSystem: { type: Boolean, default: false },
+  clientMessageId: { type: String, trim: true, maxlength: 64, default: undefined },
 });
 
 // Ensure message has either text, attachments, or is marked as deleted
@@ -160,7 +161,13 @@ const ChatSchema = new Schema({
     type: Types.ObjectId,
     ref: 'SuperAdmin',
     default: null
-  }
+  },
+  /** Sorted `userA:userB` for 1:1 DMs so GET/send cannot create two rooms. */
+  dmPairKey: {
+    type: String,
+    trim: true,
+    default: undefined,
+  },
 }, { timestamps: true });
 
 // Database indexes for performance optimization
@@ -168,5 +175,15 @@ ChatSchema.index({ participants: 1 }); // For finding chats by participants
 ChatSchema.index({ 'messages.timestamp': -1 }); // For sorting messages by timestamp
 ChatSchema.index({ updatedAt: -1 }); // For sorting chats by last update
 ChatSchema.index({ 'participants': 1, updatedAt: -1 }); // Compound index for user's chats
+ChatSchema.index(
+  { type: 1, dmPairKey: 1 },
+  {
+    unique: true,
+    name: 'chat_dm_pair_unique',
+    partialFilterExpression: {
+      dmPairKey: { $exists: true, $type: 'string', $gt: '' },
+    },
+  }
+);
 
 module.exports = mongoose.model('Chat', ChatSchema);

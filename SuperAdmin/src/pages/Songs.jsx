@@ -212,6 +212,7 @@ const Songs = () => {
   const [songs, setSongs] = useState([])
   const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const uploadingRef = useRef(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
   const [selectedGenre, setSelectedGenre] = useState('all')
@@ -539,6 +540,7 @@ const Songs = () => {
 
   const handleUpload = async (e) => {
     e.preventDefault()
+    if (uploadingRef.current) return
     
     if (!formData.file) {
       toast.error('Please select a song file')
@@ -585,6 +587,7 @@ const Songs = () => {
       durationInSeconds = Math.round(minutes * 60)
     }
 
+    uploadingRef.current = true
     setUploading(true)
     try {
       const uploadFormData = new FormData()
@@ -608,6 +611,7 @@ const Songs = () => {
       handleError(error, toast, 'Failed to upload song')
       logger.error('Upload error:', error)
     } finally {
+      uploadingRef.current = false
       setUploading(false)
     }
   }

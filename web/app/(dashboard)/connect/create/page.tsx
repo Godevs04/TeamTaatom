@@ -29,6 +29,7 @@ export default function ConnectCreatePage() {
   const [profileFile, setProfileFile] = React.useState<File | null>(null);
   const [bannerFile, setBannerFile] = React.useState<File | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   const limitQuery = useQuery({
     queryKey: ["connect-my-pages"],
@@ -64,6 +65,8 @@ export default function ConnectCreatePage() {
       toast.error("Name must be at least 3 characters.");
       return;
     }
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const fd = new FormData();
@@ -91,6 +94,7 @@ export default function ConnectCreatePage() {
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

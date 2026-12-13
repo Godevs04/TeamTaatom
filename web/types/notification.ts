@@ -69,6 +69,7 @@ export type Notification = {
     groupChatId?: string;
     eventId?: string;
     eventTitle?: string;
+    changeKind?: string;
     teamId?: string;
     teamName?: string;
     submissionId?: string;

@@ -294,6 +294,7 @@ const FeatureFlags = () => {
   const isMountedRef = useRef(true)
   const abortControllerRef = useRef(null)
   const updatingFlagsRef = useRef(new Set()) // Track flags being updated
+  const creatingFlagRef = useRef(false)
   const flagStateCacheRef = useRef(new Map()) // Cache previous states for rollback
   const pendingConfirmationsRef = useRef(new Map()) // Track pending confirmations
 
@@ -598,6 +599,8 @@ const FeatureFlags = () => {
       toast.error('Name and description are required')
       return
     }
+    if (creatingFlagRef.current) return
+    creatingFlagRef.current = true
     
     setIsLoading(true)
     try {
@@ -619,6 +622,7 @@ const FeatureFlags = () => {
       logger.error('Failed to create feature flag:', error)
       toast.error(error.response?.data?.message || 'Failed to create feature flag')
     } finally {
+      creatingFlagRef.current = false
       setIsLoading(false)
     }
   }
@@ -1052,6 +1056,7 @@ const FeatureFlags = () => {
           <button
             onClick={handleCreateFlag}
             className="btn btn-primary"
+            disabled={isLoading}
           >
             Create Feature Flag
           </button>

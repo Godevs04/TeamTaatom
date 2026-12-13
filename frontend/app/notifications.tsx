@@ -626,8 +626,56 @@ export default function NotificationsScreen() {
     );
   };
 
-  const groupNotificationsByTime = (notifications: Notification[]): NotificationSection[] => {
-    if (!notifications?.length) return [];
+  const collapseDuplicateEventNotifications = (list: Notification[]): Notification[] => {
+    const seen = new Set<string>();
+    const out: Notification[] = [];
+    for (const n of list) {
+      const m = n?.metadata || {};
+      const eventId = String(m.eventId || '');
+      const groupChatId = String(m.groupChatId || '');
+      const fromId = String(n.fromUser?._id || '');
+      const collapseTypes = new Set([
+        'community_event_showcase_published',
+        'community_event_published',
+        'community_event_settings_updated',
+        'community_event_reminder',
+        'community_competition_closing',
+        'community_event_waitlist_promoted',
+        'community_event_join',
+        'community_event_join_approved',
+        'community_event_join_rejected',
+        'community_event_team_invite',
+        'community_competition_removed',
+        'community_group_join',
+        'community_group_join_approved',
+      ]);
+      const connectJoin =
+        n.type === 'follow_request' &&
+        (m.kind === 'connect_page_follow' || !!m.connectPageId);
+      const key = connectJoin
+        ? `follow_request:${fromId}:${String(m.connectPageId || '')}`
+        : collapseTypes.has(n.type) && (eventId || groupChatId)
+          ? [
+              n.type,
+              eventId,
+              groupChatId,
+              String(m.changeKind || ''),
+              String(m.teamId || ''),
+              String(m.inviteStatus || ''),
+              String(m.submissionId || ''),
+              fromId,
+            ].join(':')
+          : String(n._id);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(n);
+    }
+    return out;
+  };
+
+  const groupNotificationsByTime = (rawNotifications: Notification[]): NotificationSection[] => {
+    if (!rawNotifications?.length) return [];
+    const notifications = collapseDuplicateEventNotifications(rawNotifications);
 
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());

@@ -2,6 +2,7 @@ import api from './api';
 import { PostType } from '../types/post';
 import { isRateLimitError, handleRateLimitError } from '../utils/rateLimitHandler';
 import { parseError } from '../utils/errorCodes';
+import { newClientRequestId } from '../utils/clientRequestId';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -167,6 +168,7 @@ export const uploadLongVideo = async (
   onProgress?: (progress: number) => void
 ): Promise<LongVideoResponse & { eventEntry?: boolean; submission?: { _id?: string } | null }> => {
   const formData = new FormData();
+  formData.append('clientRequestId', newClientRequestId());
   formData.append('video', {
     uri: params.videoUri,
     type: params.videoType || 'video/mp4',

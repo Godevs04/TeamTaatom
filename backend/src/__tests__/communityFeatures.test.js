@@ -15,6 +15,7 @@ const mockEventFind = jest.fn();
 
 jest.mock('../models/Notification', () => ({
   createNotification: (...args) => mockCreateNotification(...args),
+  exists: jest.fn().mockResolvedValue(null),
 }));
 jest.mock('../utils/sendNotification', () => ({
   sendNotificationToUser: (...args) => mockSendPush(...args),
@@ -974,6 +975,78 @@ describe('Notification model includes admin moderation types', () => {
     expect(src).toMatch(/connect_admin_change_request/);
     expect(src).toMatch(/connect_admin_change_accepted/);
     expect(src).toMatch(/connect_admin_change_rejected/);
+  });
+});
+
+describe('Community event notifications are not sent twice', () => {
+  test('communityController dedupes showcase and event-published notifies', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(
+      path.join(__dirname, '../controllers/communityController.js'),
+      'utf8'
+    );
+    expect(src).toMatch(/notifyCommunityEventOnce/);
+    expect(src).toMatch(/notifyUsersOnce/);
+    expect(src).toMatch(/community_event_showcase_published/);
+    expect(src).toMatch(/community_event_settings_updated/);
+    expect(src).toMatch(/community_event_join/);
+    expect(src).toMatch(/community_event_team_invite/);
+  });
+});
+
+describe('notifyUsersOnce skips duplicates', () => {
+  test('buildDedupeQuery keys event, team, and invite status', () => {
+    const { buildDedupeQuery, uniqueRecipientIds } = require('../utils/notifyOnce');
+    const q = buildDedupeQuery({
+      type: 'community_event_team_invite',
+      toUser: 'u1',
+      fromUser: 'host',
+      matchFromUser: true,
+      since: new Date('2026-01-01'),
+      metadata: {
+        eventId: 'e1',
+        teamId: 't1',
+        inviteStatus: 'pending',
+      },
+    });
+    expect(q.type).toBe('community_event_team_invite');
+    expect(q.fromUser).toBe('host');
+    expect(q['metadata.eventId']).toBe('e1');
+    expect(q['metadata.teamId']).toBe('t1');
+    expect(q['metadata.inviteStatus']).toBe('pending');
+    expect(uniqueRecipientIds(['a', 'a', 'host'], 'host')).toEqual(['a']);
+  });
+});
+
+describe('Views are never below likes', () => {
+  const { coerceViewsAtLeastLikes } = require('../utils/engagementCounts');
+
+  test('bumps views up to likes and never goes negative', () => {
+    expect(coerceViewsAtLeastLikes(0, 2)).toEqual({ likes: 2, views: 2 });
+    expect(coerceViewsAtLeastLikes(1, 2)).toEqual({ likes: 2, views: 2 });
+    expect(coerceViewsAtLeastLikes(5, 2)).toEqual({ likes: 2, views: 5 });
+    expect(coerceViewsAtLeastLikes(null, 3)).toEqual({ likes: 3, views: 3 });
+    expect(coerceViewsAtLeastLikes(-1, -4)).toEqual({ likes: 0, views: 0 });
+  });
+});
+
+describe('Event create is idempotent', () => {
+  test('createEvent dedupes by idempotency key and recent title+start', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const controllerSrc = fs.readFileSync(
+      path.join(__dirname, '../controllers/communityController.js'),
+      'utf8'
+    );
+    const modelSrc = fs.readFileSync(
+      path.join(__dirname, '../models/CommunityEvent.js'),
+      'utf8'
+    );
+    expect(controllerSrc).toMatch(/findDuplicateCreateEvent/);
+    expect(controllerSrc).toMatch(/createIdempotencyKey/);
+    expect(controllerSrc).toMatch(/Event already created/);
+    expect(modelSrc).toMatch(/event_create_idempotency/);
   });
 });
 

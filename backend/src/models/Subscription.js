@@ -102,6 +102,14 @@ SubscriptionSchema.index(
   { userId: 1, connectPageId: 1, status: 1 },
   { name: 'user_page_status' }
 );
+SubscriptionSchema.index(
+  { userId: 1, connectPageId: 1 },
+  {
+    unique: true,
+    name: 'one_open_subscription_per_page',
+    partialFilterExpression: { status: { $in: ['initialized', 'active'] } },
+  }
+);
 
 // For webhook lookups
 SubscriptionSchema.index({ cashfreeSubscriptionId: 1 });

@@ -188,6 +188,18 @@ const uploadSongFile = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Title and artist are required');
     }
 
+    const recentSong = await Song.findOne({
+      title: String(title).trim(),
+      artist: String(artist).trim(),
+      createdAt: { $gte: new Date(Date.now() - 15 * 1000) },
+    }).sort({ createdAt: -1 });
+    if (recentSong) {
+      return sendSuccess(res, 200, 'Song already uploaded', {
+        song: recentSong,
+        idempotent: true,
+      });
+    }
+
     // Validate audio file
     const allowedTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/m4a', 'audio/x-m4a'];
     if (!allowedTypes.includes(songFile.mimetype)) {

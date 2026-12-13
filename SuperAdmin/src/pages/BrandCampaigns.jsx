@@ -350,6 +350,7 @@ const BrandCampaigns = () => {
   const [campaigns, setCampaigns] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const savingRef = useRef(false)
   const [composerOpen, setComposerOpen] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm())
@@ -482,6 +483,8 @@ const BrandCampaigns = () => {
   })
 
   const saveDraft = async () => {
+    if (savingRef.current) return
+    savingRef.current = true
     setSaving(true)
     try {
       const body = buildBody()
@@ -498,11 +501,14 @@ const BrandCampaigns = () => {
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to save')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }
 
   const executePublish = async () => {
+    if (savingRef.current) return
+    savingRef.current = true
     setSaving(true)
     try {
       let id = editingId
@@ -522,6 +528,7 @@ const BrandCampaigns = () => {
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to publish')
     } finally {
+      savingRef.current = false
       setSaving(false)
     }
   }

@@ -26,14 +26,20 @@ export default function CreateCollectionPage() {
     onError: (e: unknown) => {
       toast.error(getFriendlyErrorMessage(e));
     },
+    onSettled: () => {
+      submittingRef.current = false;
+    },
   });
 
+  const submittingRef = React.useRef(false);
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || create.isPending) return;
     if (!name.trim()) {
       toast.error("Name is required");
       return;
     }
+    submittingRef.current = true;
     create.mutate();
   };
 

@@ -360,6 +360,17 @@ function canUploadEntryKind(
   return used < cap;
 }
 
+function newEventIdempotencyKey(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // fall through
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
 /** When entry upload buttons may appear (schedule + competition window). */
 function getEventSubmissionGate(
   ev: CommunityEvent | null | undefined
@@ -487,12 +498,16 @@ function buildStandingsColumns(opts: {
     cols.push({
       key: "likes",
       label: "Likes",
-      value: (row) => Math.round(Number(row.likes) || 0),
+      value: (row) => Math.max(0, Math.round(Number(row.likes) || 0)),
     });
     cols.push({
       key: "views",
       label: "Views",
-      value: (row) => Math.round(Number(row.views) || 0),
+      value: (row) => {
+        const likes = Math.max(0, Math.round(Number(row.likes) || 0));
+        const views = Math.max(0, Math.round(Number(row.views) || 0));
+        return Math.max(views, likes);
+      },
     });
     cols.push({
       key: "judge",
@@ -665,6 +680,9 @@ export function CommunityHub({
   const [showCreateEvent, setShowCreateEvent] = React.useState(false);
   const [createEventStep, setCreateEventStep] = React.useState<0 | 1 | 2>(0);
   const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
+  const [savingEvent, setSavingEvent] = React.useState(false);
+  const savingEventRef = React.useRef(false);
+  const eventIdempotencyKeyRef = React.useRef(newEventIdempotencyKey());
   const [showcaseByEvent, setShowcaseByEvent] = React.useState<
     Record<string, NonNullable<NonNullable<CommunityEvent["competition"]>["showcase"]>>
   >({});
@@ -681,6 +699,9 @@ export function CommunityHub({
   const [joiningCompetitionTeamId, setJoiningCompetitionTeamId] = React.useState<string | null>(
     null
   );
+  const joiningCompetitionTeamRef = React.useRef(false);
+  const [joiningChatId, setJoiningChatId] = React.useState<string | null>(null);
+  const [reviewingRequestId, setReviewingRequestId] = React.useState<string | null>(null);
   const { user: authUser } = useAuth();
   const myUsername = authUser?.username || "";
   const [regWizardEventId, setRegWizardEventId] = React.useState<string | null>(null);
@@ -717,6 +738,8 @@ export function CommunityHub({
   const [pointsConfigDraft, setPointsConfigDraft] =
     React.useState<CompetitionPointsConfig>(DEFAULT_POINTS_CONFIG);
   const [pointsSaving, setPointsSaving] = React.useState(false);
+  const [publishingShowcase, setPublishingShowcase] = React.useState(false);
+  const publishingShowcaseRef = React.useRef(false);
   const [newColumnLabel, setNewColumnLabel] = React.useState("");
   const [activeEventId, setActiveEventId] = React.useState<string | null>(null);
   const [requests, setRequests] = React.useState<CommunityJoinRequest[]>([]);
@@ -734,9 +757,11 @@ export function CommunityHub({
     if (!manageEventId) return;
     const ev = events.find((e) => e._id === manageEventId);
     if (!ev) return;
-    setScoringSystemDraft(
-      ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
-    );
+    // NEXT RELEASE: restore Points table draft from event
+    // setScoringSystemDraft(
+    //   ev.competition?.scoringSystem === "points_table" ? "points_table" : "legacy"
+    // );
+    setScoringSystemDraft("legacy");
     setPointsConfigDraft(normalizePointsConfig(ev.competition?.pointsConfig));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentionally manageEventId only
   }, [manageEventId]);
@@ -900,7 +925,8 @@ export function CommunityHub({
 
   const handleJoinCompetition = async (ev: CommunityEvent) => {
     const teamId = ev.myTeam?._id;
-    if (!teamId || joiningCompetitionTeamId === teamId) return;
+    if (!teamId || joiningCompetitionTeamRef.current || joiningCompetitionTeamId === teamId) return;
+    joiningCompetitionTeamRef.current = true;
     setJoiningCompetitionTeamId(teamId);
     try {
       const res = await joinCompetitionForTeam(teamId);
@@ -914,6 +940,7 @@ export function CommunityHub({
       toast.error(getFriendlyErrorMessage(e));
       await refreshAfterEventChange(ev._id).catch(() => undefined);
     } finally {
+      joiningCompetitionTeamRef.current = false;
       setJoiningCompetitionTeamId((id) => (id === teamId ? null : id));
     }
   };
@@ -1591,8 +1618,14 @@ export function CommunityHub({
                         <Button
                           size="sm"
                           className="h-8 rounded-full px-3 text-xs"
-                          disabled={g.privacy === "invite" || !!g.joinRequestPending}
+                          disabled={
+                            g.privacy === "invite" ||
+                            !!g.joinRequestPending ||
+                            joiningChatId === g._id
+                          }
                           onClick={async () => {
+                            if (joiningChatId) return;
+                            setJoiningChatId(g._id);
                             try {
                               await joinGroupChat(g._id, {
                                 proofText: g.requireJoinProof ? "Membership proof" : "",
@@ -1601,6 +1634,8 @@ export function CommunityHub({
                               await load();
                             } catch (e) {
                               toast.error(getFriendlyErrorMessage(e));
+                            } finally {
+                              setJoiningChatId(null);
                             }
                           }}
                         >
@@ -1626,10 +1661,17 @@ export function CommunityHub({
                     <div className="flex gap-2">
                       <Button
                         size="sm"
+                        disabled={reviewingRequestId === r._id}
                         onClick={async () => {
-                          await reviewGroupJoinRequest(r._id, "accept");
-                          setRequests((prev) => prev.filter((x) => x._id !== r._id));
-                          await load();
+                          if (reviewingRequestId) return;
+                          setReviewingRequestId(r._id);
+                          try {
+                            await reviewGroupJoinRequest(r._id, "accept");
+                            setRequests((prev) => prev.filter((x) => x._id !== r._id));
+                            await load();
+                          } finally {
+                            setReviewingRequestId(null);
+                          }
                         }}
                       >
                         Accept
@@ -1648,8 +1690,14 @@ export function CommunityHub({
                             variant: "destructive",
                           });
                           if (!ok) return;
-                          await reviewGroupJoinRequest(r._id, "reject");
-                          setRequests((prev) => prev.filter((x) => x._id !== r._id));
+                          if (reviewingRequestId) return;
+                          setReviewingRequestId(r._id);
+                          try {
+                            await reviewGroupJoinRequest(r._id, "reject");
+                            setRequests((prev) => prev.filter((x) => x._id !== r._id));
+                          } finally {
+                            setReviewingRequestId(null);
+                          }
                         }}
                       >
                         Reject
@@ -2165,6 +2213,8 @@ export function CommunityHub({
                     </label>
                     {eventCompetitionEnabled ? (
                       <div className="space-y-3">
+                        {/* NEXT RELEASE: uncomment Scoring system tabs (Ranking | Points table). */}
+                        {false && (
                         <div className="flex flex-wrap gap-2">
                           {(
                             [
@@ -2187,6 +2237,7 @@ export function CommunityHub({
                             </button>
                           ))}
                         </div>
+                        )}
                         {scoringSystemDraft === "legacy" ? (
                           <div className="flex flex-wrap gap-2">
                             {(
@@ -2509,6 +2560,7 @@ export function CommunityHub({
                         size="sm"
                         variant="outline"
                         className="h-10 rounded-full px-4"
+                        disabled={savingEvent}
                         onClick={() => setCreateEventStep((s) => (s === 2 ? 1 : 0))}
                       >
                         Back
@@ -2534,7 +2586,11 @@ export function CommunityHub({
                     <Button
                       size="sm"
                       className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
+                      disabled={savingEvent}
                       onClick={async () => {
+                        if (savingEventRef.current) return;
+                        savingEventRef.current = true;
+                        setSavingEvent(true);
                         try {
                           if (!eventStarts.trim()) throw new Error("Pick a start date and time");
                           const tz = normalizeTimeZone(eventTimeZone);
@@ -2610,6 +2666,9 @@ export function CommunityHub({
                             ...quota,
                             registrationOpen: eventRegistrationOpen,
                           };
+                          if (!editingEventId) {
+                            payload.idempotencyKey = eventIdempotencyKeyRef.current;
+                          }
                           if (eventCoverStorageKey) {
                             payload.coverImage = eventCoverStorageKey;
                           } else if (eventCoverCleared) {
@@ -2653,6 +2712,7 @@ export function CommunityHub({
                             savedEventId = created?.event?._id || null;
                           }
                           if (savedEventId) {
+                            const eventId = savedEventId;
                             const allowedMedia = normalizeAllowedMedia(eventAllowedMedia);
                             const quotaHint =
                               eventQuotaMode === "per_type"
@@ -2672,13 +2732,14 @@ export function CommunityHub({
                                     quota.maxEntriesTotal === 1 ? "y" : "ies"
                                   } total`;
                             if (!eventCompetitionEnabled) {
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: false,
                                 allowedMedia,
                                 ...quota,
                                 submissionsOpen: false,
                               });
-                            } else if (scoringSystemDraft === "points_table") {
+                            } else if (false && scoringSystemDraft === "points_table") {
+                              // NEXT RELEASE: restore Points table save path (remove `false &&`).
                               const cfg = normalizePointsConfig(pointsConfigDraft);
                               const anyCustom = (cfg.customColumns || []).some((c) => c.enabled);
                               if (
@@ -2691,7 +2752,7 @@ export function CommunityHub({
                                   "Enable at least one scoring axis — views, likes, creative, or a custom column."
                                 );
                               }
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: true,
                                 scoringSystem: "points_table",
                                 pointsConfig: cfg,
@@ -2706,7 +2767,7 @@ export function CommunityHub({
                             } else {
                               const rankByJudges = eventLegacyRankBy === "judges";
                               const rankBy = eventLegacyRankBy === "views" ? "views" : "likes";
-                              await upsertEventCompetition(savedEventId, {
+                              await upsertEventCompetition(eventId, {
                                 enabled: true,
                                 scoringSystem: "legacy",
                                 rankBy,
@@ -2750,20 +2811,35 @@ export function CommunityHub({
                           setEditingEventId(null);
                           setCreateEventStep(0);
                           setShowCreateEvent(false);
+                          eventIdempotencyKeyRef.current = newEventIdempotencyKey();
                           await load();
                         } catch (e) {
                           toast.error(getFriendlyErrorMessage(e));
+                        } finally {
+                          savingEventRef.current = false;
+                          setSavingEvent(false);
                         }
                       }}
                     >
-                      {editingEventId ? "Save changes" : "Create event"}
+                      {savingEvent ? (
+                        <>
+                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          {editingEventId ? "Saving…" : "Creating…"}
+                        </>
+                      ) : editingEventId ? (
+                        "Save changes"
+                      ) : (
+                        "Create event"
+                      )}
                     </Button>
                     ) : null}
                     <Button
                       size="sm"
                       variant="ghost"
                       className="ml-auto h-10 rounded-full text-slate-500"
+                      disabled={savingEvent}
                       onClick={() => {
+                        if (savingEventRef.current) return;
                         setShowCreateEvent(false);
                         setEditingEventId(null);
                         setCreateEventStep(0);
@@ -3961,11 +4037,13 @@ export function CommunityHub({
                         setEventRegistrationOpen(ev.registrationOpen !== false);
                         setEventCompetitionEnabled(!!ev.competition?.enabled);
                         setEventSubmissionsOpen(ev.competition?.submissionsOpen !== false);
-                        setScoringSystemDraft(
-                          ev.competition?.scoringSystem === "points_table"
-                            ? "points_table"
-                            : "legacy"
-                        );
+                        // NEXT RELEASE: restore Points table draft from event
+                        // setScoringSystemDraft(
+                        //   ev.competition?.scoringSystem === "points_table"
+                        //     ? "points_table"
+                        //     : "legacy"
+                        // );
+                        setScoringSystemDraft("legacy");
                         setPointsConfigDraft(
                           normalizePointsConfig(ev.competition?.pointsConfig)
                         );
@@ -4009,6 +4087,8 @@ export function CommunityHub({
                         Choose how entries are ranked on this event.
                       </p>
                     </div>
+                    {/* NEXT RELEASE: uncomment Scoring mode tabs (Ranking | Points table). */}
+                    {false && (
                     <div className="flex rounded-full bg-slate-200/60 p-1 dark:bg-zinc-800">
                           {(
                             [
@@ -4031,6 +4111,7 @@ export function CommunityHub({
                             </button>
                           ))}
                     </div>
+                    )}
 
                     {scoringSystemDraft === "legacy" ? (
                       <div className="flex flex-wrap gap-2">
@@ -4485,7 +4566,9 @@ export function CommunityHub({
                     <Button
                       size="sm"
                       className="h-12 w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-sm font-bold text-white shadow-sm hover:opacity-95"
+                      disabled={publishingShowcase}
                         onClick={async () => {
+                          if (publishingShowcaseRef.current) return;
                           const ok = await confirm({
                             title: "Publish winner showcase?",
                             description:
@@ -4495,6 +4578,9 @@ export function CommunityHub({
                             variant: "warning",
                           });
                           if (!ok) return;
+                          if (publishingShowcaseRef.current) return;
+                          publishingShowcaseRef.current = true;
+                          setPublishingShowcase(true);
                           try {
                             const res = await publishCompetitionShowcase(manageEventId, 5);
                           if (res?.showcase) {
@@ -4507,11 +4593,18 @@ export function CommunityHub({
                           await load();
                         } catch (e) {
                           toast.error(getFriendlyErrorMessage(e));
+                        } finally {
+                          publishingShowcaseRef.current = false;
+                          setPublishingShowcase(false);
                         }
                       }}
                     >
-                      <Trophy className="mr-2 h-4 w-4" />
-                      Publish winner showcase
+                      {publishingShowcase ? (
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trophy className="mr-2 h-4 w-4" />
+                      )}
+                      {publishingShowcase ? "Publishing…" : "Publish winner showcase"}
                     </Button>
                   ) : null}
 

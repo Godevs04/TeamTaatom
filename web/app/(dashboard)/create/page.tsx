@@ -152,6 +152,7 @@ export default function CreateTripPage() {
   const [songEndSec, setSongEndSec] = React.useState("");
   const [progress, setProgress] = React.useState<number | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
+  const submittingRef = React.useRef(false);
   const [spotType, setSpotType] = React.useState("");
   const [travelInfo, setTravelInfo] = React.useState("");
   const [detectedPlace, setDetectedPlace] = React.useState<SearchPlaceResult | null>(null);
@@ -358,6 +359,7 @@ export default function CreateTripPage() {
     !submitting;
 
   const onSubmitPost = async () => {
+    if (submittingRef.current) return;
     if (!user) {
       toast.error("You must be signed in to post.");
       return;
@@ -374,6 +376,7 @@ export default function CreateTripPage() {
       toast.error("Please fix the errors above");
       return;
     }
+    submittingRef.current = true;
     setSubmitting(true);
     setProgress(0);
     try {
@@ -413,12 +416,14 @@ export default function CreateTripPage() {
     } catch (e: unknown) {
       toast.error(getFriendlyErrorMessage(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
       setTimeout(() => setProgress(null), 800);
     }
   };
 
   const onSubmitShort = async () => {
+    if (submittingRef.current) return;
     if (!user) {
       toast.error("You must be signed in to post.");
       return;
@@ -435,6 +440,7 @@ export default function CreateTripPage() {
       toast.error("Please fix the errors above");
       return;
     }
+    submittingRef.current = true;
     setSubmitting(true);
     setProgress(0);
     try {
@@ -490,6 +496,7 @@ export default function CreateTripPage() {
     } catch (e: unknown) {
       toast.error(getFriendlyErrorMessage(e));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
       setTimeout(() => setProgress(null), 800);
     }

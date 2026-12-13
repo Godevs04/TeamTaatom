@@ -69,6 +69,18 @@ const createReport = async (req, res) => {
 
     return sendSuccess(res, 201, 'Report submitted. Our team will review it.', { reportId: report._id });
   } catch (error) {
+    if (error?.code === 11000) {
+      const existing = await Report.findOne({
+        reportedBy: req.user._id,
+        reportedUser: req.body.reportedUserId,
+        ...(req.body.postId && { reportedContent: req.body.postId }),
+      }).sort({ createdAt: -1 });
+      if (existing) {
+        return sendSuccess(res, 200, 'You have already reported this. Our team will review it.', {
+          reportId: existing._id,
+        });
+      }
+    }
     logger.error('Create report error:', error);
     return sendError(res, 'SRV_6001', 'Error submitting report');
   }

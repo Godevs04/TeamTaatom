@@ -897,13 +897,17 @@ const toggleFollow = async (req, res) => {
         });
       } else {
         // Direct follow (no approval required)
-        await Follow.findOneAndUpdate(
-          { follower: currentUserId, following: id },
-          { follower: currentUserId, following: id },
-          { upsert: true, new: true }
-        );
-        await User.findByIdAndUpdate(currentUserId, { $inc: { followingCount: 1 } });
-        await User.findByIdAndUpdate(id, { $inc: { followersCount: 1 } });
+        let followInserted = false;
+        try {
+          await Follow.create({ follower: currentUserId, following: id });
+          followInserted = true;
+        } catch (followErr) {
+          if (followErr?.code !== 11000) throw followErr;
+        }
+        if (followInserted) {
+          await User.findByIdAndUpdate(currentUserId, { $inc: { followingCount: 1 } });
+          await User.findByIdAndUpdate(id, { $inc: { followersCount: 1 } });
+        }
 
         // Invalidate cache
         await Promise.all([
@@ -932,28 +936,26 @@ const toggleFollow = async (req, res) => {
         // Create notification in database (Notification.createNotification emits
         // the real-time socket event itself, targeted to the recipient only --
         // see backend/src/models/Notification.js)
-        await Notification.createNotification({
+        if (followInserted) {
+        const { notifyUsersOnce } = require('../utils/notifyOnce');
+        await notifyUsersOnce({
           type: 'follow',
           fromUser: currentUserId,
-          toUser: id,
+          userIds: [id],
+          matchFromUser: true,
           metadata: {
             followerName: currentUser.fullName,
             followerProfilePic: currentUser.profilePic
-          }
-        });
-
-        // Send push notification
-        await sendNotificationToUser({
-          userId: id.toString(),
+          },
           title: 'New Follower',
           body: `${currentUser.fullName} started following you`,
           data: {
-            type: 'follow',
-            fromUserId: currentUserId.toString(), // Frontend expects fromUserId (the person who followed)
-            entityId: currentUserId.toString(), // Keep for backward compatibility
-            senderId: currentUserId.toString() // Keep for backward compatibility
-          }
-        }).catch(err => logger.error('Error sending push notification for follow:', err));
+            fromUserId: currentUserId.toString(),
+            entityId: currentUserId.toString(),
+            senderId: currentUserId.toString(),
+          },
+        });
+        }
 
         notifyFollowUpdated();
 

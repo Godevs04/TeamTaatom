@@ -14,7 +14,7 @@ const { uploadObject, buildMediaKey } = require('../services/storage');
 const { generateSignedUrl, isSignedUrl, extractStorageKeyFromUrl } = require('../services/mediaService');
 const { escapeRegex } = require('../utils/regexEscape');
 const Notification = require('../models/Notification');
-const { sendNotificationToUser } = require('../utils/sendNotification');
+const { notifyUsersOnce } = require('../utils/notifyOnce');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { canManageCommunity } = require('../utils/communityRoles');
 const {
@@ -1402,24 +1402,21 @@ const followPage = async (req, res) => {
         const actorName = fromUser?.fullName || fromUser?.username || 'Someone';
         const pageName = page.name || 'community';
         const body = `${actorName} requested to join ${pageName}`;
-        await Notification.createNotification({
+        await notifyUsersOnce({
           type: 'follow_request',
           fromUser: followerId,
-          toUser: ownerId,
+          userIds: [ownerId],
+          matchFromUser: true,
           metadata: {
             connectPageId: page._id.toString(),
             pageName,
             kind: 'connect_page_follow',
           },
-        });
-        await sendNotificationToUser({
-          userId: ownerId.toString(),
           title: 'Community join request',
           body,
           data: {
             type: 'connect_follow_request',
             connectPageId: page._id.toString(),
-            fromUserId: followerId.toString(),
             pageName,
             kind: 'connect_page_follow',
           },
@@ -1570,30 +1567,25 @@ const acceptFollowRequest = async (req, res) => {
         }
       );
 
-      // Notify the requester (same type pattern as profile follow_approved)
-      await Notification.createNotification({
+      const ownerUser = await User.findById(ownerId).select('fullName username').lean();
+      const ownerName = ownerUser?.fullName || ownerUser?.username || 'The owner';
+      const body = `${ownerName} accepted your request to join ${pageName}`;
+      await notifyUsersOnce({
         type: 'follow_approved',
         fromUser: ownerId,
-        toUser: followerId,
+        userIds: [followerId],
+        matchFromUser: true,
         metadata: {
           connectPageId: page._id.toString(),
           pageName,
           kind: 'connect_page_follow',
           audience: 'requester',
         },
-      });
-
-      const ownerUser = await User.findById(ownerId).select('fullName username').lean();
-      const ownerName = ownerUser?.fullName || ownerUser?.username || 'The owner';
-      const body = `${ownerName} accepted your request to join ${pageName}`;
-      await sendNotificationToUser({
-        userId: followerId.toString(),
         title: 'Join request accepted',
         body,
         data: {
           type: 'connect_follow_accepted',
           connectPageId: page._id.toString(),
-          fromUserId: ownerId.toString(),
           pageName,
           kind: 'connect_page_follow',
         },
@@ -2584,6 +2576,24 @@ const createBuyOrder = async (req, res) => {
     }
 
     const currency = page.subscriptionCurrency || 'INR';
+    const existingPending = await Order.findOne({
+      userId,
+      connectPageId: pageId,
+      itemId: item._id,
+      paymentStatus: 'pending',
+    }).sort({ createdAt: -1 });
+    if (existingPending?.paymentSessionId) {
+      return sendSuccess(res, 200, 'Existing payment order found', {
+        orderId: existingPending._id,
+        cashfreeOrderId: existingPending.cashfreeOrderId,
+        paymentSessionId: existingPending.paymentSessionId,
+        amount: existingPending.price,
+        currency: existingPending.currency,
+        cashfreeEnvironment: existingPending.cashfreeEnvironment,
+        itemName: existingPending.itemName,
+        idempotent: true,
+      });
+    }
     const ts = Date.now();
     const cashfreeOrderId = `item_ord_${userId}_${ts}`;
 
@@ -2627,7 +2637,31 @@ const createBuyOrder = async (req, res) => {
       paymentStatus: 'pending',
       deliveryStatus: 'pending',
     });
-    await order.save();
+    try {
+      await order.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000) {
+        const raced = await Order.findOne({
+          userId,
+          connectPageId: pageId,
+          itemId: item._id,
+          paymentStatus: 'pending',
+        }).sort({ createdAt: -1 });
+        if (raced) {
+          return sendSuccess(res, 200, 'Existing payment order found', {
+            orderId: raced._id,
+            cashfreeOrderId: raced.cashfreeOrderId,
+            paymentSessionId: raced.paymentSessionId,
+            amount: raced.price,
+            currency: raced.currency,
+            cashfreeEnvironment: raced.cashfreeEnvironment,
+            itemName: raced.itemName,
+            idempotent: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     return sendSuccess(res, 201, 'Payment order created', {
       orderId: order._id,

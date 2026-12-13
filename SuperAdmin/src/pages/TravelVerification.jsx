@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, memo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Cards/index.jsx'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/Tables/index.jsx'
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '../components/Modals/index.jsx'
@@ -163,6 +163,7 @@ const TravelVerification = () => {
   })
   const [loading, setLoading] = useState(false)
   const [actionLoading, setActionLoading] = useState(null)
+  const actionBusyRef = useRef(false)
   const [selectedReview, setSelectedReview] = useState(null)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false)
@@ -212,6 +213,8 @@ const TravelVerification = () => {
 
   // Handle approve
   const handleApprove = useCallback(async (contentId) => {
+    if (actionBusyRef.current) return
+    actionBusyRef.current = true
     try {
       setActionLoading(contentId)
       await approveVerification(contentId)
@@ -231,13 +234,15 @@ const TravelVerification = () => {
       logger.error('Error approving verification:', error)
       handleError(error)
     } finally {
+      actionBusyRef.current = false
       setActionLoading(null)
     }
   }, [])
 
   // Handle reject
   const handleReject = useCallback(async () => {
-    if (!rejectContentId) return
+    if (!rejectContentId || actionBusyRef.current) return
+    actionBusyRef.current = true
 
     try {
       setActionLoading(rejectContentId)
@@ -263,6 +268,7 @@ const TravelVerification = () => {
       logger.error('Error rejecting verification:', error)
       handleError(error)
     } finally {
+      actionBusyRef.current = false
       setActionLoading(null)
     }
   }, [rejectContentId, rejectReason])

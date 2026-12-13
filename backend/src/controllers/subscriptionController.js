@@ -316,7 +316,30 @@ const createSubscription = async (req, res) => {
       currency: page.subscriptionCurrency || 'INR',
       status: 'initialized',
     });
-    await subscription.save();
+    try {
+      await subscription.save();
+    } catch (saveErr) {
+      if (saveErr?.code === 11000) {
+        const raced = await Subscription.findOne({
+          userId,
+          connectPageId,
+          status: { $in: ['initialized', 'active'] },
+        });
+        if (raced) {
+          return sendSuccess(res, 200, 'Existing subscription session found', {
+            subscriptionId: raced._id,
+            cashfreeSubscriptionId: raced.cashfreeSubscriptionId,
+            paymentSessionId: raced.cashfreeSubscriptionSessionId,
+            subscriptionSessionId: raced.cashfreeSubscriptionSessionId,
+            amount: raced.amount,
+            currency: raced.currency,
+            cashfreeEnvironment: getCashfreeClientEnvironment(),
+            idempotent: true,
+          });
+        }
+      }
+      throw saveErr;
+    }
 
     return sendSuccess(res, 201, 'Subscription session created', {
       subscriptionId: subscription._id,

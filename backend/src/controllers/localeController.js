@@ -478,6 +478,19 @@ const uploadLocale = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Name, country, country code, and city are required');
     }
 
+    const recentLocale = await Locale.findOne({
+      name: String(name).trim(),
+      countryCode: String(countryCode).trim(),
+      city: String(city).trim(),
+      createdAt: { $gte: new Date(Date.now() - 15 * 1000) },
+    }).sort({ createdAt: -1 });
+    if (recentLocale) {
+      return sendSuccess(res, 200, 'Locale already uploaded', {
+        locale: recentLocale,
+        idempotent: true,
+      });
+    }
+
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
     for (const f of files) {
       if (!allowedTypes.includes(f.mimetype)) {

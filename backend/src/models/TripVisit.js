@@ -197,6 +197,15 @@ tripVisitSchema.index({ user: 1, lat: 1, lng: 1 }); // For deduplication
 
 // Index for unique location per user (for deduplication)
 tripVisitSchema.index({ user: 1, lat: 1, lng: 1, continent: 1, country: 1 }, { unique: false });
+tripVisitSchema.index(
+  { post: 1 },
+  {
+    unique: true,
+    sparse: true,
+    name: 'tripvisit_one_per_post',
+    partialFilterExpression: { post: { $exists: true, $type: 'objectId' } },
+  }
+);
 
 /**
  * Static method to check if a visit exists for a location

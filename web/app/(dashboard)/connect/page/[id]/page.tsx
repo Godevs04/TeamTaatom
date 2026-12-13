@@ -104,6 +104,8 @@ export default function ConnectPageDetailPage() {
   const [buyerPhone, setBuyerPhone] = React.useState("");
   const [deliveryAddress, setDeliveryAddress] = React.useState("");
   const [buying, setBuying] = React.useState(false);
+  const buyingRef = React.useRef(false);
+  const subBusyRef = React.useRef(false);
   const [bioEditOpen, setBioEditOpen] = React.useState(false);
   const [bioInput, setBioInput] = React.useState("");
   const [bioSaving, setBioSaving] = React.useState(false);
@@ -113,7 +115,8 @@ export default function ConnectPageDetailPage() {
 
   const handleBuyItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItem?._id) return;
+    if (!selectedItem?._id || buyingRef.current) return;
+    buyingRef.current = true;
     if (!buyerName.trim() || !buyerPhone.trim() || !deliveryAddress.trim()) {
       toast.error("Please fill in name, phone, and delivery address.");
       return;
@@ -139,6 +142,7 @@ export default function ConnectPageDetailPage() {
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
     } finally {
+      buyingRef.current = false;
       setBuying(false);
     }
   };
@@ -387,7 +391,8 @@ export default function ConnectPageDetailPage() {
   };
 
   const handleSubscribe = async () => {
-    if (!page) return;
+    if (!page || subBusyRef.current) return;
+    subBusyRef.current = true;
     setSubBusy(true);
     try {
       const res = await connectSubscribe(page._id);
@@ -399,6 +404,7 @@ export default function ConnectPageDetailPage() {
     } catch (e) {
       toast.error(getFriendlyErrorMessage(e));
     } finally {
+      subBusyRef.current = false;
       setSubBusy(false);
     }
   };

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -76,6 +76,7 @@ export default function CreateConnectPageScreen() {
   const [subscriptionEnabled, setSubscriptionEnabled] = useState(false);
   const [subscriptionPrice, setSubscriptionPrice] = useState('');
   const [creating, setCreating] = useState(false);
+  const creatingRef = useRef(false);
   const [limitBlocked, setLimitBlocked] = useState(false);
   const [checkingLimit, setCheckingLimit] = useState(true);
   const [profileImage, setProfileImage] = useState<{ uri: string; type?: string; name?: string } | null>(null);
@@ -228,6 +229,8 @@ export default function CreateConnectPageScreen() {
       return;
     }
 
+    if (creatingRef.current) return;
+    creatingRef.current = true;
     try {
       setCreating(true);
       const response = await createConnectPage({
@@ -268,6 +271,7 @@ export default function CreateConnectPageScreen() {
       logger.error('Error creating connect page:', error);
       Alert.alert('Error', error.message || 'Failed to create page.');
     } finally {
+      creatingRef.current = false;
       setCreating(false);
     }
   };

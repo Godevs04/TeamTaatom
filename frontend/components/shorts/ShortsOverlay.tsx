@@ -648,9 +648,10 @@ const styles = StyleSheet.create({
   },
   editModalOverlayTouchable: {
     flex: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
     alignItems: 'center',
     paddingHorizontal: 20,
+    paddingBottom: 28,
   },
   editModalContainerTouchable: {
     width: '100%',

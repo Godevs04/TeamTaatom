@@ -132,6 +132,8 @@ export const DetectPlaceModal = ({
                 flexGrow: 1,
               }}
               keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
+              automaticallyAdjustKeyboardInsets
               showsVerticalScrollIndicator={true}
               nestedScrollEnabled={true}
             >

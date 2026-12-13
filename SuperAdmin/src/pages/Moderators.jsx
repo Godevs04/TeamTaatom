@@ -25,6 +25,7 @@ const Moderators = () => {
   const [showCreateModal, setShowCreateModal] = useState(false)
   const [showEditPermissionsModal, setShowEditPermissionsModal] = useState(false)
   const [loading, setLoading] = useState(false)
+  const creatingModeratorRef = useRef(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage, setItemsPerPage] = useState(20)
   const [moderatorsList, setModeratorsList] = useState([])
@@ -649,12 +650,14 @@ const Moderators = () => {
   }, [selectedModerators, moderatorsList, fetchModerators])
 
   const handleCreateModerator = async () => {
+    if (creatingModeratorRef.current) return
     try {
       if (!newModerator.email || !newModerator.password) {
         toast.error('Email and password are required')
         return
       }
       
+      creatingModeratorRef.current = true
       await api.post('/api/v1/superadmin/moderators', {
         email: newModerator.email,
         password: newModerator.password,
@@ -683,6 +686,8 @@ const Moderators = () => {
     } catch (error) {
       logger.error('Failed to create moderator:', error)
       handleError(error, toast, 'Failed to create moderator')
+    } finally {
+      creatingModeratorRef.current = false
     }
   }
 
@@ -1480,6 +1485,7 @@ const Moderators = () => {
           <button
             onClick={handleCreateModerator}
             className="btn btn-primary"
+            disabled={creatingModeratorRef.current}
           >
             Add Moderator
           </button>

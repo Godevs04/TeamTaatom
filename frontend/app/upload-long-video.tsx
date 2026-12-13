@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import type { ComponentRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,6 +8,7 @@ import {
   Pressable,
   ScrollView,
   KeyboardAvoidingView,
+  Keyboard,
   Platform,
   Image,
   ActivityIndicator,
@@ -25,6 +27,7 @@ import {
   useLongVideoUpload,
 } from '../hooks/useLongVideoUpload';
 import LongVideoThumbnailPicker from '../components/longVideo/LongVideoThumbnailPicker';
+import { scrollInputAboveKeyboard } from '../utils/scrollInputAboveKeyboard';
 
 const STEPS = [
   { id: 'select', label: 'Select' },
@@ -142,6 +145,46 @@ export default function UploadLongVideoScreen() {
   const previewUri = thumbnail?.sourceUri || frames[0] || video?.uri;
 
   const pulse = useRef(new Animated.Value(0)).current;
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const captionInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const scrollYRef = useRef(0);
+  const keyboardHeightRef = useRef(0);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = Keyboard.addListener(showEvt, (e) => {
+      const height = e.endCoordinates?.height || 0;
+      keyboardHeightRef.current = height;
+      setKeyboardHeight(height);
+      scrollInputAboveKeyboard(
+        scrollRef,
+        captionInputRef.current,
+        height,
+        scrollYRef.current,
+        96
+      );
+    });
+    const onHide = Keyboard.addListener(hideEvt, () => {
+      keyboardHeightRef.current = 0;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, []);
+
+  const onCaptionFocus = useCallback(() => {
+    scrollInputAboveKeyboard(
+      scrollRef,
+      captionInputRef.current,
+      keyboardHeightRef.current,
+      scrollYRef.current,
+      96
+    );
+  }, []);
 
   useEffect(() => {
     if (video || uploading) {
@@ -215,7 +258,7 @@ export default function UploadLongVideoScreen() {
       <SafeAreaView style={styles.flex} edges={['top']}>
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         >
           <View style={[styles.headerShell, { borderColor: colors.border }]}>
             <BlurView
@@ -246,9 +289,16 @@ export default function UploadLongVideoScreen() {
           </View>
 
           <ScrollView
-            contentContainerStyle={styles.scroll}
+            ref={scrollRef}
+            contentContainerStyle={[styles.scroll, { paddingBottom: 120 + keyboardHeight }]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
             showsVerticalScrollIndicator={false}
+            onScroll={(e) => {
+              scrollYRef.current = e.nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={16}
           >
             <Text style={[styles.headline, { color: colors.text }]}>
               {eventScoped
@@ -379,8 +429,10 @@ export default function UploadLongVideoScreen() {
                 ]}
               >
                 <TextInput
+                  ref={captionInputRef}
                   value={caption}
                   onChangeText={setCaption}
+                  onFocus={onCaptionFocus}
                   placeholder="Destination, season, or the story behind the frame"
                   placeholderTextColor={colors.meta}
                   style={[styles.input, { color: colors.text }]}
