@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Bookmark, Clapperboard, Copy, Eye, Images, Loader2, Lock, Play, Video } from "lucide-react";
 import { getPostById, getUserLongVideos, getUserPosts, getUserShorts } from "../../lib/api";
+import { getPostCoverUrl } from "../../lib/post-utils";
 import { getSavedPostIds } from "../../lib/utils";
 import { formatViewCount } from "../../lib/number-format";
 import { cn } from "../../lib/utils";
 import { useMounted } from "../../hooks/use-mounted";
 import { Skeleton } from "../ui/skeleton";
+import { PostCoverImage } from "../media/post-cover-image";
 import type { Post } from "../../types/post";
 
 export type ProfileTab = "posts" | "shorts" | "videos" | "saved";
@@ -18,13 +20,7 @@ type SavedSubTab = "posts" | "shorts";
 const PAGE_SIZE = 24;
 
 function thumbFor(post: Post): string {
-  return (
-    post.imageUrl ||
-    post.thumbnailUrl ||
-    (Array.isArray(post.images) && post.images[0]) ||
-    (Array.isArray(post.imageUrls) && post.imageUrls[0]) ||
-    ""
-  );
+  return getPostCoverUrl(post);
 }
 
 function isShortPost(post: Post): boolean {
@@ -51,19 +47,12 @@ function GridTile({
       className="group relative block aspect-square overflow-hidden rounded-2xl bg-slate-200 dark:bg-zinc-800"
       aria-label={post.caption || (isShort ? "Open short" : "Open post")}
     >
-      {thumb ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={thumb}
-          alt=""
-          loading="lazy"
-          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-        />
-      ) : (
-        <span className="flex h-full w-full items-center justify-center text-slate-400">
-          {isShort ? <Play className="h-8 w-8" /> : <Images className="h-8 w-8" />}
-        </span>
-      )}
+      <PostCoverImage
+        src={thumb}
+        alt=""
+        variant={isShort ? "video" : "photo"}
+        imgClassName="transition-transform duration-500 group-hover:scale-105"
+      />
       {showMultiBadge && imageCount > 1 ? (
         <span className="absolute right-2 top-2 rounded-md bg-black/45 p-1 text-white" aria-label="Multiple photos">
           <Copy className="h-3.5 w-3.5" />
@@ -114,7 +103,7 @@ function timeAgo(iso?: string): string {
 /** Long-video row (mobile ProfileLongVideoRow): 16:9 thumbnail, title, views · age. */
 function VideoRow({ video }: { video: Post }) {
   const mounted = useMounted();
-  const thumb = video.thumbnailUrl || video.imageUrl || "";
+  const thumb = getPostCoverUrl(video);
   const duration = formatDuration(video.durationSeconds);
   const processing =
     video.playbackReady === false ||
@@ -127,14 +116,7 @@ function VideoRow({ video }: { video: Post }) {
       className="group flex gap-3 rounded-2xl p-1.5 transition-colors hover:bg-slate-50 dark:hover:bg-zinc-800/50"
     >
       <div className="relative aspect-video w-[44%] shrink-0 overflow-hidden rounded-xl bg-slate-200 dark:bg-zinc-800">
-        {thumb ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={thumb} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : (
-          <span className="flex h-full w-full items-center justify-center text-slate-400">
-            <Clapperboard className="h-7 w-7" />
-          </span>
-        )}
+        <PostCoverImage src={thumb} alt="" variant="video" />
         {processing || duration ? (
           <span className="absolute bottom-1.5 right-1.5 rounded bg-black/75 px-1.5 py-0.5 text-[11px] font-semibold text-white">
             {processing ? "Processing" : duration}

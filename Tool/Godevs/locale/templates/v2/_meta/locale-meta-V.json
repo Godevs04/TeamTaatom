@@ -1,0 +1,4187 @@
+{
+ "VU-MALAMPA-001": {
+  "qid": "Q459948",
+  "wikidata": "https://www.wikidata.org/wiki/Q459948",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ambrym",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Marum%20sept%202009.jpg"
+  ],
+  "commonsCategory": "Ambrym"
+ },
+ "VU-MALAMPA-002": {
+  "qid": "Q618594",
+  "wikidata": "https://www.wikidata.org/wiki/Q618594",
+  "wikipedia": "https://en.wikipedia.org/wiki/Malekula",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MalakulaMap.png"
+  ],
+  "commonsCategory": "Malakula"
+ },
+ "VU-SANMA-001": {
+  "qid": "Q337524",
+  "wikidata": "https://www.wikidata.org/wiki/Q337524",
+  "wikipedia": "https://en.wikipedia.org/wiki/Espiritu_Santo",
+  "sitelinks": 48,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Espiritu%20Santo.jpg"
+  ],
+  "commonsCategory": "Espiritu Santo Island (Vanuatu)"
+ },
+ "VU-SANMA-002": {
+  "qid": "Q1542459",
+  "wikidata": "https://www.wikidata.org/wiki/Q1542459",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Tabwemasana",
+  "sitelinks": 30,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VU-SHEFA-001": {
+  "qid": "Q266594",
+  "wikidata": "https://www.wikidata.org/wiki/Q266594",
+  "wikipedia": "https://en.wikipedia.org/wiki/Efate",
+  "sitelinks": 45,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Port%20Vila%20aerial.jpg"
+  ],
+  "commonsCategory": "Éfaté Island"
+ },
+ "VU-SHEFA-002": {
+  "qid": "Q1784475",
+  "wikidata": "https://www.wikidata.org/wiki/Q1784475",
+  "wikipedia": "https://en.wikipedia.org/wiki/Korman_Stadium",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Korman%20Stadium%20%28Mar.%2014%2C%202015%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VU-SHEFA-003": {
+  "qid": "Q2942912",
+  "wikidata": "https://www.wikidata.org/wiki/Q2942912",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cath%C3%A9drale_du_Sacr%C3%A9-C%C5%93ur,_Port_Vila",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Port-Vila%20cath%20Sacre%20Coeur.JPG"
+  ],
+  "commonsCategory": "Cathédrale du Sacré-Cœur de Port-Vila"
+ },
+ "VU-SHEFA-004": {
+  "qid": "Q16847879",
+  "wikidata": "https://www.wikidata.org/wiki/Q16847879",
+  "wikipedia": "https://en.wikipedia.org/wiki/Port_Vila_Municipal_Stadium",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VU-TAFEA-001": {
+  "qid": "Q378281",
+  "wikidata": "https://www.wikidata.org/wiki/Q378281",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tanna_(island)",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mt%20Yasur%2C%20active%20volcano%20%28420607153%29.jpg"
+  ],
+  "commonsCategory": "Tanna, Vanuatu"
+ },
+ "VU-VANUATU-001": {
+  "qid": "Q392766",
+  "wikidata": "https://www.wikidata.org/wiki/Q392766",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Yasur",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mount%20Yasur%20eruption%202006%2C%20Tanna%20Island%2C%20Vanuatu%2C%20VAN%200516.jpg"
+  ],
+  "commonsCategory": "Yasur volcano"
+ },
+ "VU-VANUATU-002": {
+  "qid": "Q530948",
+  "wikidata": "https://www.wikidata.org/wiki/Q530948",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Letas",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mount%20Gharat%20and%20Lake%20Letas.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VU-VANUATU-003": {
+  "qid": "Q1189723",
+  "wikidata": "https://www.wikidata.org/wiki/Q1189723",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Gharat",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mount%20Gharat%20and%20Lake%20Letas.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VU-VANUATU-004": {
+  "qid": "Q1783754",
+  "wikidata": "https://www.wikidata.org/wiki/Q1783754",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kuwae",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ShepherdIslandsMap.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VU-VANUATU-005": {
+  "qid": "Q7530246",
+  "wikidata": "https://www.wikidata.org/wiki/Q7530246",
+  "wikipedia": "https://en.wikipedia.org/wiki/Siri_Waterfall",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Siri%20Falls%20Gaua%20Vanuatu.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VU-VANUATU-006": {
+  "qid": "Q123038290",
+  "wikidata": "https://www.wikidata.org/wiki/Q123038290",
+  "wikipedia": "https://en.wikipedia.org/wiki/Freshwater_Stadium",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Freshwater%20Stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VA-VATICANCITY-001": {
+  "qid": "Q12512",
+  "wikidata": "https://www.wikidata.org/wiki/Q12512",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Peter%27s_Basilica",
+  "sitelinks": 133,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Basilica%20di%20San%20Pietro%20in%20Vaticano%20September%202015-1a.jpg"
+  ],
+  "commonsCategory": "Saint Peter's Basilica"
+ },
+ "VA-VATICANCITY-002": {
+  "qid": "Q42003",
+  "wikidata": "https://www.wikidata.org/wiki/Q42003",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gardens_of_Vatican_City",
+  "sitelinks": 34,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vatikanische%20Gaerten%20Museen%20Rom.jpg"
+  ],
+  "commonsCategory": "Gardens in the Vatican City"
+ },
+ "VA-VATICANCITY-003": {
+  "qid": "Q83425",
+  "wikidata": "https://www.wikidata.org/wiki/Q83425",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Peter%27s_Square",
+  "sitelinks": 66,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/St%20Peter%27s%20Square%2C%20Vatican%20City%20-%20April%202007.jpg"
+  ],
+  "commonsCategory": "Saint Peter's Square"
+ },
+ "VA-VATICANCITY-004": {
+  "qid": "Q145093",
+  "wikidata": "https://www.wikidata.org/wiki/Q145093",
+  "wikipedia": "https://en.wikipedia.org/wiki/Apostolic_Palace",
+  "sitelinks": 60,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/2018-03-18%20Apostolischer%20Palast.jpg"
+  ],
+  "commonsCategory": "Apostolic Palace"
+ },
+ "VA-VATICANCITY-005": {
+  "qid": "Q182955",
+  "wikidata": "https://www.wikidata.org/wiki/Q182955",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vatican_Museums",
+  "sitelinks": 65,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mura%20vaticane%20-%20ingresso%20ai%20Musei%2000410.JPG"
+  ],
+  "commonsCategory": "Vatican Museums"
+ },
+ "VA-VATICANCITY-006": {
+  "qid": "Q498557",
+  "wikidata": "https://www.wikidata.org/wiki/Q498557",
+  "wikipedia": "https://en.wikipedia.org/wiki/Borgia_Apartments",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Appartamento%20borgia%2C%2005.JPG"
+  ],
+  "commonsCategory": "Borgia Apartment (Vatican Museums)"
+ },
+ "VA-VATICANCITY-007": {
+  "qid": "Q619135",
+  "wikidata": "https://www.wikidata.org/wiki/Q619135",
+  "wikipedia": "https://en.wikipedia.org/wiki/Apollo_Belvedere",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Apollo%20of%20the%20Belvedere.jpg"
+  ],
+  "commonsCategory": "Apollo Belvedere"
+ },
+ "VA-VATICANCITY-008": {
+  "qid": "Q667124",
+  "wikidata": "https://www.wikidata.org/wiki/Q667124",
+  "wikipedia": "https://en.wikipedia.org/wiki/Augustus_of_Prima_Porta",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Augustus%20of%20Prima%20Porta%20%28inv.%202290%29.jpg"
+  ],
+  "commonsCategory": "Augustus of Prima Porta"
+ },
+ "VA-VATICANCITY-009": {
+  "qid": "Q1166213",
+  "wikidata": "https://www.wikidata.org/wiki/Q1166213",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Stephen_of_the_Abyssinians",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giardini%20vaticani%2C%20chiesa%20di%20santo%20stefano%20degli%20abissini%2C%2001.jpg"
+  ],
+  "commonsCategory": "Santo Stefano degli Abissini"
+ },
+ "VA-VATICANCITY-010": {
+  "qid": "Q1644167",
+  "wikidata": "https://www.wikidata.org/wiki/Q1644167",
+  "wikipedia": "https://en.wikipedia.org/wiki/Santi_Martino_e_Sebastiano_degli_Svizzeri",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Citt%C3%A0%20del%20Vaticano%2C%20chiesa%20dei%20Santi%20Martino%20e%20Sebastiano%20degli%20Svizzeri%20-%20Esterno.jpg"
+  ],
+  "commonsCategory": "Santi Martino e Sebastiano degli Svizzeri"
+ },
+ "VA-VATICANCITY-011": {
+  "qid": "Q1717939",
+  "wikidata": "https://www.wikidata.org/wiki/Q1717939",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vatican_Grottoes",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pianta%20delle%20Grotte%20Vaticane.jpg"
+  ],
+  "commonsCategory": "Grotte vaticane"
+ },
+ "VA-VATICANCITY-012": {
+  "qid": "Q2119637",
+  "wikidata": "https://www.wikidata.org/wiki/Q2119637",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vatican_Necropolis",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vatican%20Necropolis%2001.jpg"
+  ],
+  "commonsCategory": "Vatican Necropolis"
+ },
+ "VA-VATICANCITY-013": {
+  "qid": "Q2158200",
+  "wikidata": "https://www.wikidata.org/wiki/Q2158200",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saint_Peter%27s_tomb",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rom%2C%20Vatikan%2C%20Petrusgrab%20unterhalb%20des%20Papstaltars%20des%20Petersdoms%20in%20den%20Vatikanischen%20Grotten.jpg"
+  ],
+  "commonsCategory": "Tomb of Saint Peter"
+ },
+ "VA-VATICANCITY-014": {
+  "qid": "Q2547111",
+  "wikidata": "https://www.wikidata.org/wiki/Q2547111",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cortile_del_Belvedere",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Patio%20del%20Belvedere%2C%20Ciudad%20del%20Vaticano%2C%202022-09-14%2C%20DD%2073-75%20HDR.jpg"
+  ],
+  "commonsCategory": "Cortile del Belvedere"
+ },
+ "VA-VATICANCITY-015": {
+  "qid": "Q4540172",
+  "wikidata": "https://www.wikidata.org/wiki/Q4540172",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mater_Ecclesiae_Monastery",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giardini%20vaticani%2C%20monastero%20di%20mater%20ecclesiae%202.jpg"
+  ],
+  "commonsCategory": "Mater Ecclesiae monastery"
+ },
+ "VE-AMAZONAS-001": {
+  "qid": "Q3364426",
+  "wikidata": "https://www.wikidata.org/wiki/Q3364426",
+  "wikipedia": "https://en.wikipedia.org/wiki/Parima_Tapirapec%C3%B3_National_Park",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cerro%20Maweti%2C%20rio%20Ocamo.jpg"
+  ],
+  "commonsCategory": "Parima-Tapirapeco National Park"
+ },
+ "VE-AMAZONAS-002": {
+  "qid": "Q3364429",
+  "wikidata": "https://www.wikidata.org/wiki/Q3364429",
+  "wikipedia": "https://en.wikipedia.org/wiki/Serran%C3%ADa_de_la_Neblina_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pico%20da%20Neblina.jpg"
+  ],
+  "commonsCategory": "Serranía La Neblina National Park"
+ },
+ "VE-AMAZONAS-003": {
+  "qid": "Q8062063",
+  "wikidata": "https://www.wikidata.org/wiki/Q8062063",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yutaje_Falls",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Salto%20Yutaj%C3%A9.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-AMAZONAS-004": {
+  "qid": "Q15957773",
+  "wikidata": "https://www.wikidata.org/wiki/Q15957773",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_of_Mary_Help_of_Christians,_Puerto_Ayacucho",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plaza%20Bol%C3%ADvar%20y%20catedral%20Mar%C3%ADa%20Auxiliadora%20de%20Puerto%20Ayacucho%20%28Venezuela%29.jpg"
+  ],
+  "commonsCategory": "Catedral de Puerto Ayacucho"
+ },
+ "VE-ANZOATEGUI-001": {
+  "qid": "Q3089080",
+  "wikidata": "https://www.wikidata.org/wiki/Q3089080",
+  "wikipedia": "https://en.wikipedia.org/wiki/Angostura_Bridge",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Angostura.JPG"
+  ],
+  "commonsCategory": "Angostura Bridge"
+ },
+ "VE-APURE-001": {
+  "qid": "Q3364428",
+  "wikidata": "https://www.wikidata.org/wiki/Q3364428",
+  "wikipedia": "https://en.wikipedia.org/wiki/Santos_Luzardo_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Nacional%20Santos%20Luzardo.JPG"
+  ],
+  "commonsCategory": "Parque nacional Santos Luzardo"
+ },
+ "VE-APURE-002": {
+  "qid": "Q4845608",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845608",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Tam%C3%A1_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/El%20Tam%C3%A1%20visto%20desde%20San%20Crist%C3%B3bal.JPG"
+  ],
+  "commonsCategory": "El Tamá National Park"
+ },
+ "VE-BARINAS-001": {
+  "qid": "Q953887",
+  "wikidata": "https://www.wikidata.org/wiki/Q953887",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Agust%C3%ADn_Tovar",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadio%20Agust%C3%ADn%20Tovar.PNG"
+  ],
+  "commonsCategory": "Estadio Agustín Tovar"
+ },
+ "VE-BOLIVAR-001": {
+  "qid": "Q80299",
+  "wikidata": "https://www.wikidata.org/wiki/Q80299",
+  "wikipedia": "https://en.wikipedia.org/wiki/Angel_Falls",
+  "sitelinks": 93,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SaltoAngel4.jpg"
+  ],
+  "commonsCategory": "Angel Falls"
+ },
+ "VE-BOLIVAR-002": {
+  "qid": "Q126063",
+  "wikidata": "https://www.wikidata.org/wiki/Q126063",
+  "wikipedia": "https://en.wikipedia.org/wiki/Auy%C3%A1n-tepui",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Auyan%20Tepui%2001.JPG"
+  ],
+  "commonsCategory": "Auyantepuy"
+ },
+ "VE-BOLIVAR-003": {
+  "qid": "Q143529",
+  "wikidata": "https://www.wikidata.org/wiki/Q143529",
+  "wikipedia": "https://en.wikipedia.org/wiki/Guri_Dam",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/GuriWasserkraftwerk.jpg"
+  ],
+  "commonsCategory": "Guri Dam"
+ },
+ "VE-BOLIVAR-004": {
+  "qid": "Q668922",
+  "wikidata": "https://www.wikidata.org/wiki/Q668922",
+  "wikipedia": "https://en.wikipedia.org/wiki/Caruachi_Dam",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Caruachi%20110514-4.JPG"
+  ],
+  "commonsCategory": "Caruachi Dam"
+ },
+ "VE-BOLIVAR-005": {
+  "qid": "Q1244337",
+  "wikidata": "https://www.wikidata.org/wiki/Q1244337",
+  "wikipedia": "https://en.wikipedia.org/wiki/Canaima_National_Park",
+  "sitelinks": 57,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Canaima%2034.JPG"
+  ],
+  "commonsCategory": "Canaima National Park"
+ },
+ "VE-BOLIVAR-006": {
+  "qid": "Q1328571",
+  "wikidata": "https://www.wikidata.org/wiki/Q1328571",
+  "wikipedia": "https://en.wikipedia.org/wiki/Macagua_Dam",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Represa%20de%20Guri%20e%20instalaciones%202003%20019.jpg"
+  ],
+  "commonsCategory": "Macagua Dam"
+ },
+ "VE-BOLIVAR-007": {
+  "qid": "Q1356919",
+  "wikidata": "https://www.wikidata.org/wiki/Q1356919",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tocoma_Dam",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tocoma%20110514-5.JPG"
+  ],
+  "commonsCategory": "Tocoma Dam"
+ },
+ "VE-BOLIVAR-008": {
+  "qid": "Q1369587",
+  "wikidata": "https://www.wikidata.org/wiki/Q1369587",
+  "wikipedia": "https://en.wikipedia.org/wiki/Polideportivo_Cachamay",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cte%20cachamay%20aereo.jpg"
+  ],
+  "commonsCategory": "Estadio Cachamay"
+ },
+ "VE-BOLIVAR-009": {
+  "qid": "Q1530786",
+  "wikidata": "https://www.wikidata.org/wiki/Q1530786",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pacaraima_Mountains",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Roraima%20vistaBase.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-BOLIVAR-010": {
+  "qid": "Q2319097",
+  "wikidata": "https://www.wikidata.org/wiki/Q2319097",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ptari-tepui",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tepuy%20Gran%20Sabana.jpg"
+  ],
+  "commonsCategory": "Ptarí-tepui"
+ },
+ "VE-BOLIVAR-011": {
+  "qid": "Q2333134",
+  "wikidata": "https://www.wikidata.org/wiki/Q2333134",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kuken%C3%A1n-tepui",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kukenan%20Tepuy%20at%20Sunset.jpg"
+  ],
+  "commonsCategory": "Kukenan"
+ },
+ "VE-BOLIVAR-012": {
+  "qid": "Q6188666",
+  "wikidata": "https://www.wikidata.org/wiki/Q6188666",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jes%C3%BAs_Soto_Museum_of_Modern_Art",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jes%C3%BAs%20Soto%20Museum%20of%20Modern%20Art%20facade.jpg"
+  ],
+  "commonsCategory": "Jesús Soto Museum of Modern Art"
+ },
+ "VE-BOLIVAR-013": {
+  "qid": "Q12201654",
+  "wikidata": "https://www.wikidata.org/wiki/Q12201654",
+  "wikipedia": "https://en.wikipedia.org/wiki/Par%C3%A1_Falls",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Salto%20Para.jpg"
+  ],
+  "commonsCategory": "Para Falls"
+ },
+ "VE-BOLIVAR-014": {
+  "qid": "Q60828733",
+  "wikidata": "https://www.wikidata.org/wiki/Q60828733",
+  "wikipedia": "https://en.wikipedia.org/wiki/Caura_National_Park",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": "Caura National Park"
+ },
+ "VE-CAPITAL-001": {
+  "qid": "Q212281",
+  "wikidata": "https://www.wikidata.org/wiki/Q212281",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Art_Gallery_(Caracas)",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Galer%C3%ADa%20de%20Arte%20Nacional%20de%20Venezuela.jpg"
+  ],
+  "commonsCategory": "Galería de Arte Nacional"
+ },
+ "VE-CARABOBO-001": {
+  "qid": "Q334354",
+  "wikidata": "https://www.wikidata.org/wiki/Q334354",
+  "wikipedia": "https://en.wikipedia.org/wiki/G%C3%BCig%C3%BCe_Abbey",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abad%C3%ADa%20de%20G%C3%BCig%C3%BCe%20%28Carabobo%2C%20Venezuela%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-CARABOBO-002": {
+  "qid": "Q2997153",
+  "wikidata": "https://www.wikidata.org/wiki/Q2997153",
+  "wikipedia": "https://en.wikipedia.org/wiki/Venezuelan_Coastal_Range",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Picacho%20de%20Galipan.jpg"
+  ],
+  "commonsCategory": "Venezuelan Coastal Range"
+ },
+ "VE-CARACAS-001": {
+  "qid": "Q1054303",
+  "wikidata": "https://www.wikidata.org/wiki/Q1054303",
+  "wikipedia": "https://en.wikipedia.org/wiki/Centro_Financiero_Confinanzas",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Centro%20Financiero%20Confinanzas%20Chavez%20Vive%202014.jpg"
+  ],
+  "commonsCategory": "Centro Financiero Confinanzas"
+ },
+ "VE-CARACAS-002": {
+  "qid": "Q1369553",
+  "wikidata": "https://www.wikidata.org/wiki/Q1369553",
+  "wikipedia": "https://en.wikipedia.org/wiki/Olympic_Stadium_(Caracas)",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadio%20Ol%C3%ADmpico%20%28Caracas%29.jpg"
+  ],
+  "commonsCategory": "Estadio Olímpico de la Universidad Central de Venezuela"
+ },
+ "VE-CARACAS-003": {
+  "qid": "Q1815635",
+  "wikidata": "https://www.wikidata.org/wiki/Q1815635",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_Sheikh_Ibrahim_Al-Ibrahim",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mezquita%20Ibrahim%20Al-Lbrahim%20en%20Caracas%20frente%20a%20la%20Iglesia%20San%20Charbel.jpg"
+  ],
+  "commonsCategory": "Mosque of Sheikh Ibrahim Al-Ibrahim"
+ },
+ "VE-CARACAS-004": {
+  "qid": "Q2184071",
+  "wikidata": "https://www.wikidata.org/wiki/Q2184071",
+  "wikipedia": "https://en.wikipedia.org/wiki/Caracas_Museum_of_Contemporary_Art",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Museo%20arte%20Caracas.JPG"
+  ],
+  "commonsCategory": "Museo de Arte Contemporáneo de Caracas"
+ },
+ "VE-CARACAS-005": {
+  "qid": "Q4981865",
+  "wikidata": "https://www.wikidata.org/wiki/Q4981865",
+  "wikipedia": "https://en.wikipedia.org/wiki/Br%C3%ADgido_Iriarte_Stadium",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Brigidoespporcaracas.jpg"
+  ],
+  "commonsCategory": "Estadio Brígido Iriarte"
+ },
+ "VE-CARACAS-006": {
+  "qid": "Q9077667",
+  "wikidata": "https://www.wikidata.org/wiki/Q9077667",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tif%C3%A9ret_Israel_Synagogue",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Synagogue%20of%20Caracas.jpg"
+  ],
+  "commonsCategory": "Sinagoga Tiféret Israel"
+ },
+ "VE-CARICUAO-001": {
+  "qid": "Q7139676",
+  "wikidata": "https://www.wikidata.org/wiki/Q7139676",
+  "wikipedia": "https://en.wikipedia.org/wiki/Caricuao_Zoo",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Zoologico%20de%20Caricuao%202000%20051.jpg"
+  ],
+  "commonsCategory": "Parque Zoologico de Caricuao"
+ },
+ "VE-CATEDRAL-001": {
+  "qid": "Q6079441",
+  "wikidata": "https://www.wikidata.org/wiki/Q6079441",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bol%C3%ADvar_Square_(Caracas)",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fuente%20sur%20de%20la%20plaza%20Bolivar%20de%20Caracas%202013%20001.JPG"
+  ],
+  "commonsCategory": "Plaza Bolívar de Caracas"
+ },
+ "VE-CATEDRAL-002": {
+  "qid": "Q6396914",
+  "wikidata": "https://www.wikidata.org/wiki/Q6396914",
+  "wikipedia": "https://en.wikipedia.org/wiki/Palacio_Federal_Legislativo",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/LegislativoCentro.jpg"
+  ],
+  "commonsCategory": "Palacio Federal Legislativo, Venezuela"
+ },
+ "VE-DELTAAMACURO-001": {
+  "qid": "Q4845588",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845588",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mariusa_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Deltaorinoco.jpg"
+  ],
+  "commonsCategory": "Mariusa National Park"
+ },
+ "VE-ELRECREO-001": {
+  "qid": "Q6079839",
+  "wikidata": "https://www.wikidata.org/wiki/Q6079839",
+  "wikipedia": "https://en.wikipedia.org/wiki/Plaza_Venezuela",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plaza%20Venezuela%20Sunset.jpg"
+  ],
+  "commonsCategory": "Plaza Venezuela"
+ },
+ "VE-FALCON-001": {
+  "qid": "Q1244809",
+  "wikidata": "https://www.wikidata.org/wiki/Q1244809",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C3%A9danos_de_Coro_National_Park",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Los%20medanos%20de%20coro%20PN.jpg"
+  ],
+  "commonsCategory": "Médanos de Coro National Park"
+ },
+ "VE-FALCON-002": {
+  "qid": "Q1851445",
+  "wikidata": "https://www.wikidata.org/wiki/Q1851445",
+  "wikipedia": "https://en.wikipedia.org/wiki/Paraguan%C3%A1_Peninsula",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ParaguanaPeninsula.jpg"
+  ],
+  "commonsCategory": "Paraguaná"
+ },
+ "VE-FALCON-003": {
+  "qid": "Q2920273",
+  "wikidata": "https://www.wikidata.org/wiki/Q2920273",
+  "wikipedia": "https://en.wikipedia.org/wiki/Coro_Synagogue",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Casa%20de%20Francisco%20Campuzano%20Polanco%20en%20Coro.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-FALCON-004": {
+  "qid": "Q3514036",
+  "wikidata": "https://www.wikidata.org/wiki/Q3514036",
+  "wikipedia": "https://en.wikipedia.org/wiki/Taima-Taima",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Petroglifo%20en%20taimataima.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-FALCON-005": {
+  "qid": "Q3646191",
+  "wikidata": "https://www.wikidata.org/wiki/Q3646191",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cueva_de_la_Quebrada_del_Toro",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cueva%20%282%29.JPG"
+  ],
+  "commonsCategory": "Cueva de la Quebrada del Toro National Park"
+ },
+ "VE-FALCON-006": {
+  "qid": "Q3896391",
+  "wikidata": "https://www.wikidata.org/wiki/Q3896391",
+  "wikipedia": "https://en.wikipedia.org/wiki/Morrocoy_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cocotero%20en%20Cayo%20Sombrero.jpg"
+  ],
+  "commonsCategory": "Parque Nacional Morrocoy"
+ },
+ "VE-FEDERALDEPEN-001": {
+  "qid": "Q130348",
+  "wikidata": "https://www.wikidata.org/wiki/Q130348",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Tortuga_Island",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mapa%20isla%20la%20tortuga.svg"
+  ],
+  "commonsCategory": "Isla de la Tortuga"
+ },
+ "VE-FEDERALDEPEN-002": {
+  "qid": "Q266329",
+  "wikidata": "https://www.wikidata.org/wiki/Q266329",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Orchila_Island",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/La%20Orchila.png"
+  ],
+  "commonsCategory": "La Orchila"
+ },
+ "VE-FEDERALDEPEN-003": {
+  "qid": "Q790669",
+  "wikidata": "https://www.wikidata.org/wiki/Q790669",
+  "wikipedia": "https://en.wikipedia.org/wiki/Isla_de_Aves",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Aves%20Island%20ISS013.jpg"
+  ],
+  "commonsCategory": "Isla de Aves"
+ },
+ "VE-FEDERALDEPEN-004": {
+  "qid": "Q959563",
+  "wikidata": "https://www.wikidata.org/wiki/Q959563",
+  "wikipedia": "https://en.wikipedia.org/wiki/Patos_Island_(Venezuela)",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Federal%20Dependencies%20in%20Venezuela%20%28numered%29.svg"
+  ],
+  "commonsCategory": "Isla de Patos"
+ },
+ "VE-FEDERALDEPEN-005": {
+  "qid": "Q1366578",
+  "wikidata": "https://www.wikidata.org/wiki/Q1366578",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Blanquilla_Island",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Blanquilla%20Island%2C%20Venezuela.jpg"
+  ],
+  "commonsCategory": "Blanquilla Island"
+ },
+ "VE-FEDERALDEPEN-006": {
+  "qid": "Q1799150",
+  "wikidata": "https://www.wikidata.org/wiki/Q1799150",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Sola_Island",
+  "sitelinks": 14,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VE-FEDERALDEPEN-007": {
+  "qid": "Q3110081",
+  "wikidata": "https://www.wikidata.org/wiki/Q3110081",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gran_Roque",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Village%20Gran%20Roque.jpg"
+  ],
+  "commonsCategory": "Gran Roque"
+ },
+ "VE-GUANARE-001": {
+  "qid": "Q5758508",
+  "wikidata": "https://www.wikidata.org/wiki/Q5758508",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_Basilica_of_Our_Lady_of_Coromoto",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20Guanare.jpg"
+  ],
+  "commonsCategory": "Catedral de Nuestra Señora de Coromoto (Guanare)"
+ },
+ "VE-GUARICO-001": {
+  "qid": "Q4845617",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845617",
+  "wikipedia": "https://en.wikipedia.org/wiki/Guatopo_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Nacional%20Guatopo%20Gu%C3%A1rico.jpg"
+  ],
+  "commonsCategory": "Guatopo National Park"
+ },
+ "VE-GUARICO-002": {
+  "qid": "Q4845626",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845626",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aguaro-Guariquito_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20nacional%20Aguaro-Guariquito%20012.jpg"
+  ],
+  "commonsCategory": "Parque nacional Aguaro-Guariquito"
+ },
+ "VE-LAGUAIRA-001": {
+  "qid": "Q19966843",
+  "wikidata": "https://www.wikidata.org/wiki/Q19966843",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_%C3%81vila_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Scratching%20the%20Sky.jpg"
+  ],
+  "commonsCategory": "Avila National Park"
+ },
+ "VE-LARA-001": {
+  "qid": "Q4845618",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845618",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yacamb%C3%BA_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Yacambu.jpg"
+  ],
+  "commonsCategory": "Parque Nacional Yacambú"
+ },
+ "VE-LIBERTADOR-001": {
+  "qid": "Q5721924",
+  "wikidata": "https://www.wikidata.org/wiki/Q5721924",
+  "wikipedia": "https://en.wikipedia.org/wiki/Basilica_of_Santa_Capilla",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Basilica%20Menor%20Santa%20Capilla%20lateral.JPG"
+  ],
+  "commonsCategory": "Iglesia de Santa Capilla"
+ },
+ "VE-LIBERTADOR-002": {
+  "qid": "Q6033185",
+  "wikidata": "https://www.wikidata.org/wiki/Q6033185",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bolivarian_Museum",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Museo%20Sim%C3%B3n%20Bol%C3%ADvar.jpg"
+  ],
+  "commonsCategory": "Museo Bolivariano"
+ },
+ "VE-LIBERTADOR-003": {
+  "qid": "Q7414150",
+  "wikidata": "https://www.wikidata.org/wiki/Q7414150",
+  "wikipedia": "https://en.wikipedia.org/wiki/Iglesia_de_San_Francisco_(Caracas)",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20Francisco%20Church%20and%20the%20legendary%20San%20Francisco%20Kapok.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/IglesiadeSanFranciscoCaracasFebrero2013.JPG"
+  ],
+  "commonsCategory": "Iglesia de San Francisco (Caracas)"
+ },
+ "VE-LIBERTADOR-004": {
+  "qid": "Q9082170",
+  "wikidata": "https://www.wikidata.org/wiki/Q9082170",
+  "wikipedia": "https://en.wikipedia.org/wiki/Teatro_Municipal_of_Caracas",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Teatro%20Municipal%20de%20Caracas%202010%20este.JPG"
+  ],
+  "commonsCategory": "Teatro Municipal de Caracas"
+ },
+ "VE-MERIDA-001": {
+  "qid": "Q153541",
+  "wikidata": "https://www.wikidata.org/wiki/Q153541",
+  "wikipedia": "https://en.wikipedia.org/wiki/Botanical_Garden_of_M%C3%A9rida",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Entrada%20Jard%C3%ADn%20Bot%C3%A1nico%20M%C3%A9rida.JPG"
+  ],
+  "commonsCategory": "Centro jardín botánico de Mérida"
+ },
+ "VE-MERIDA-002": {
+  "qid": "Q213704",
+  "wikidata": "https://www.wikidata.org/wiki/Q213704",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Bol%C3%ADvar",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/PicoBolivarMerida.JPG"
+  ],
+  "commonsCategory": "Pico Bolívar"
+ },
+ "VE-MERIDA-003": {
+  "qid": "Q931210",
+  "wikidata": "https://www.wikidata.org/wiki/Q931210",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cordillera_de_M%C3%A9rida",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sierra%20Nevada%20de%20M%C3%A9rida%20%28Venezuela%29.jpg"
+  ],
+  "commonsCategory": "Sierra Nevada de Mérida"
+ },
+ "VE-MERIDA-004": {
+  "qid": "Q1188034",
+  "wikidata": "https://www.wikidata.org/wiki/Q1188034",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Humboldt",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pico%20Humboldt.jpg"
+  ],
+  "commonsCategory": "Humboldt Peak (Venezuela)"
+ },
+ "VE-MERIDA-005": {
+  "qid": "Q1750622",
+  "wikidata": "https://www.wikidata.org/wiki/Q1750622",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Espejo",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/PicoEspejo.JPG"
+  ],
+  "commonsCategory": "Pico Espejo"
+ },
+ "VE-MERIDA-006": {
+  "qid": "Q3047192",
+  "wikidata": "https://www.wikidata.org/wiki/Q3047192",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Piedras_Blancas",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/PiedrasBlancasMucumamo.JPG"
+  ],
+  "commonsCategory": "Pico Piedras Blancas (Sierra de la Culata)"
+ },
+ "VE-MERIDA-007": {
+  "qid": "Q3382521",
+  "wikidata": "https://www.wikidata.org/wiki/Q3382521",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_El_%C3%81guila",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Collado%20del%20Condor.JPG"
+  ],
+  "commonsCategory": "Pico El Águila (Collado del Cóndor)"
+ },
+ "VE-MERIDA-008": {
+  "qid": "Q3646551",
+  "wikidata": "https://www.wikidata.org/wiki/Q3646551",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Bonpland",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pico%20Bonpland%20visto%20desde%20el%20Pico%20Humboldt.JPG"
+  ],
+  "commonsCategory": "Pico Bonpland"
+ },
+ "VE-MERIDA-009": {
+  "qid": "Q5758503",
+  "wikidata": "https://www.wikidata.org/wiki/Q5758503",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_Basilica_of_M%C3%A9rida,_Venezuela",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20Metropolitana%20de%20M%C3%A9rida.jpg"
+  ],
+  "commonsCategory": "Catedral de Mérida"
+ },
+ "VE-MERIDA-010": {
+  "qid": "Q7191014",
+  "wikidata": "https://www.wikidata.org/wiki/Q7191014",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_La_Concha",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pico%20la%20Concha.JPG"
+  ],
+  "commonsCategory": "Pico La Concha (Sierra Nevada de Mérida)"
+ },
+ "VE-MERIDA-011": {
+  "qid": "Q31552633",
+  "wikidata": "https://www.wikidata.org/wiki/Q31552633",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sierra_Nevada_de_M%C3%A9rida",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Peak%20Bolivar%20Venezuela%27s%20largest.JPG"
+  ],
+  "commonsCategory": "Sierra Nevada de Mérida"
+ },
+ "VE-MIRANDA-001": {
+  "qid": "Q4845613",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845613",
+  "wikipedia": "https://en.wikipedia.org/wiki/Laguna_de_Tacarigua_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tacarigua%20Lagoon%2C%20Miranda%20State%2C%20Venezuela.JPG"
+  ],
+  "commonsCategory": "Parque Nacional Laguna de Tacarigua"
+ },
+ "VE-MIRANDA-002": {
+  "qid": "Q7191016",
+  "wikidata": "https://www.wikidata.org/wiki/Q7191016",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pico_Naiguat%C3%A1",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Scratching%20the%20Sky.jpg"
+  ],
+  "commonsCategory": "Pico Naiguatá"
+ },
+ "VE-MIRANDA-003": {
+  "qid": "Q9060880",
+  "wikidata": "https://www.wikidata.org/wiki/Q9060880",
+  "wikipedia": "https://en.wikipedia.org/wiki/Plaza_Francia_(Caracas)",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vista%20completa%20de%20la%20Plaza%20Francia%20de%20Altamira.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plaza%20Francia2.jpg"
+  ],
+  "commonsCategory": "Plaza Francia de Altamira, Caracas"
+ },
+ "VE-NUEVAESPARTA-001": {
+  "qid": "Q334738",
+  "wikidata": "https://www.wikidata.org/wiki/Q334738",
+  "wikipedia": "https://en.wikipedia.org/wiki/Margarita_Island",
+  "sitelinks": 56,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Panoramic%20of%20Juan%20Griego%2045.jpg"
+  ],
+  "commonsCategory": "Margarita Island"
+ },
+ "VE-NUEVAESPARTA-002": {
+  "qid": "Q1105109",
+  "wikidata": "https://www.wikidata.org/wiki/Q1105109",
+  "wikipedia": "https://en.wikipedia.org/wiki/Coche_Island",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Atardecer%20en%20la%20Isla%20de%20Coche.jpg"
+  ],
+  "commonsCategory": "Coche island"
+ },
+ "VE-NUEVAESPARTA-003": {
+  "qid": "Q1142895",
+  "wikidata": "https://www.wikidata.org/wiki/Q1142895",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cubagua_Island",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/El%20Faro%20de%20Isla%20de%20cubagua.jpg"
+  ],
+  "commonsCategory": "Cubagua island"
+ },
+ "VE-NUEVAESPARTA-004": {
+  "qid": "Q3822371",
+  "wikidata": "https://www.wikidata.org/wiki/Q3822371",
+  "wikipedia": "https://en.wikipedia.org/wiki/Playa_El_Yaque",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/PLAYA%20EL%20YAQUE.jpg"
+  ],
+  "commonsCategory": "El Yaque beach"
+ },
+ "VE-NUEVAESPARTA-005": {
+  "qid": "Q4845607",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845607",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cerro_El_Copey_National_Park",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/En%20lo%20alto%20del%20Copey.JPG"
+  ],
+  "commonsCategory": "Cerro El Copey National Park"
+ },
+ "VE-NUEVAESPARTA-006": {
+  "qid": "Q5721943",
+  "wikidata": "https://www.wikidata.org/wiki/Q5721943",
+  "wikipedia": "https://en.wikipedia.org/wiki/Basilica_of_Our_Lady_of_El_Valle",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bas%C3%ADlica%20Menor%20de%20Nuestra%20Se%C3%B1ora%20del%20Valle%2C%20Isla%20Margarita.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/A%20Menor%20de%20Nuestra%20Se%C3%B1ora%20del%20Valle.jpg"
+  ],
+  "commonsCategory": "Minor Basilica of Nuestra Señora del Valle"
+ },
+ "VE-NUEVAESPARTA-007": {
+  "qid": "Q5813571",
+  "wikidata": "https://www.wikidata.org/wiki/Q5813571",
+  "wikipedia": "https://en.wikipedia.org/wiki/Playa_El_Agua",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Playa%20El%20Agua.JPG"
+  ],
+  "commonsCategory": "El Agua beach"
+ },
+ "VE-NUEVAESPARTA-008": {
+  "qid": "Q15207978",
+  "wikidata": "https://www.wikidata.org/wiki/Q15207978",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Asunci%C3%B3n_Cathedral",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20Nuestra%20Se%C3%B1ora%20de%20La%20Asunci%C3%B3n.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20La%20Asunci%C3%B3n%2C%20Isla%20de%20Margarita.jpg"
+  ],
+  "commonsCategory": "Catedral de La Asunción, Venezuela"
+ },
+ "VE-SANAGUSTIN-001": {
+  "qid": "Q2630111",
+  "wikidata": "https://www.wikidata.org/wiki/Q2630111",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museo_de_Bellas_Artes_(Caracas)",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Museo%20de%20Arte%20contempor%C3%A1neo%20de%20Caracas%2C%20Venezuela.jpg"
+  ],
+  "commonsCategory": "Museo de Bellas Artes de Caracas"
+ },
+ "VE-SUCRE-001": {
+  "qid": "Q1668558",
+  "wikidata": "https://www.wikidata.org/wiki/Q1668558",
+  "wikipedia": "https://en.wikipedia.org/wiki/Paria_Peninsula",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Paria%20Peninsula%20NASA.jpg"
+  ],
+  "commonsCategory": "Península de Paria"
+ },
+ "VE-SUCRE-002": {
+  "qid": "Q3364421",
+  "wikidata": "https://www.wikidata.org/wiki/Q3364421",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mochima_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Nacional%20mochima.jpg"
+  ],
+  "commonsCategory": "Mochima National Park"
+ },
+ "VE-SUCRE-003": {
+  "qid": "Q3646403",
+  "wikidata": "https://www.wikidata.org/wiki/Q3646403",
+  "wikipedia": "https://en.wikipedia.org/wiki/Araya_Peninsula",
+  "sitelinks": 14,
+  "p18": [],
+  "commonsCategory": "Península de Araya"
+ },
+ "VE-SUCRE-004": {
+  "qid": "Q4845766",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845766",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cueva_del_Gu%C3%A1charo_National_Park",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cueva%20del%20Guacharo.jpg"
+  ],
+  "commonsCategory": "El Guácharo National Park"
+ },
+ "VE-TACHIRA-001": {
+  "qid": "Q1369592",
+  "wikidata": "https://www.wikidata.org/wiki/Q1369592",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Polideportivo_de_Pueblo_Nuevo",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Inauguraci%C3%B3n%20Copa%20Am%C3%A9rica%202007.jpg"
+  ],
+  "commonsCategory": "Estadio Polideportivo de Pueblo Nuevo"
+ },
+ "VE-TACHIRA-002": {
+  "qid": "Q2874853",
+  "wikidata": "https://www.wikidata.org/wiki/Q2874853",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ayacucho_Municipality,_T%C3%A1chira",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plaza%20Bolivar%20%28%20San%20Juan%20de%20Col%C3%B3n%29.jpg"
+  ],
+  "commonsCategory": "Ayacucho Municipality"
+ },
+ "VE-TRUJILLO-001": {
+  "qid": "Q6023150",
+  "wikidata": "https://www.wikidata.org/wiki/Q6023150",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monumento_a_la_Virgen_de_la_Paz",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Monumento%20Virgen%20de%20La%20Paz%20II.jpg"
+  ],
+  "commonsCategory": "Monumento a la Virgen de la Paz"
+ },
+ "VE-VENEZUELA-001": {
+  "qid": "Q849280",
+  "wikidata": "https://www.wikidata.org/wiki/Q849280",
+  "wikipedia": "https://en.wikipedia.org/wiki/San_Esteban_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20Esteban%20Loma%20Linda.jpg"
+  ],
+  "commonsCategory": "Parque Nacional San Esteban"
+ },
+ "VE-VENEZUELA-002": {
+  "qid": "Q1035333",
+  "wikidata": "https://www.wikidata.org/wiki/Q1035333",
+  "wikipedia": "https://en.wikipedia.org/wiki/Henri_Pittier_National_Park",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/HenriPittierpq.jpg"
+  ],
+  "commonsCategory": "Henri Pittier National Park"
+ },
+ "VE-VENEZUELA-003": {
+  "qid": "Q1651329",
+  "wikidata": "https://www.wikidata.org/wiki/Q1651329",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sierra_Nevada_National_Park_(Venezuela)",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bol%C3%ADvar%20usgs.jpg"
+  ],
+  "commonsCategory": "Sierra Nevada de Mérida"
+ },
+ "VE-VENEZUELA-004": {
+  "qid": "Q2097111",
+  "wikidata": "https://www.wikidata.org/wiki/Q2097111",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cuquenan_Falls",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SaltoKukenan.jpg"
+  ],
+  "commonsCategory": "Kukenan Falls"
+ },
+ "VE-VENEZUELA-005": {
+  "qid": "Q4845690",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845690",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tapo-Caparo_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tapo%20Caparo%20National%20park%20Venezuela.png"
+  ],
+  "commonsCategory": "Tapo-Caparo National Park"
+ },
+ "VE-VENEZUELA-006": {
+  "qid": "Q4845725",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845725",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dinira_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Nacional%20Dinira.JPG"
+  ],
+  "commonsCategory": "Dinira National Park"
+ },
+ "VE-YARACUY-001": {
+  "qid": "Q4845620",
+  "wikidata": "https://www.wikidata.org/wiki/Q4845620",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yurub%C3%AD_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Primera%20Cueva.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bajo%20la%20Cascada.jpg"
+  ],
+  "commonsCategory": "Yurubí National Park"
+ },
+ "VE-ZULIA-001": {
+  "qid": "Q182137",
+  "wikidata": "https://www.wikidata.org/wiki/Q182137",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Maracaibo",
+  "sitelinks": 72,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Maracaibo%20MODIS%202004jun26.jpg"
+  ],
+  "commonsCategory": "Lago de Maracaibo"
+ },
+ "VE-ZULIA-002": {
+  "qid": "Q3803095",
+  "wikidata": "https://www.wikidata.org/wiki/Q3803095",
+  "wikipedia": "https://en.wikipedia.org/wiki/Toas_island",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/19931728%201985813724981600%203967709965073776640%20n%281%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VE-ZULIA-003": {
+  "qid": "Q3826139",
+  "wikidata": "https://www.wikidata.org/wiki/Q3826139",
+  "wikipedia": "https://en.wikipedia.org/wiki/Baralt_Theatre",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Teatro%20Baralt%20by%20Beria.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Teatro%20baralt%203.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Teatro%20Baralt%201883.jpg"
+  ],
+  "commonsCategory": "Teatro Baralt"
+ },
+ "VE-ZULIA-004": {
+  "qid": "Q3895689",
+  "wikidata": "https://www.wikidata.org/wiki/Q3895689",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sierra_de_Perij%C3%A1_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Serrania%20del%20Perija%20-%20Cerro%20Pintao.jpg"
+  ],
+  "commonsCategory": "Sierra de Perijá National Park"
+ },
+ "VE-ZULIA-005": {
+  "qid": "Q5758490",
+  "wikidata": "https://www.wikidata.org/wiki/Q5758490",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Peter_and_St._Paul_Cathedral,_Maracaibo",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fachada%20catedral%20maracaibo.JPG"
+  ],
+  "commonsCategory": "Catedral de Maracaibo"
+ },
+ "VN-AKLAK-001": {
+  "qid": "Q20026052",
+  "wikidata": "https://www.wikidata.org/wiki/Q20026052",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sacred_Heart_Cathedral,_Bu%C3%B4n_Ma_Thu%E1%BB%99t",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nh%C3%A0%20th%E1%BB%9D%20ch%C3%ADnh%20t%C3%B2a%20Ban%20Ma%20Thu%E1%BB%99t.jpg"
+  ],
+  "commonsCategory": "Sacred Heart Cathedral, Buôn Ma Thuột"
+ },
+ "VN-ANGIANG-001": {
+  "qid": "Q146695",
+  "wikidata": "https://www.wikidata.org/wiki/Q146695",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C3%BA_Qu%E1%BB%91c",
+  "sitelinks": 74,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bai-sao-phu-quoc-tuonglamphotos.jpg"
+  ],
+  "commonsCategory": "Phu Quoc"
+ },
+ "VN-ANGIANG-002": {
+  "qid": "Q1536917",
+  "wikidata": "https://www.wikidata.org/wiki/Q1536917",
+  "wikipedia": "https://en.wikipedia.org/wiki/U_Minh_Th%C6%B0%E1%BB%A3ng_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/RungUMinh1.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-ANGIANG-003": {
+  "qid": "Q1767799",
+  "wikidata": "https://www.wikidata.org/wiki/Q1767799",
+  "wikipedia": "https://en.wikipedia.org/wiki/Th%E1%BB%95_Ch%C3%A2u_Island",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-ANGIANG-004": {
+  "qid": "Q2344822",
+  "wikidata": "https://www.wikidata.org/wiki/Q2344822",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C3%93c_Eo",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ruins%20of%20Nam%20Linh%20Son%20archaeological%20site%2C%20Oc%20Eo.jpg"
+  ],
+  "commonsCategory": "Óc Eo"
+ },
+ "VN-ANGIANG-005": {
+  "qid": "Q16480259",
+  "wikidata": "https://www.wikidata.org/wiki/Q16480259",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%C3%A0_S%C6%B0_Cajuput_Forest",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/R%E1%BB%ABng%20tr%C3%A0m%20Tr%C3%A0%20S%C6%B0.jpg"
+  ],
+  "commonsCategory": "Tra Su Forest"
+ },
+ "VN-ANGIANG-006": {
+  "qid": "Q94616744",
+  "wikidata": "https://www.wikidata.org/wiki/Q94616744",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mubarak_Mosque_(An_Giang)",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": "An Giang Mubarak Mosque"
+ },
+ "VN-ANGIANG-007": {
+  "qid": "Q124984485",
+  "wikidata": "https://www.wikidata.org/wiki/Q124984485",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Ehsan_Mosque",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20of%20Cham%20community.jpg"
+  ],
+  "commonsCategory": "Al Ehsan Mosque"
+ },
+ "VN-ANGIANG-008": {
+  "qid": "Q124984514",
+  "wikidata": "https://www.wikidata.org/wiki/Q124984514",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jamiul_Azhar_Mosque",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20-%20Chau%20Doc%20-%20Vietnam.JPG"
+  ],
+  "commonsCategory": "Jamiul Azhar Mosque"
+ },
+ "VN-ANNINHONG-001": {
+  "qid": "Q20984274",
+  "wikidata": "https://www.wikidata.org/wiki/Q20984274",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ganh_Da_Dia",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/G%C3%A0nh%20%C4%90%C3%A1%20%C4%90%C4%A9a%20-%20Ph%C3%BA%20Y%C3%AAn.jpg"
+  ],
+  "commonsCategory": "Gành Đá Đĩa"
+ },
+ "VN-BACKAN-001": {
+  "qid": "Q1328473",
+  "wikidata": "https://www.wikidata.org/wiki/Q1328473",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ba_B%E1%BB%83_Lake",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Babenp%202007%2001%203.jpg"
+  ],
+  "commonsCategory": "Ba Be Lake"
+ },
+ "VN-BACKAN-002": {
+  "qid": "Q1968747",
+  "wikidata": "https://www.wikidata.org/wiki/Q1968747",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ba_B%E1%BB%83_National_Park",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ba%20Be%20Lake%206464.jpg"
+  ],
+  "commonsCategory": "Ba Be National Park"
+ },
+ "VN-BACNINH-001": {
+  "qid": "Q1091048",
+  "wikidata": "https://www.wikidata.org/wiki/Q1091048",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%BAt_Th%C3%A1p_Temple",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/VN%20But%20Thap3%20tango7174.jpg"
+  ],
+  "commonsCategory": "But Thap Temple"
+ },
+ "VN-BACNINH-002": {
+  "qid": "Q10802059",
+  "wikidata": "https://www.wikidata.org/wiki/Q10802059",
+  "wikipedia": "https://en.wikipedia.org/wiki/Y%C3%AAn_T%E1%BB%AD_Mountain",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/N%C3%BAi%20Y%C3%AAn%20T%E1%BB%AD.jpg"
+  ],
+  "commonsCategory": "Mount Yen Tu"
+ },
+ "VN-BARIAVUNGTAU-001": {
+  "qid": "Q5278298",
+  "wikidata": "https://www.wikidata.org/wiki/Q5278298",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dinh_Hills",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/N%C3%BAi%20Dinh%20%289143772918%29.jpg"
+  ],
+  "commonsCategory": "Dinh Hills"
+ },
+ "VN-BARIAVUNGTAU-002": {
+  "qid": "Q16481029",
+  "wikidata": "https://www.wikidata.org/wiki/Q16481029",
+  "wikipedia": "https://en.wikipedia.org/wiki/G%C3%B2_G%C4%83ng_Island",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-BENTRE-001": {
+  "qid": "Q2684873",
+  "wikidata": "https://www.wikidata.org/wiki/Q2684873",
+  "wikipedia": "https://en.wikipedia.org/wiki/R%E1%BA%A1ch_Mi%E1%BB%85u_Bridge",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rach%20Mieu%20Bridge%20pylon.jpg"
+  ],
+  "commonsCategory": "Rach Mieu Bridge"
+ },
+ "VN-BINHPHUOC-001": {
+  "qid": "Q3895703",
+  "wikidata": "https://www.wikidata.org/wiki/Q3895703",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%B9_Gia_M%E1%BA%ADp_National_Park",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-BINHTHUAN-001": {
+  "qid": "Q2463567",
+  "wikidata": "https://www.wikidata.org/wiki/Q2463567",
+  "wikipedia": "https://en.wikipedia.org/wiki/T%C3%A0_C%C3%BA_Mountain",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/N%C3%BAi%20T%C3%A0%20C%C3%BA%20Vietnam%2003.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-BOTRACH-001": {
+  "qid": "Q1320876",
+  "wikidata": "https://www.wikidata.org/wiki/Q1320876",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%C3%A1_Nh%E1%BA%A3y_Beach",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Da%20Nhay%20Beach.jpg"
+  ],
+  "commonsCategory": "Da Nhay Beach"
+ },
+ "VN-CAMAU-001": {
+  "qid": "Q125333",
+  "wikidata": "https://www.wikidata.org/wiki/Q125333",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C5%A9i_C%C3%A0_Mau_National_Park",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mui%20Ca%20Mau%20005.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-CAMAU-002": {
+  "qid": "Q2623979",
+  "wikidata": "https://www.wikidata.org/wiki/Q2623979",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%A0_Mau_Peninsula",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mekong%20delta.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-CAMAU-003": {
+  "qid": "Q3895714",
+  "wikidata": "https://www.wikidata.org/wiki/Q3895714",
+  "wikipedia": "https://en.wikipedia.org/wiki/U_Minh_H%E1%BA%A1_National_Park",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chu%E1%BB%91i%20t%E1%BA%A1i%20r%E1%BB%ABng%20U%20Minh%20h%E1%BA%A1.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-CAMAU-004": {
+  "qid": "Q32198496",
+  "wikidata": "https://www.wikidata.org/wiki/Q32198496",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hon_Khoai",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": "Hòn Khoai"
+ },
+ "VN-CANTHO-001": {
+  "qid": "Q5029086",
+  "wikidata": "https://www.wikidata.org/wiki/Q5029086",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BA%A7n_Th%C6%A1_Museum",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Can%20Tho%20Museum.jpg"
+  ],
+  "commonsCategory": "Can Tho Museum"
+ },
+ "VN-CANTHO-002": {
+  "qid": "Q10822664",
+  "wikidata": "https://www.wikidata.org/wiki/Q10822664",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BA%A7n_Th%C6%A1_Stadium",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-CAOBANG-001": {
+  "qid": "Q983252",
+  "wikidata": "https://www.wikidata.org/wiki/Q983252",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ban_Gioc%E2%80%93Detian_Falls",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ban%20Gioc%20-%20Detian%20Falls2.jpg"
+  ],
+  "commonsCategory": "Ban Gioc Waterfalls"
+ },
+ "VN-DANANG-001": {
+  "qid": "Q391406",
+  "wikidata": "https://www.wikidata.org/wiki/Q391406",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%E1%BB%B9_S%C6%A1n_Sanctuary",
+  "sitelinks": 55,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/M%E1%BB%B9%20S%C6%A1n%20Vietnam%20Temple.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/2024%20-%20M%E1%BB%B9%20S%C6%A1n%20Sanctuary%20Temple%20E7%20-%20img%2001.jpg"
+  ],
+  "commonsCategory": "My Son"
+ },
+ "VN-DANANG-002": {
+  "qid": "Q5095075",
+  "wikidata": "https://www.wikidata.org/wiki/Q5095075",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chi_L%C4%83ng_Stadium_(1954)",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chi%20Lang%20Stadium.jpg"
+  ],
+  "commonsCategory": "Chi Lang Stadium"
+ },
+ "VN-DANANG-003": {
+  "qid": "Q5305270",
+  "wikidata": "https://www.wikidata.org/wiki/Q5305270",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dragon_Bridge_(Da_Nang)",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%E1%BA%A7u%20R%E1%BB%93ng.jpg"
+  ],
+  "commonsCategory": "Dragon Bridge (Danang)"
+ },
+ "VN-DANANG-004": {
+  "qid": "Q7560606",
+  "wikidata": "https://www.wikidata.org/wiki/Q7560606",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%C6%A1n_Tr%C3%A0_Mountain",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ban%20dao%20Son%20Tra.jpg"
+  ],
+  "commonsCategory": "Son Tra Mountain"
+ },
+ "VN-DANANG-005": {
+  "qid": "Q7833322",
+  "wikidata": "https://www.wikidata.org/wiki/Q7833322",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%E1%BA%A7n_Th%E1%BB%8B_L%C3%BD_Bridge",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tr%E1%BA%A7n%20Th%E1%BB%8B%20L%C3%BD%20Bridge%20at%20daytime.jpg"
+  ],
+  "commonsCategory": "Tran Thi Ly Bridge"
+ },
+ "VN-DANANG-006": {
+  "qid": "Q10824826",
+  "wikidata": "https://www.wikidata.org/wiki/Q10824826",
+  "wikipedia": "https://en.wikipedia.org/wiki/Da_Nang_Bay",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Da%20Nang%20from%20the%20sky%20%2844622547095%29.jpg"
+  ],
+  "commonsCategory": "Da Nang Bay"
+ },
+ "VN-DANANG-007": {
+  "qid": "Q18164670",
+  "wikidata": "https://www.wikidata.org/wiki/Q18164670",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zone_5_Military_Museum,_Danang",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%A3o%20T%C3%A0ng%20Khu%205%2C%20Zone%205%20Military%20Museum%2C%20Da%20Nang%2C%202016.jpg"
+  ],
+  "commonsCategory": "Zone 5 Military Museum"
+ },
+ "VN-GIALAI-001": {
+  "qid": "Q1749839",
+  "wikidata": "https://www.wikidata.org/wiki/Q1749839",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kon_Ka_Kinh_National_Park",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-GIALAI-002": {
+  "qid": "Q7204458",
+  "wikidata": "https://www.wikidata.org/wiki/Q7204458",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pleiku_Stadium",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pleiku%20stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-GIALAI-003": {
+  "qid": "Q138006377",
+  "wikidata": "https://www.wikidata.org/wiki/Q138006377",
+  "wikipedia": "https://en.wikipedia.org/wiki/K50_Waterfall",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/K50%20Waterfall%20Kon%20Chu%20Rang%20Nature%20Reserve%20Gia%20Lai%20Vietnam.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HAIPHONG-001": {
+  "qid": "Q993402",
+  "wikidata": "https://www.wikidata.org/wiki/Q993402",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%A1t_B%C3%A0_Island",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cat%20Ba%20Vietnam-Feb06.jpg"
+  ],
+  "commonsCategory": "Cat Ba"
+ },
+ "VN-HAIPHONG-002": {
+  "qid": "Q1537215",
+  "wikidata": "https://www.wikidata.org/wiki/Q1537215",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%A1t_B%C3%A0_National_Park",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cat%20Ba%20national%20park.JPG"
+  ],
+  "commonsCategory": "Cat Ba National Park"
+ },
+ "VN-HAIPHONG-003": {
+  "qid": "Q3277766",
+  "wikidata": "https://www.wikidata.org/wiki/Q3277766",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%E1%BA%A1ch_Tray_Stadium",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20LachTray.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HAIPHONG-004": {
+  "qid": "Q5639462",
+  "wikidata": "https://www.wikidata.org/wiki/Q5639462",
+  "wikipedia": "https://en.wikipedia.org/wiki/Haiphong_Opera_House",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/03-OPERA%20HOUSE.jpg"
+  ],
+  "commonsCategory": "Hai Phong Opera House"
+ },
+ "VN-HANOI-001": {
+  "qid": "Q206219",
+  "wikidata": "https://www.wikidata.org/wiki/Q206219",
+  "wikipedia": "https://en.wikipedia.org/wiki/Imperial_Citadel_of_Th%C4%83ng_Long",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Main%20Gate%20-%20Citadel%20of%20Hanoi.jpg"
+  ],
+  "commonsCategory": "Citadel of Hanoi"
+ },
+ "VN-HANOI-002": {
+  "qid": "Q609140",
+  "wikidata": "https://www.wikidata.org/wiki/Q609140",
+  "wikipedia": "https://en.wikipedia.org/wiki/Landmark_72",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C3%B2a%20nh%C3%A0%20Keangnam%2C%20C%E1%BA%A7u%20Gi%E1%BA%A5y%2C%20H%C3%A0%20N%E1%BB%99i%20001.jpg"
+  ],
+  "commonsCategory": "Keangnam Hanoi Landmark Tower"
+ },
+ "VN-HANOI-003": {
+  "qid": "Q798059",
+  "wikidata": "https://www.wikidata.org/wiki/Q798059",
+  "wikipedia": "https://en.wikipedia.org/wiki/Citadel_of_C%E1%BB%95_Loa",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Citadelle%20de%20C%E1%BB%95%20Loa.jpg"
+  ],
+  "commonsCategory": "Cổ Loa Citadel"
+ },
+ "VN-HANOI-004": {
+  "qid": "Q864752",
+  "wikidata": "https://www.wikidata.org/wiki/Q864752",
+  "wikipedia": "https://en.wikipedia.org/wiki/Flag_Tower_of_Hanoi",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Flag%20tower%2C%20Hanoi.jpg"
+  ],
+  "commonsCategory": "Flag Tower of Hanoi"
+ },
+ "VN-HANOI-005": {
+  "qid": "Q864758",
+  "wikidata": "https://www.wikidata.org/wiki/Q864758",
+  "wikipedia": "https://en.wikipedia.org/wiki/Presidential_Palace,_Hanoi",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Presidential%20Palace%20of%20Vietnam.jpg"
+  ],
+  "commonsCategory": "Presidential Palace, Hanoi"
+ },
+ "VN-HANOI-006": {
+  "qid": "Q864770",
+  "wikidata": "https://www.wikidata.org/wiki/Q864770",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%E1%BA%A5n_Qu%E1%BB%91c_Pagoda",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ch%C3%B9a%20Tr%E1%BA%A5n%20Qu%E1%BB%91c%2C%20H%C3%A0%20N%E1%BB%99i.jpg"
+  ],
+  "commonsCategory": "Trấn Quốc Pagoda"
+ },
+ "VN-HANOI-007": {
+  "qid": "Q874234",
+  "wikidata": "https://www.wikidata.org/wiki/Q874234",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho_Chi_Minh_Mausoleum",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/L%C4%83ng%20B%C3%A1c%20-%20NKS.jpg"
+  ],
+  "commonsCategory": "Ho Chi Minh Mausoleum"
+ },
+ "VN-HANOI-008": {
+  "qid": "Q1048345",
+  "wikidata": "https://www.wikidata.org/wiki/Q1048345",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietnam_Museum_of_Ethnology",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tr%E1%BB%91ng%20%C4%90%E1%BB%93ng%20building%2C%20Vietnam%20Museum%20of%20Ethnology.jpg"
+  ],
+  "commonsCategory": "Vietnam Museum of Ethnology"
+ },
+ "VN-HANOI-009": {
+  "qid": "Q1088224",
+  "wikidata": "https://www.wikidata.org/wiki/Q1088224",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BB%ADa_B%E1%BA%AFc_Church",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/4G4A7753%20HDR.jpg"
+  ],
+  "commonsCategory": "Cửa Bắc Church"
+ },
+ "VN-HANOI-010": {
+  "qid": "Q1094375",
+  "wikidata": "https://www.wikidata.org/wiki/Q1094375",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BB%93ng_Xu%C3%A2n_Market",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dong%20Xuan%20market.jpg"
+  ],
+  "commonsCategory": "Đồng Xuân Market"
+ },
+ "VN-HANOI-011": {
+  "qid": "Q1134533",
+  "wikidata": "https://www.wikidata.org/wiki/Q1134533",
+  "wikipedia": "https://en.wikipedia.org/wiki/Turtle_Tower",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Turtle%20Tower%20c2006.jpg"
+  ],
+  "commonsCategory": "Turtle Tower"
+ },
+ "VN-HANOI-012": {
+  "qid": "Q1150956",
+  "wikidata": "https://www.wikidata.org/wiki/Q1150956",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%E1%BB%B9_%C4%90%C3%ACnh_National_Stadium",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kh%C3%A1n%20%C4%91%C3%A0i%20B%20-%20S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Qu%E1%BB%91c%20gia%20M%E1%BB%B9%20%C4%90%C3%ACnh.jpg"
+  ],
+  "commonsCategory": "My Dinh National Stadium"
+ },
+ "VN-HANOI-013": {
+  "qid": "Q1151254",
+  "wikidata": "https://www.wikidata.org/wiki/Q1151254",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho%C3%A0n_Ki%E1%BA%BFm_Lake",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ho%20Hoan%20Kiem%20%2813574475044%29.jpg"
+  ],
+  "commonsCategory": "Hoan Kiem Lake"
+ },
+ "VN-HANOI-014": {
+  "qid": "Q1186043",
+  "wikidata": "https://www.wikidata.org/wiki/Q1186043",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hanoi_Opera_House",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%20Opera%20House%2C%2024%20December%202016.jpg"
+  ],
+  "commonsCategory": "Hanoi Opera House"
+ },
+ "VN-HANOI-015": {
+  "qid": "Q1186292",
+  "wikidata": "https://www.wikidata.org/wiki/Q1186292",
+  "wikipedia": "https://en.wikipedia.org/wiki/One_Pillar_Pagoda",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%2C%20Vietnam%20%2812041825854%29.jpg"
+  ],
+  "commonsCategory": "One Pillar Pagoda"
+ },
+ "VN-HANOI-016": {
+  "qid": "Q1187394",
+  "wikidata": "https://www.wikidata.org/wiki/Q1187394",
+  "wikipedia": "https://en.wikipedia.org/wiki/West_Lake_(Hanoi)",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/West%20Lake%20%28Hanoi%29.jpg"
+  ],
+  "commonsCategory": "West Lake (Hanoi)"
+ },
+ "VN-HANOI-017": {
+  "qid": "Q1202019",
+  "wikidata": "https://www.wikidata.org/wiki/Q1202019",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Literature,_Hanoi",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%20Temple%20of%20Literature.jpg"
+  ],
+  "commonsCategory": "Temple of Literature, Hanoi"
+ },
+ "VN-HANOI-018": {
+  "qid": "Q1817188",
+  "wikidata": "https://www.wikidata.org/wiki/Q1817188",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%A0ng_%C4%90%E1%BA%ABy_Stadium",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%C3%A0ng%20%C4%90%E1%BA%ABy%20Stadium%20Gate.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HANOI-019": {
+  "qid": "Q1835176",
+  "wikidata": "https://www.wikidata.org/wiki/Q1835176",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hanoi_Museum",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%20Museum.jpg"
+  ],
+  "commonsCategory": "Hanoi Museum"
+ },
+ "VN-HANOI-020": {
+  "qid": "Q1923783",
+  "wikidata": "https://www.wikidata.org/wiki/Q1923783",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Joseph%27s_Cathedral,_Hanoi",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/St.%20Joseph%27s%20Cathedral%20-%2050129345872.jpg"
+  ],
+  "commonsCategory": "St. Joseph's Cathedral, Hanoi"
+ },
+ "VN-HANOI-021": {
+  "qid": "Q1932222",
+  "wikidata": "https://www.wikidata.org/wiki/Q1932222",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%A0m_Long_Church",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ham%20Long%20Church.png"
+  ],
+  "commonsCategory": "Hàm Long Church"
+ },
+ "VN-HANOI-022": {
+  "qid": "Q2234574",
+  "wikidata": "https://www.wikidata.org/wiki/Q2234574",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ba_%C4%90%C3%ACnh_Square",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%2C%20Vietnam%2C%20Ho%20Chi%20Minh%20Mausoleum%20on%20Ba%20Dinh%20Square.jpg"
+  ],
+  "commonsCategory": "Ba Đình Square"
+ },
+ "VN-HANOI-023": {
+  "qid": "Q3517494",
+  "wikidata": "https://www.wikidata.org/wiki/Q3517494",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ng%E1%BB%8Dc_S%C6%A1n_Temple",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%E1%BB%95ng%20%C4%91%E1%BB%81n%20Ng%E1%BB%8Dc%20S%C6%A1n.jpg"
+  ],
+  "commonsCategory": "Ngọc Sơn Temple"
+ },
+ "VN-HANOI-024": {
+  "qid": "Q3654706",
+  "wikidata": "https://www.wikidata.org/wiki/Q3654706",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietnam_National_Museum_of_Fine_Arts",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%20National%20Museum%20of%20Fine%20Arts%2C%20Hanoi%2C%20Vietnam%20-%2020131030-03.JPG"
+  ],
+  "commonsCategory": "Vietnam National Museum of Fine Arts"
+ },
+ "VN-HANOI-025": {
+  "qid": "Q5370148",
+  "wikidata": "https://www.wikidata.org/wiki/Q5370148",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qu%C3%A1n_Th%C3%A1nh_Temple",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BB%81n%20Qu%C3%A1n%20Th%C3%A1nh.JPG"
+  ],
+  "commonsCategory": "Quán Thánh Temple"
+ },
+ "VN-HANOI-026": {
+  "qid": "Q5370340",
+  "wikidata": "https://www.wikidata.org/wiki/Q5370340",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietnam_Museum_of_Revolution",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%20Museum%20of%20Revolution.JPG"
+  ],
+  "commonsCategory": "Vietnam Museum of Revolution"
+ },
+ "VN-HANOI-027": {
+  "qid": "Q5370392",
+  "wikidata": "https://www.wikidata.org/wiki/Q5370392",
+  "wikipedia": "https://en.wikipedia.org/wiki/Presidential_Palace_Historical_Site",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ho%20Chi%20Minh%20House%201463237026%205317a7aaed.jpg"
+  ],
+  "commonsCategory": "Ho Chi Minh Memorial complex at the Presidential Palace"
+ },
+ "VN-HANOI-028": {
+  "qid": "Q5370414",
+  "wikidata": "https://www.wikidata.org/wiki/Q5370414",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietnam_National_Museum_of_History",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%20National%20Museum%20of%20History%2C%20Hanoi%2C%20Vietnam.jpg"
+  ],
+  "commonsCategory": "National Museum of Vietnamese History"
+ },
+ "VN-HANOI-029": {
+  "qid": "Q6684904",
+  "wikidata": "https://www.wikidata.org/wiki/Q6684904",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lotte_Center_Hanoi",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lotte%20Center%20Hanoi%202.jpg"
+  ],
+  "commonsCategory": "Lotte Center Hanoi"
+ },
+ "VN-HANOI-030": {
+  "qid": "Q8079948",
+  "wikidata": "https://www.wikidata.org/wiki/Q8079948",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BA%A1i_La",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-HANOI-031": {
+  "qid": "Q10743287",
+  "wikidata": "https://www.wikidata.org/wiki/Q10743287",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietnamese_Women%27s_Museum",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnamese%20Women%27s%20Museum%2C%20Women%27s%20Fashion%20section.JPG"
+  ],
+  "commonsCategory": "Vietnamese Women's Museum"
+ },
+ "VN-HANOI-032": {
+  "qid": "Q10743330",
+  "wikidata": "https://www.wikidata.org/wiki/Q10743330",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tonkin_Palace",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%AFc%20B%E1%BB%99%20ph%E1%BB%A7%20-%202022-09-02%2001.jpg"
+  ],
+  "commonsCategory": "State Guest House (Vietnam)"
+ },
+ "VN-HANOI-033": {
+  "qid": "Q10752053",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752053",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lenin_Park_(Hanoi)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lenin%20in%20Hanoy.jpg"
+  ],
+  "commonsCategory": "Lenin Park, Hanoi"
+ },
+ "VN-HANOI-034": {
+  "qid": "Q10771972",
+  "wikidata": "https://www.wikidata.org/wiki/Q10771972",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%E1%BB%AFu_Ti%E1%BB%87p_Lake",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ng%E1%BB%8Dc%20H%C3%A0%2C%20Ba%20%C4%90%C3%ACnh%2C%20H%C3%A0%20N%E1%BB%99i%2C%20Vietnam%20-%20panoramio%20%281%29.jpg"
+  ],
+  "commonsCategory": "Huu Tiep Lake"
+ },
+ "VN-HANOI-035": {
+  "qid": "Q16481383",
+  "wikidata": "https://www.wikidata.org/wiki/Q16481383",
+  "wikipedia": "https://en.wikipedia.org/wiki/Grand_Palais_(Hanoi)",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Exposition%20Hano%C3%AF%201902%20-%20Grand%20Palais.jpg"
+  ],
+  "commonsCategory": "Grand Palais (Hanoi)"
+ },
+ "VN-HANOI-036": {
+  "qid": "Q18415661",
+  "wikidata": "https://www.wikidata.org/wiki/Q18415661",
+  "wikipedia": "https://en.wikipedia.org/wiki/K%C3%ADnh_Thi%C3%AAn_Palace",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": "Kính Thiên Palace"
+ },
+ "VN-HANOI-037": {
+  "qid": "Q124982776",
+  "wikidata": "https://www.wikidata.org/wiki/Q124982776",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Noor_Mosque_(Hanoi)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al-Noor%20Mosque%2C%20Hanoi%2C%20early%2020th%20century%20%282%29%20%2837609113695%29.jpg"
+  ],
+  "commonsCategory": "Al-Noor Mosque (Hanoi)"
+ },
+ "VN-HOCHIMINHCIT-001": {
+  "qid": "Q428129",
+  "wikidata": "https://www.wikidata.org/wiki/Q428129",
+  "wikipedia": "https://en.wikipedia.org/wiki/Notre-Dame_Cathedral_Basilica_of_Saigon",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Poster%20depicting%20details%20of%20the%20last%20letter%20writer%20at%20the%20Saigon%20Post%20Office.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bas%C3%ADlica%20de%20Nuestra%20Se%C3%B1ora%2C%20Ciudad%20Ho%20Chi%20Minh%2C%20Vietnam%2C%202013-08-14%2C%20DD%2009.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bas%C3%ADlica%20de%20Nuestra%20Se%C3%B1ora%2C%20Ciudad%20Ho%20Chi%20Minh%2C%20Vietnam%2C%202013-08-14%2C%20DD%2003.JPG"
+  ],
+  "commonsCategory": "Notre-Dame Cathedral Basilica of Saigon"
+ },
+ "VN-HOCHIMINHCIT-002": {
+  "qid": "Q638512",
+  "wikidata": "https://www.wikidata.org/wiki/Q638512",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bitexco_Financial_Tower",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DJI%200550-HDR-Pano%20Bitexco%20Financial%20Tower.jpg"
+  ],
+  "commonsCategory": "Bitexco Financial Tower"
+ },
+ "VN-HOCHIMINHCIT-003": {
+  "qid": "Q703871",
+  "wikidata": "https://www.wikidata.org/wiki/Q703871",
+  "wikipedia": "https://en.wikipedia.org/wiki/War_Remnants_Museum",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/War%20Remnants%20Museum%2C%20HCMC%2C%20front.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/War%20Remnants%20Museum.jpg"
+  ],
+  "commonsCategory": "War Remnants Museum"
+ },
+ "VN-HOCHIMINHCIT-004": {
+  "qid": "Q864767",
+  "wikidata": "https://www.wikidata.org/wiki/Q864767",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_Ho_Chi_Minh_City",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%A3o%20t%C3%A0ng%20Th%C3%A0nh%20ph%E1%BB%91%20H%E1%BB%93%20Ch%C3%AD%20Minh%207.jpg"
+  ],
+  "commonsCategory": "Museum of Ho Chi Minh City"
+ },
+ "VN-HOCHIMINHCIT-005": {
+  "qid": "Q1005868",
+  "wikidata": "https://www.wikidata.org/wiki/Q1005868",
+  "wikipedia": "https://en.wikipedia.org/wiki/X%C3%A1_L%E1%BB%A3i_Pagoda",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ChuaXaLoi001.jpg"
+  ],
+  "commonsCategory": "Xa Loi Pagoda"
+ },
+ "VN-HOCHIMINHCIT-006": {
+  "qid": "Q1866965",
+  "wikidata": "https://www.wikidata.org/wiki/Q1866965",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%B4n_S%C6%A1n_Island",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pulo%20Condore%20island%20beach.jpg"
+  ],
+  "commonsCategory": "Côn Sơn Island"
+ },
+ "VN-HOCHIMINHCIT-007": {
+  "qid": "Q1949129",
+  "wikidata": "https://www.wikidata.org/wiki/Q1949129",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho_Chi_Minh_City_Opera_House",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Municipal%20Theatre%20of%20Ho%20Chi%20Minh%20City%2C%202023%20%2801%29.jpg"
+  ],
+  "commonsCategory": "Municipal Theatre of Ho Chi Minh City"
+ },
+ "VN-HOCHIMINHCIT-008": {
+  "qid": "Q2051647",
+  "wikidata": "https://www.wikidata.org/wiki/Q2051647",
+  "wikipedia": "https://en.wikipedia.org/wiki/Th%E1%BB%91ng_Nh%E1%BA%A5t_Stadium",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Th%E1%BB%91ng%20Nh%E1%BA%A5t%20Stadium.JPG"
+  ],
+  "commonsCategory": "Thống Nhất Stadium"
+ },
+ "VN-HOCHIMINHCIT-009": {
+  "qid": "Q2056423",
+  "wikidata": "https://www.wikidata.org/wiki/Q2056423",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BA%A7m_Sen_Park",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C3%A0u%20l%E1%BB%99n%20v%C3%B2ng%20si%C3%AAu%20t%E1%BB%91c%2C%20C%C3%B4ng%20vi%C3%AAn%20%C4%90%E1%BA%A7m%20Sen.JPG"
+  ],
+  "commonsCategory": "Dam Sen Cultural Park"
+ },
+ "VN-HOCHIMINHCIT-010": {
+  "qid": "Q2290616",
+  "wikidata": "https://www.wikidata.org/wiki/Q2290616",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saigon_Bridge",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/PANO0002-Pano.jpg"
+  ],
+  "commonsCategory": "Saigon Bridge"
+ },
+ "VN-HOCHIMINHCIT-011": {
+  "qid": "Q2770718",
+  "wikidata": "https://www.wikidata.org/wiki/Q2770718",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qu%C3%A2n_khu_7_Stadium",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-HOCHIMINHCIT-012": {
+  "qid": "Q2930683",
+  "wikidata": "https://www.wikidata.org/wiki/Q2930683",
+  "wikipedia": "https://en.wikipedia.org/wiki/Su%E1%BB%91i_Ti%C3%AAn_Theme_Park",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/July%202023%20Suoi%20Tien%20Park.jpg"
+  ],
+  "commonsCategory": "Suoi Tien Amusement Park"
+ },
+ "VN-HOCHIMINHCIT-013": {
+  "qid": "Q3162430",
+  "wikidata": "https://www.wikidata.org/wiki/Q3162430",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saigon_Zoo_and_Botanical_Gardens",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Thao%20cam%20vien%20%2C%20Phuong%20Da%20kao%2C%20quan%201%2C%20tphcmvn%20-%20panoramio.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%E1%BB%93%20n%C6%B0%E1%BB%9Bc%20%E1%BB%9F%20Th%E1%BA%A3o%20C%E1%BA%A7m%20Vi%C3%AAn.JPG"
+  ],
+  "commonsCategory": "Saigon Zoo and Botanical Gardens"
+ },
+ "VN-HOCHIMINHCIT-014": {
+  "qid": "Q3360457",
+  "wikidata": "https://www.wikidata.org/wiki/Q3360457",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gi%C3%A1c_L%C3%A2m_Temple",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ChuaGiacLam02.jpg"
+  ],
+  "commonsCategory": "Giac Lam Pagoda"
+ },
+ "VN-HOCHIMINHCIT-015": {
+  "qid": "Q4448947",
+  "wikidata": "https://www.wikidata.org/wiki/Q4448947",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mariamman_Temple,_Ho_Chi_Minh_City",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mariamman%20Temple%2C%20HCMC.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mariamman%20Shrine%20HCMC.JPG"
+  ],
+  "commonsCategory": "Mariamman Temple, Ho Chi Minh City"
+ },
+ "VN-HOCHIMINHCIT-016": {
+  "qid": "Q4885571",
+  "wikidata": "https://www.wikidata.org/wiki/Q4885571",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%BFn_D%C6%B0%E1%BB%A3c_Memorial_Temple",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ben%20Duoc%20Temple%20Cu%20Chi%20tunnel%20%2839514032832%29.jpg"
+  ],
+  "commonsCategory": "Bến Dược Memorial Temple"
+ },
+ "VN-HOCHIMINHCIT-017": {
+  "qid": "Q4914339",
+  "wikidata": "https://www.wikidata.org/wiki/Q4914339",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%ACnh_Qu%E1%BB%9Bi_Tourist_Village",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Binh%20Quoi%20Tourist%20Village%201.jpg"
+  ],
+  "commonsCategory": "Bình Quới Tourist Village"
+ },
+ "VN-HOCHIMINHCIT-018": {
+  "qid": "Q6351258",
+  "wikidata": "https://www.wikidata.org/wiki/Q6351258",
+  "wikipedia": "https://en.wikipedia.org/wiki/IFC_One_Saigon",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saigon%20M%26C.JPG"
+  ],
+  "commonsCategory": "IFC One Saigon"
+ },
+ "VN-HOCHIMINHCIT-019": {
+  "qid": "Q6352680",
+  "wikidata": "https://www.wikidata.org/wiki/Q6352680",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saigon_Times_Square",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Times%20Square%20building%20%2822-36%20Nguy%E1%BB%85n%20Hu%E1%BB%87%29.jpg"
+  ],
+  "commonsCategory": "Saigon Times Square"
+ },
+ "VN-HOCHIMINHCIT-020": {
+  "qid": "Q6353162",
+  "wikidata": "https://www.wikidata.org/wiki/Q6353162",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saigon_Trade_Center",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saigon%20Trade%20Center%20v%C6%B0%C6%A1n%20m%C3%ACnh%20trong%20n%E1%BA%AFng.jpg"
+  ],
+  "commonsCategory": "Saigon Trade Center"
+ },
+ "VN-HOCHIMINHCIT-021": {
+  "qid": "Q6941045",
+  "wikidata": "https://www.wikidata.org/wiki/Q6941045",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho_Chi_Minh_City_Museum_of_History",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%20History%20Museum%20HCMC.JPG"
+  ],
+  "commonsCategory": "Ho Chi Minh City Museum of History"
+ },
+ "VN-HOCHIMINHCIT-022": {
+  "qid": "Q7682043",
+  "wikidata": "https://www.wikidata.org/wiki/Q7682043",
+  "wikipedia": "https://en.wikipedia.org/wiki/T%C3%A2n_%C4%90%E1%BB%8Bnh_Church",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C3%A2n%20%C4%90%E1%BB%8Bnh%20Church%2020190922.jpg"
+  ],
+  "commonsCategory": "Tan Dinh Church"
+ },
+ "VN-HOCHIMINHCIT-023": {
+  "qid": "Q10743440",
+  "wikidata": "https://www.wikidata.org/wiki/Q10743440",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dragon_House_(Ho_Chi_Minh_City)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ho%20Chi%20Minh%20Museum%2C%20Saigon.jpg"
+  ],
+  "commonsCategory": "Dragon House (Ho Chi Minh City)"
+ },
+ "VN-HOCHIMINHCIT-024": {
+  "qid": "Q10752011",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752011",
+  "wikipedia": "https://en.wikipedia.org/wiki/Paris_Commune_Square",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saigon%20Notre-Dame%20Cathedral%20%2814056336858%29.jpg"
+  ],
+  "commonsCategory": "Paris Commune Square (Saigon)"
+ },
+ "VN-HOCHIMINHCIT-025": {
+  "qid": "Q10752054",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752054",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%C3%AA_V%C4%83n_T%C3%A1m_Park",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Le%20Van%20Tam%20park.JPG"
+  ],
+  "commonsCategory": "Le Van Tam Park"
+ },
+ "VN-HOCHIMINHCIT-026": {
+  "qid": "Q10752055",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752055",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tao_%C4%90%C3%A0n_Park",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tao%20Dan%20Park.jpg"
+  ],
+  "commonsCategory": "Tao Dan Park"
+ },
+ "VN-HOCHIMINHCIT-027": {
+  "qid": "Q10771949",
+  "wikidata": "https://www.wikidata.org/wiki/Q10771949",
+  "wikipedia": "https://en.wikipedia.org/wiki/Turtle_Lake_(Ho_Chi_Minh_City)",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cong%20truong%20con%20rua.jpg"
+  ],
+  "commonsCategory": "Hồ Con Rùa"
+ },
+ "VN-HOCHIMINHCIT-028": {
+  "qid": "Q10800814",
+  "wikidata": "https://www.wikidata.org/wiki/Q10800814",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%BFn_Th%C3%A0nh_Theatre",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%BFn%20Th%C3%A0nh%20Theatre.jpg"
+  ],
+  "commonsCategory": "Bến Thành Theatre"
+ },
+ "VN-HOCHIMINHCIT-029": {
+  "qid": "Q10841729",
+  "wikidata": "https://www.wikidata.org/wiki/Q10841729",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%B9ng_King_Temple_(Saigon_Botanical_Garden)",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%C3%B9ng%20Kings%20Temple%2C%20Ho%20Chi%20Minh%20City%2C%20Vietnam%20-%20DSC06242.JPG"
+  ],
+  "commonsCategory": "Hùng Kings Temple (Saigon Botanical Garden)"
+ },
+ "VN-HOCHIMINHCIT-030": {
+  "qid": "Q18640924",
+  "wikidata": "https://www.wikidata.org/wiki/Q18640924",
+  "wikipedia": "https://en.wikipedia.org/wiki/Landmark_81",
+  "sitelinks": 42,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Landmark%2081%20in%202021.jpg"
+  ],
+  "commonsCategory": "Landmark 81"
+ },
+ "VN-HOCHIMINHCIT-031": {
+  "qid": "Q20026285",
+  "wikidata": "https://www.wikidata.org/wiki/Q20026285",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vietcombank_Tower",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietcombank%20Tower.jpg"
+  ],
+  "commonsCategory": "Vietcombank Tower"
+ },
+ "VN-HOCHIMINHCIT-032": {
+  "qid": "Q56101301",
+  "wikidata": "https://www.wikidata.org/wiki/Q56101301",
+  "wikipedia": "https://en.wikipedia.org/wiki/General_Sciences_Library_of_Ho_Chi_Minh_City",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Th%C6%B0%20vi%E1%BB%87n%20Khoa%20h%E1%BB%8Dc%20T%E1%BB%95ng%20h%E1%BB%A3p%20TP%20H%E1%BB%93%20Ch%C3%AD%20Minh.jpg"
+  ],
+  "commonsCategory": "General Sciences Library of Ho Chi Minh City"
+ },
+ "VN-HOCHIMINHCIT-033": {
+  "qid": "Q66177958",
+  "wikidata": "https://www.wikidata.org/wiki/Q66177958",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lam_S%C6%A1n_Square",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saigon%20Opera%20House%202014.jpg"
+  ],
+  "commonsCategory": "Lam Son Square"
+ },
+ "VN-HOCHIMINHCIT-034": {
+  "qid": "Q66188628",
+  "wikidata": "https://www.wikidata.org/wiki/Q66188628",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C3%AA_Linh_Square",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Me%20Linh%20Square%2C%20HCMC.jpg"
+  ],
+  "commonsCategory": "Me Linh Square"
+ },
+ "VN-HOCHIMINHCIT-035": {
+  "qid": "Q66423823",
+  "wikidata": "https://www.wikidata.org/wiki/Q66423823",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A1ch_T%C3%B9ng_Di%E1%BB%87p_Park",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%C3%A1ch%20T%C3%B9ng%20Di%E1%BB%87p%20Park.jpg"
+  ],
+  "commonsCategory": "Bach Tung Diep Park"
+ },
+ "VN-HOCHIMINHCIT-036": {
+  "qid": "Q66439466",
+  "wikidata": "https://www.wikidata.org/wiki/Q66439466",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chi_L%C4%83ng_Park",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chi%20Lang%20Park.jpg"
+  ],
+  "commonsCategory": "Chi Lăng Park"
+ },
+ "VN-HOCHIMINHCIT-037": {
+  "qid": "Q66439765",
+  "wikidata": "https://www.wikidata.org/wiki/Q66439765",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%C3%AA_Th%E1%BB%8B_Ri%C3%AAng_Cultural_Park",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CV%20L%C3%AA%20Th%E1%BB%8B%20Ri%C3%AAng%202022%20%28gi%E1%BA%A3%20s%C6%A1n%29%20%284%29.jpg"
+  ],
+  "commonsCategory": "Le Thi Rieng Park"
+ },
+ "VN-HOCHIMINHCIT-038": {
+  "qid": "Q66585294",
+  "wikidata": "https://www.wikidata.org/wiki/Q66585294",
+  "wikipedia": "https://en.wikipedia.org/wiki/April_30_Park",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/April%2030%20Park%20%2852680487582%29.jpg"
+  ],
+  "commonsCategory": "SVG locator maps of districts in Ho Chi Minh City (location map scheme)"
+ },
+ "VN-HOCHIMINHCIT-039": {
+  "qid": "Q108864020",
+  "wikidata": "https://www.wikidata.org/wiki/Q108864020",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saigon_Central_Mosque",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20in%20Ho%20Chi%20Minh%20City.jpg"
+  ],
+  "commonsCategory": "Saigon Central Mosque"
+ },
+ "VN-HOIAN-001": {
+  "qid": "Q6941009",
+  "wikidata": "https://www.wikidata.org/wiki/Q6941009",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_Sa_Hu%E1%BB%B3nh_Culture",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sa%20Huynh%20Museum%2C%20Hoi%20An.jpg"
+  ],
+  "commonsCategory": "Museum of Sa Huynh culture in Hoi An"
+ },
+ "VN-HOIAN-002": {
+  "qid": "Q6941034",
+  "wikidata": "https://www.wikidata.org/wiki/Q6941034",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_Trade_Ceramics",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%E1%BB%99i%20An%2C%20Museum%20of%20Trade%20Ceramics%2C%202020-01%20CN-02.jpg"
+  ],
+  "commonsCategory": "Hoi An Museum of Trade Ceramics"
+ },
+ "VN-HOIAN-003": {
+  "qid": "Q30744118",
+  "wikidata": "https://www.wikidata.org/wiki/Q30744118",
+  "wikipedia": "https://en.wikipedia.org/wiki/Precious_Heritage_Art_Gallery_Museum",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Precious-Heritage-Museum-Vietnam-Hoian-Rehahn.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HOIAN-004": {
+  "qid": "Q114397271",
+  "wikidata": "https://www.wikidata.org/wiki/Q114397271",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%E1%BB%99i_An_Museum",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hoi%20An%20Museum%20main%20building.jpg"
+  ],
+  "commonsCategory": "Hoi An Museum"
+ },
+ "VN-HUE-001": {
+  "qid": "Q975568",
+  "wikidata": "https://www.wikidata.org/wiki/Q975568",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thi%C3%AAn_M%E1%BB%A5_Temple",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ThienMuPagoda.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Exit%20gate%20of%20Thi%C3%AAn%20M%E1%BB%A5%20Pagoda.jpg"
+  ],
+  "commonsCategory": "Pagoda of the Celestial Lady"
+ },
+ "VN-HUE-002": {
+  "qid": "Q2234243",
+  "wikidata": "https://www.wikidata.org/wiki/Q2234243",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C3%BA_Xu%C3%A2n",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ngomon2.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HUE-003": {
+  "qid": "Q5929707",
+  "wikidata": "https://www.wikidata.org/wiki/Q5929707",
+  "wikipedia": "https://en.wikipedia.org/wiki/T%E1%BB%B1_Do_Stadium",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20T%E1%BB%B1%20Do.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HUE-004": {
+  "qid": "Q7023311",
+  "wikidata": "https://www.wikidata.org/wiki/Q7023311",
+  "wikipedia": "https://en.wikipedia.org/wiki/Meridian_Gate_(Hu%E1%BA%BF)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hu%E1%BA%BF%20%282024%29%20-%20Meridian%20Gate%20-%20Ng%E1%BB%8D%20M%C3%B4n%20%28Ho%C3%A0ng%20th%C3%A0nh%20Hu%E1%BA%BF%29%20-%20img%2002.jpg"
+  ],
+  "commonsCategory": "Meridian Gate (Citadel of Huế)"
+ },
+ "VN-HUE-005": {
+  "qid": "Q7818621",
+  "wikidata": "https://www.wikidata.org/wiki/Q7818621",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tomb_of_Kh%E1%BA%A3i_%C4%90%E1%BB%8Bnh",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Emperor%20Khai%20Dinh%20in%20Hue%20%2839543600561%29.jpg"
+  ],
+  "commonsCategory": "Tomb of Emperor Khải Định"
+ },
+ "VN-HUE-006": {
+  "qid": "Q10752407",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752407",
+  "wikipedia": "https://en.wikipedia.org/wiki/Truong_Tien_Bridge",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/2024-07%20C%E1%BA%A7u%20Tr%C6%B0%E1%BB%9Dng%20Ti%E1%BB%81n%20-%20Truong%20Tien%20Bridge%20-%20Hu%E1%BA%BF%20-%20img%2009.jpg"
+  ],
+  "commonsCategory": "Truong Tien Bridge"
+ },
+ "VN-HUE-007": {
+  "qid": "Q10769129",
+  "wikidata": "https://www.wikidata.org/wiki/Q10769129",
+  "wikipedia": "https://en.wikipedia.org/wiki/Imperial_City_of_Hu%E1%BA%BF",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Citadel%20Hue.jpg"
+  ],
+  "commonsCategory": "Imperial City, Huế"
+ },
+ "VN-HUE-008": {
+  "qid": "Q115525590",
+  "wikidata": "https://www.wikidata.org/wiki/Q115525590",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%E1%BB%93_Th%E1%BB%A7y_Ti%C3%AAn",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A2n%20kh%E1%BA%A5u%20c%C3%B4ng%20vi%C3%AAn%20h%E1%BB%93%20Th%E1%BB%A7y%20Ti%C3%AAn%2C%20Hu%E1%BA%BF%20%2850800093051%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-HUE-009": {
+  "qid": "Q135915695",
+  "wikidata": "https://www.wikidata.org/wiki/Q135915695",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ch%C3%B9a_Ph%E1%BB%95_L%E1%BA%A1i",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Toan%20canh%20chua%20pho%20lai%202025.jpg"
+  ],
+  "commonsCategory": "Chùa Phổ Lại"
+ },
+ "VN-HUNGYEN-001": {
+  "qid": "Q3360470",
+  "wikidata": "https://www.wikidata.org/wiki/Q3360470",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chu%C3%B4ng_Temple",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-IENBIEN-001": {
+  "qid": "Q6937081",
+  "wikidata": "https://www.wikidata.org/wiki/Q6937081",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C6%B0%E1%BB%9Dng_Thanh_Valley",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/M%C6%B0%E1%BB%9Dng%20Thanh%20Valley.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-KHANHHOA-001": {
+  "qid": "Q600269",
+  "wikidata": "https://www.wikidata.org/wiki/Q600269",
+  "wikipedia": "https://en.wikipedia.org/wiki/Po_Nagar",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/04052023%20Ponagar%20Hindu%20temples%20complex%2C%20Nha%20Trang%20Vietnam%20-%20240.jpg"
+  ],
+  "commonsCategory": "Thap Po Nagar"
+ },
+ "VN-KHANHHOA-002": {
+  "qid": "Q1089447",
+  "wikidata": "https://www.wikidata.org/wiki/Q1089447",
+  "wikipedia": "https://en.wikipedia.org/wiki/Amboyna_Cay",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Amboyna%20Cay.png"
+  ],
+  "commonsCategory": "Amboyna Cay"
+ },
+ "VN-KHANHHOA-003": {
+  "qid": "Q2942901",
+  "wikidata": "https://www.wikidata.org/wiki/Q2942901",
+  "wikipedia": "https://en.wikipedia.org/wiki/Christ_the_King_Cathedral,_Nha_Trang",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ntct3.jpg"
+  ],
+  "commonsCategory": "Cathedral of Christ the King (Nha Trang)"
+ },
+ "VN-KHANHHOA-004": {
+  "qid": "Q3273381",
+  "wikidata": "https://www.wikidata.org/wiki/Q3273381",
+  "wikipedia": "https://en.wikipedia.org/wiki/Spratly_Island",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Truong%20Sa%20lon.JPG"
+  ],
+  "commonsCategory": "Spratly Island"
+ },
+ "VN-KHANHHOA-005": {
+  "qid": "Q6775326",
+  "wikidata": "https://www.wikidata.org/wiki/Q6775326",
+  "wikipedia": "https://en.wikipedia.org/wiki/Grierson_Reef",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sinh%20Ton%20Dong.png"
+  ],
+  "commonsCategory": "Sin Cowe East Island"
+ },
+ "VN-KHANHHOA-006": {
+  "qid": "Q8052668",
+  "wikidata": "https://www.wikidata.org/wiki/Q8052668",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yersin_Museum",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Yersin%20Museum%20%28Nha%20Trang%29.jpg"
+  ],
+  "commonsCategory": "Yersin Museum"
+ },
+ "VN-KHANHHOA-007": {
+  "qid": "Q10834227",
+  "wikidata": "https://www.wikidata.org/wiki/Q10834227",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C3%A2n_Phong_Bay",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-KHANHHOA-008": {
+  "qid": "Q11072051",
+  "wikidata": "https://www.wikidata.org/wiki/Q11072051",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cam_Ranh_Bay",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NGOC%20SUONG%20RESORT%2CCAM%20RANH%2CKHANH%20HOA%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": "Cam Ranh Bay"
+ },
+ "VN-KHANHHOA-009": {
+  "qid": "Q16480237",
+  "wikidata": "https://www.wikidata.org/wiki/Q16480237",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%ACnh_Ba_Island",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%C3%ACnh%20Ba%20Island.jpg"
+  ],
+  "commonsCategory": "Bình Ba Island"
+ },
+ "VN-LAICHAU-001": {
+  "qid": "Q7188263",
+  "wikidata": "https://www.wikidata.org/wiki/Q7188263",
+  "wikipedia": "https://en.wikipedia.org/wiki/Phu_Si_Lung",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pusilung%20summit.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-LAICHAU-002": {
+  "qid": "Q7857335",
+  "wikidata": "https://www.wikidata.org/wiki/Q7857335",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tu%E1%BA%A7n_Ch%C3%A2u",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tu%E1%BA%A7n%20Ch%C3%A2u.jpg"
+  ],
+  "commonsCategory": "Tuan Chau"
+ },
+ "VN-LAMONG-001": {
+  "qid": "Q1421202",
+  "wikidata": "https://www.wikidata.org/wiki/Q1421202",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%A1t_Ti%C3%AAn_National_Park",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cat%20Tien%20National%20Park%2C%20Vietnam.jpg"
+  ],
+  "commonsCategory": "Cat Tien National Park"
+ },
+ "VN-LAMONG-002": {
+  "qid": "Q3895701",
+  "wikidata": "https://www.wikidata.org/wiki/Q3895701",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bidoup_N%C3%BAi_B%C3%A0_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pine%20trees%20in%20Bidoup-Nui%20Ba%20National%20Park.jpg"
+  ],
+  "commonsCategory": "Bidoup Núi Bà National Park"
+ },
+ "VN-LAMONG-003": {
+  "qid": "Q10748461",
+  "wikidata": "https://www.wikidata.org/wiki/Q10748461",
+  "wikipedia": "https://en.wikipedia.org/wiki/Linh_Ph%C6%B0%E1%BB%9Bc_Temple",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Da%20Lat%20-%20Linh%20Phuoc%20Temple%2003.jpg"
+  ],
+  "commonsCategory": "Linh Phuoc Pagoda"
+ },
+ "VN-LAMONG-004": {
+  "qid": "Q10748819",
+  "wikidata": "https://www.wikidata.org/wiki/Q10748819",
+  "wikipedia": "https://en.wikipedia.org/wiki/Da_Lat_Market",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ch%E1%BB%A3%20%C4%90%C3%A0%20L%E1%BA%A1t%20to%C3%A0n%20c%E1%BA%A3nh.jpg"
+  ],
+  "commonsCategory": "Da Lat Market"
+ },
+ "VN-LAMONG-005": {
+  "qid": "Q10772055",
+  "wikidata": "https://www.wikidata.org/wiki/Q10772055",
+  "wikipedia": "https://en.wikipedia.org/wiki/Xu%C3%A2n_H%C6%B0%C6%A1ng_Lake",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ho%20Xuan%20Huong%20-%20Huy%20Phuong%201.jpg"
+  ],
+  "commonsCategory": "Xuan Huong Lake"
+ },
+ "VN-LAMONG-006": {
+  "qid": "Q10800904",
+  "wikidata": "https://www.wikidata.org/wiki/Q10800904",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Nicholas_Cathedral,_Da_Lat",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DA%20LAT%20CATHEDERAL%20VIETNAM%20JAN%202012%20%286821878370%29.jpg"
+  ],
+  "commonsCategory": "Cathedral of Da Lat"
+ },
+ "VN-LAMONG-007": {
+  "qid": "Q10825676",
+  "wikidata": "https://www.wikidata.org/wiki/Q10825676",
+  "wikipedia": "https://en.wikipedia.org/wiki/Elephant_Waterfalls",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Elephant%20Falls%20Vietnam.jpg"
+  ],
+  "commonsCategory": "Voi Waterfall"
+ },
+ "VN-LAMONG-008": {
+  "qid": "Q32192913",
+  "wikidata": "https://www.wikidata.org/wiki/Q32192913",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C3%BA_Qu%C3%BD",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chualinhsonphuquy.jpg"
+  ],
+  "commonsCategory": "Phú Quý"
+ },
+ "VN-LAMONG-009": {
+  "qid": "Q56072444",
+  "wikidata": "https://www.wikidata.org/wiki/Q56072444",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lam_Vien_Square",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/L%C3%A2m%20Vi%C3%AAn%20%C4%90%C3%A0%20L%E1%BA%A1t.JPG"
+  ],
+  "commonsCategory": "Lâm Viên Square"
+ },
+ "VN-LAOCAI-001": {
+  "qid": "Q123782",
+  "wikidata": "https://www.wikidata.org/wiki/Q123782",
+  "wikipedia": "https://en.wikipedia.org/wiki/Fansipan",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fansipan%20Summit.jpg"
+  ],
+  "commonsCategory": "Fansipan"
+ },
+ "VN-LAOS-001": {
+  "qid": "Q8558541",
+  "wikidata": "https://www.wikidata.org/wiki/Q8558541",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%E1%BB%A5_Gi%E1%BA%A1_Pass",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cong%20Troi.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-MEKONGDELTA-001": {
+  "qid": "Q1394226",
+  "wikidata": "https://www.wikidata.org/wiki/Q1394226",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cape_C%C3%A0_Mau",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mui%20Ca%20Mau%20005.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-MYTHO-001": {
+  "qid": "Q7932540",
+  "wikidata": "https://www.wikidata.org/wiki/Q7932540",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C4%A9nh_Tr%C3%A0ng_Temple",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Budai.jpg"
+  ],
+  "commonsCategory": "Vinh Trang Pagoda"
+ },
+ "VN-NAMINH-001": {
+  "qid": "Q1583627",
+  "wikidata": "https://www.wikidata.org/wiki/Q1583627",
+  "wikipedia": "https://en.wikipedia.org/wiki/Xu%C3%A2n_Th%E1%BB%A7y_National_Park",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Landscape%20Xuan%20Thuy%20National%20Park.JPG"
+  ],
+  "commonsCategory": "Xuan Thuy National Park"
+ },
+ "VN-NAMINH-002": {
+  "qid": "Q4115591",
+  "wikidata": "https://www.wikidata.org/wiki/Q4115591",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thi%C3%AAn_Tr%C6%B0%E1%BB%9Dng_Stadium",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Thi%C3%AAn%20Tr%C6%B0%E1%BB%9Dng.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-NGHEAN-001": {
+  "qid": "Q3277621",
+  "wikidata": "https://www.wikidata.org/wiki/Q3277621",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vinh_Stadium",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20Vinh%208.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-NINHBINH-001": {
+  "qid": "Q1406000",
+  "wikidata": "https://www.wikidata.org/wiki/Q1406000",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tam_C%E1%BB%91c_%E2%80%93_B%C3%ADch_%C4%90%E1%BB%99ng",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%2C%20Ninh%20Binh%2C%20Trang%20An%20Cave.jpg"
+  ],
+  "commonsCategory": "Tam Coc"
+ },
+ "VN-NINHBINH-002": {
+  "qid": "Q2421186",
+  "wikidata": "https://www.wikidata.org/wiki/Q2421186",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hoa_L%C6%B0_Ancient_Capital",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Codohoalu2010k1.jpg"
+  ],
+  "commonsCategory": "Hoa Lu"
+ },
+ "VN-NINHBINH-003": {
+  "qid": "Q3360468",
+  "wikidata": "https://www.wikidata.org/wiki/Q3360468",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A1i_%C4%90%C3%ADnh_Pagoda",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": "Bai Dinh Pagoda"
+ },
+ "VN-NINHBINH-004": {
+  "qid": "Q10810559",
+  "wikidata": "https://www.wikidata.org/wiki/Q10810559",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%C3%A0ng_An_Scenic_Landscape_Complex",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Trang%20An%20Scenic%20Landscape%20Complex%2C%20northern%20Vietnam%20%28354%29%20%2838540830421%29.jpg"
+  ],
+  "commonsCategory": "Tràng An Landscape Complex"
+ },
+ "VN-NINHBINH-005": {
+  "qid": "Q10822667",
+  "wikidata": "https://www.wikidata.org/wiki/Q10822667",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ninh_B%C3%ACnh_Stadium",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ninh%20B%C3%ACnh%20Stadium%20in%202008.jpg"
+  ],
+  "commonsCategory": "Ninh Binh Stadium"
+ },
+ "VN-NINHBINH-006": {
+  "qid": "Q105723502",
+  "wikidata": "https://www.wikidata.org/wiki/Q105723502",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C3%A2n_Long_Wetland_Nature_Reserve",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Van%20Long%20Swamp%20%2824135913297%29.jpg"
+  ],
+  "commonsCategory": "Van Long Wetland Nature Reserve"
+ },
+ "VN-NINHTHUAN-001": {
+  "qid": "Q1320113",
+  "wikidata": "https://www.wikidata.org/wiki/Q1320113",
+  "wikipedia": "https://en.wikipedia.org/wiki/N%C3%BAi_Ch%C3%BAa_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Turtle%20Nesting%20Beach%2C%20Nui%20Chua%20National%20Park.jpg"
+  ],
+  "commonsCategory": "Nui Chua National Park"
+ },
+ "VN-ONGHOI-001": {
+  "qid": "Q1960947",
+  "wikidata": "https://www.wikidata.org/wiki/Q1960947",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nh%E1%BA%ADt_L%E1%BB%87_Beach",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rau%20mu%E1%BB%91ng%20bi%E1%BB%83n%20%E1%BB%9F%20Nh%E1%BA%ADt%20L%E1%BB%87.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nhat%20Le%20Beach.jpg"
+  ],
+  "commonsCategory": "Nhat Le Beach"
+ },
+ "VN-ONGHOI-002": {
+  "qid": "Q7680488",
+  "wikidata": "https://www.wikidata.org/wiki/Q7680488",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tam_T%C3%B2a_Church",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/TamToa.jpg"
+  ],
+  "commonsCategory": "Tam Tòa Church"
+ },
+ "VN-ONGNAI-001": {
+  "qid": "Q1873530",
+  "wikidata": "https://www.wikidata.org/wiki/Q1873530",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BB%93ng_Nai_Bridge",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/XaloBienhoa1.jpg"
+  ],
+  "commonsCategory": "Dong Nai Bridge"
+ },
+ "VN-ONGNAI-002": {
+  "qid": "Q5004767",
+  "wikidata": "https://www.wikidata.org/wiki/Q5004767",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A0_R%C3%A1_mountain",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%C3%A1p%20Treo%20B%C3%A0%20R%C3%A1%20-%20panoramio%20%281%29.jpg"
+  ],
+  "commonsCategory": "Núi Bà Rá"
+ },
+ "VN-ONGNAI-003": {
+  "qid": "Q7839833",
+  "wikidata": "https://www.wikidata.org/wiki/Q7839833",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%E1%BB%8B_An_Dam",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%C3%AAn%20h%E1%BB%93%20tr%E1%BB%8B%20an%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-ONGTHAP-001": {
+  "qid": "Q586985",
+  "wikidata": "https://www.wikidata.org/wiki/Q586985",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%C3%A0m_Chim_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BB%93ng%20c%E1%BB%8F%20v%C3%A0%20chim%20n%C6%B0%E1%BB%9Bc.jpg"
+  ],
+  "commonsCategory": "Tram Chim National Park"
+ },
+ "VN-ONGTHAP-002": {
+  "qid": "Q10743458",
+  "wikidata": "https://www.wikidata.org/wiki/Q10743458",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C3%A0m_C%E1%BB%91ng",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": "Vàm Cống ferry terminal"
+ },
+ "VN-ONGTHAP-003": {
+  "qid": "Q10836742",
+  "wikidata": "https://www.wikidata.org/wiki/Q10836742",
+  "wikipedia": "https://en.wikipedia.org/wiki/X%E1%BA%BBo_Qu%C3%BDt_Historical_Site",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Xeo%20quyt.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-ONGTHAP-004": {
+  "qid": "Q20025350",
+  "wikidata": "https://www.wikidata.org/wiki/Q20025350",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C3%A0m_C%E1%BB%91ng_Bridge",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%E1%BA%A7u%20V%C3%A0m%20C%E1%BB%91ng%20trong%20chi%E1%BB%81u.png"
+  ],
+  "commonsCategory": "Vam Cong Bridge"
+ },
+ "VN-PHANRANGTHAP-001": {
+  "qid": "Q1069757",
+  "wikidata": "https://www.wikidata.org/wiki/Q1069757",
+  "wikipedia": "https://en.wikipedia.org/wiki/Po_Klong_Garai_Temple",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Po%20Klong%20Garai.jpg"
+  ],
+  "commonsCategory": "Temple of Po Klong Garai"
+ },
+ "VN-PHUTHO-001": {
+  "qid": "Q5964889",
+  "wikidata": "https://www.wikidata.org/wiki/Q5964889",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%B9ng_Temple",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mausoleum%20of%20Hung%20King.JPG"
+  ],
+  "commonsCategory": "Đền Hùng"
+ },
+ "VN-PHUTHO-002": {
+  "qid": "Q109436207",
+  "wikidata": "https://www.wikidata.org/wiki/Q109436207",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vi%E1%BB%87t_Tr%C3%AC_Stadium",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SvdVietTri.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-PHUYEN-001": {
+  "qid": "Q10800893",
+  "wikidata": "https://www.wikidata.org/wiki/Q10800893",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%E1%BA%B1ng_L%C4%83ng_Church",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nh%C3%A0%20th%E1%BB%9D%20M%E1%BA%B1ng%20L%C4%83ng%20-%20Ph%C3%BA%20Y%C3%AAn.jpg"
+  ],
+  "commonsCategory": "Mằng Lăng Church"
+ },
+ "VN-PHUYEN-002": {
+  "qid": "Q10839685",
+  "wikidata": "https://www.wikidata.org/wiki/Q10839685",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C3%94_Loan_Lagoon",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BA%A7m%20%C3%94%20Loan%2C%20An%20Hi%E1%BB%87p%2C%20Tuy%20An%2C%20Ph%C3%BA%20Y%C3%AAn.jpeg"
+  ],
+  "commonsCategory": "O Loan lagoon"
+ },
+ "VN-QUANGBINH-001": {
+  "qid": "Q44889",
+  "wikidata": "https://www.wikidata.org/wiki/Q44889",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hang_S%C6%A1n_%C4%90o%C3%B2ng",
+  "sitelinks": 84,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Son%20Doong%20Cave%205.jpg"
+  ],
+  "commonsCategory": "Son Doong Cave"
+ },
+ "VN-QUANGBINH-002": {
+  "qid": "Q22278419",
+  "wikidata": "https://www.wikidata.org/wiki/Q22278419",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hang_%C3%89n",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hang%20%C3%89n%20Cave%20-%20201505%20-%20JB.jpg"
+  ],
+  "commonsCategory": "En Cave"
+ },
+ "VN-QUANGNAM-001": {
+  "qid": "Q386184",
+  "wikidata": "https://www.wikidata.org/wiki/Q386184",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ch%C3%A0m_Islands",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ChamIslands1.jpg"
+  ],
+  "commonsCategory": "Cham Islands"
+ },
+ "VN-QUANGNGAI-001": {
+  "qid": "Q6983802",
+  "wikidata": "https://www.wikidata.org/wiki/Q6983802",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%C6%A1n_M%E1%BB%B9_Memorial",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Monument%20of%20the%20My%20Lai%20Massacre%20%282%29.jpg"
+  ],
+  "commonsCategory": "Sơn Mỹ Memorial"
+ },
+ "VN-QUANGNINH-001": {
+  "qid": "Q190128",
+  "wikidata": "https://www.wikidata.org/wiki/Q190128",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%E1%BA%A1_Long_Bay",
+  "sitelinks": 87,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Halong%20ensemble%20%28colour%20corrected%29.jpg"
+  ],
+  "commonsCategory": "Ha Long Bay"
+ },
+ "VN-QUANGNINH-002": {
+  "qid": "Q10841674",
+  "wikidata": "https://www.wikidata.org/wiki/Q10841674",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BB%ADa_%C3%94ng_Temple",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%E1%BB%ADa%20%C3%94ng%20Temple%202017.jpg"
+  ],
+  "commonsCategory": "Cửa Ông Temple"
+ },
+ "VN-QUANGNINH-003": {
+  "qid": "Q28449757",
+  "wikidata": "https://www.wikidata.org/wiki/Q28449757",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dragon_Park_Ha_Long",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": "Dragon Park (Vietnam)"
+ },
+ "VN-QUYNHON-001": {
+  "qid": "Q7273047",
+  "wikidata": "https://www.wikidata.org/wiki/Q7273047",
+  "wikipedia": "https://en.wikipedia.org/wiki/Quy_Nh%C6%A1n_Stadium",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Quy%20Nhon%20Stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-TAYNINH-001": {
+  "qid": "Q377998",
+  "wikidata": "https://www.wikidata.org/wiki/Q377998",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%C3%B2_G%C3%B2%E2%80%93Xa_M%C3%A1t_National_Park",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-TAYNINH-002": {
+  "qid": "Q4922113",
+  "wikidata": "https://www.wikidata.org/wiki/Q4922113",
+  "wikipedia": "https://en.wikipedia.org/wiki/Black_Virgin_Mountain",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/M%E1%BB%99t%20h%E1%BB%93%20n%C6%B0%E1%BB%9Bc%20t%E1%BA%A1i%20Ma%20Thi%C3%AAn%20L%C3%A3nh.jpg"
+  ],
+  "commonsCategory": "Black Virgin Mountain"
+ },
+ "VN-TAYNINH-003": {
+  "qid": "Q5930497",
+  "wikidata": "https://www.wikidata.org/wiki/Q5930497",
+  "wikipedia": "https://en.wikipedia.org/wiki/Long_An_Stadium",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Long%20An%20Stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-TAYNINH-004": {
+  "qid": "Q10779407",
+  "wikidata": "https://www.wikidata.org/wiki/Q10779407",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%C3%A1ng_Sen_Wetland_Reserve",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-TAYNINH-005": {
+  "qid": "Q10831162",
+  "wikidata": "https://www.wikidata.org/wiki/Q10831162",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Divine_Temple",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C3%B2a%20Th%C3%A1nh%20T%C3%A2y%20Ninh%201214.JPG"
+  ],
+  "commonsCategory": "Cao Dai Holy Land"
+ },
+ "VN-THANHHOA-001": {
+  "qid": "Q190060",
+  "wikidata": "https://www.wikidata.org/wiki/Q190060",
+  "wikipedia": "https://en.wikipedia.org/wiki/Citadel_of_the_H%E1%BB%93_Dynasty",
+  "sitelinks": 53,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ho%20dynasty%27s%20citadel%2C%20Vietnam.jpg"
+  ],
+  "commonsCategory": "Citadel of the Hồ Dynasty"
+ },
+ "VN-THANHHOA-002": {
+  "qid": "Q4346741",
+  "wikidata": "https://www.wikidata.org/wiki/Q4346741",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thanh_H%C3%B3a_Bridge",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ham%20Rong%20Bridge.jpg"
+  ],
+  "commonsCategory": "Thanh Hoa Bridge"
+ },
+ "VN-THANHHOA-003": {
+  "qid": "Q5157981",
+  "wikidata": "https://www.wikidata.org/wiki/Q5157981",
+  "wikipedia": "https://en.wikipedia.org/wiki/Con_Moong_Cave",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-THANHHOA-004": {
+  "qid": "Q7710351",
+  "wikidata": "https://www.wikidata.org/wiki/Q7710351",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thanh_H%C3%B3a_Stadium",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San-thanh-hoa-thay-da-doi-thit-truoc-them-flc-cup-2016.jpg"
+  ],
+  "commonsCategory": "Thanh Hóa Stadium"
+ },
+ "VN-THUDAUMOT-001": {
+  "qid": "Q5574748",
+  "wikidata": "https://www.wikidata.org/wiki/Q5574748",
+  "wikipedia": "https://en.wikipedia.org/wiki/G%C3%B2_%C4%90%E1%BA%ADu_Stadium",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SV%C4%90%20G%C3%B2%20%C4%90%E1%BA%ADu.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-TIENSON-001": {
+  "qid": "Q10748470",
+  "wikidata": "https://www.wikidata.org/wiki/Q10748470",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BB%8Di_S%C6%A1n_Pagoda",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Female%20dancer%20decorated%20brick%2C%20Long%20Doi%20pagoda%2C%20Duy%20Tien%2C%20Ha%20Nam%2C%201118-1121%20AD%2C%20terracotta%20-%20Vietnam%20National%20Museum%20of%20Fine%20Arts%20-%20Hanoi%2C%20Vietnam%20-%20DSC04768.JPG"
+  ],
+  "commonsCategory": "Doi Son pagoda"
+ },
+ "VN-VIETNAM-001": {
+  "qid": "Q43171",
+  "wikidata": "https://www.wikidata.org/wiki/Q43171",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thi%C3%AAn_%C4%90%C6%B0%E1%BB%9Dng_Cave",
+  "sitelinks": 67,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ThienDuongCave1.jpg"
+  ],
+  "commonsCategory": "Thien Duong Cave"
+ },
+ "VN-VIETNAM-002": {
+  "qid": "Q180566",
+  "wikidata": "https://www.wikidata.org/wiki/Q180566",
+  "wikipedia": "https://en.wikipedia.org/wiki/L%C3%BD_B%C3%A1t_%C4%90%E1%BA%BF_Temple",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BB%81n%20%C4%90%C3%B4%20%C4%90%C3%ACnh%20B%E1%BA%A3ng.jpeg"
+  ],
+  "commonsCategory": "Ly Bat De Shrine"
+ },
+ "VN-VIETNAM-003": {
+  "qid": "Q286546",
+  "wikidata": "https://www.wikidata.org/wiki/Q286546",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yok_%C4%90%C3%B4n_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Yokdon7.JPG"
+  ],
+  "commonsCategory": "Yok Don National Park"
+ },
+ "VN-VIETNAM-004": {
+  "qid": "Q482355",
+  "wikidata": "https://www.wikidata.org/wiki/Q482355",
+  "wikipedia": "https://en.wikipedia.org/wiki/%E1%BA%A4n_Quang_Pagoda",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": "Ấn Quang Pagoda"
+ },
+ "VN-VIETNAM-005": {
+  "qid": "Q649680",
+  "wikidata": "https://www.wikidata.org/wiki/Q649680",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%A1ch_M%C3%A3_National_Park",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bach%20Ma%20NP2.jpg"
+  ],
+  "commonsCategory": "Bach Ma National Park"
+ },
+ "VN-VIETNAM-006": {
+  "qid": "Q692472",
+  "wikidata": "https://www.wikidata.org/wiki/Q692472",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C6%B0%E1%BB%9Bc_B%C3%ACnh_National_Park",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Phuoc%20Binh%20from%20National%20Parks%20office.jpg"
+  ],
+  "commonsCategory": "Phuoc Binh National Park"
+ },
+ "VN-VIETNAM-007": {
+  "qid": "Q770339",
+  "wikidata": "https://www.wikidata.org/wiki/Q770339",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%BFn_En_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Song%20Muc.jpg"
+  ],
+  "commonsCategory": "Ben En National Park"
+ },
+ "VN-VIETNAM-008": {
+  "qid": "Q992482",
+  "wikidata": "https://www.wikidata.org/wiki/Q992482",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%C6%A1n_La_Dam",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C6%A1n%20La%20Dam.JPG"
+  ],
+  "commonsCategory": "Son La Dam"
+ },
+ "VN-VIETNAM-009": {
+  "qid": "Q1005341",
+  "wikidata": "https://www.wikidata.org/wiki/Q1005341",
+  "wikipedia": "https://en.wikipedia.org/wiki/Namyit_Island",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tizard%20Bank%2C%20Spratly%20Islands.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-010": {
+  "qid": "Q1134517",
+  "wikidata": "https://www.wikidata.org/wiki/Q1134517",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ba_V%C3%AC_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ba%20V%C3%AC%20National%20Park%2C%20foggy%20road.jpg"
+  ],
+  "commonsCategory": "Ba Vi National Park"
+ },
+ "VN-VIETNAM-011": {
+  "qid": "Q1137913",
+  "wikidata": "https://www.wikidata.org/wiki/Q1137913",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho%C3%A0ng_Li%C3%AAn_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hoang%20Lien.jpg"
+  ],
+  "commonsCategory": "Hoang Lien National Park"
+ },
+ "VN-VIETNAM-012": {
+  "qid": "Q1258339",
+  "wikidata": "https://www.wikidata.org/wiki/Q1258339",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%B4n_%C4%90%E1%BA%A3o_National_Park",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%C3%B4n%20%C4%90%E1%BA%A3o%20National%20Park.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-013": {
+  "qid": "Q1320141",
+  "wikidata": "https://www.wikidata.org/wiki/Q1320141",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tr%C3%BAc_B%E1%BA%A1ch_Lake",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanoi%20skyline%20%2822813421939%29.jpg"
+  ],
+  "commonsCategory": "Truc Bach Lake"
+ },
+ "VN-VIETNAM-014": {
+  "qid": "Q1320437",
+  "wikidata": "https://www.wikidata.org/wiki/Q1320437",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ch%C6%B0_Yang_Sin_National_Park",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Krongkma4.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-015": {
+  "qid": "Q1322460",
+  "wikidata": "https://www.wikidata.org/wiki/Q1322460",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%E1%BA%A7m_S%C6%A1n_Beach",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%C3%A3i%20bi%E1%BB%83n%20S%E1%BA%A7m%20S%C6%A1n.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-016": {
+  "qid": "Q1477078",
+  "wikidata": "https://www.wikidata.org/wiki/Q1477078",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%E1%BA%A3i_V%C3%A2n_Pass",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hai%20Van%20Pass%20under%20fog%2C%20Vietnam.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hai%20Van%20Pass.jpg"
+  ],
+  "commonsCategory": "Hai Van Pass"
+ },
+ "VN-VIETNAM-017": {
+  "qid": "Q1504264",
+  "wikidata": "https://www.wikidata.org/wiki/Q1504264",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%B2a_B%C3%ACnh_Dam",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%C3%B2a%20B%C3%ACnh%20Dam.JPG"
+  ],
+  "commonsCategory": "Hoa Binh Dam"
+ },
+ "VN-VIETNAM-018": {
+  "qid": "Q1658385",
+  "wikidata": "https://www.wikidata.org/wiki/Q1658385",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ile_des_Cendres",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-019": {
+  "qid": "Q1749057",
+  "wikidata": "https://www.wikidata.org/wiki/Q1749057",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tam_%C4%90%E1%BA%A3o_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tam%20Dao%20mountain%20range.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-020": {
+  "qid": "Q1749599",
+  "wikidata": "https://www.wikidata.org/wiki/Q1749599",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C3%BA_Qu%E1%BB%91c_National_Park",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Phu%20quoc%20plage%20sao.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-021": {
+  "qid": "Q1749733",
+  "wikidata": "https://www.wikidata.org/wiki/Q1749733",
+  "wikipedia": "https://en.wikipedia.org/wiki/Xu%C3%A2n_S%C6%A1n_National_Park",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Xuan%20Son%203.jpg"
+  ],
+  "commonsCategory": "Xuan Son National Park"
+ },
+ "VN-VIETNAM-022": {
+  "qid": "Q1924257",
+  "wikidata": "https://www.wikidata.org/wiki/Q1924257",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ngang_Pass",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%C3%A8oNgang-2073234670%20e426170883%20o.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-023": {
+  "qid": "Q1934378",
+  "wikidata": "https://www.wikidata.org/wiki/Q1934378",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ch%C6%B0_Mom_Ray_National_Park",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-024": {
+  "qid": "Q2027273",
+  "wikidata": "https://www.wikidata.org/wiki/Q2027273",
+  "wikipedia": "https://en.wikipedia.org/wiki/Labour_Square",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cung%20v%C4%83n%20h%C3%B3a%20H%E1%BB%AFu%20ngh%E1%BB%8B%20Vi%E1%BB%87t-X%C3%B4.jpg"
+  ],
+  "commonsCategory": "May 1 Square, Hanoi"
+ },
+ "VN-VIETNAM-025": {
+  "qid": "Q2277986",
+  "wikidata": "https://www.wikidata.org/wiki/Q2277986",
+  "wikipedia": "https://en.wikipedia.org/wiki/Long_S%C6%A1n_Temple",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vietnam%202007%20633.jpg"
+  ],
+  "commonsCategory": "Long Son Pagoda"
+ },
+ "VN-VIETNAM-026": {
+  "qid": "Q2610809",
+  "wikidata": "https://www.wikidata.org/wiki/Q2610809",
+  "wikipedia": "https://en.wikipedia.org/wiki/P%C3%B9_M%C3%A1t_National_Park",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-027": {
+  "qid": "Q2655548",
+  "wikidata": "https://www.wikidata.org/wiki/Q2655548",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A3i_Ch%C3%A1y_Bridge",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Le%20pont%20suspendu%20d%27Halong.jpg"
+  ],
+  "commonsCategory": "Bai Chay Bridge"
+ },
+ "VN-VIETNAM-028": {
+  "qid": "Q2756351",
+  "wikidata": "https://www.wikidata.org/wiki/Q2756351",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho_Chi_Minh_City_Museum_of_Fine_Arts",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Museum%20of%20Fine%20Arts%2C%20HCMC.jpg"
+  ],
+  "commonsCategory": "Ho Chi Minh City Museum of Fine Arts"
+ },
+ "VN-VIETNAM-029": {
+  "qid": "Q2791723",
+  "wikidata": "https://www.wikidata.org/wiki/Q2791723",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A0_Tri%E1%BB%87u_Temple",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-030": {
+  "qid": "Q2817231",
+  "wikidata": "https://www.wikidata.org/wiki/Q2817231",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hai_B%C3%A0_Tr%C6%B0ng_Temple_(%C4%90%E1%BB%93ng_Nh%C3%A2n)",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Temple%20Hai%20B%C3%A0%20Tr%C6%B0ng%20%282%29.jpg"
+  ],
+  "commonsCategory": "Hai Bà Trưng Temple"
+ },
+ "VN-VIETNAM-031": {
+  "qid": "Q2857598",
+  "wikidata": "https://www.wikidata.org/wiki/Q2857598",
+  "wikipedia": "https://en.wikipedia.org/wiki/D%C3%A2u_Temple",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dau%20pagoda.jpg"
+  ],
+  "commonsCategory": "Diên-ứng Pagoda"
+ },
+ "VN-VIETNAM-032": {
+  "qid": "Q3023373",
+  "wikidata": "https://www.wikidata.org/wiki/Q3023373",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thanh_Tr%C3%AC_Bridge",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/070920091603%20CauThanhTri.jpg"
+  ],
+  "commonsCategory": "Thanh Tri Bridge"
+ },
+ "VN-VIETNAM-033": {
+  "qid": "Q3023384",
+  "wikidata": "https://www.wikidata.org/wiki/Q3023384",
+  "wikipedia": "https://en.wikipedia.org/wiki/Th%C4%83ng_Long_Bridge",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cau%20Thang%20Long%20Hanoi%2CBac%20Noi%20bai%2C%20photo%20Dyt2011%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": "Thăng Long Bridge"
+ },
+ "VN-VIETNAM-034": {
+  "qid": "Q3023443",
+  "wikidata": "https://www.wikidata.org/wiki/Q3023443",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ch%C6%B0%C6%A1ng_D%C6%B0%C6%A1ng_Bridge",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chuong%20Duong%20Bridge%202.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chuong%20Duong%20Bridge.JPG"
+  ],
+  "commonsCategory": "Chuong Duong Bridge"
+ },
+ "VN-VIETNAM-035": {
+  "qid": "Q3023933",
+  "wikidata": "https://www.wikidata.org/wiki/Q3023933",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C4%A9nh_Tuy_Bridge",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%E1%BA%A7u%20V%C4%A9nh%20Tuy.JPG"
+  ],
+  "commonsCategory": "Vĩnh Tuy Bridge"
+ },
+ "VN-VIETNAM-036": {
+  "qid": "Q3023944",
+  "wikidata": "https://www.wikidata.org/wiki/Q3023944",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nh%E1%BA%ADt_T%C3%A2n_Bridge",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Inverted%20V%20Arches%20%2818373617190%29.jpg"
+  ],
+  "commonsCategory": "Nhat Tan Bridge"
+ },
+ "VN-VIETNAM-037": {
+  "qid": "Q3137837",
+  "wikidata": "https://www.wikidata.org/wiki/Q3137837",
+  "wikipedia": "https://en.wikipedia.org/wiki/Southwest_Cay",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bia%20VNCH%20Truong%20Sa%20-%20Republic%20of%20Vietnam%20Spratly%20Islands%20Territorial%20Marker.JPG"
+  ],
+  "commonsCategory": "Southwest Cay"
+ },
+ "VN-VIETNAM-038": {
+  "qid": "Q3485391",
+  "wikidata": "https://www.wikidata.org/wiki/Q3485391",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%A1t_Ti%C3%AAn_archaeological_site",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-039": {
+  "qid": "Q3798365",
+  "wikidata": "https://www.wikidata.org/wiki/Q3798365",
+  "wikipedia": "https://en.wikipedia.org/wiki/Indrapura_(Champa)",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Th%C3%A1p%20%C4%90%E1%BB%93ng%20D%C6%B0%C6%A1ng%202.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-040": {
+  "qid": "Q3895700",
+  "wikidata": "https://www.wikidata.org/wiki/Q3895700",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A1i_T%E1%BB%AD_Long_National_Park",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%C3%A1i%20T%E1%BB%AD%20Long.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-041": {
+  "qid": "Q4073426",
+  "wikidata": "https://www.wikidata.org/wiki/Q4073426",
+  "wikipedia": "https://en.wikipedia.org/wiki/A_S%E1%BA%A7u_Valley",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fire%20Support%20Base%20Ripcord%20%28Vietnam%29%20001.jpg"
+  ],
+  "commonsCategory": "A Shau Valley"
+ },
+ "VN-VIETNAM-042": {
+  "qid": "Q4170725",
+  "wikidata": "https://www.wikidata.org/wiki/Q4170725",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%A3o_%C4%90%E1%BB%8Bnh_Canal",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-043": {
+  "qid": "Q4216999",
+  "wikidata": "https://www.wikidata.org/wiki/Q4216999",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ph%C3%BA_M%E1%BB%B9_Bridge",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Phu%20My%20Bruecke2.jpg"
+  ],
+  "commonsCategory": "Phu My Bridge"
+ },
+ "VN-VIETNAM-044": {
+  "qid": "Q4837081",
+  "wikidata": "https://www.wikidata.org/wiki/Q4837081",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ba_V%C3%AC_mountain_range",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-045": {
+  "qid": "Q5004764",
+  "wikidata": "https://www.wikidata.org/wiki/Q5004764",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%C3%A0_Ch%C3%BAa_Kho",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-046": {
+  "qid": "Q5005742",
+  "wikidata": "https://www.wikidata.org/wiki/Q5005742",
+  "wikipedia": "https://en.wikipedia.org/wiki/B%E1%BA%A3y_N%C3%BAi",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/N%C3%BAi%20C%E1%BA%A5m.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-047": {
+  "qid": "Q5202783",
+  "wikidata": "https://www.wikidata.org/wiki/Q5202783",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%C3%B9_M%C3%B4ng_Pass",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-048": {
+  "qid": "Q5202986",
+  "wikidata": "https://www.wikidata.org/wiki/Q5202986",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BA%A3_Pass",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-049": {
+  "qid": "Q5874482",
+  "wikidata": "https://www.wikidata.org/wiki/Q5874482",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ho%C3%A0nh_S%C6%A1n_Range",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-050": {
+  "qid": "Q5929149",
+  "wikidata": "https://www.wikidata.org/wiki/Q5929149",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hu%E1%BA%BF_Museum_of_Royal_Fine_Arts",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%A3o%20t%C3%A0ng%20C%E1%BB%95%20v%E1%BA%ADt%20Cung%20%C4%91%C3%ACnh%20Hu%E1%BA%BF%20%2815245479432%29.jpg"
+  ],
+  "commonsCategory": "Huế Museum of Royal Fine Arts"
+ },
+ "VN-VIETNAM-051": {
+  "qid": "Q6400989",
+  "wikidata": "https://www.wikidata.org/wiki/Q6400989",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khau_Ph%E1%BA%A1_Pass",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Khau%20Ph%E1%BA%A1.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-052": {
+  "qid": "Q6409093",
+  "wikidata": "https://www.wikidata.org/wiki/Q6409093",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kim_Li%C3%AAn_Museum",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-053": {
+  "qid": "Q6755207",
+  "wikidata": "https://www.wikidata.org/wiki/Q6755207",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ng%C5%A9_H%C3%A0nh_S%C6%A1n",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Marble%20Mountains%20View%203.JPG"
+  ],
+  "commonsCategory": "Ngũ Hành Sơn"
+ },
+ "VN-VIETNAM-054": {
+  "qid": "Q6769005",
+  "wikidata": "https://www.wikidata.org/wiki/Q6769005",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pearson_Reef",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pearson%20Reef%2C%20Spratly%20Islands.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-055": {
+  "qid": "Q6775400",
+  "wikidata": "https://www.wikidata.org/wiki/Q6775400",
+  "wikipedia": "https://en.wikipedia.org/wiki/Barque_Canada_Reef",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Thuyen%20Chai%202022-08-04-00%2000%202022-08-04-23%2059%20Sentinel-2%20L2A%20True%20color.jpg"
+  ],
+  "commonsCategory": "Barque Canada Reef"
+ },
+ "VN-VIETNAM-056": {
+  "qid": "Q6853335",
+  "wikidata": "https://www.wikidata.org/wiki/Q6853335",
+  "wikipedia": "https://en.wikipedia.org/wiki/Alison_Reef",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Alison%20Reef%2C%20Spratly%20Islands.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-057": {
+  "qid": "Q6922067",
+  "wikidata": "https://www.wikidata.org/wiki/Q6922067",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_M%E1%BA%ABu_S%C6%A1n",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mau%20Son.JPG"
+  ],
+  "commonsCategory": "Mount Mẫu Sơn"
+ },
+ "VN-VIETNAM-058": {
+  "qid": "Q6940790",
+  "wikidata": "https://www.wikidata.org/wiki/Q6940790",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_Cham_Sculpture",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Le%20mus%C3%A9e%20Cham%20%28Da%20Nang%29%20%284395751687%29.jpg"
+  ],
+  "commonsCategory": "Museum of Cham Sculpture"
+ },
+ "VN-VIETNAM-059": {
+  "qid": "Q6949921",
+  "wikidata": "https://www.wikidata.org/wiki/Q6949921",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C3%A2y_T%C3%A0o_Mountains",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-060": {
+  "qid": "Q6949928",
+  "wikidata": "https://www.wikidata.org/wiki/Q6949928",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%C3%A3_P%C3%AD_L%C3%A8ng_Pass",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%C3%A8o%20M%C3%A3%20P%C3%AC%20L%C3%A8ng.jpg"
+  ],
+  "commonsCategory": "Mã Pí Lèng"
+ },
+ "VN-VIETNAM-061": {
+  "qid": "Q7022474",
+  "wikidata": "https://www.wikidata.org/wiki/Q7022474",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ng%E1%BB%8Dc_Linh",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-062": {
+  "qid": "Q7023325",
+  "wikidata": "https://www.wikidata.org/wiki/Q7023325",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nha_Trang_Stadium",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NhaTrangStd.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-063": {
+  "qid": "Q7188249",
+  "wikidata": "https://www.wikidata.org/wiki/Q7188249",
+  "wikipedia": "https://en.wikipedia.org/wiki/Phu_Luong_(mountain)",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-064": {
+  "qid": "Q7262899",
+  "wikidata": "https://www.wikidata.org/wiki/Q7262899",
+  "wikipedia": "https://en.wikipedia.org/wiki/East_London_Reef",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/East%20London%20Reef%2C%20Spratly%20Islands.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-065": {
+  "qid": "Q7349899",
+  "wikidata": "https://www.wikidata.org/wiki/Q7349899",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thi%E1%BB%81n_Quang_Lake",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%E1%BB%93%20Thi%E1%BB%81n%20Quang.jpg"
+  ],
+  "commonsCategory": "Thiền Quang Lake"
+ },
+ "VN-VIETNAM-066": {
+  "qid": "Q7521519",
+  "wikidata": "https://www.wikidata.org/wiki/Q7521519",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sin_Cowe_Island",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Union%20Banks%20en.svg"
+  ],
+  "commonsCategory": "Sin Cowe Island"
+ },
+ "VN-VIETNAM-067": {
+  "qid": "Q7709770",
+  "wikidata": "https://www.wikidata.org/wiki/Q7709770",
+  "wikipedia": "https://en.wikipedia.org/wiki/Th%E1%BA%A9m_Khuy%C3%AAn_Cave",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-068": {
+  "qid": "Q7798636",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798636",
+  "wikipedia": "https://en.wikipedia.org/wiki/Th%E1%BB%A7_Thi%C3%AAm_Bridge",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cauphumy17052009007.jpg"
+  ],
+  "commonsCategory": "Thu Thiem Bridge"
+ },
+ "VN-VIETNAM-069": {
+  "qid": "Q7798648",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798648",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thu%E1%BA%ADn_Ph%C6%B0%E1%BB%9Bc_Bridge",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Thu%E1%BA%ADnPh%C6%B0%E1%BB%9Bc.jpg"
+  ],
+  "commonsCategory": "Thuan Phuoc Bridge"
+ },
+ "VN-VIETNAM-070": {
+  "qid": "Q7847963",
+  "wikidata": "https://www.wikidata.org/wiki/Q7847963",
+  "wikipedia": "https://en.wikipedia.org/wiki/Trung_S%C6%A1n_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-071": {
+  "qid": "Q7943655",
+  "wikidata": "https://www.wikidata.org/wiki/Q7943655",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C5%A9ng_R%C3%B4_Bay",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/V%E1%BB%8Bnh%20V%C5%A9ng%20R%C3%B4.jpg"
+  ],
+  "commonsCategory": "Vung Ro Bay"
+ },
+ "VN-VIETNAM-072": {
+  "qid": "Q7945033",
+  "wikidata": "https://www.wikidata.org/wiki/Q7945033",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C4%A9nh_T%E1%BA%BF_Canal",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kinh%20V%C4%A9nh%20T%E1%BA%BF.jpg"
+  ],
+  "commonsCategory": "Vĩnh Tế Canal"
+ },
+ "VN-VIETNAM-073": {
+  "qid": "Q8047470",
+  "wikidata": "https://www.wikidata.org/wiki/Q8047470",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yali_Falls_Dam",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Th%E1%BB%A7y%20%C4%91i%E1%BB%87n%20Ialy%20%28Dam%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-074": {
+  "qid": "Q8079949",
+  "wikidata": "https://www.wikidata.org/wiki/Q8079949",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90%E1%BA%A1i_Nam_V%C4%83n_Hi%E1%BA%BFn",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BA%A1i%20Nam%20V%C4%83n%20Hi%E1%BA%BFn.jpg"
+  ],
+  "commonsCategory": "Dai Nam Van Hien"
+ },
+ "VN-VIETNAM-075": {
+  "qid": "Q8520389",
+  "wikidata": "https://www.wikidata.org/wiki/Q8520389",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dong_Ap_Bia",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-076": {
+  "qid": "Q9094269",
+  "wikidata": "https://www.wikidata.org/wiki/Q9094269",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vinpearl",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vinpearl%20Hotel%20-%20Nha%20Trang.jpg"
+  ],
+  "commonsCategory": "Vinpearl"
+ },
+ "VN-VIETNAM-077": {
+  "qid": "Q10742189",
+  "wikidata": "https://www.wikidata.org/wiki/Q10742189",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bai_Tu_Long_Bay",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": "Bai Tu Long Bay"
+ },
+ "VN-VIETNAM-078": {
+  "qid": "Q10743286",
+  "wikidata": "https://www.wikidata.org/wiki/Q10743286",
+  "wikipedia": "https://en.wikipedia.org/wiki/Southern_Women%27s_Museum",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-079": {
+  "qid": "Q10748440",
+  "wikidata": "https://www.wikidata.org/wiki/Q10748440",
+  "wikipedia": "https://en.wikipedia.org/wiki/Keo_Temple",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": "Thần-quang Pagoda (Võ-thư)"
+ },
+ "VN-VIETNAM-080": {
+  "qid": "Q10752046",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752046",
+  "wikipedia": "https://en.wikipedia.org/wiki/September_23rd_Park",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/C%C3%B4ng%20Vi%C3%AAn%2023%20Th%C3%A1ng%209%20-%20Ho%20Chi%20Minh%20City%2C%20Vietnam%20-%20DSC01084.JPG"
+  ],
+  "commonsCategory": "September 23 Park"
+ },
+ "VN-VIETNAM-081": {
+  "qid": "Q10752400",
+  "wikidata": "https://www.wikidata.org/wiki/Q10752400",
+  "wikipedia": "https://en.wikipedia.org/wiki/H%C3%A0n_River_Bridge",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Han%20River%2C%20Da%20Nang%2C%20Vietnam%20%2815428173695%29.jpg"
+  ],
+  "commonsCategory": "Han River Bridge"
+ },
+ "VN-VIETNAM-082": {
+  "qid": "Q10771975",
+  "wikidata": "https://www.wikidata.org/wiki/Q10771975",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lak_Lake",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/LakLake.jpg"
+  ],
+  "commonsCategory": "Lak Lake"
+ },
+ "VN-VIETNAM-083": {
+  "qid": "Q10787165",
+  "wikidata": "https://www.wikidata.org/wiki/Q10787165",
+  "wikipedia": "https://en.wikipedia.org/wiki/Loaita_Cay",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%E1%BA%A3o%20Lo%E1%BA%A1i%20Ta%20T%C3%A2y.png"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-084": {
+  "qid": "Q10800854",
+  "wikidata": "https://www.wikidata.org/wiki/Q10800854",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lai_Ch%C3%A2u_Dam",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lai%20Ch%C3%A2u%20Dam.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-085": {
+  "qid": "Q10800882",
+  "wikidata": "https://www.wikidata.org/wiki/Q10800882",
+  "wikipedia": "https://en.wikipedia.org/wiki/Domaine_de_Marie",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nha%20tho%20Domaine%20de%20Marie%20-%20Huy%20Phuong%201.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Domaine%20de%20Marie%2019.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Domaine%20de%20Marie%2007.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Domaine%20de%20Marie%2000.JPG"
+  ],
+  "commonsCategory": "Domaine de Marie"
+ },
+ "VN-VIETNAM-086": {
+  "qid": "Q10840546",
+  "wikidata": "https://www.wikidata.org/wiki/Q10840546",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ngo%E1%BA%A1n_M%E1%BB%A5c_Pass",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C4%90%C3%A8o%20Ngo%E1%BA%A1n%20M%E1%BB%A5c.JPG"
+  ],
+  "commonsCategory": "Ngoan Muc Pass"
+ },
+ "VN-VIETNAM-087": {
+  "qid": "Q10841714",
+  "wikidata": "https://www.wikidata.org/wiki/Q10841714",
+  "wikipedia": "https://en.wikipedia.org/wiki/%C4%90inh_Ti%C3%AAn_Ho%C3%A0ng_Temple",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": "Dinh Bo Linh Shrine"
+ },
+ "VN-VIETNAM-088": {
+  "qid": "Q15212130",
+  "wikidata": "https://www.wikidata.org/wiki/Q15212130",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cu_Lao_Cham_Marine_Park",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cu%20Lao%20Cham%20Marine%20Park%2C%20Vietnam.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-089": {
+  "qid": "Q19388059",
+  "wikidata": "https://www.wikidata.org/wiki/Q19388059",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%C3%AA_San_Dam",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "VN-VIETNAM-090": {
+  "qid": "Q19457544",
+  "wikidata": "https://www.wikidata.org/wiki/Q19457544",
+  "wikipedia": "https://en.wikipedia.org/wiki/C%E1%BA%A9m_Ph%E1%BA%A3_Stadium",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A2n%20v%E1%BA%ADn%20%C4%91%E1%BB%99ng%20C%E1%BA%A9m%20Ph%E1%BA%A3.jpg"
+  ],
+  "commonsCategory": "Cẩm Phả Stadium"
+ },
+ "VN-VIETNAM-091": {
+  "qid": "Q23134570",
+  "wikidata": "https://www.wikidata.org/wiki/Q23134570",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cat_Lo_Naval_Base",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cat%20Lo%2C%20September%201967.png"
+  ],
+  "commonsCategory": "Cat Lo Naval Base"
+ },
+ "VN-VIETNAM-092": {
+  "qid": "Q28197235",
+  "wikidata": "https://www.wikidata.org/wiki/Q28197235",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chi_L%C4%83ng_Stadium_(2016)",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hoa%20Xuan%20Stadium.jpg"
+  ],
+  "commonsCategory": "Hòa Xuân Stadium"
+ },
+ "VN-VIETNAM-093": {
+  "qid": "Q66587141",
+  "wikidata": "https://www.wikidata.org/wiki/Q66587141",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qu%C3%A1ch_Th%E1%BB%8B_Trang_Square",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C6%B0%E1%BB%A3ng%20Tr%E1%BA%A7n%20Nguy%C3%AAn%20H%C3%A3n%20tr%C6%B0%E1%BB%9Bc%20ch%E1%BB%A3%20B%E1%BA%BFn%20Th%C3%A0nh%20%283505831151%29.jpg"
+  ],
+  "commonsCategory": "Quach Thi Trang Square"
+ },
+ "VN-VIETNAM-094": {
+  "qid": "Q98137184",
+  "wikidata": "https://www.wikidata.org/wiki/Q98137184",
+  "wikipedia": "https://en.wikipedia.org/wiki/Quang_Trung_Museum",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/T%C6%B0%E1%BB%A3ng%20%C4%91%C3%A0i%20Quang%20Trung%20t%E1%BA%A1i%20B%E1%BA%A3o%20t%C3%A0ng%20Quang%20Trung.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/B%E1%BA%A3o%20T%C3%A0ng%20Quang%20Trung.JPG"
+  ],
+  "commonsCategory": "Museum of Quang Trung"
+ },
+ "VN-VIETNAM-095": {
+  "qid": "Q123376181",
+  "wikidata": "https://www.wikidata.org/wiki/Q123376181",
+  "wikipedia": "https://en.wikipedia.org/wiki/Grand_World_Ph%C3%BA_Qu%E1%BB%91c",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": "Grand World Phú Quốc"
+ },
+ "VN-VINHLONG-001": {
+  "qid": "Q3032279",
+  "wikidata": "https://www.wikidata.org/wiki/Q3032279",
+  "wikipedia": "https://en.wikipedia.org/wiki/M%E1%BB%B9_Thu%E1%BA%ADn_Bridge",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/My%20Thuan%20Bridge%201.jpg"
+  ],
+  "commonsCategory": "My Thuan Bridge"
+ },
+ "VN-XUANTRUONG-001": {
+  "qid": "Q10834009",
+  "wikidata": "https://www.wikidata.org/wiki/Q10834009",
+  "wikipedia": "https://en.wikipedia.org/wiki/Basilica_of_Immaculate_Conception,_Phu_Nhai",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Immaculate%20Conception%20church%2C%20Nhai%20Ph%C3%BA.jpg"
+  ],
+  "commonsCategory": "Basilica of Phu Nhai"
+ }
+}

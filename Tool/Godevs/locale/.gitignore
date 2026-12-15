@@ -1,0 +1,4 @@
+# Wikidata/Wikipedia/elevation API response cache (≈185 MB) — regenerable
+.cache/
+# Downloaded Commons photos (GBs) — regenerable via fetch-commons-images.js
+templates/v2/images/

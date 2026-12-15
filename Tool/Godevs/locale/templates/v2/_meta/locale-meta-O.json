@@ -1,0 +1,575 @@
+{
+ "OM-ADDAKHILIYAH-001": {
+  "qid": "Q1101690",
+  "wikidata": "https://www.wikidata.org/wiki/Q1101690",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabrin",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jabrin37.jpg"
+  ],
+  "commonsCategory": "Jabrin"
+ },
+ "OM-ADDAKHILIYAH-002": {
+  "qid": "Q7042280",
+  "wikidata": "https://www.wikidata.org/wiki/Q7042280",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nizwa_Fort",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nizwa%20%285%29.jpg"
+  ],
+  "commonsCategory": "Nizwa Fort"
+ },
+ "OM-ADDAKHILIYAH-003": {
+  "qid": "Q16125386",
+  "wikidata": "https://www.wikidata.org/wiki/Q16125386",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Shawadhna_Mosque",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nizwa%2C%20moschea%20Al-Shawathna%2C%20aula%20di%20preghiera%2C%20esterno%2001.jpg"
+  ],
+  "commonsCategory": "Al-Shawathna Mosque"
+ },
+ "OM-ALBATINAHSOU-001": {
+  "qid": "Q6403531",
+  "wikidata": "https://www.wikidata.org/wiki/Q6403531",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rustaq_Castle",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al%20Rustaq%20Fort%2004.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rustaq%20Fort%2002.jpg"
+  ],
+  "commonsCategory": "Rustaq Fort"
+ },
+ "OM-ALBATINAHSOU-002": {
+  "qid": "Q7917433",
+  "wikidata": "https://www.wikidata.org/wiki/Q7917433",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nakhal_Fort",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nakhal%20Fort%20%282%29.jpg"
+  ],
+  "commonsCategory": "Nakhal Fort"
+ },
+ "OM-ALBURAIMI-001": {
+  "qid": "Q1261870",
+  "wikidata": "https://www.wikidata.org/wiki/Q1261870",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jebel_Hafeet",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jabal%20hafeet%20shahin.jpg"
+  ],
+  "commonsCategory": "Jebel Hafeet"
+ },
+ "OM-ALBURAIMI-002": {
+  "qid": "Q6172507",
+  "wikidata": "https://www.wikidata.org/wiki/Q6172507",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jebel_Ghawil",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-ALBURAIMI-003": {
+  "qid": "Q124759579",
+  "wikidata": "https://www.wikidata.org/wiki/Q124759579",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sultan_Qaboos_Grand_Mosque,_Al-Buraimi",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dunst%20Oman%20scan0542.jpg"
+  ],
+  "commonsCategory": "Sultan Qaboos Mosque, Al-Buraimi"
+ },
+ "OM-ASHSHARQIYAH-001": {
+  "qid": "Q1329208",
+  "wikidata": "https://www.wikidata.org/wiki/Q1329208",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ras_al_Hadd",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ras%20al%20Hadd.jpg"
+  ],
+  "commonsCategory": "Ras al Hadd"
+ },
+ "OM-ASHSHARQIYAH-002": {
+  "qid": "Q1793853",
+  "wikidata": "https://www.wikidata.org/wiki/Q1793853",
+  "wikipedia": "https://en.wikipedia.org/wiki/Masirah_Island",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Masirah.jpg"
+  ],
+  "commonsCategory": "Masirah Island"
+ },
+ "OM-DHOFAR-001": {
+  "qid": "Q826118",
+  "wikidata": "https://www.wikidata.org/wiki/Q826118",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khor_Rori",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ruins6.JPG"
+  ],
+  "commonsCategory": "Khor Rori"
+ },
+ "OM-DHOFAR-002": {
+  "qid": "Q4433439",
+  "wikidata": "https://www.wikidata.org/wiki/Q4433439",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tomb_of_Job",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Job%27s%20tomb%20-%20interior.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-DHOFAR-003": {
+  "qid": "Q4703144",
+  "wikidata": "https://www.wikidata.org/wiki/Q4703144",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Saada_Stadium",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Oman%20vs%20KSA%20Al%20Saada%20Stadium%20August142009%20Salalah4life.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-DHOFAR-004": {
+  "qid": "Q12184607",
+  "wikidata": "https://www.wikidata.org/wiki/Q12184607",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Baleed_Archaeological_Park",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al%20Balid%20Archeological%20Park%203.jpg"
+  ],
+  "commonsCategory": "Al Baleed Archeological Park"
+ },
+ "OM-DHOFAR-005": {
+  "qid": "Q14912328",
+  "wikidata": "https://www.wikidata.org/wiki/Q14912328",
+  "wikipedia": "https://en.wikipedia.org/wiki/Archaeological_site_of_Shisr",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shisr%20Oman.JPG"
+  ],
+  "commonsCategory": "Shisr, Dhofar province, Oman"
+ },
+ "OM-DHOFAR-006": {
+  "qid": "Q24254325",
+  "wikidata": "https://www.wikidata.org/wiki/Q24254325",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Francis_Xavier_Church,_Salalah",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-MUSANDAM-001": {
+  "qid": "Q3492099",
+  "wikidata": "https://www.wikidata.org/wiki/Q3492099",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jebel_Jais",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jabel%20Jais%20-%20Summit%20--.jpg"
+  ],
+  "commonsCategory": "Jabel Jais"
+ },
+ "OM-MUSANDAM-002": {
+  "qid": "Q5947102",
+  "wikidata": "https://www.wikidata.org/wiki/Q5947102",
+  "wikipedia": "https://en.wikipedia.org/wiki/Telegraph_Island",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Telegraph%20Island%203.jpg"
+  ],
+  "commonsCategory": "Telegraph Island"
+ },
+ "OM-MUSANDAM-003": {
+  "qid": "Q31485009",
+  "wikidata": "https://www.wikidata.org/wiki/Q31485009",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Qihwi",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jebel%20Qihwi%20%2816549249257%29.jpg"
+  ],
+  "commonsCategory": "Jebel Qihwi"
+ },
+ "OM-MUSANDAM-004": {
+  "qid": "Q31485782",
+  "wikidata": "https://www.wikidata.org/wiki/Q31485782",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Al_Harim",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jebal%20Harim.JPG"
+  ],
+  "commonsCategory": "Jebel Harim"
+ },
+ "OM-MUSCAT-001": {
+  "qid": "Q1548443",
+  "wikidata": "https://www.wikidata.org/wiki/Q1548443",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sultan_Qaboos_Grand_Mosque",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sultan%20Qaboos%20Grand%20Mosque%20%281%29.jpg"
+  ],
+  "commonsCategory": "Sultan Qaboos Grand Mosque"
+ },
+ "OM-MUSCAT-002": {
+  "qid": "Q1973140",
+  "wikidata": "https://www.wikidata.org/wiki/Q1973140",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sultan_Qaboos_Sports_Complex",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MuscatGulfCup2.jpg"
+  ],
+  "commonsCategory": "Sultan Qaboos Sports Complex"
+ },
+ "OM-MUSCAT-003": {
+  "qid": "Q2157528",
+  "wikidata": "https://www.wikidata.org/wiki/Q2157528",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oman_Natural_History_Museum",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Stuffed%20Arabian%20Tahr.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-004": {
+  "qid": "Q2734640",
+  "wikidata": "https://www.wikidata.org/wiki/Q2734640",
+  "wikipedia": "https://en.wikipedia.org/wiki/Royal_Oman_Police_Stadium",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Flickr%20-%20tpower1978%20-%20World%20Cup%20Qualifiers%20%287%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-005": {
+  "qid": "Q3272395",
+  "wikidata": "https://www.wikidata.org/wiki/Q3272395",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Seeb_Stadium",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Seeb%20stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-006": {
+  "qid": "Q3329080",
+  "wikidata": "https://www.wikidata.org/wiki/Q3329080",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bait_Al_Zubair",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Muscat%2C%20Bait%20Al%20Zubair%2C%20ingresso.jpg"
+  ],
+  "commonsCategory": "Bait al Zubair Museum"
+ },
+ "OM-MUSCAT-007": {
+  "qid": "Q3330063",
+  "wikidata": "https://www.wikidata.org/wiki/Q3330063",
+  "wikipedia": "https://en.wikipedia.org/wiki/Muscat_Gate_Museum",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Muscat%20Gate%20Museum.jpg"
+  ],
+  "commonsCategory": "Muscat Gate Museum"
+ },
+ "OM-MUSCAT-008": {
+  "qid": "Q3330572",
+  "wikidata": "https://www.wikidata.org/wiki/Q3330572",
+  "wikipedia": "https://en.wikipedia.org/wiki/Omani_French_Museum",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-009": {
+  "qid": "Q5470708",
+  "wikidata": "https://www.wikidata.org/wiki/Q5470708",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Mirani_Fort",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fuerte%20de%20Al%20Mirani%2C%20Mascate%2C%20Om%C3%A1n%2C%202024-08-14%2C%20DD%2049.jpg"
+  ],
+  "commonsCategory": "Mirani Fort"
+ },
+ "OM-MUSCAT-010": {
+  "qid": "Q5470710",
+  "wikidata": "https://www.wikidata.org/wiki/Q5470710",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Jalali_Fort",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Old%20Muscat%20%282%29.jpg"
+  ],
+  "commonsCategory": "Fort Al Jalali"
+ },
+ "OM-MUSCAT-011": {
+  "qid": "Q6940969",
+  "wikidata": "https://www.wikidata.org/wiki/Q6940969",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_Omani_Heritage",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Omani%20Heritage%20Gallery%20in%20October%202024.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-012": {
+  "qid": "Q6966667",
+  "wikidata": "https://www.wikidata.org/wiki/Q6966667",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naseem_Garden",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-013": {
+  "qid": "Q7089526",
+  "wikidata": "https://www.wikidata.org/wiki/Q7089526",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oman_Children%27s_Museum",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-014": {
+  "qid": "Q7089540",
+  "wikidata": "https://www.wikidata.org/wiki/Q7089540",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oman_Oil_and_Gas_Exhibition_Centre",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Oil%20%26%20Gas%20Exhibition%20Centre%201.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-015": {
+  "qid": "Q17069159",
+  "wikidata": "https://www.wikidata.org/wiki/Q17069159",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oman_Botanic_Garden",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sultan%20Qaboos%20University%20Botanic%20Garden%20kz01.jpg"
+  ],
+  "commonsCategory": "Sultan Qaboos University Botanic Garden"
+ },
+ "OM-MUSCAT-016": {
+  "qid": "Q24254309",
+  "wikidata": "https://www.wikidata.org/wiki/Q24254309",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sts._Peter_and_Paul_Church,_Muscat",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-MUSCAT-017": {
+  "qid": "Q48798825",
+  "wikidata": "https://www.wikidata.org/wiki/Q48798825",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zawawi_Mosque",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%20%D8%A7%D9%84%D8%B2%D9%88%D8%A7%D9%88%D9%8A.jpg"
+  ],
+  "commonsCategory": "Zawawi Mosque"
+ },
+ "OM-MUSCAT-018": {
+  "qid": "Q85786042",
+  "wikidata": "https://www.wikidata.org/wiki/Q85786042",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mohammed_Al_Ameen_Mosque",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ChandlierAmin.jpg"
+  ],
+  "commonsCategory": "Mohammed Al Ameen Mosque"
+ },
+ "OM-MUSCAT-019": {
+  "qid": "Q111950451",
+  "wikidata": "https://www.wikidata.org/wiki/Q111950451",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qurm_Nature_Reserve",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al-Qurm%20Wetlands.jpg"
+  ],
+  "commonsCategory": "Qurm Nature Reserve"
+ },
+ "OM-OMAN-001": {
+  "qid": "Q25496",
+  "wikidata": "https://www.wikidata.org/wiki/Q25496",
+  "wikipedia": "https://en.wikipedia.org/wiki/Archaeological_Sites_of_Bat,_Al-Khutm_and_Al-Ayn",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/World%20Heritage%20Grave%20Al%20Ayn%20Oman.JPG"
+  ],
+  "commonsCategory": "Bat, Al-Khutm and Al-Ayn archaeological sites"
+ },
+ "OM-OMAN-002": {
+  "qid": "Q285951",
+  "wikidata": "https://www.wikidata.org/wiki/Q285951",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jebel_Akhdar_(Oman)",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jebel%20Akhdar%20view.jpg"
+  ],
+  "commonsCategory": "Jebel Akhdar, Oman"
+ },
+ "OM-OMAN-003": {
+  "qid": "Q957114",
+  "wikidata": "https://www.wikidata.org/wiki/Q957114",
+  "wikipedia": "https://en.wikipedia.org/wiki/Majlis_al_Jinn",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Majlis%20al%20Jinn%20-%20Descending%20into%20cave.jpg"
+  ],
+  "commonsCategory": "Majlis al Jinn"
+ },
+ "OM-OMAN-004": {
+  "qid": "Q1261915",
+  "wikidata": "https://www.wikidata.org/wiki/Q1261915",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jebel_Shams",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jebel%20Shams%20%282%29.jpg"
+  ],
+  "commonsCategory": "Jebel Shams"
+ },
+ "OM-OMAN-005": {
+  "qid": "Q1422726",
+  "wikidata": "https://www.wikidata.org/wiki/Q1422726",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hajar_Mountains",
+  "sitelinks": 48,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Contrasting%20Landscape%20between%20the%20Sharjah%20sand%20and%20the%20rock%20Omani%20Hajar%20Mountains%2C%202013.jpg"
+  ],
+  "commonsCategory": "Al Hajar Mountains"
+ },
+ "OM-OMAN-006": {
+  "qid": "Q1764671",
+  "wikidata": "https://www.wikidata.org/wiki/Q1764671",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ras_al-Jinz",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ras%20al%20jinz%20flickr01.jpg"
+  ],
+  "commonsCategory": "Ras al-Jinz"
+ },
+ "OM-OMAN-007": {
+  "qid": "Q1810329",
+  "wikidata": "https://www.wikidata.org/wiki/Q1810329",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sharqiya_Sands",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Wahiba%20Sands%20%2812%29.jpg"
+  ],
+  "commonsCategory": "Wahiba Sands"
+ },
+ "OM-OMAN-008": {
+  "qid": "Q2015257",
+  "wikidata": "https://www.wikidata.org/wiki/Q2015257",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Wusta_Wildlife_Reserve",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Arabian%20Oryx%20Sanctuary.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-009": {
+  "qid": "Q2177966",
+  "wikidata": "https://www.wikidata.org/wiki/Q2177966",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ruwi",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": "Ruwi"
+ },
+ "OM-OMAN-010": {
+  "qid": "Q2636101",
+  "wikidata": "https://www.wikidata.org/wiki/Q2636101",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Hoota_Cave",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AlHootahCave.jpg"
+  ],
+  "commonsCategory": "Al-Hootah Cave, Al-Hamra'"
+ },
+ "OM-OMAN-011": {
+  "qid": "Q3032846",
+  "wikidata": "https://www.wikidata.org/wiki/Q3032846",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Samhan_Nature_Reserve",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dhofar%2C%20Jabal%20Samhan%2C%20grotta%20di%20taiq%2C%20cratere%2001.jpg"
+  ],
+  "commonsCategory": "Jebel Samhan"
+ },
+ "OM-OMAN-012": {
+  "qid": "Q3487114",
+  "wikidata": "https://www.wikidata.org/wiki/Q3487114",
+  "wikipedia": "https://en.wikipedia.org/wiki/Snake_Gorge",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": "Snake Gorge"
+ },
+ "OM-OMAN-013": {
+  "qid": "Q3607441",
+  "wikidata": "https://www.wikidata.org/wiki/Q3607441",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Hallaniyah",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Khuriya%20muriya%2076.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-014": {
+  "qid": "Q4704751",
+  "wikidata": "https://www.wikidata.org/wiki/Q4704751",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Saleel_National_Park",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-015": {
+  "qid": "Q6414000",
+  "wikidata": "https://www.wikidata.org/wiki/Q6414000",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Hazm_Castle",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-016": {
+  "qid": "Q6852243",
+  "wikidata": "https://www.wikidata.org/wiki/Q6852243",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_of_the_Land_of_Frankincense",
+  "sitelinks": 3,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Salalah%2C%20museo%20della%20terra%20degli%20incensi%2C%20entrata.jpg"
+  ],
+  "commonsCategory": "Museum of the Frankincense Land"
+ },
+ "OM-OMAN-017": {
+  "qid": "Q11058817",
+  "wikidata": "https://www.wikidata.org/wiki/Q11058817",
+  "wikipedia": "https://en.wikipedia.org/wiki/Barr_al-Hikman",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-018": {
+  "qid": "Q19921440",
+  "wikidata": "https://www.wikidata.org/wiki/Q19921440",
+  "wikipedia": "https://en.wikipedia.org/wiki/Umm_al-Fayyarin",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-019": {
+  "qid": "Q28220830",
+  "wikidata": "https://www.wikidata.org/wiki/Q28220830",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oman_Cricket_Academy_Ground",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-020": {
+  "qid": "Q48735058",
+  "wikidata": "https://www.wikidata.org/wiki/Q48735058",
+  "wikipedia": "https://en.wikipedia.org/wiki/Motishwar_Mandir",
+  "sitelinks": 9,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "OM-OMAN-021": {
+  "qid": "Q135427344",
+  "wikidata": "https://www.wikidata.org/wiki/Q135427344",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mazin_Bin_Ghadoubah_Mosque",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Masjid%20Mazin%20bin%20Ghadouba.jpg"
+  ],
+  "commonsCategory": ""
+ }
+}

@@ -17,7 +17,7 @@ import {
 } from "../../lib/api";
 import { getFriendlyErrorMessage } from "../../lib/auth-errors";
 import { invalidatePostListQueries } from "../../lib/post-list-queries";
-import { getPlayableVideoUrl, getPostDisplayLocation } from "../../lib/post-utils";
+import { getPlayableVideoUrl, getPostCoverUrl, getPostDisplayLocation } from "../../lib/post-utils";
 import type { Post } from "../../types/post";
 import { Button } from "../ui/button";
 import { cn, getLikedPostIds, setLikedPostIds, getSavedPostIds, setSavedPostIds } from "../../lib/utils";
@@ -30,6 +30,7 @@ import { PostLikesCount } from "./post-likers-modal";
 import { EditPostModal } from "./edit-post-modal";
 import { ExpandableText } from "../ui/expandable-text";
 import { RecoverableHlsVideo } from "../media/recoverable-hls-video";
+import { PostCoverImage } from "../media/post-cover-image";
 
 const REPORT_REASONS: { id: ReportReason; label: string }[] = [
   { id: "spam", label: "Spam" },
@@ -375,13 +376,12 @@ export function PostCard({
     },
   });
 
-  const media = post.imageUrl || post.thumbnailUrl || post.mediaUrl || "";
   const isShort = post.type === "short";
   const isLongVideo = post.type === "long_video";
   const videoUrl = getPlayableVideoUrl(post);
-  // Only ever a genuine image -- never mediaUrl, which for a short with no
-  // dedicated thumbnail file is the video's own URL (see getPostById).
-  const posterUrl = post.imageUrl || post.thumbnailUrl || undefined;
+  // Image-only cover — never mediaUrl/videoUrl (those break <img> as broken-image + "Watch").
+  const coverUrl = getPostCoverUrl(post);
+  const posterUrl = coverUrl || undefined;
   const isOwnPost = !!currentUser && post.user?._id === currentUser._id;
   const displayName = post.user?.fullName || post.user?.username || (isLongVideo ? "Taatom" : "Traveler");
   const avatarInitial = displayName.trim().charAt(0).toUpperCase();
@@ -613,12 +613,11 @@ export function PostCard({
       ) : isLongVideo ? (
         <Link href={`/watch/${post._id}`} className="block bg-slate-100/50 dark:bg-zinc-950/80">
           <div className="relative aspect-video w-full overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={media}
-              alt={post.caption || "Watch"}
-              className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
-              loading="lazy"
+            <PostCoverImage
+              src={coverUrl}
+              alt={post.caption || "Video"}
+              variant="video"
+              imgClassName="transition-transform duration-300 hover:scale-[1.02]"
             />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-black/55 ring-1 ring-white/40">
@@ -640,12 +639,11 @@ export function PostCard({
       ) : (
         <Link href={`/trip/${post._id}`} className="block bg-slate-100/50 dark:bg-zinc-950/80">
           <div className="relative aspect-[4/3] w-full overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={media}
+            <PostCoverImage
+              src={coverUrl}
               alt={post.caption || "Trip"}
-              className="h-full w-full object-cover transition-transform duration-300 hover:scale-[1.02]"
-              loading="lazy"
+              variant="photo"
+              imgClassName="transition-transform duration-300 hover:scale-[1.02]"
             />
           </div>
         </Link>

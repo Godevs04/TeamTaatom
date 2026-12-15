@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import { API_V1_ABS } from "../../../../lib/constants";
 import { Card } from "../../../../components/ui/card";
 import type { Post } from "../../../../types/post";
-import { getPostDisplayLocation, getPostCoordinates } from "../../../../lib/post-utils";
+import {
+  getPostCoverUrl,
+  getPostDisplayLocation,
+  getPostCoordinates,
+  looksLikeVideoUrl,
+} from "../../../../lib/post-utils";
 import { TripLocationMap } from "../../../../components/maps/trip-location-map";
 import { fetchWithAuth } from "../../../../lib/server-fetch";
 import { TripComments } from "../../../../components/trip/comments";
@@ -93,13 +98,12 @@ export default async function TripDetailPage({ params }: { params: { id: string 
 
   const isShort = post.type === "short";
   const videoUrl = post.videoUrl || post.mediaUrl || "";
-  const posterUrl = post.imageUrl || post.thumbnailUrl || undefined;
-  const media = post.imageUrl || post.thumbnailUrl || post.mediaUrl || "";
+  const coverUrl = getPostCoverUrl(post);
+  const posterUrl = coverUrl || undefined;
   const user = post.user;
   const imagesArray = post.images ?? post.imageUrls;
-  const images: string[] = (imagesArray?.length ? imagesArray : [media]).filter(
-    (src): src is string => typeof src === "string" && src.length > 0
-  );
+  const images: string[] = (imagesArray?.length ? imagesArray : coverUrl ? [coverUrl] : [])
+    .filter((src): src is string => typeof src === "string" && src.length > 0 && !looksLikeVideoUrl(src));
   const coords = getPostCoordinates(post);
   const hasCoords = coords !== null;
   const audioUrl = post.song?.s3Url;

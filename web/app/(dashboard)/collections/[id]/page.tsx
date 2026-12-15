@@ -6,11 +6,13 @@ import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { getCollection, removePostFromCollection, deleteCollection } from "../../../../lib/api";
 import { getFriendlyErrorMessage } from "../../../../lib/auth-errors";
+import { getPostCoverUrl } from "../../../../lib/post-utils";
 import { Button } from "../../../../components/ui/button";
 import { ArrowLeft, ImageIcon, Trash2 } from "lucide-react";
 import { Skeleton } from "../../../../components/ui/skeleton";
 import { toast } from "sonner";
 import { useConfirm } from "../../../../context/confirm-context";
+import { PostCoverImage } from "../../../../components/media/post-cover-image";
 
 export default function CollectionDetailPage() {
   const params = useParams();
@@ -141,11 +143,11 @@ export default function CollectionDetailPage() {
                 className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90"
               >
                 <Link href={`/trip/${p._id}`} className="block aspect-square bg-slate-100 dark:bg-zinc-800">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={p.imageUrl || p.thumbnailUrl || p.mediaUrl || ""}
+                  <PostCoverImage
+                    src={getPostCoverUrl(p)}
                     alt={p.caption || "Post"}
-                    className="h-full w-full object-cover transition-transform group-hover:scale-[1.02]"
+                    variant={p.type === "long_video" || p.type === "short" ? "video" : "photo"}
+                    imgClassName="transition-transform group-hover:scale-[1.02]"
                   />
                 </Link>
                 <Button

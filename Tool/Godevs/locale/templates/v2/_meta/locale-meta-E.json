@@ -1,0 +1,4714 @@
+{
+ "EC-AZUAY-002": {
+  "qid": "Q453432",
+  "wikidata": "https://www.wikidata.org/wiki/Q453432",
+  "wikipedia": "https://en.wikipedia.org/wiki/Paute_Dam",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EC-AZUAY-003": {
+  "qid": "Q1014957",
+  "wikidata": "https://www.wikidata.org/wiki/Q1014957",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tumebamba",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Panor%C3%A1mica%20Pumapungo.png"
+  ],
+  "commonsCategory": "Tomebamba"
+ },
+ "EC-AZUAY-004": {
+  "qid": "Q1295864",
+  "wikidata": "https://www.wikidata.org/wiki/Q1295864",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Cajas_National_Park",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ecuador%20cajas%20national%20park.jpg"
+  ],
+  "commonsCategory": "El Cajas"
+ },
+ "EC-AZUAY-005": {
+  "qid": "Q2780259",
+  "wikidata": "https://www.wikidata.org/wiki/Q2780259",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Alejandro_Serrano_Aguilar",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadiocuenca.JPG"
+  ],
+  "commonsCategory": "Estadio Alejandro Serrano Aguilar"
+ },
+ "EC-AZUAY-006": {
+  "qid": "Q15072543",
+  "wikidata": "https://www.wikidata.org/wiki/Q15072543",
+  "wikipedia": "https://en.wikipedia.org/wiki/New_Cathedral_of_Cuenca",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20Cuenca%20%28La%20Inmculada%20Concepcion%29%20-%20Ecuador.JPG"
+  ],
+  "commonsCategory": "Catedral de la Inmaculada Concepción"
+ },
+ "EC-AZUAY-007": {
+  "qid": "Q50327423",
+  "wikidata": "https://www.wikidata.org/wiki/Q50327423",
+  "wikipedia": "https://en.wikipedia.org/wiki/Old_Cathedral_of_Cuenca",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/OldCathedral.Cuenca.JPG"
+  ],
+  "commonsCategory": "Old Cathedral of Cuenca"
+ },
+ "EC-CANAR-001": {
+  "qid": "Q1478056",
+  "wikidata": "https://www.wikidata.org/wiki/Q1478056",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ingapirca",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ingapirca%2003.jpg"
+  ],
+  "commonsCategory": "Ingapirca"
+ },
+ "EC-CARCHI-001": {
+  "qid": "Q2648864",
+  "wikidata": "https://www.wikidata.org/wiki/Q2648864",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chiles_(volcano)",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nevado%20Chiles%20465.JPG"
+  ],
+  "commonsCategory": "Chiles volcano"
+ },
+ "EC-CARCHI-002": {
+  "qid": "Q4744162",
+  "wikidata": "https://www.wikidata.org/wiki/Q4744162",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Angel_Ecological_Reserve",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Espeletia%20pycnophylla.jpg"
+  ],
+  "commonsCategory": "El Ángel Ecological Reserve"
+ },
+ "EC-CHIMBORAZO-001": {
+  "qid": "Q14081",
+  "wikidata": "https://www.wikidata.org/wiki/Q14081",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chimborazo",
+  "sitelinks": 84,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volc%C3%A1n%20Chimborazo%20desde%20Riobamba.jpg"
+  ],
+  "commonsCategory": "Chimborazo"
+ },
+ "EC-COTOPAXI-002": {
+  "qid": "Q1641276",
+  "wikidata": "https://www.wikidata.org/wiki/Q1641276",
+  "wikipedia": "https://en.wikipedia.org/wiki/Quilotoa",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QuilotoaPanorama1.jpg"
+  ],
+  "commonsCategory": "Quilotoa"
+ },
+ "EC-ECUADOR-001": {
+  "qid": "Q200772",
+  "wikidata": "https://www.wikidata.org/wiki/Q200772",
+  "wikipedia": "https://en.wikipedia.org/wiki/Baltra_Island",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/W%20I%20Baltra%200801%20002%20%2817294857195%29.jpg"
+  ],
+  "commonsCategory": "Baltra"
+ },
+ "EC-ECUADOR-002": {
+  "qid": "Q408206",
+  "wikidata": "https://www.wikidata.org/wiki/Q408206",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bartolom%C3%A9_Island",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bartoleme%20Island.jpg"
+  ],
+  "commonsCategory": "Bartolomé Island"
+ },
+ "EC-ECUADOR-003": {
+  "qid": "Q408217",
+  "wikidata": "https://www.wikidata.org/wiki/Q408217",
+  "wikipedia": "https://en.wikipedia.org/wiki/Santiago_Island_(Gal%C3%A1pagos)",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Santiagofromsea.jpg"
+  ],
+  "commonsCategory": "Santiago (Galápagos)"
+ },
+ "EC-ECUADOR-004": {
+  "qid": "Q492703",
+  "wikidata": "https://www.wikidata.org/wiki/Q492703",
+  "wikipedia": "https://en.wikipedia.org/wiki/Darwin_Island",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Darwins%20Arch%2C%20Galapagos.jpg"
+  ],
+  "commonsCategory": "Darwin Island"
+ },
+ "EC-ECUADOR-005": {
+  "qid": "Q512783",
+  "wikidata": "https://www.wikidata.org/wiki/Q512783",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sumaco_Napo-Galeras_National_Park",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rain%20in%20Tena.jpg"
+  ],
+  "commonsCategory": "Sumaco Napo-Galeras National Park"
+ },
+ "EC-ECUADOR-006": {
+  "qid": "Q518089",
+  "wikidata": "https://www.wikidata.org/wiki/Q518089",
+  "wikipedia": "https://en.wikipedia.org/wiki/Daphne_Major",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DaphneMajor.jpg"
+  ],
+  "commonsCategory": "Daphne Mayor"
+ },
+ "EC-ECUADOR-007": {
+  "qid": "Q603497",
+  "wikidata": "https://www.wikidata.org/wiki/Q603497",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gal%C3%A1pagos_Marine_Reserve",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rhinoptera%20steindachneri.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-ECUADOR-008": {
+  "qid": "Q605355",
+  "wikidata": "https://www.wikidata.org/wiki/Q605355",
+  "wikipedia": "https://en.wikipedia.org/wiki/R%C3%A1bida_Island",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/R%C3%A1bida%20Island.jpg"
+  ],
+  "commonsCategory": "Rábida Island"
+ },
+ "EC-ECUADOR-009": {
+  "qid": "Q855652",
+  "wikidata": "https://www.wikidata.org/wiki/Q855652",
+  "wikipedia": "https://en.wikipedia.org/wiki/San_Crist%C3%B3bal_Island",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Paisaje%20en%20Punta%20Pitt%2C%20isla%20de%20San%20Crist%C3%B3bal%2C%20islas%20Gal%C3%A1pagos%2C%20Ecuador%2C%202015-07-24%2C%20DD%2076.JPG"
+  ],
+  "commonsCategory": "San Cristóbal (Galápagos)"
+ },
+ "EC-ECUADOR-010": {
+  "qid": "Q988603",
+  "wikidata": "https://www.wikidata.org/wiki/Q988603",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Altar",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volc%C3%A1n%20El%20Altar%20-%20Riobamba%20Ecuador.jpg"
+  ],
+  "commonsCategory": "El Altar"
+ },
+ "EC-ECUADOR-011": {
+  "qid": "Q1036179",
+  "wikidata": "https://www.wikidata.org/wiki/Q1036179",
+  "wikipedia": "https://en.wikipedia.org/wiki/Carihuairazo",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Carihuairazo1996.jpg"
+  ],
+  "commonsCategory": "Carihuairazo"
+ },
+ "EC-ECUADOR-012": {
+  "qid": "Q1048209",
+  "wikidata": "https://www.wikidata.org/wiki/Q1048209",
+  "wikipedia": "https://en.wikipedia.org/wiki/Floreana_Island",
+  "sitelinks": 33,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Floreana4.jpg"
+  ],
+  "commonsCategory": "Floreana"
+ },
+ "EC-ECUADOR-013": {
+  "qid": "Q1062516",
+  "wikidata": "https://www.wikidata.org/wiki/Q1062516",
+  "wikipedia": "https://en.wikipedia.org/wiki/Espa%C3%B1ola_Island",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/W%20I%20Espa%C3%B1ola%200801%20%2882%29%20%2817294336651%29.jpg"
+  ],
+  "commonsCategory": "Española Island"
+ },
+ "EC-ECUADOR-014": {
+  "qid": "Q1064098",
+  "wikidata": "https://www.wikidata.org/wiki/Q1064098",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pinta_Island",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pinta%20Island.tif"
+  ],
+  "commonsCategory": "Pinta Island"
+ },
+ "EC-ECUADOR-015": {
+  "qid": "Q1147502",
+  "wikidata": "https://www.wikidata.org/wiki/Q1147502",
+  "wikipedia": "https://en.wikipedia.org/wiki/Marchena_Island",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Marchena%20Island.jpg"
+  ],
+  "commonsCategory": "Isla Marchena"
+ },
+ "EC-ECUADOR-016": {
+  "qid": "Q1405687",
+  "wikidata": "https://www.wikidata.org/wiki/Q1405687",
+  "wikipedia": "https://en.wikipedia.org/wiki/Redonda_Rock",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/025%20Redonda%20Rock%201966%20%2851193656141%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-ECUADOR-017": {
+  "qid": "Q4693664",
+  "wikidata": "https://www.wikidata.org/wiki/Q4693664",
+  "wikipedia": "https://en.wikipedia.org/wiki/Agoy%C3%A1n",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ba%C3%B1os%20Agoy%C3%A1n%20and%20Agollan%20waterfalls%20seen%20from%20the%20viewpoint%201.jpg"
+  ],
+  "commonsCategory": "Agoyán Waterfall"
+ },
+ "EC-ECUADOR-018": {
+  "qid": "Q18416972",
+  "wikidata": "https://www.wikidata.org/wiki/Q18416972",
+  "wikipedia": "https://en.wikipedia.org/wiki/Museum_House_of_Sucre",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/O%20Sexo%202%2C%20O%20Sexo%2C%20Agolada.JPG"
+  ],
+  "commonsCategory": "Museo Casa de Sucre, Quito"
+ },
+ "EC-ELORO-001": {
+  "qid": "Q541523",
+  "wikidata": "https://www.wikidata.org/wiki/Q541523",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_9_de_Mayo",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadio%209%20de%20Mayo%20Machala.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-ESMERALDAS-001": {
+  "qid": "Q4745542",
+  "wikidata": "https://www.wikidata.org/wiki/Q4745542",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cotacachi_Cayapas_Ecological_Reserve",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cotacachi%20Ecuador736.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-ESMERALDAS-002": {
+  "qid": "Q18608533",
+  "wikidata": "https://www.wikidata.org/wiki/Q18608533",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mache-Chindul_Ecological_Reserve",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mara%C3%B1on%20White-fronted%20Capuchin%20Cebus%20yuracus%20G.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-GALAPAGOS-002": {
+  "qid": "Q83639",
+  "wikidata": "https://www.wikidata.org/wiki/Q83639",
+  "wikipedia": "https://en.wikipedia.org/wiki/Isabela_Island_(Gal%C3%A1pagos)",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Elizabeth%20Bay%20-Isabela%20Island%20-birds.jpg"
+  ],
+  "commonsCategory": "Isla Isabela (Galapagos)"
+ },
+ "EC-GALAPAGOS-003": {
+  "qid": "Q112375",
+  "wikidata": "https://www.wikidata.org/wiki/Q112375",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gal%C3%A1pagos_National_Park",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cerro%20Dragon%201.jpg"
+  ],
+  "commonsCategory": "Galápagos Islands"
+ },
+ "EC-GALAPAGOS-004": {
+  "qid": "Q408211",
+  "wikidata": "https://www.wikidata.org/wiki/Q408211",
+  "wikipedia": "https://en.wikipedia.org/wiki/Santa_Fe_Island",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giant%20Prickly%20Pear%20Cactus%20%28Opuntia%20echios%29%20-%20Santa%20Fe%20Island%20-%20Gal%C3%A1pagos%20Islands%20-%20Pacific%20Ocean%20-%2014%20Sept.%202011.jpg"
+  ],
+  "commonsCategory": "Santa Fe (Barrington)"
+ },
+ "EC-GALAPAGOS-005": {
+  "qid": "Q492463",
+  "wikidata": "https://www.wikidata.org/wiki/Q492463",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_Seymour_Island",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/North-Seymour-pano.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Isla%20Seymour%20Norte%2C%20islas%20Gal%C3%A1pagos%2C%20Ecuador%2C%202015-07-23%2C%20DD%2002-03%20PAN.JPG"
+  ],
+  "commonsCategory": "Seymour Norte"
+ },
+ "EC-GALAPAGOS-006": {
+  "qid": "Q713127",
+  "wikidata": "https://www.wikidata.org/wiki/Q713127",
+  "wikipedia": "https://en.wikipedia.org/wiki/Santa_Cruz_Island_(Gal%C3%A1pagos)",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Santa%20Cruz%20Galapagos.jpg"
+  ],
+  "commonsCategory": "Santa Cruz (Galápagos)"
+ },
+ "EC-GALAPAGOS-007": {
+  "qid": "Q1055779",
+  "wikidata": "https://www.wikidata.org/wiki/Q1055779",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cerro_Azul_(Ecuador_volcano)",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cerro%20Azul%20Galapagos.jpg"
+  ],
+  "commonsCategory": "Cerro Azul (Galápagos)"
+ },
+ "EC-GALAPAGOS-008": {
+  "qid": "Q1157066",
+  "wikidata": "https://www.wikidata.org/wiki/Q1157066",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wolf_Island",
+  "sitelinks": 28,
+  "p18": [],
+  "commonsCategory": "Wolf Island (Galápagos)"
+ },
+ "EC-GALAPAGOS-009": {
+  "qid": "Q1195352",
+  "wikidata": "https://www.wikidata.org/wiki/Q1195352",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pinz%C3%B3n_Island",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Geochelone%20nigra%20duncanensis%20%28Zoo%20Praha%202011-01-16%29%204088.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-GALAPAGOS-010": {
+  "qid": "Q1209933",
+  "wikidata": "https://www.wikidata.org/wiki/Q1209933",
+  "wikipedia": "https://en.wikipedia.org/wiki/South_Plaza_Island",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/South%20Plaza%20Island.jpg"
+  ],
+  "commonsCategory": "South Plaza"
+ },
+ "EC-GALAPAGOS-011": {
+  "qid": "Q1376373",
+  "wikidata": "https://www.wikidata.org/wiki/Q1376373",
+  "wikipedia": "https://en.wikipedia.org/wiki/Volc%C3%A1n_Wolf",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Wolf%20volcano.jpg"
+  ],
+  "commonsCategory": "Wolf volcano"
+ },
+ "EC-GALAPAGOS-012": {
+  "qid": "Q1424979",
+  "wikidata": "https://www.wikidata.org/wiki/Q1424979",
+  "wikipedia": "https://en.wikipedia.org/wiki/Alcedo_Volcano",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volcan%20Alcedo%20%28Galapagos%29.jpg"
+  ],
+  "commonsCategory": "Alcedo volcano"
+ },
+ "EC-GALAPAGOS-013": {
+  "qid": "Q2860022",
+  "wikidata": "https://www.wikidata.org/wiki/Q2860022",
+  "wikipedia": "https://en.wikipedia.org/wiki/Darwin%27s_Arch",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%28the%20former%29%20Darwin%27s%20arch%20in%20January%202024.jpg"
+  ],
+  "commonsCategory": "Darwin's Arch"
+ },
+ "EC-GALAPAGOS-014": {
+  "qid": "Q3049990",
+  "wikidata": "https://www.wikidata.org/wiki/Q3049990",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Junco",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/El%20Junco%2C%20Galapagos.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-GUAYAS-002": {
+  "qid": "Q2117213",
+  "wikidata": "https://www.wikidata.org/wiki/Q2117213",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pun%C3%A1_Island",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pun%C3%A1.jpg"
+  ],
+  "commonsCategory": "Isla Puná"
+ },
+ "EC-GUAYAS-003": {
+  "qid": "Q3278408",
+  "wikidata": "https://www.wikidata.org/wiki/Q3278408",
+  "wikipedia": "https://en.wikipedia.org/wiki/Guayaquil_Metropolitan_Cathedral",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Interior%20de%20la%20catedral%20de%20guayaquil.jpg"
+  ],
+  "commonsCategory": "Guayaquil Cathedral"
+ },
+ "EC-GUAYAS-004": {
+  "qid": "Q4903480",
+  "wikidata": "https://www.wikidata.org/wiki/Q4903480",
+  "wikipedia": "https://en.wikipedia.org/wiki/Biblioteca_Municipal_de_Guayaquil",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SageoEG%20-%20Biblioteca%20Municipal%20de%20Guayaquil%20001.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-GUAYAS-005": {
+  "qid": "Q5118341",
+  "wikidata": "https://www.wikidata.org/wiki/Q5118341",
+  "wikipedia": "https://en.wikipedia.org/wiki/Churute_Mangroves_Ecological_Reserve",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/2022-05-16%20Manglares%20Churute%20970.jpg"
+  ],
+  "commonsCategory": "Reserva Ecológica Manglares Churute"
+ },
+ "EC-IMBABURA-002": {
+  "qid": "Q1136571",
+  "wikidata": "https://www.wikidata.org/wiki/Q1136571",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cotacachi_Volcano",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cotacachi%20Ecuador736.jpg"
+  ],
+  "commonsCategory": "Cotacachi"
+ },
+ "EC-IMBABURA-003": {
+  "qid": "Q1659771",
+  "wikidata": "https://www.wikidata.org/wiki/Q1659771",
+  "wikipedia": "https://en.wikipedia.org/wiki/Imbabura_Volcano",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Muelle%20del%20lago%20San%20Pablo.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Otavalo%20Imbabura%20nina%20urkuwan.jpg"
+  ],
+  "commonsCategory": "Imbabura"
+ },
+ "EC-LOJA-002": {
+  "qid": "Q2093598",
+  "wikidata": "https://www.wikidata.org/wiki/Q2093598",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Federativo_Reina_del_Cisne",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EC-MANABI-002": {
+  "qid": "Q604975",
+  "wikidata": "https://www.wikidata.org/wiki/Q604975",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Reales_Tamarindos",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Reales%20tamarindos.jpg"
+  ],
+  "commonsCategory": "Estadio Reales Tamarindos"
+ },
+ "EC-MANABI-003": {
+  "qid": "Q1548043",
+  "wikidata": "https://www.wikidata.org/wiki/Q1548043",
+  "wikipedia": "https://en.wikipedia.org/wiki/Isla_de_la_Plata",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Isladelaplata.JPG"
+  ],
+  "commonsCategory": "Isla de la Plata (Ecuador)"
+ },
+ "EC-MORONASANTIA-001": {
+  "qid": "Q14052",
+  "wikidata": "https://www.wikidata.org/wiki/Q14052",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sangay",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volcan-Sangay-Ecuador.jpg"
+  ],
+  "commonsCategory": "Sangay"
+ },
+ "EC-MORONASANTIA-002": {
+  "qid": "Q839603",
+  "wikidata": "https://www.wikidata.org/wiki/Q839603",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sangay_National_Park",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ecuador%20SanguayNationalPark.JPG"
+  ],
+  "commonsCategory": "Sangay National Park"
+ },
+ "EC-MORONASANTIA-003": {
+  "qid": "Q5192642",
+  "wikidata": "https://www.wikidata.org/wiki/Q5192642",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cueva_de_los_Tayos",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Puerta%20geometrica%20-%20Cueva%20de%20los%20Tayos.JPG"
+  ],
+  "commonsCategory": "Cueva de los Tayos"
+ },
+ "EC-MORONASANTIA-004": {
+  "qid": "Q124260053",
+  "wikidata": "https://www.wikidata.org/wiki/Q124260053",
+  "wikipedia": "https://en.wikipedia.org/wiki/Upano_Valley_sites",
+  "sitelinks": 15,
+  "p18": [],
+  "commonsCategory": "Upano Valley sites"
+ },
+ "EC-NAPO-002": {
+  "qid": "Q14082",
+  "wikidata": "https://www.wikidata.org/wiki/Q14082",
+  "wikipedia": "https://en.wikipedia.org/wiki/Antisana",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Antisana.jpg"
+  ],
+  "commonsCategory": "Antisana"
+ },
+ "EC-NAPO-003": {
+  "qid": "Q248770",
+  "wikidata": "https://www.wikidata.org/wiki/Q248770",
+  "wikipedia": "https://en.wikipedia.org/wiki/Reventador",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Reventador%20volcano.jpg"
+  ],
+  "commonsCategory": "Reventador"
+ },
+ "EC-NAPO-004": {
+  "qid": "Q4742194",
+  "wikidata": "https://www.wikidata.org/wiki/Q4742194",
+  "wikipedia": "https://en.wikipedia.org/wiki/Antisana_Ecological_Reserve",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volc%C3%A1n%20Antisana.JPG"
+  ],
+  "commonsCategory": "Antisana National Park"
+ },
+ "EC-NAPO-005": {
+  "qid": "Q4744643",
+  "wikidata": "https://www.wikidata.org/wiki/Q4744643",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cayambe_Coca_National_Park",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volcan%20Cayambe.JPG"
+  ],
+  "commonsCategory": "Cayambe Coca National Park"
+ },
+ "EC-ORELLANA-001": {
+  "qid": "Q1641326",
+  "wikidata": "https://www.wikidata.org/wiki/Q1641326",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yasun%C3%AD_National_Park",
+  "sitelinks": 33,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Napo%20Wildlife%20Center%20Ecolodge.JPG"
+  ],
+  "commonsCategory": "Yasuni National Park"
+ },
+ "EC-PASTAZA-001": {
+  "qid": "Q25414327",
+  "wikidata": "https://www.wikidata.org/wiki/Q25414327",
+  "wikipedia": "https://en.wikipedia.org/wiki/Our_Lady_of_the_Rosary_Cathedral,_Puyo",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20Puyo.jpg"
+  ],
+  "commonsCategory": "Our Lady of the Rosary Cathedral, Puyo"
+ },
+ "EC-PICHINCHA-002": {
+  "qid": "Q734280",
+  "wikidata": "https://www.wikidata.org/wiki/Q734280",
+  "wikipedia": "https://en.wikipedia.org/wiki/Illiniza",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volc%C3%A1n%20Iiliniza.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Illiniza%20Route-a%202012.jpg"
+  ],
+  "commonsCategory": "Illiniza"
+ },
+ "EC-PICHINCHA-003": {
+  "qid": "Q742216",
+  "wikidata": "https://www.wikidata.org/wiki/Q742216",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pichincha_(volcano)",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rucu%20Pichincha%20and%20Trail.jpg"
+  ],
+  "commonsCategory": "Pichincha Volcano"
+ },
+ "EC-PICHINCHA-004": {
+  "qid": "Q754734",
+  "wikidata": "https://www.wikidata.org/wiki/Q754734",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cayambe_(volcano)",
+  "sitelinks": 38,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volcan%20Cayambe.JPG"
+  ],
+  "commonsCategory": "Cayambe"
+ },
+ "EC-PICHINCHA-005": {
+  "qid": "Q1806478",
+  "wikidata": "https://www.wikidata.org/wiki/Q1806478",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ciudad_Mitad_del_Mundo",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mitad%20del%20Mundo%2001.jpg"
+  ],
+  "commonsCategory": "Mitad del Mundo"
+ },
+ "EC-PICHINCHA-006": {
+  "qid": "Q2020768",
+  "wikidata": "https://www.wikidata.org/wiki/Q2020768",
+  "wikipedia": "https://en.wikipedia.org/wiki/Atahualpa_Olympic_Stadium",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MIRANDO%20A%20QUITO%20DESDE%20LAS%20ALTURAS%20%2837628605982%29.jpg"
+  ],
+  "commonsCategory": "Estadio Olímpico Atahualpa"
+ },
+ "EC-PICHINCHA-007": {
+  "qid": "Q2450040",
+  "wikidata": "https://www.wikidata.org/wiki/Q2450040",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_Gonzalo_Pozo_Ripalda",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadio%20Chillogallo%20%2815182945714%29.jpg"
+  ],
+  "commonsCategory": "Estadio de Aucas"
+ },
+ "EC-PICHINCHA-008": {
+  "qid": "Q2649143",
+  "wikidata": "https://www.wikidata.org/wiki/Q2649143",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pululahua",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/EC%20Pululahua%20Pano%202012.jpg"
+  ],
+  "commonsCategory": "Pululagua"
+ },
+ "EC-PICHINCHA-009": {
+  "qid": "Q4746787",
+  "wikidata": "https://www.wikidata.org/wiki/Q4746787",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pululahua_Geobotanical_Reserve",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Camino%20a%20la%20Caldera%20del%20Pululahua.jpg"
+  ],
+  "commonsCategory": "Pululahua Nature Reserve"
+ },
+ "EC-PICHINCHA-010": {
+  "qid": "Q4868435",
+  "wikidata": "https://www.wikidata.org/wiki/Q4868435",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bas%C3%ADlica_del_Voto_Nacional",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Basilica%20del%20voto%20nacional.jpg"
+  ],
+  "commonsCategory": "Basílica del Voto Nacional"
+ },
+ "EC-PICHINCHA-011": {
+  "qid": "Q5103621",
+  "wikidata": "https://www.wikidata.org/wiki/Q5103621",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cochasqu%C3%AD",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cochasqu%C3%AD%20Pyramid%2013%20seen%20from%20the%20northeast.jpg"
+  ],
+  "commonsCategory": "Cochasquí"
+ },
+ "EC-PICHINCHA-012": {
+  "qid": "Q5116751",
+  "wikidata": "https://www.wikidata.org/wiki/Q5116751",
+  "wikipedia": "https://en.wikipedia.org/wiki/Basilica_and_Convent_of_San_Francisco,_Quito",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Iglesia%20de%20San%20Francisco%2C%20Quito%2C%20Ecuador%2C%202015-07-22%2C%20DD%20154.JPG"
+  ],
+  "commonsCategory": "Church of Saint Francis, Quito"
+ },
+ "EC-PICHINCHA-013": {
+  "qid": "Q5640065",
+  "wikidata": "https://www.wikidata.org/wiki/Q5640065",
+  "wikipedia": "https://en.wikipedia.org/wiki/La_Capilla_del_Hombre",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/La%20Capilla%20del%20Hombre%2C%20Quito.jpg"
+  ],
+  "commonsCategory": "Capilla del Hombre, Quito"
+ },
+ "EC-PICHINCHA-014": {
+  "qid": "Q5758380",
+  "wikidata": "https://www.wikidata.org/wiki/Q5758380",
+  "wikipedia": "https://en.wikipedia.org/wiki/Quito_Metropolitan_Cathedral",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Metropolitan%20Cathedral%20of%20Quito.jpg"
+  ],
+  "commonsCategory": "Catedral Metropolitana (Quito)"
+ },
+ "EC-PICHINCHA-015": {
+  "qid": "Q6754334",
+  "wikidata": "https://www.wikidata.org/wiki/Q6754334",
+  "wikipedia": "https://en.wikipedia.org/wiki/Maquipucuna",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Maquipucuna%20Reserve%20mountains.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EC-PICHINCHA-016": {
+  "qid": "Q7203699",
+  "wikidata": "https://www.wikidata.org/wiki/Q7203699",
+  "wikipedia": "https://en.wikipedia.org/wiki/Plaza_de_la_Independencia",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Quito-Plaza%20Grande-01.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plaza%20Grande%2C%20Quito%2C%20Ecuador%2C%202015-07-22%2C%20DD%2081-85%20PAN.JPG"
+  ],
+  "commonsCategory": "Plaza de la Independencia (Quito)"
+ },
+ "EC-PICHINCHA-017": {
+  "qid": "Q16915453",
+  "wikidata": "https://www.wikidata.org/wiki/Q16915453",
+  "wikipedia": "https://en.wikipedia.org/wiki/Parque_El_Ejido",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20El%20Ejido%20Quito%20Ecuador.JPG"
+  ],
+  "commonsCategory": "El Ejido, Quito"
+ },
+ "EC-PICHINCHA-018": {
+  "qid": "Q18326422",
+  "wikidata": "https://www.wikidata.org/wiki/Q18326422",
+  "wikipedia": "https://en.wikipedia.org/wiki/Basilica_of_La_Merced,_Quito",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Iglesia%20de%20Convento%20La%20Merced%2C%20Quito%2C%20Ecuador.JPG"
+  ],
+  "commonsCategory": "Iglesia de la Merced (Quito)"
+ },
+ "EC-PICHINCHA-019": {
+  "qid": "Q19896440",
+  "wikidata": "https://www.wikidata.org/wiki/Q19896440",
+  "wikipedia": "https://en.wikipedia.org/wiki/City_Museum_(Quito,_Ecuador)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Museo%20de%20la%20Ciudad%2C%20Quito%20%28exterior%29%20pic%20b1.JPG"
+  ],
+  "commonsCategory": "Museo de la Ciudad, Quito"
+ },
+ "EC-SANTODOMINGO-001": {
+  "qid": "Q4744540",
+  "wikidata": "https://www.wikidata.org/wiki/Q4744540",
+  "wikipedia": "https://en.wikipedia.org/wiki/Illinizas_Ecological_Reserve",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Illinizas.JPG"
+  ],
+  "commonsCategory": "Illinizas Ecological Reserve"
+ },
+ "EC-SUCUMBIOS-001": {
+  "qid": "Q6549842",
+  "wikidata": "https://www.wikidata.org/wiki/Q6549842",
+  "wikipedia": "https://en.wikipedia.org/wiki/Limoncocha_National_Biological_Reserve",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Amazonia%20ecuador.jpg"
+  ],
+  "commonsCategory": "Limoncocha National Biological Reserve"
+ },
+ "EC-SUCUMBIOS-002": {
+  "qid": "Q13190693",
+  "wikidata": "https://www.wikidata.org/wiki/Q13190693",
+  "wikipedia": "https://en.wikipedia.org/wiki/San_Rafael_Falls",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AMA%20Cascada%20de%20San%20Rafael%20limite%20provincial%20de%20Napo%20y%20Sucumb%C3%ADos%20%288227381138%29.jpg"
+  ],
+  "commonsCategory": "Cascada San Rafael"
+ },
+ "EC-TUNGURAHUA-002": {
+  "qid": "Q207421",
+  "wikidata": "https://www.wikidata.org/wiki/Q207421",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tungurahua",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Volc%C3%A1n%20Tungurahua%20Riobamba%20-%20Ecuador.jpg"
+  ],
+  "commonsCategory": "Tungurahua"
+ },
+ "EC-TUNGURAHUA-003": {
+  "qid": "Q1120709",
+  "wikidata": "https://www.wikidata.org/wiki/Q1120709",
+  "wikipedia": "https://en.wikipedia.org/wiki/Llanganates_National_Park",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parque%20Nacional%20Llanganates-%20Laguna%20de%20Anteojos%20%285%29%20%2822274188624%29.jpg"
+  ],
+  "commonsCategory": "Llanganates National Park"
+ },
+ "EC-TUNGURAHUA-004": {
+  "qid": "Q28584695",
+  "wikidata": "https://www.wikidata.org/wiki/Q28584695",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_Basilica_of_Our_Lady_of_the_Elevation,_Ambato",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ecuador%20Ambato%20Basilica.JPG"
+  ],
+  "commonsCategory": "Catedral de Ambato"
+ },
+ "EC-ZAMORACHINCH-001": {
+  "qid": "Q2648069",
+  "wikidata": "https://www.wikidata.org/wiki/Q2648069",
+  "wikipedia": "https://en.wikipedia.org/wiki/Podocarpus_National_Park",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bosquebombus.jpg"
+  ],
+  "commonsCategory": "Podocarpus National Park"
+ },
+ "EC-ZAMORACHINCH-002": {
+  "qid": "Q2648427",
+  "wikidata": "https://www.wikidata.org/wiki/Q2648427",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yacur%C3%AD_National_Park",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lagunas%20negra.jpg"
+  ],
+  "commonsCategory": "Yacurí National Park"
+ },
+ "EG-ACHAEMENIDEG-001": {
+  "qid": "Q959073",
+  "wikidata": "https://www.wikidata.org/wiki/Q959073",
+  "wikipedia": "https://en.wikipedia.org/wiki/Canal_of_the_Pharaohs",
+  "sitelinks": 25,
+  "p18": [],
+  "commonsCategory": "Canal of the Pharaohs"
+ },
+ "EG-ALEXANDRIA-001": {
+  "qid": "Q583052",
+  "wikidata": "https://www.wikidata.org/wiki/Q583052",
+  "wikipedia": "https://en.wikipedia.org/wiki/Antirhodos",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plan%20of%20Alexandria%20c%2030%20BC%20Otto%20Puchstein%201890s%20EN.svg"
+  ],
+  "commonsCategory": "Antirhodos"
+ },
+ "EG-ALEXANDRIA-002": {
+  "qid": "Q1145180",
+  "wikidata": "https://www.wikidata.org/wiki/Q1145180",
+  "wikipedia": "https://en.wikipedia.org/wiki/Canopus,_Egypt",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Canopus%20menouthis%20herakleion.jpg"
+  ],
+  "commonsCategory": "Canopus (Peguat)"
+ },
+ "EG-ALEXANDRIA-003": {
+  "qid": "Q1323845",
+  "wikidata": "https://www.wikidata.org/wiki/Q1323845",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abu_al-Abbas_al-Mursi_Mosque",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20of%20Abu%20Abbas%20al-Mursi.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Flickr%20-%20archer10%20%28Dennis%29%20-%20Egypt-14A-097.jpg"
+  ],
+  "commonsCategory": "Abu el-Abbas el-Mursi Mosque"
+ },
+ "EG-ALEXANDRIA-004": {
+  "qid": "Q1356821",
+  "wikidata": "https://www.wikidata.org/wiki/Q1356821",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_of_the_Annunciation,_Alexandria",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AlexGreekCathedralFront.jpg"
+  ],
+  "commonsCategory": "Greek Orthodox Cathedral of Evangelismos, Alexandria"
+ },
+ "EG-ALEXANDRIA-005": {
+  "qid": "Q1607758",
+  "wikidata": "https://www.wikidata.org/wiki/Q1607758",
+  "wikipedia": "https://en.wikipedia.org/wiki/Heracleion",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Canopus%20menouthis%20herakleion.jpg"
+  ],
+  "commonsCategory": "Heracleion (Thonis)"
+ },
+ "EG-ALEXANDRIA-006": {
+  "qid": "Q2082231",
+  "wikidata": "https://www.wikidata.org/wiki/Q2082231",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Mariout",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Salt%20refining-Lake%20Mariout.JPG"
+  ],
+  "commonsCategory": "Lake Mariout"
+ },
+ "EG-ALEXANDRIA-007": {
+  "qid": "Q2671839",
+  "wikidata": "https://www.wikidata.org/wiki/Q2671839",
+  "wikipedia": "https://en.wikipedia.org/wiki/Catacombs_of_Kom_El_Shoqafa",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%CE%9A%CE%B1%CF%84%CE%B1%CE%BA%CF%8C%CE%BC%CE%B2%CE%B5%CF%82%20%CE%9A%CE%BF%CE%BC%20%CE%95%CE%BB%20%CE%A3%CE%BF%CF%85%CE%BA%CE%AC%CF%86%CE%B1.jpg"
+  ],
+  "commonsCategory": "Kom el-Shoqafa"
+ },
+ "EG-ALEXANDRIA-008": {
+  "qid": "Q2696558",
+  "wikidata": "https://www.wikidata.org/wiki/Q2696558",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pharos",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pharos%20of%20Alexandria.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-ALEXANDRIA-009": {
+  "qid": "Q7684735",
+  "wikidata": "https://www.wikidata.org/wiki/Q7684735",
+  "wikipedia": "https://en.wikipedia.org/wiki/Taposiris_Magna",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/North%20View%20of%20Taposiris%20Magna%20Osiris%20Temple.jpg"
+  ],
+  "commonsCategory": "Taposiris Magna"
+ },
+ "EG-ASWAN-001": {
+  "qid": "Q278988",
+  "wikidata": "https://www.wikidata.org/wiki/Q278988",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hierakonpolis",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kingscorpion.jpg"
+  ],
+  "commonsCategory": "Hierakonpolis"
+ },
+ "EG-ASWAN-002": {
+  "qid": "Q287705",
+  "wikidata": "https://www.wikidata.org/wiki/Q287705",
+  "wikipedia": "https://en.wikipedia.org/wiki/Elkab",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/El%20Kab%20Temple.jpg"
+  ],
+  "commonsCategory": "El Kab"
+ },
+ "EG-ASWAN-003": {
+  "qid": "Q535586",
+  "wikidata": "https://www.wikidata.org/wiki/Q535586",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aswan_Museum",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/IlhaElefantina.jpg"
+  ],
+  "commonsCategory": "Aswan Museum"
+ },
+ "EG-ASWAN-004": {
+  "qid": "Q613037",
+  "wikidata": "https://www.wikidata.org/wiki/Q613037",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Edfu",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Temple%20of%20Edfu%2002.jpg"
+  ],
+  "commonsCategory": "Edfu Temple"
+ },
+ "EG-ASWAN-005": {
+  "qid": "Q728540",
+  "wikidata": "https://www.wikidata.org/wiki/Q728540",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bigeh",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/David%20Robers%20Temple%20Island%20Bigga.jpg"
+  ],
+  "commonsCategory": "Island of Bigeh"
+ },
+ "EG-ASWAN-006": {
+  "qid": "Q1243401",
+  "wikidata": "https://www.wikidata.org/wiki/Q1243401",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Kom_Ombo",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Temple%20of%20Sobek%20and%20Haroeris.jpg"
+  ],
+  "commonsCategory": "Temple of Kom Ombo"
+ },
+ "EG-ASWAN-007": {
+  "qid": "Q1261930",
+  "wikidata": "https://www.wikidata.org/wiki/Q1261930",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gebel_el-Silsila",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Silsileh.jpg"
+  ],
+  "commonsCategory": "Gebel el-Silsila"
+ },
+ "EG-ASWAN-008": {
+  "qid": "Q1476222",
+  "wikidata": "https://www.wikidata.org/wiki/Q1476222",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sehel_Island",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sehel%20enscriptions.jpg"
+  ],
+  "commonsCategory": "Sehel Island"
+ },
+ "EG-ASWAN-009": {
+  "qid": "Q1503673",
+  "wikidata": "https://www.wikidata.org/wiki/Q1503673",
+  "wikipedia": "https://en.wikipedia.org/wiki/Philae_temple_complex",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Philae%20temple%20at%20night.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Temple%20of%20Isis%20from%20Philae%2C%20First%20pylon%2C%20Lake%20Nasser%2C%20Egypt.jpg"
+  ],
+  "commonsCategory": "Temple of Isis in Philae"
+ },
+ "EG-ASWAN-010": {
+  "qid": "Q1721920",
+  "wikidata": "https://www.wikidata.org/wiki/Q1721920",
+  "wikipedia": "https://en.wikipedia.org/wiki/New_Kalabsha",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20temple%20of%20Gerf%20Hussein%20by%20George%20Snyder.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Reconstructed%20Gerf%20Hussein.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QertassiKiosk.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QertassiColumn.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kiosk%20von%20Kertassi%2003.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kalabsha%20temple.png",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KalabschaTempleMammisi.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KalabschaTempleEntrance.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KalabschaTempleCourt.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KalabschaLandscape.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/H%C3%A9misp%C3%A9os%20Beit%20el%20Wali.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Gerf%20Hussein.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BeitWaliHall.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BeitWaliGirlWithChild.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BeitWaliFort.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BeitWaliCourt.jpg"
+  ],
+  "commonsCategory": "Kalabsha"
+ },
+ "EG-ASWAN-011": {
+  "qid": "Q1728322",
+  "wikidata": "https://www.wikidata.org/wiki/Q1728322",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temples_of_Wadi_es-Sebua",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Edward%20Lear%20-%20Sabooa%20-%20Google%20Art%20Project%20%282421371%29.jpg"
+  ],
+  "commonsCategory": "Wadi es-Sebua"
+ },
+ "EG-ASWAN-012": {
+  "qid": "Q2121453",
+  "wikidata": "https://www.wikidata.org/wiki/Q2121453",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qasr_Ibrim",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QasrIbrim.jpg"
+  ],
+  "commonsCategory": "Qasr Ibrim"
+ },
+ "EG-ASWAN-013": {
+  "qid": "Q2152707",
+  "wikidata": "https://www.wikidata.org/wiki/Q2152707",
+  "wikipedia": "https://en.wikipedia.org/wiki/Agilkia_Island",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/File%2C%20Asu%C3%A1n%2C%20Egipto%2C%202022-04-01%2C%20DD%2093.jpg"
+  ],
+  "commonsCategory": "Agilkia Island"
+ },
+ "EG-ASWAN-014": {
+  "qid": "Q2354677",
+  "wikidata": "https://www.wikidata.org/wiki/Q2354677",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nubian_Museum",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/GD-EG-Mus%C3%A9e%20Nubien001.JPG"
+  ],
+  "commonsCategory": "Nubia Museum, Aswan"
+ },
+ "EG-ASWAN-015": {
+  "qid": "Q2575777",
+  "wikidata": "https://www.wikidata.org/wiki/Q2575777",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_Allaqi",
+  "sitelinks": 14,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-ASWAN-016": {
+  "qid": "Q7833054",
+  "wikidata": "https://www.wikidata.org/wiki/Q7833054",
+  "wikipedia": "https://en.wikipedia.org/wiki/Trajan%27s_Kiosk",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/File%2C%20Asu%C3%A1n%2C%20Egipto%2C%202022-04-01%2C%20DD%20142.jpg"
+  ],
+  "commonsCategory": "Kiosk of Trajan in Philae"
+ },
+ "EG-ASWAN-017": {
+  "qid": "Q11704302",
+  "wikidata": "https://www.wikidata.org/wiki/Q11704302",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Kalabsha",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Temple%20of%20Kalabsha%20by%20Dennis%20G.%20Jarvis.jpg"
+  ],
+  "commonsCategory": "Temple of Kalabsha"
+ },
+ "EG-ASYUT-001": {
+  "qid": "Q29962",
+  "wikidata": "https://www.wikidata.org/wiki/Q29962",
+  "wikipedia": "https://en.wikipedia.org/wiki/Asyut",
+  "sitelinks": 74,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Coptic%20Center%20%D8%A7%D9%84%D8%B3%D9%86%D8%AA%D8%B1%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": "Asyut"
+ },
+ "EG-ASYUT-002": {
+  "qid": "Q310844",
+  "wikidata": "https://www.wikidata.org/wiki/Q310844",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Quseyya",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DeirMuharraqChurchHlGeorge.jpg"
+  ],
+  "commonsCategory": "El-Qusiya"
+ },
+ "EG-BEHEIRA-001": {
+  "qid": "Q137721",
+  "wikidata": "https://www.wikidata.org/wiki/Q137721",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naucratis",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plate%20sphinx%20BM%20GR1965.9-30.705.jpg"
+  ],
+  "commonsCategory": "Naucratis"
+ },
+ "EG-BEHEIRA-002": {
+  "qid": "Q1074945",
+  "wikidata": "https://www.wikidata.org/wiki/Q1074945",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_El_Natrun",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Deir%20as%20Suriani.jpg"
+  ],
+  "commonsCategory": "Wadi El Natrun"
+ },
+ "EG-BEHEIRA-003": {
+  "qid": "Q1885762",
+  "wikidata": "https://www.wikidata.org/wiki/Q1885762",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monastery_of_Saint_Mary_Deipara",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Deir%20as%20Suriani.jpg"
+  ],
+  "commonsCategory": "Syrian Monastery"
+ },
+ "EG-BEHEIRA-004": {
+  "qid": "Q3320206",
+  "wikidata": "https://www.wikidata.org/wiki/Q3320206",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monastery_of_Saint_Pishoy",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bischoy%20Kloster%20BW%205.jpg"
+  ],
+  "commonsCategory": "Monastery of Saint Bishoy"
+ },
+ "EG-BEHEIRA-005": {
+  "qid": "Q3320218",
+  "wikidata": "https://www.wikidata.org/wiki/Q3320218",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monastery_of_Saint_Macarius_the_Great",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Monastery%20of%20Saint%20Macarius%20the%20Great%2C%20Egypt-15.JPG"
+  ],
+  "commonsCategory": "Monastery of Saint Macarius the Great"
+ },
+ "EG-BEHEIRA-006": {
+  "qid": "Q4705080",
+  "wikidata": "https://www.wikidata.org/wiki/Q4705080",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ala%27ab_Damanhour_Stadium",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D8%A7%D8%B3%D8%AA%D8%A7%D8%AF%20%D8%AF%D9%85%D9%86%D9%87%D9%88%D8%B1.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-BENISUEF-001": {
+  "qid": "Q249480",
+  "wikidata": "https://www.wikidata.org/wiki/Q249480",
+  "wikipedia": "https://en.wikipedia.org/wiki/Heracleopolis_Magna",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Relieve%20tumba%20Satbahetep%20%28M.A.N.%20Inv.1976-114-A-2080%29%2002.jpg"
+  ],
+  "commonsCategory": "Herakleopolis Magna"
+ },
+ "EG-BENISUEF-002": {
+  "qid": "Q548805",
+  "wikidata": "https://www.wikidata.org/wiki/Q548805",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Hiba",
+  "sitelinks": 20,
+  "p18": [],
+  "commonsCategory": "El-Hiba"
+ },
+ "EG-BENISUEF-003": {
+  "qid": "Q1066424",
+  "wikidata": "https://www.wikidata.org/wiki/Q1066424",
+  "wikipedia": "https://en.wikipedia.org/wiki/Meidum",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pyramid%20of%20sneferu%20Meidum%2001.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MeidumNorthSide.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Meidum%20Pyramide.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Meidum%20Pyramid.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Meidoum038.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Meidoum033.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Meidoum%20pyramide%20002.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/02%20meidum%20pyramid.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/01%20meidum%20distance.jpg"
+  ],
+  "commonsCategory": "Meidum"
+ },
+ "EG-BIRTAWIL-001": {
+  "qid": "Q16892876",
+  "wikidata": "https://www.wikidata.org/wiki/Q16892876",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gabal_Hagar_El_Zarqa",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-CAIRO-001": {
+  "qid": "Q85",
+  "wikidata": "https://www.wikidata.org/wiki/Q85",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cairo",
+  "sitelinks": 262,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%20Skyline%20%282020%29.jpg"
+  ],
+  "commonsCategory": "Cairo"
+ },
+ "EG-CAIRO-002": {
+  "qid": "Q12061",
+  "wikidata": "https://www.wikidata.org/wiki/Q12061",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tahrir_Square",
+  "sitelinks": 53,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Babelisk%20Tahrir%20Square%20Cairo.jpg"
+  ],
+  "commonsCategory": "Tahrir Square"
+ },
+ "EG-CAIRO-003": {
+  "qid": "Q191687",
+  "wikidata": "https://www.wikidata.org/wiki/Q191687",
+  "wikipedia": "https://en.wikipedia.org/wiki/Heliopolis_(ancient_Egypt)",
+  "sitelinks": 63,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Obelisk-SesostrisI-Heliopolis.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoObeliskSesostris1Top.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoObeliskSesostris1.jpg"
+  ],
+  "commonsCategory": "Heliopolis, ancient Egypt"
+ },
+ "EG-CAIRO-004": {
+  "qid": "Q286446",
+  "wikidata": "https://www.wikidata.org/wiki/Q286446",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Azhar_Park",
+  "sitelinks": 15,
+  "p18": [],
+  "commonsCategory": "Al-Azhar Park (Cairo)"
+ },
+ "EG-CAIRO-005": {
+  "qid": "Q287283",
+  "wikidata": "https://www.wikidata.org/wiki/Q287283",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aqmar_Mosque",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al-Aqmar%20Mosque%20-%20entrance%20and%20minaret%20Cairo%20Egypt.jpg"
+  ],
+  "commonsCategory": "Al-Aqmar Mosque"
+ },
+ "EG-CAIRO-006": {
+  "qid": "Q311441",
+  "wikidata": "https://www.wikidata.org/wiki/Q311441",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Rifa%27i_Mosque",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%D9%89%20%D8%A7%D9%84%D8%B1%D9%81%D8%A7%D8%B9%D9%89%20%D9%88%D8%A7%D9%84%D8%B3%D9%84%D8%B7%D8%A7%D9%86%20%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9.jpg"
+  ],
+  "commonsCategory": "Al-Rifa'i Mosque"
+ },
+ "EG-CAIRO-007": {
+  "qid": "Q312342",
+  "wikidata": "https://www.wikidata.org/wiki/Q312342",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Azhar_Mosque",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%20-%20Islamic%20district%20-%20Al%20Azhar%20Mosque%20and%20University.JPG"
+  ],
+  "commonsCategory": "Al-Azhar Mosque"
+ },
+ "EG-CAIRO-008": {
+  "qid": "Q398152",
+  "wikidata": "https://www.wikidata.org/wiki/Q398152",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Matareya,_Cairo",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoObeliskSesostris1.jpg"
+  ],
+  "commonsCategory": "Matariya"
+ },
+ "EG-CAIRO-009": {
+  "qid": "Q441410",
+  "wikidata": "https://www.wikidata.org/wiki/Q441410",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_Amir_al-Maridani",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Almaridini%20main%20entrance.jpg"
+  ],
+  "commonsCategory": "Mosque of al-Maridani"
+ },
+ "EG-CAIRO-010": {
+  "qid": "Q622784",
+  "wikidata": "https://www.wikidata.org/wiki/Q622784",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aqsunqur_Mosque",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Aqsunqur%20DSCF8246.jpg"
+  ],
+  "commonsCategory": "Aqsunqur Mosque"
+ },
+ "EG-CAIRO-011": {
+  "qid": "Q652046",
+  "wikidata": "https://www.wikidata.org/wiki/Q652046",
+  "wikipedia": "https://en.wikipedia.org/wiki/Muhammad_Ali_Mosque",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20of%20Muhammad%20Ali%20nights.jpg"
+  ],
+  "commonsCategory": "Muhammad Ali Mosque"
+ },
+ "EG-CAIRO-012": {
+  "qid": "Q683511",
+  "wikidata": "https://www.wikidata.org/wiki/Q683511",
+  "wikipedia": "https://en.wikipedia.org/wiki/Amr_ibn_al-As_Mosque",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20Amr%20ibn%20Al-As%20Entrance.jpg"
+  ],
+  "commonsCategory": "Mosque of Amr ibn al-As"
+ },
+ "EG-CAIRO-013": {
+  "qid": "Q775838",
+  "wikidata": "https://www.wikidata.org/wiki/Q775838",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Hakim_Mosque",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al-Hakim%20Mosque%20-%20Mohamed%20Abdelzaher.jpg"
+  ],
+  "commonsCategory": "Al-Hakim Mosque"
+ },
+ "EG-CAIRO-014": {
+  "qid": "Q838360",
+  "wikidata": "https://www.wikidata.org/wiki/Q838360",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_Sultan_al-Muayyad",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%20%D8%A7%D9%84%D9%85%D8%A4%D9%8A%D8%AF%20%D8%B4%D9%8A%D8%AE.jpg"
+  ],
+  "commonsCategory": "Mosque of Sultan al-Muayyad"
+ },
+ "EG-CAIRO-015": {
+  "qid": "Q915413",
+  "wikidata": "https://www.wikidata.org/wiki/Q915413",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_Ibn_Tulun",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kairo%20Ibn%20Tulun%20Moschee%20BW%204.jpg"
+  ],
+  "commonsCategory": "Mosque of Ibn Tulun"
+ },
+ "EG-CAIRO-016": {
+  "qid": "Q1277350",
+  "wikidata": "https://www.wikidata.org/wiki/Q1277350",
+  "wikipedia": "https://en.wikipedia.org/wiki/Madrasa_of_al-Nasir_Muhammad",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Madrasa%20of%20al-Nasir%20Muhammad%20overall%20front%20view.jpg"
+  ],
+  "commonsCategory": "Madrasa of al-Nasir Muhammad"
+ },
+ "EG-CAIRO-017": {
+  "qid": "Q1430119",
+  "wikidata": "https://www.wikidata.org/wiki/Q1430119",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque-Madrasa_of_Sultan_Hasan",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%D9%89%20%D8%A7%D9%84%D8%B1%D9%81%D8%A7%D8%B9%D9%89%20%D9%88%D8%A7%D9%84%D8%B3%D9%84%D8%B7%D8%A7%D9%86%20%D8%A7%D9%84%D9%82%D8%A7%D9%87%D8%B1%D8%A9.jpg"
+  ],
+  "commonsCategory": "Mosque-Madrasa of Sultan Hassan"
+ },
+ "EG-CAIRO-018": {
+  "qid": "Q1535255",
+  "wikidata": "https://www.wikidata.org/wiki/Q1535255",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_al-Zahir_Baybars",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20of%20sultan%20al%20zahir%20baybars.jpg"
+  ],
+  "commonsCategory": "Mosque of Sultan al-Zahir Baybars"
+ },
+ "EG-CAIRO-019": {
+  "qid": "Q1569654",
+  "wikidata": "https://www.wikidata.org/wiki/Q1569654",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Djedefre",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abu%20Rawash%20Pyramid.jpg"
+  ],
+  "commonsCategory": "Pyramid of Djedefra"
+ },
+ "EG-CAIRO-020": {
+  "qid": "Q1707580",
+  "wikidata": "https://www.wikidata.org/wiki/Q1707580",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Nasir_Muhammad_Mosque",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QalaunMosque1.jpg"
+  ],
+  "commonsCategory": "Al-Nasir Muhammad Mosque"
+ },
+ "EG-CAIRO-021": {
+  "qid": "Q1720687",
+  "wikidata": "https://www.wikidata.org/wiki/Q1720687",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sadd_el-Kafara",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D8%B3%D8%AF%20%D8%A7%D9%84%D9%83%D9%81%D8%B1%D8%A9.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-CAIRO-022": {
+  "qid": "Q1784177",
+  "wikidata": "https://www.wikidata.org/wiki/Q1784177",
+  "wikipedia": "https://en.wikipedia.org/wiki/Coptic_Museum",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Le%20Mus%C3%A9e%20Copte%20du%20Caire.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Coptic%20Museum%20in%20Cairo.jpg"
+  ],
+  "commonsCategory": "Coptic Museum in Cairo"
+ },
+ "EG-CAIRO-023": {
+  "qid": "Q1988240",
+  "wikidata": "https://www.wikidata.org/wiki/Q1988240",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cairo_Citadel",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Flickr%20-%20HuTect%20ShOts%20-%20Citadel%20of%20Salah%20El.Din%20and%20Masjid%20Muhammad%20Ali%20%D9%82%D9%84%D8%B9%D8%A9%20%D8%B5%D9%84%D8%A7%D8%AD%20%D8%A7%D9%84%D8%AF%D9%8A%D9%86%20%D8%A7%D9%84%D8%A3%D9%8A%D9%88%D8%A8%D9%8A%20%D9%88%D9%85%D8%B3%D8%AC%D8%AF%20%D9%85%D8%AD%D9%85%D8%AF%20%D8%B9%D9%84%D9%8A%20-%20Cairo%20-%20Egypt%20-%2017%2004%202010%20%284%29.jpg"
+  ],
+  "commonsCategory": "Cairo Citadel"
+ },
+ "EG-CAIRO-024": {
+  "qid": "Q2041270",
+  "wikidata": "https://www.wikidata.org/wiki/Q2041270",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bab_Zuwayla",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bab%20Zuwayla%20Cairo%2012%200864.jpg"
+  ],
+  "commonsCategory": "Bab Zuwayla"
+ },
+ "EG-CAIRO-025": {
+  "qid": "Q2190649",
+  "wikidata": "https://www.wikidata.org/wiki/Q2190649",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gayer-Anderson_Museum",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoGayerCelebrationHall.jpg"
+  ],
+  "commonsCategory": "Gayer-Anderson Museum"
+ },
+ "EG-CAIRO-026": {
+  "qid": "Q2279688",
+  "wikidata": "https://www.wikidata.org/wiki/Q2279688",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Hussein_Mosque",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kairo%20Al%20Hussein%20Mosque%20BW%201.jpg"
+  ],
+  "commonsCategory": "Al-Hussein Mosque"
+ },
+ "EG-CAIRO-027": {
+  "qid": "Q2422298",
+  "wikidata": "https://www.wikidata.org/wiki/Q2422298",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hanging_Church",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/THE%20HANGING%20CHURCH.jpg"
+  ],
+  "commonsCategory": "Hanging Church"
+ },
+ "EG-CAIRO-028": {
+  "qid": "Q2474653",
+  "wikidata": "https://www.wikidata.org/wiki/Q2474653",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ben_Ezra_Synagogue",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BenEzraAnnex.jpg"
+  ],
+  "commonsCategory": "Ben Ezra Synagogue"
+ },
+ "EG-CAIRO-029": {
+  "qid": "Q2965718",
+  "wikidata": "https://www.wikidata.org/wiki/Q2965718",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saints_Sergius_and_Bacchus_Church",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%2C%20chiesa%20di%20san%20sergio%2001.JPG"
+  ],
+  "commonsCategory": "Saints Sergius and Bacchus Church, Cairo"
+ },
+ "EG-CAIRO-030": {
+  "qid": "Q4116059",
+  "wikidata": "https://www.wikidata.org/wiki/Q4116059",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Gawhara_Palace",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D0%9F%D0%B0%D0%BB%D0%B0%D1%86%20%D0%91%D1%96%D0%B6%D1%83%20%D1%83%20%D0%A6%D0%B8%D1%82%D0%B0%D0%B4%D0%B5%D0%BB%D1%96%20%D0%B2%20%D0%9A%D0%B0%D1%97%D1%80%D1%96.jpg"
+  ],
+  "commonsCategory": "Al-Jawhara Palace museum"
+ },
+ "EG-CAIRO-031": {
+  "qid": "Q4164858",
+  "wikidata": "https://www.wikidata.org/wiki/Q4164858",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bab_al-Futuh",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%2C%20porte%20settentrionali%2C%2001.JPG"
+  ],
+  "commonsCategory": "Bab al-Futuh"
+ },
+ "EG-CAIRO-032": {
+  "qid": "Q4255568",
+  "wikidata": "https://www.wikidata.org/wiki/Q4255568",
+  "wikipedia": "https://en.wikipedia.org/wiki/Church_of_St._George_(Cairo)",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D0%93%D1%80%D0%B5%D1%87%D0%B5%D1%81%D0%BA%D0%B8%D0%B9%20%D1%81%D0%BE%D0%B1%D0%BE%D1%80%20%D1%81%D0%B2%D1%8F%D1%82%D0%BE%D0%B3%D0%BE%20%D0%93%D0%B5%D0%BE%D1%80%D0%B3%D0%B8%D1%8F%20%D0%B2%20%D0%9A%D0%B0%D0%B8%D1%80%D0%B5.jpg"
+  ],
+  "commonsCategory": "Saint George Church in Coptic Cairo"
+ },
+ "EG-CAIRO-033": {
+  "qid": "Q4634507",
+  "wikidata": "https://www.wikidata.org/wiki/Q4634507",
+  "wikipedia": "https://en.wikipedia.org/wiki/30_June_Stadium",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/30%20June%20Stadium%20Cairo.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-CAIRO-034": {
+  "qid": "Q6702951",
+  "wikidata": "https://www.wikidata.org/wiki/Q6702951",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lulua_Mosque",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lulua%20Mosque.jpg"
+  ],
+  "commonsCategory": "Lulua Mosque"
+ },
+ "EG-CAIRO-035": {
+  "qid": "Q11936598",
+  "wikidata": "https://www.wikidata.org/wiki/Q11936598",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sulayman_Pasha_Mosque",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%20Sulayman%20Pasha%201.jpg"
+  ],
+  "commonsCategory": "Sulayman Pasha Mosque"
+ },
+ "EG-CAIRO-036": {
+  "qid": "Q12204253",
+  "wikidata": "https://www.wikidata.org/wiki/Q12204253",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Sayyida_Nafisa_Mosque",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sayeda%20Nafisa%20Mosque%20005.jpg"
+  ],
+  "commonsCategory": "Al-Sayyida Nafisa Mosque"
+ },
+ "EG-CAIRO-037": {
+  "qid": "Q12241714",
+  "wikidata": "https://www.wikidata.org/wiki/Q12241714",
+  "wikipedia": "https://en.wikipedia.org/wiki/Funerary_complex_of_Sultan_Barquq",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Barqouqy%20mosque%20-%20Moez%20street.jpg"
+  ],
+  "commonsCategory": "Mosque of Sultan Barquq"
+ },
+ "EG-CAIRO-038": {
+  "qid": "Q12242770",
+  "wikidata": "https://www.wikidata.org/wiki/Q12242770",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Fath_Mosque",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%20%D8%A7%D9%84%D9%81%D8%AA%D8%AD%20%D8%A8%D9%85%D9%8A%D8%AF%D8%A7%D9%86%20%D8%B1%D9%85%D8%B3%D9%8A%D8%B3.jpg"
+  ],
+  "commonsCategory": "Al-Fath Mosque"
+ },
+ "EG-CAIRO-039": {
+  "qid": "Q12242780",
+  "wikidata": "https://www.wikidata.org/wiki/Q12242780",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Mahmoudia_Mosque",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Masjid%20Al-Mahmodyah.jpg"
+  ],
+  "commonsCategory": "Mosque of al-Mahmudiya"
+ },
+ "EG-CAIRO-040": {
+  "qid": "Q12242798",
+  "wikidata": "https://www.wikidata.org/wiki/Q12242798",
+  "wikipedia": "https://en.wikipedia.org/wiki/Amir_Jamal_al-Din_al-Ustadar_Mosque",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo-Gamal-al-Din-2.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo-Gamal-al-Din-1.jpg"
+  ],
+  "commonsCategory": "Gamal al-Din Mosque"
+ },
+ "EG-CAIRO-041": {
+  "qid": "Q12242839",
+  "wikidata": "https://www.wikidata.org/wiki/Q12242839",
+  "wikipedia": "https://en.wikipedia.org/wiki/Funerary_complex_of_Sultan_Qaytbay",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Qaytbay%20complex.jpg"
+  ],
+  "commonsCategory": "Sultan Qaytbay Complex"
+ },
+ "EG-CAIRO-042": {
+  "qid": "Q12243214",
+  "wikidata": "https://www.wikidata.org/wiki/Q12243214",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sayyida_Zainab_Mosque,_Cairo",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20of%20Sayeda%20Zainab%2C%20Cairo.JPG"
+  ],
+  "commonsCategory": "Al-Sayeda Zainab Mosque"
+ },
+ "EG-CAIRO-043": {
+  "qid": "Q16127527",
+  "wikidata": "https://www.wikidata.org/wiki/Q16127527",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Peter_and_St._Paul%27s_Church,_Cairo",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoAbbasiyaButrusiya.jpg"
+  ],
+  "commonsCategory": "Church of SS. Peter and Paul in Cairo"
+ },
+ "EG-CAIRO-044": {
+  "qid": "Q23760916",
+  "wikidata": "https://www.wikidata.org/wiki/Q23760916",
+  "wikipedia": "https://en.wikipedia.org/wiki/Our_Lady_of_Heliopolis_Co-Cathedral",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Eliopoli%2C%20basilica%20del%20barone%20empain%2C%2002.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Baselik%20church.jpg"
+  ],
+  "commonsCategory": "Cathedral of Our Lady of Heliopolis, Cairo"
+ },
+ "EG-CAIRO-045": {
+  "qid": "Q23975608",
+  "wikidata": "https://www.wikidata.org/wiki/Q23975608",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_Aslam_al-Silahdar",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Historisches%20Kairo%202016-03-28g.jpg"
+  ],
+  "commonsCategory": "Mosque of Aslam al-Silahdar"
+ },
+ "EG-CAIRO-046": {
+  "qid": "Q29017001",
+  "wikidata": "https://www.wikidata.org/wiki/Q29017001",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Museum_of_Egyptian_Civilization",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NMEC-SiraLake.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NMEC-MainEntrance.jpg"
+  ],
+  "commonsCategory": "National Museum of Egyptian Civilization"
+ },
+ "EG-CAIRO-047": {
+  "qid": "Q47491047",
+  "wikidata": "https://www.wikidata.org/wiki/Q47491047",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Fattah_al-Aleem_Mosque",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Secretary%20Pompeo%20Visits%20Al%20Fattah%20Al%20Alim%20Mosque%20in%20Cairo%2C%20Egypt%20%2832819208128%29.jpg"
+  ],
+  "commonsCategory": "Al-Fattah al-Aleem Mosque (Cairo)"
+ },
+ "EG-CAIRO-048": {
+  "qid": "Q107120932",
+  "wikidata": "https://www.wikidata.org/wiki/Q107120932",
+  "wikipedia": "https://en.wikipedia.org/wiki/Egypt%27s_Islamic_Cultural_Center",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt%27s%20Islamic%20Cultural%20Center.jpg"
+  ],
+  "commonsCategory": "Egypt's Islamic Cultural Center"
+ },
+ "EG-CAIRO-049": {
+  "qid": "Q110888393",
+  "wikidata": "https://www.wikidata.org/wiki/Q110888393",
+  "wikipedia": "https://en.wikipedia.org/wiki/New_Administrative_Capital_Stadium",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/New%20Administrative%20Capital%20Stadium.jpg"
+  ],
+  "commonsCategory": "New Administrative Capital Stadium"
+ },
+ "EG-DAKAHLIA-001": {
+  "qid": "Q1427162",
+  "wikidata": "https://www.wikidata.org/wiki/Q1427162",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mendes",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/TellRubaLandscape.jpg"
+  ],
+  "commonsCategory": "Mendes, Egypt"
+ },
+ "EG-EGYPT-001": {
+  "qid": "Q36755",
+  "wikidata": "https://www.wikidata.org/wiki/Q36755",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sinai_Peninsula",
+  "sitelinks": 134,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mont%20sinai2.jpg"
+  ],
+  "commonsCategory": "Sinai Peninsula"
+ },
+ "EG-EGYPT-002": {
+  "qid": "Q291241",
+  "wikidata": "https://www.wikidata.org/wiki/Q291241",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Dakka",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Temple%20of%20Dakka%20by%20Dennis%20Jarvis.jpg"
+  ],
+  "commonsCategory": "Temple of Dakka"
+ },
+ "EG-EGYPT-003": {
+  "qid": "Q389131",
+  "wikidata": "https://www.wikidata.org/wiki/Q389131",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zabargad_Island",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Zabargad.jpg"
+  ],
+  "commonsCategory": "St Johns Island"
+ },
+ "EG-EGYPT-004": {
+  "qid": "Q526440",
+  "wikidata": "https://www.wikidata.org/wiki/Q526440",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Bitter_Lake",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Great%20Bitter%20Lake%20from%20space%20%28hires%29.JPG"
+  ],
+  "commonsCategory": "Great Bitter Lake"
+ },
+ "EG-EGYPT-005": {
+  "qid": "Q635419",
+  "wikidata": "https://www.wikidata.org/wiki/Q635419",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Manzala",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Manzala%2C%20image%20from%20space%20shuttle%20-%20crop.JPG"
+  ],
+  "commonsCategory": "Lake Manzala"
+ },
+ "EG-EGYPT-006": {
+  "qid": "Q656040",
+  "wikidata": "https://www.wikidata.org/wiki/Q656040",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mortuary_Temple_of_Ramesses_III",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ThebesMadinatHabuAerial.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt.MedinetHabu.01.jpg"
+  ],
+  "commonsCategory": "Mortuary temple of Ramses III at Medinet Habu"
+ },
+ "EG-EGYPT-007": {
+  "qid": "Q722426",
+  "wikidata": "https://www.wikidata.org/wiki/Q722426",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Serbal",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ISMoseBerget.JPG"
+  ],
+  "commonsCategory": "Mount Serbal"
+ },
+ "EG-EGYPT-008": {
+  "qid": "Q798844",
+  "wikidata": "https://www.wikidata.org/wiki/Q798844",
+  "wikipedia": "https://en.wikipedia.org/wiki/Badarian_culture",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/112307-BritishMuseum-Badari.jpg"
+  ],
+  "commonsCategory": "Badari culture"
+ },
+ "EG-EGYPT-009": {
+  "qid": "Q853955",
+  "wikidata": "https://www.wikidata.org/wiki/Q853955",
+  "wikipedia": "https://en.wikipedia.org/wiki/Umm_El_Qa%27ab",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Umm%20el-Qaab.jpg"
+  ],
+  "commonsCategory": "Umm el-Qaab"
+ },
+ "EG-EGYPT-010": {
+  "qid": "Q926366",
+  "wikidata": "https://www.wikidata.org/wiki/Q926366",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tomb_of_Nefertari",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Maler%20der%20Grabkammer%20der%20Nefertari%20004.jpg"
+  ],
+  "commonsCategory": "Tomb of Nefertari"
+ },
+ "EG-EGYPT-011": {
+  "qid": "Q1013648",
+  "wikidata": "https://www.wikidata.org/wiki/Q1013648",
+  "wikipedia": "https://en.wikipedia.org/wiki/Letopolis",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ushabti%20Ankh-hapi%20Bologna.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Schenkelgau.png"
+  ],
+  "commonsCategory": "Letopolis"
+ },
+ "EG-EGYPT-012": {
+  "qid": "Q1232190",
+  "wikidata": "https://www.wikidata.org/wiki/Q1232190",
+  "wikipedia": "https://en.wikipedia.org/wiki/Institut_d%27%C3%89gypte",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/CairoInstitutDEgypte.jpg"
+  ],
+  "commonsCategory": "Institut d'Egypte"
+ },
+ "EG-EGYPT-013": {
+  "qid": "Q1350295",
+  "wikidata": "https://www.wikidata.org/wiki/Q1350295",
+  "wikipedia": "https://en.wikipedia.org/wiki/Montaza_Palace",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MONTAZA%20GARDENS%20AND%20PARK%2C%20ALEXANDRIA%2C%20EGYPT.jpg"
+  ],
+  "commonsCategory": "Montaza Palace"
+ },
+ "EG-EGYPT-014": {
+  "qid": "Q1496829",
+  "wikidata": "https://www.wikidata.org/wiki/Q1496829",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gabal_Elba",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mohamed%20Abdelzaher%20-%20Gebel%20Elba%20National%20Park%2016.jpg"
+  ],
+  "commonsCategory": "Gebel Elba"
+ },
+ "EG-EGYPT-015": {
+  "qid": "Q1535226",
+  "wikidata": "https://www.wikidata.org/wiki/Q1535226",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nabta_Playa",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Calendar%20aswan.JPG"
+  ],
+  "commonsCategory": "Nabta Playa"
+ },
+ "EG-EGYPT-016": {
+  "qid": "Q1570971",
+  "wikidata": "https://www.wikidata.org/wiki/Q1570971",
+  "wikipedia": "https://en.wikipedia.org/wiki/Halfaya_Pass",
+  "sitelinks": 13,
+  "p18": [],
+  "commonsCategory": "Halfaya Pass"
+ },
+ "EG-EGYPT-017": {
+  "qid": "Q1630019",
+  "wikidata": "https://www.wikidata.org/wiki/Q1630019",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pithom",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saqqara%2C%20rilievo%20di%20horemheb%2C%201332-1323%20ac.%2C%20B%2002.JPG"
+  ],
+  "commonsCategory": "Pithom"
+ },
+ "EG-EGYPT-018": {
+  "qid": "Q1724581",
+  "wikidata": "https://www.wikidata.org/wiki/Q1724581",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Timsah",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nile%20Delta%20Surrounding.jpg"
+  ],
+  "commonsCategory": "Lake Timsah"
+ },
+ "EG-EGYPT-019": {
+  "qid": "Q1738281",
+  "wikidata": "https://www.wikidata.org/wiki/Q1738281",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kellia",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kellia.jpg"
+  ],
+  "commonsCategory": "Kellia (Egypt)"
+ },
+ "EG-EGYPT-020": {
+  "qid": "Q1779743",
+  "wikidata": "https://www.wikidata.org/wiki/Q1779743",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abu_Qir_Bay",
+  "sitelinks": 34,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AbuQirBay.png"
+  ],
+  "commonsCategory": "Abu Qir Bay"
+ },
+ "EG-EGYPT-021": {
+  "qid": "Q2397328",
+  "wikidata": "https://www.wikidata.org/wiki/Q2397328",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nelson%27s_Island",
+  "sitelinks": 16,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-EGYPT-022": {
+  "qid": "Q3105444",
+  "wikidata": "https://www.wikidata.org/wiki/Q3105444",
+  "wikipedia": "https://en.wikipedia.org/wiki/Giftun_Islands",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giftun%20Soraya01.JPG"
+  ],
+  "commonsCategory": "Giftun Island"
+ },
+ "EG-EGYPT-023": {
+  "qid": "Q3517517",
+  "wikidata": "https://www.wikidata.org/wiki/Q3517517",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Ellesyia",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tempio%20di%20Ellesiya%208SA0459.tif"
+  ],
+  "commonsCategory": "Temple of Ellesija"
+ },
+ "EG-EGYPT-024": {
+  "qid": "Q3816158",
+  "wikidata": "https://www.wikidata.org/wiki/Q3816158",
+  "wikipedia": "https://en.wikipedia.org/wiki/Foul_Bay",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": "Foul Bay (Red Sea)"
+ },
+ "EG-EGYPT-025": {
+  "qid": "Q3959025",
+  "wikidata": "https://www.wikidata.org/wiki/Q3959025",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gabal_Sha%27ib_El_Banat",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shaiyb-al-Banat-ranges.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-EGYPT-026": {
+  "qid": "Q5529554",
+  "wikidata": "https://www.wikidata.org/wiki/Q5529554",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gabal_Tingar",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-EGYPT-027": {
+  "qid": "Q5984838",
+  "wikidata": "https://www.wikidata.org/wiki/Q5984838",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ibrahimiya_Canal",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DairutDam.jpg"
+  ],
+  "commonsCategory": "Ibrahimiya canal"
+ },
+ "EG-EGYPT-028": {
+  "qid": "Q12241422",
+  "wikidata": "https://www.wikidata.org/wiki/Q12241422",
+  "wikipedia": "https://en.wikipedia.org/wiki/New_Suez_Canal",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/New%20Suez%20Canal.jpeg"
+  ],
+  "commonsCategory": "New Suez Canal"
+ },
+ "EG-EGYPT-029": {
+  "qid": "Q12241647",
+  "wikidata": "https://www.wikidata.org/wiki/Q12241647",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Ashraf_Mosque",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cairo%20-%20Sultan%20Ashref%20Barsbey%20Mosque%20Exterior.jpg"
+  ],
+  "commonsCategory": "Al-Ashraf Mosque"
+ },
+ "EG-EGYPT-030": {
+  "qid": "Q14314106",
+  "wikidata": "https://www.wikidata.org/wiki/Q14314106",
+  "wikipedia": "https://en.wikipedia.org/wiki/Western_Desert",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SiwaSandDunes.jpg"
+  ],
+  "commonsCategory": "Western desert (Egypt)"
+ },
+ "EG-FAIYUM-001": {
+  "qid": "Q56924",
+  "wikidata": "https://www.wikidata.org/wiki/Q56924",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Lahun",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pyramid%20at%20Lahun.jpg"
+  ],
+  "commonsCategory": "El-Lahun"
+ },
+ "EG-FAIYUM-002": {
+  "qid": "Q389285",
+  "wikidata": "https://www.wikidata.org/wiki/Q389285",
+  "wikipedia": "https://en.wikipedia.org/wiki/Itjtawy",
+  "sitelinks": 24,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-FAIYUM-003": {
+  "qid": "Q803626",
+  "wikidata": "https://www.wikidata.org/wiki/Q803626",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bahr_Yussef",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D8%A8%D8%AD%D8%B1%20%D9%8A%D9%88%D8%B3%D9%81%20%D8%A8%D9%85%D8%AF%D9%8A%D9%86%D8%A9%20%D8%A7%D9%84%D9%85%D9%86%D9%8A%D8%A7.jpg"
+  ],
+  "commonsCategory": "Bahr Yousef canal"
+ },
+ "EG-FAIYUM-004": {
+  "qid": "Q1318945",
+  "wikidata": "https://www.wikidata.org/wiki/Q1318945",
+  "wikipedia": "https://en.wikipedia.org/wiki/Medinet_Madi",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MadinatMadi.jpg"
+  ],
+  "commonsCategory": "Medinet Madi"
+ },
+ "EG-FAIYUM-005": {
+  "qid": "Q1330952",
+  "wikidata": "https://www.wikidata.org/wiki/Q1330952",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Moeris",
+  "sitelinks": 38,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lago%20Karun%20es.png"
+  ],
+  "commonsCategory": "Lake Qarun"
+ },
+ "EG-FAIYUM-006": {
+  "qid": "Q1996721",
+  "wikidata": "https://www.wikidata.org/wiki/Q1996721",
+  "wikipedia": "https://en.wikipedia.org/wiki/Crocodilopolis",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/QasrQarunFacade.jpg"
+  ],
+  "commonsCategory": "Crocodilopolis"
+ },
+ "EG-FAIYUM-007": {
+  "qid": "Q6562520",
+  "wikidata": "https://www.wikidata.org/wiki/Q6562520",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_El_Rayan",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%88%D8%A7%D8%AF%D9%89%20%D8%A7%D9%84%D8%B1%D9%8A%D8%A7%D9%86%20%D8%A7%D9%84%D9%81%D9%8A%D9%88%D9%85.jpg"
+  ],
+  "commonsCategory": "Wadi el-Raiyan"
+ },
+ "EG-GHARBIA-001": {
+  "qid": "Q381038",
+  "wikidata": "https://www.wikidata.org/wiki/Q381038",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sais,_Egypt",
+  "sitelinks": 50,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jean-Francois%20Champollion%20-%20Plan%20Des%20Ruines%20De%20Sais.cropped.png"
+  ],
+  "commonsCategory": "Sais, Egypt"
+ },
+ "EG-GHARBIA-002": {
+  "qid": "Q1243772",
+  "wikidata": "https://www.wikidata.org/wiki/Q1243772",
+  "wikipedia": "https://en.wikipedia.org/wiki/Samannud",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SamannudNuhas.jpg"
+  ],
+  "commonsCategory": "Sebennytos"
+ },
+ "EG-GHARBIA-003": {
+  "qid": "Q3495951",
+  "wikidata": "https://www.wikidata.org/wiki/Q3495951",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ghazl_El_Mahalla_Stadium",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mahalla%20weaving%20company%20-Egypt%201950s.jpg"
+  ],
+  "commonsCategory": "Ghazl El Mahalla Stadium"
+ },
+ "EG-GIZA-001": {
+  "qid": "Q5715",
+  "wikidata": "https://www.wikidata.org/wiki/Q5715",
+  "wikipedia": "https://en.wikipedia.org/wiki/Memphis,_Egypt",
+  "sitelinks": 87,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Memphis%2C%20Ramses%20II%2C%20Ancient%20Egypt.jpg"
+  ],
+  "commonsCategory": "Memphis, Egypt"
+ },
+ "EG-GIZA-002": {
+  "qid": "Q37200",
+  "wikidata": "https://www.wikidata.org/wiki/Q37200",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza",
+  "sitelinks": 127,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Great%20Pyramid%20of%20Giza%20-%20Pyramid%20of%20Khufu.jpg"
+  ],
+  "commonsCategory": "Great Pyramid of Giza"
+ },
+ "EG-GIZA-003": {
+  "qid": "Q130958",
+  "wikidata": "https://www.wikidata.org/wiki/Q130958",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Sphinx_of_Giza",
+  "sitelinks": 85,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Great%20Sphinx%20of%20Giza%20May%202015.JPG"
+  ],
+  "commonsCategory": "Great Sphinx of Giza"
+ },
+ "EG-GIZA-004": {
+  "qid": "Q131820",
+  "wikidata": "https://www.wikidata.org/wiki/Q131820",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Sahure",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abousir%20Sahoure%2001.jpg"
+  ],
+  "commonsCategory": "Pyramid of Sahure"
+ },
+ "EG-GIZA-005": {
+  "qid": "Q135332",
+  "wikidata": "https://www.wikidata.org/wiki/Q135332",
+  "wikipedia": "https://en.wikipedia.org/wiki/Red_Pyramid",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Rote%20Pyramide%20%28Dahschur%29%2004.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt.Dashur.RedPyramid.01.jpg"
+  ],
+  "commonsCategory": "Red Pyramid"
+ },
+ "EG-GIZA-006": {
+  "qid": "Q192134",
+  "wikidata": "https://www.wikidata.org/wiki/Q192134",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saqqara",
+  "sitelinks": 66,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saqqara%2C%20Ancient%20Egypt.jpg"
+  ],
+  "commonsCategory": "Saqqara"
+ },
+ "EG-GIZA-007": {
+  "qid": "Q192418",
+  "wikidata": "https://www.wikidata.org/wiki/Q192418",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Djoser",
+  "sitelinks": 56,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sakkara%2001.jpg"
+  ],
+  "commonsCategory": "Pyramid of Djoser"
+ },
+ "EG-GIZA-008": {
+  "qid": "Q206610",
+  "wikidata": "https://www.wikidata.org/wiki/Q206610",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Senusret_I",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Licht-senwsPyramids%2001.jpg"
+  ],
+  "commonsCategory": "Pyramid of Senusret I"
+ },
+ "EG-GIZA-009": {
+  "qid": "Q208358",
+  "wikidata": "https://www.wikidata.org/wiki/Q208358",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Khafre",
+  "sitelinks": 53,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Khafre%20Pyramid%20Giza.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt.Giza.Sphinx.02.jpg"
+  ],
+  "commonsCategory": "Pyramid of Khafra"
+ },
+ "EG-GIZA-010": {
+  "qid": "Q238623",
+  "wikidata": "https://www.wikidata.org/wiki/Q238623",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Menkaure",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Menkaure%27s%20pyramid.jpg"
+  ],
+  "commonsCategory": "Pyramid of Menkaure"
+ },
+ "EG-GIZA-011": {
+  "qid": "Q275666",
+  "wikidata": "https://www.wikidata.org/wiki/Q275666",
+  "wikipedia": "https://en.wikipedia.org/wiki/White_Pyramid",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Piramide-amenemhet2.png"
+  ],
+  "commonsCategory": "White Pyramid of Amenemhat II"
+ },
+ "EG-GIZA-012": {
+  "qid": "Q284794",
+  "wikidata": "https://www.wikidata.org/wiki/Q284794",
+  "wikipedia": "https://en.wikipedia.org/wiki/Black_Pyramid",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BlackPyramidOfAmenemhetIII.jpg"
+  ],
+  "commonsCategory": "Black Pyramid of Amenemhat III"
+ },
+ "EG-GIZA-013": {
+  "qid": "Q287779",
+  "wikidata": "https://www.wikidata.org/wiki/Q287779",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lisht",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Carte-lepsius-licht.jpg"
+  ],
+  "commonsCategory": "Lisht"
+ },
+ "EG-GIZA-014": {
+  "qid": "Q336098",
+  "wikidata": "https://www.wikidata.org/wiki/Q336098",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abusir",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abusir.jpg"
+  ],
+  "commonsCategory": "Abusir"
+ },
+ "EG-GIZA-015": {
+  "qid": "Q459608",
+  "wikidata": "https://www.wikidata.org/wiki/Q459608",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bent_Pyramid",
+  "sitelinks": 42,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bent%20Pyramid%20featuring%20the%20original%20polished%20limestone%20outer%20casing%20that%20the%20pyramids%20used%20to%20have%20%2814616487960%29.jpg"
+  ],
+  "commonsCategory": "Bent Pyramid"
+ },
+ "EG-GIZA-016": {
+  "qid": "Q462160",
+  "wikidata": "https://www.wikidata.org/wiki/Q462160",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pyramid_of_Amenemhat_I",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AmenemhetIPyramid.jpg"
+  ],
+  "commonsCategory": "Pyramid of Amenemhat I"
+ },
+ "EG-GIZA-017": {
+  "qid": "Q685414",
+  "wikidata": "https://www.wikidata.org/wiki/Q685414",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dahshur",
+  "sitelinks": 49,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dahshur%20-%20Red%20Pyramid%20-%20Tourist%20policemen%20on%20camel.JPG"
+  ],
+  "commonsCategory": "Dahshur"
+ },
+ "EG-GIZA-018": {
+  "qid": "Q740691",
+  "wikidata": "https://www.wikidata.org/wiki/Q740691",
+  "wikipedia": "https://en.wikipedia.org/wiki/Layer_Pyramid",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Khaba%20pyramid%20at%20Zawyet%20el%27Aryan.jpg"
+  ],
+  "commonsCategory": "Layer Pyramid"
+ },
+ "EG-GIZA-019": {
+  "qid": "Q1004589",
+  "wikidata": "https://www.wikidata.org/wiki/Q1004589",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mastabat_al-Fir%27aun",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mastaba-faraoun-3.jpg"
+  ],
+  "commonsCategory": "Mastabat al-Fir'aun"
+ },
+ "EG-GIZA-020": {
+  "qid": "Q2038886",
+  "wikidata": "https://www.wikidata.org/wiki/Q2038886",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abu_Gorab",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Solar%20Temple%20of%20Niuserre%20-%20Basins.jpg"
+  ],
+  "commonsCategory": "Abu Ghurab"
+ },
+ "EG-GIZA-021": {
+  "qid": "Q2509245",
+  "wikidata": "https://www.wikidata.org/wiki/Q2509245",
+  "wikipedia": "https://en.wikipedia.org/wiki/Giza_Zoo",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giza%20Zoo%20by%20Hatem%20Moushir%2035.JPG"
+  ],
+  "commonsCategory": "Giza Zoo"
+ },
+ "EG-GIZA-022": {
+  "qid": "Q2699278",
+  "wikidata": "https://www.wikidata.org/wiki/Q2699278",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mokhtar_El_Tetsh_Stadium",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-GIZA-023": {
+  "qid": "Q3613336",
+  "wikidata": "https://www.wikidata.org/wiki/Q3613336",
+  "wikipedia": "https://en.wikipedia.org/wiki/Giza_Plateau",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Giza-pyramids.JPG"
+  ],
+  "commonsCategory": "Giza Plateau"
+ },
+ "EG-GIZA-024": {
+  "qid": "Q4115728",
+  "wikidata": "https://www.wikidata.org/wiki/Q4115728",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mohamed_Mahmoud_Khalil_Museum",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/GizaMahmoudKhalilMuseum.jpg"
+  ],
+  "commonsCategory": "Mahmoud Khalil Museum"
+ },
+ "EG-GIZA-025": {
+  "qid": "Q15179391",
+  "wikidata": "https://www.wikidata.org/wiki/Q15179391",
+  "wikipedia": "https://en.wikipedia.org/wiki/All_Saints%27_Cathedral,_Cairo",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/All%20Saints%27%20Cathedral%2C%20Cairo%2C%20Episcopal%20Diocese%20of%20Egypt.jpg"
+  ],
+  "commonsCategory": "All Saints' Cathedral, Cairo"
+ },
+ "EG-KAFRELSHEIKH-001": {
+  "qid": "Q739278",
+  "wikidata": "https://www.wikidata.org/wiki/Q739278",
+  "wikipedia": "https://en.wikipedia.org/wiki/Buto",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Buto5-Desouk.jpg"
+  ],
+  "commonsCategory": "Buto"
+ },
+ "EG-KAFRELSHEIKH-002": {
+  "qid": "Q781775",
+  "wikidata": "https://www.wikidata.org/wiki/Q781775",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abusir_Bana",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/GD-EG-Nomes%20de%20Basse-%C3%89gypte.jpg"
+  ],
+  "commonsCategory": "Busiris (Abu Sir Bana)"
+ },
+ "EG-KAFRELSHEIKH-003": {
+  "qid": "Q1068140",
+  "wikidata": "https://www.wikidata.org/wiki/Q1068140",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sakha,_Egypt",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SakhaHlVirgin.jpg"
+  ],
+  "commonsCategory": "Sakha, Kafr el-Sheikh"
+ },
+ "EG-KAFRELSHEIKH-004": {
+  "qid": "Q3780547",
+  "wikidata": "https://www.wikidata.org/wiki/Q3780547",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Burullus",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D8%A8%D8%AD%D9%8A%D8%B1%D9%87%20%D8%A7%D9%84%D8%A8%D8%B1%D9%84%D8%B3.jpg"
+  ],
+  "commonsCategory": "Lake Burullus"
+ },
+ "EG-KERDASA-001": {
+  "qid": "Q335278",
+  "wikidata": "https://www.wikidata.org/wiki/Q335278",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abu_Rawash",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abu%20Rawash%20Pyramid.jpg"
+  ],
+  "commonsCategory": "Abu Rawash"
+ },
+ "EG-LOWEREGYPT-001": {
+  "qid": "Q2341403",
+  "wikidata": "https://www.wikidata.org/wiki/Q2341403",
+  "wikipedia": "https://en.wikipedia.org/wiki/Imhotep_Museum",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Imhotep-Museum%20%28Sakkara%29%2002.jpg"
+  ],
+  "commonsCategory": "Collections of the Imhotep Museum in Saqqara"
+ },
+ "EG-LUXOR-001": {
+  "qid": "Q204004",
+  "wikidata": "https://www.wikidata.org/wiki/Q204004",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV61",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C3%84gypten%201999%20%28402%29%20Theben%20West%20Tal%20der%20K%C3%B6nige.jpg"
+  ],
+  "commonsCategory": "KV61"
+ },
+ "EG-LUXOR-002": {
+  "qid": "Q260386",
+  "wikidata": "https://www.wikidata.org/wiki/Q260386",
+  "wikipedia": "https://en.wikipedia.org/wiki/Valley_of_the_Queens",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Valle%20de%20las%20Reinas%2C%20Luxor%2C%20Egipto%2C%202022-04-03%2C%20DD%2017.jpg"
+  ],
+  "commonsCategory": "Valley of the Queens"
+ },
+ "EG-LUXOR-003": {
+  "qid": "Q286169",
+  "wikidata": "https://www.wikidata.org/wiki/Q286169",
+  "wikipedia": "https://en.wikipedia.org/wiki/El-Tarif",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Theban%20Necropolis%20Map.jpeg"
+  ],
+  "commonsCategory": "Al-Tarif"
+ },
+ "EG-LUXOR-004": {
+  "qid": "Q286631",
+  "wikidata": "https://www.wikidata.org/wiki/Q286631",
+  "wikipedia": "https://en.wikipedia.org/wiki/El-Assasif",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/View%20down%20into%20the%20valley%20of%20the%20kings%20at%20Luxor%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": "El-Assasif"
+ },
+ "EG-LUXOR-005": {
+  "qid": "Q311581",
+  "wikidata": "https://www.wikidata.org/wiki/Q311581",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ramesseum",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ramesseum%2C%20Luxor%2C%20Egipto%2C%202022-04-03%2C%20DD%2008.jpg"
+  ],
+  "commonsCategory": "Ramesseum"
+ },
+ "EG-LUXOR-006": {
+  "qid": "Q373909",
+  "wikidata": "https://www.wikidata.org/wiki/Q373909",
+  "wikipedia": "https://en.wikipedia.org/wiki/Deir_el-Bahari",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Templo%20funerario%20de%20Hatshepsut%2C%20Luxor%2C%20Egipto%2C%202022-04-03%2C%20DD%2013.jpg"
+  ],
+  "commonsCategory": "Deir el-Bahari"
+ },
+ "EG-LUXOR-007": {
+  "qid": "Q375642",
+  "wikidata": "https://www.wikidata.org/wiki/Q375642",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mortuary_Temple_of_Seti_I",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Seti%20I%20Temple%20at%20Qurna.jpg"
+  ],
+  "commonsCategory": "Mortuary Temple of Seti I in Qurna"
+ },
+ "EG-LUXOR-008": {
+  "qid": "Q431422",
+  "wikidata": "https://www.wikidata.org/wiki/Q431422",
+  "wikipedia": "https://en.wikipedia.org/wiki/Malkata",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MalqataSite2.jpg"
+  ],
+  "commonsCategory": "Malkata"
+ },
+ "EG-LUXOR-009": {
+  "qid": "Q591894",
+  "wikidata": "https://www.wikidata.org/wiki/Q591894",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV4",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KV4%20Rameses%20XI%20Schematics.jpg"
+  ],
+  "commonsCategory": "KV4"
+ },
+ "EG-LUXOR-010": {
+  "qid": "Q593468",
+  "wikidata": "https://www.wikidata.org/wiki/Q593468",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV43",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt.KV43.01.jpg"
+  ],
+  "commonsCategory": "KV43"
+ },
+ "EG-LUXOR-011": {
+  "qid": "Q626031",
+  "wikidata": "https://www.wikidata.org/wiki/Q626031",
+  "wikipedia": "https://en.wikipedia.org/wiki/Esna",
+  "sitelinks": 48,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Images%20by%20the%20Nile%20No%20329..JPG"
+  ],
+  "commonsCategory": "Esna"
+ },
+ "EG-LUXOR-012": {
+  "qid": "Q679056",
+  "wikidata": "https://www.wikidata.org/wiki/Q679056",
+  "wikipedia": "https://en.wikipedia.org/wiki/Armant,_Egypt",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Armant%2004.jpg"
+  ],
+  "commonsCategory": "Armant"
+ },
+ "EG-LUXOR-013": {
+  "qid": "Q750209",
+  "wikidata": "https://www.wikidata.org/wiki/Q750209",
+  "wikipedia": "https://en.wikipedia.org/wiki/Colossi_of_Memnon",
+  "sitelinks": 44,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Colossi%20of%20Memnon%20R02.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Colossi%20of%20Memnon%20May%202015%202.JPG"
+  ],
+  "commonsCategory": "Colossi of Memnon"
+ },
+ "EG-LUXOR-014": {
+  "qid": "Q750212",
+  "wikidata": "https://www.wikidata.org/wiki/Q750212",
+  "wikipedia": "https://en.wikipedia.org/wiki/Deir_el-Medina",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Deir%20el-Medina%2C%20Luxor%2C%20Egipto%2C%202022-04-03%2C%20DD%2018.jpg"
+  ],
+  "commonsCategory": "Deir el-Medina"
+ },
+ "EG-LUXOR-015": {
+  "qid": "Q834058",
+  "wikidata": "https://www.wikidata.org/wiki/Q834058",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Amenhotep_IV",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Plan%20temple%20d%27Aton%20Karnak.svg"
+  ],
+  "commonsCategory": "Gem-pa-Aten"
+ },
+ "EG-LUXOR-016": {
+  "qid": "Q932622",
+  "wikidata": "https://www.wikidata.org/wiki/Q932622",
+  "wikipedia": "https://en.wikipedia.org/wiki/Medinet_Habu",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ThebesMadinatHabuAerial.jpg"
+  ],
+  "commonsCategory": "Medinet Habu"
+ },
+ "EG-LUXOR-017": {
+  "qid": "Q1058753",
+  "wikidata": "https://www.wikidata.org/wiki/Q1058753",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mortuary_Temple_of_Amenhotep_III",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Amenhotep%20III%20mortuary%20Temple.jpg"
+  ],
+  "commonsCategory": "Kom el-Hettan"
+ },
+ "EG-LUXOR-018": {
+  "qid": "Q1109560",
+  "wikidata": "https://www.wikidata.org/wiki/Q1109560",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV63",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Valley%20of%20the%20Kings%20March%202005.jpg"
+  ],
+  "commonsCategory": "KV63"
+ },
+ "EG-LUXOR-019": {
+  "qid": "Q1306397",
+  "wikidata": "https://www.wikidata.org/wiki/Q1306397",
+  "wikipedia": "https://en.wikipedia.org/wiki/Precinct_of_Amun-Re",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Temple%20of%20amun%20karnak.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Karnak01%28js%29.jpg"
+  ],
+  "commonsCategory": "Karnak precinct of Amun-Ra"
+ },
+ "EG-LUXOR-020": {
+  "qid": "Q1323811",
+  "wikidata": "https://www.wikidata.org/wiki/Q1323811",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Qurn",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%20F-E-CAMERON%202006-10-EGYPT-WESTBANK-0064.JPG"
+  ],
+  "commonsCategory": "Al-Qurn"
+ },
+ "EG-LUXOR-021": {
+  "qid": "Q1347523",
+  "wikidata": "https://www.wikidata.org/wiki/Q1347523",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV2",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KV2%20Tomb%20of%20Rameses%20IV%20%289794935956%29.jpg"
+  ],
+  "commonsCategory": "KV2"
+ },
+ "EG-LUXOR-022": {
+  "qid": "Q1420195",
+  "wikidata": "https://www.wikidata.org/wiki/Q1420195",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tomb_of_Seti_I",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/La%20tombe%20de%20Sethi%201er%20%28KV.17%29%20%28Vall%C3%A9e%20des%20Rois%2C%20Th%C3%A8bes%20ouest%29%20ceiling%20left.jpg"
+  ],
+  "commonsCategory": "KV17"
+ },
+ "EG-LUXOR-023": {
+  "qid": "Q1465157",
+  "wikidata": "https://www.wikidata.org/wiki/Q1465157",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV58",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KV58.jpg"
+  ],
+  "commonsCategory": "KV58"
+ },
+ "EG-LUXOR-024": {
+  "qid": "Q1496830",
+  "wikidata": "https://www.wikidata.org/wiki/Q1496830",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gebelein",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Gebelein%20Hill.JPG"
+  ],
+  "commonsCategory": "Gebelein"
+ },
+ "EG-LUXOR-025": {
+  "qid": "Q1636434",
+  "wikidata": "https://www.wikidata.org/wiki/Q1636434",
+  "wikipedia": "https://en.wikipedia.org/wiki/KV55",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/KV55%20sarcophagus%20%28Cairo%20Museum%29.jpg"
+  ],
+  "commonsCategory": "KV55"
+ },
+ "EG-LUXOR-026": {
+  "qid": "Q2635269",
+  "wikidata": "https://www.wikidata.org/wiki/Q2635269",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abu_Haggag_Mosque",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abu%20el-Haggag%20R01.jpg"
+  ],
+  "commonsCategory": "Abu Haggag Mosque"
+ },
+ "EG-LUXOR-027": {
+  "qid": "Q106427400",
+  "wikidata": "https://www.wikidata.org/wiki/Q106427400",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aten_(city)",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Site%20Aten%20-%20Louxor%20%28EG%29%20-%202025-12-11%20-%201.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-MINYA-001": {
+  "qid": "Q5736",
+  "wikidata": "https://www.wikidata.org/wiki/Q5736",
+  "wikipedia": "https://en.wikipedia.org/wiki/Amarna",
+  "sitelinks": 58,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Small%20aten%20temple.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Amarna%202%20llegenda.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Amarna%201%20llegenda.jpg"
+  ],
+  "commonsCategory": "Amarna"
+ },
+ "EG-MINYA-002": {
+  "qid": "Q124281",
+  "wikidata": "https://www.wikidata.org/wiki/Q124281",
+  "wikipedia": "https://en.wikipedia.org/wiki/Antino%C3%B6polis",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SheikhAbadaTempleRamses3.jpg"
+  ],
+  "commonsCategory": "Antinoöpolis"
+ },
+ "EG-MINYA-003": {
+  "qid": "Q622640",
+  "wikidata": "https://www.wikidata.org/wiki/Q622640",
+  "wikipedia": "https://en.wikipedia.org/wiki/Oxyrhynchus",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D8%B9%D9%85%D9%88%D8%AF%20%D8%A7%D9%84%D9%82%D8%AF%D9%8A%D8%B9%D8%A9%20%D8%A8%D8%A7%D9%84%D8%A8%D9%87%D9%86%D8%B3%D8%A7.jpg"
+  ],
+  "commonsCategory": "Oxyrhynchus"
+ },
+ "EG-MINYA-004": {
+  "qid": "Q732908",
+  "wikidata": "https://www.wikidata.org/wiki/Q732908",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hermopolis",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AshmuneinMerenptahTemple.jpg"
+  ],
+  "commonsCategory": "Hermopolis Magna"
+ },
+ "EG-MINYA-005": {
+  "qid": "Q741742",
+  "wikidata": "https://www.wikidata.org/wiki/Q741742",
+  "wikipedia": "https://en.wikipedia.org/wiki/Akoris,_Egypt",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tihna%20el-Gebel%2002.JPG"
+  ],
+  "commonsCategory": "Tihna el-Gebel"
+ },
+ "EG-MINYA-006": {
+  "qid": "Q817286",
+  "wikidata": "https://www.wikidata.org/wiki/Q817286",
+  "wikipedia": "https://en.wikipedia.org/wiki/Beni_Hasan",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BeniHasanTombs2.jpg"
+  ],
+  "commonsCategory": "Beni Hassan"
+ },
+ "EG-MINYA-007": {
+  "qid": "Q1136023",
+  "wikidata": "https://www.wikidata.org/wiki/Q1136023",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sharuna",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SharunaTombs.jpg"
+  ],
+  "commonsCategory": "Sharuna"
+ },
+ "EG-MINYA-008": {
+  "qid": "Q1157646",
+  "wikidata": "https://www.wikidata.org/wiki/Q1157646",
+  "wikipedia": "https://en.wikipedia.org/wiki/Deir_El_Bersha",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/DeirBershaCathedral.jpg"
+  ],
+  "commonsCategory": "Deir el-Bersha"
+ },
+ "EG-MINYA-009": {
+  "qid": "Q3008796",
+  "wikidata": "https://www.wikidata.org/wiki/Q3008796",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cynopolis",
+  "sitelinks": 17,
+  "p18": [],
+  "commonsCategory": "El Kays"
+ },
+ "EG-NEWVALLEY-001": {
+  "qid": "Q1462530",
+  "wikidata": "https://www.wikidata.org/wiki/Q1462530",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gilf_Kebir",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Gilf%20Kebir%20jan%202007%20tourists%20valley.jpg"
+  ],
+  "commonsCategory": "Gilf Kebir Plateau"
+ },
+ "EG-NEWVALLEY-002": {
+  "qid": "Q2556953",
+  "wikidata": "https://www.wikidata.org/wiki/Q2556953",
+  "wikipedia": "https://en.wikipedia.org/wiki/White_Desert_National_Park",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/White%20Desert%2C%20Rock%20formations%20in%20desert%20landscape%2C%20Egypt.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Desert%20blanc.jpg"
+  ],
+  "commonsCategory": "White Desert, Egypt"
+ },
+ "EG-NEWVALLEY-003": {
+  "qid": "Q14220014",
+  "wikidata": "https://www.wikidata.org/wiki/Q14220014",
+  "wikipedia": "https://en.wikipedia.org/wiki/Black_Desert_(Egypt)",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/BlackDesertGebelMarsus.jpg"
+  ],
+  "commonsCategory": "Black Desert, Egypt"
+ },
+ "EG-NORTHSINAI-001": {
+  "qid": "Q1399030",
+  "wikidata": "https://www.wikidata.org/wiki/Q1399030",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kuntillet_Ajrud",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ajrud.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-NORTHSINAI-002": {
+  "qid": "Q1939722",
+  "wikidata": "https://www.wikidata.org/wiki/Q1939722",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mitla_Pass",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/To%20Sinai%20by%20car.%20The%20Mitla%20pass%20looking%20east%20from%20the%20plain%20LOC%20matpc.15553.jpg"
+  ],
+  "commonsCategory": "Mitla pass"
+ },
+ "EG-NORTHSINAI-003": {
+  "qid": "Q2918989",
+  "wikidata": "https://www.wikidata.org/wiki/Q2918989",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Bardawil",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/2012%20Bardawil%20%28Egypt%29.jpg"
+  ],
+  "commonsCategory": "Lake Bardawil"
+ },
+ "EG-PORTSAID-001": {
+  "qid": "Q1145715",
+  "wikidata": "https://www.wikidata.org/wiki/Q1145715",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pelusium",
+  "sitelinks": 34,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ancient%20Levant%20routes.png"
+  ],
+  "commonsCategory": "Pelusium"
+ },
+ "EG-PORTSAID-002": {
+  "qid": "Q3064168",
+  "wikidata": "https://www.wikidata.org/wiki/Q3064168",
+  "wikipedia": "https://en.wikipedia.org/wiki/Port_Said_Lighthouse",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Egypt-IMG%200960.jpg"
+  ],
+  "commonsCategory": "Port Said Lighthouse"
+ },
+ "EG-QALYUBIA-001": {
+  "qid": "Q755734",
+  "wikidata": "https://www.wikidata.org/wiki/Q755734",
+  "wikipedia": "https://en.wikipedia.org/wiki/Athribis",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Athribis%20Plan.jpg"
+  ],
+  "commonsCategory": "Athribis, Lower Egypt"
+ },
+ "EG-QALYUBIA-002": {
+  "qid": "Q5254573",
+  "wikidata": "https://www.wikidata.org/wiki/Q5254573",
+  "wikipedia": "https://en.wikipedia.org/wiki/Delta_Barrage",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nile%20Barrage%20%281906%29%20-%20TIMEA.jpg"
+  ],
+  "commonsCategory": "Delta Barrages"
+ },
+ "EG-QENA-001": {
+  "qid": "Q29019",
+  "wikidata": "https://www.wikidata.org/wiki/Q29019",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dendera",
+  "sitelinks": 48,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dendera%20Temple.jpg"
+  ],
+  "commonsCategory": "Dendera"
+ },
+ "EG-QENA-002": {
+  "qid": "Q101583",
+  "wikidata": "https://www.wikidata.org/wiki/Q101583",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thebes,_Egypt",
+  "sitelinks": 82,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Luxor%20temple27.JPG"
+  ],
+  "commonsCategory": "Thebes"
+ },
+ "EG-QENA-003": {
+  "qid": "Q735254",
+  "wikidata": "https://www.wikidata.org/wiki/Q735254",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dendera_temple_complex",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dendera%20Temple.jpg"
+  ],
+  "commonsCategory": "Dendera Temple complex"
+ },
+ "EG-QENA-004": {
+  "qid": "Q935454",
+  "wikidata": "https://www.wikidata.org/wiki/Q935454",
+  "wikipedia": "https://en.wikipedia.org/wiki/Qift",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fragment%20de%20bas-relief%20du%20temple%20de%20Cl%C3%A9op%C3%A2tre%20et%20C%C3%A9sarion%2C%20Coptos%2C%20I%20si%C3%A8cle%20av%20JC.JPG"
+  ],
+  "commonsCategory": "Qift"
+ },
+ "EG-QENA-005": {
+  "qid": "Q959859",
+  "wikidata": "https://www.wikidata.org/wiki/Q959859",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naqada",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NaqadaI.svg"
+  ],
+  "commonsCategory": "Naqada"
+ },
+ "EG-QENA-006": {
+  "qid": "Q1479250",
+  "wikidata": "https://www.wikidata.org/wiki/Q1479250",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_Hammamat",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Fig13%20Guardpost%20A4b.jpg"
+  ],
+  "commonsCategory": "Wadi Hammamat"
+ },
+ "EG-REDSEA-001": {
+  "qid": "Q125996",
+  "wikidata": "https://www.wikidata.org/wiki/Q125996",
+  "wikipedia": "https://en.wikipedia.org/wiki/Soma_Bay",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SomaBeach.jpg"
+  ],
+  "commonsCategory": "Soma Bay"
+ },
+ "EG-REDSEA-002": {
+  "qid": "Q310751",
+  "wikidata": "https://www.wikidata.org/wiki/Q310751",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Qoseir",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al-Qusair.jpg"
+  ],
+  "commonsCategory": "Al-Qusayr, Egypt"
+ },
+ "EG-REDSEA-003": {
+  "qid": "Q488773",
+  "wikidata": "https://www.wikidata.org/wiki/Q488773",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monastery_of_Saint_Paul_the_Anchorite",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MonasteroPaolo4.jpg"
+  ],
+  "commonsCategory": "Monastery of Saint Paul the Anchorite"
+ },
+ "EG-REDSEA-004": {
+  "qid": "Q819050",
+  "wikidata": "https://www.wikidata.org/wiki/Q819050",
+  "wikipedia": "https://en.wikipedia.org/wiki/Berenice_Troglodytica",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Baranis.jpg"
+  ],
+  "commonsCategory": "Berenice Troglodytica"
+ },
+ "EG-REDSEA-005": {
+  "qid": "Q1146716",
+  "wikidata": "https://www.wikidata.org/wiki/Q1146716",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mons_Claudianus",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MonsClaudianus02%2083.jpg"
+  ],
+  "commonsCategory": "Mons Claudianus"
+ },
+ "EG-REDSEA-006": {
+  "qid": "Q1521754",
+  "wikidata": "https://www.wikidata.org/wiki/Q1521754",
+  "wikipedia": "https://en.wikipedia.org/wiki/Makadi_Bay",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Makadi%20Bay%2C%20Egypt.jpg"
+  ],
+  "commonsCategory": "Makadi Bay"
+ },
+ "EG-REDSEA-007": {
+  "qid": "Q1956723",
+  "wikidata": "https://www.wikidata.org/wiki/Q1956723",
+  "wikipedia": "https://en.wikipedia.org/wiki/Myos_Hormos",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Roman%20Africa.JPG"
+  ],
+  "commonsCategory": "Quseir el-Qadim (Myos Hormos)"
+ },
+ "EG-REDSEA-008": {
+  "qid": "Q2088356",
+  "wikidata": "https://www.wikidata.org/wiki/Q2088356",
+  "wikipedia": "https://en.wikipedia.org/wiki/Monastery_of_Saint_Anthony",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/St.%20Anthony%27s%20Monastery%202006.jpg"
+  ],
+  "commonsCategory": "Monastery of Saint Anthony"
+ },
+ "EG-REDSEA-009": {
+  "qid": "Q2538716",
+  "wikidata": "https://www.wikidata.org/wiki/Q2538716",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_El_Gemal_National_Park",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Wadi%20el%20Gemal%20National%20Red%20Sea.jpg"
+  ],
+  "commonsCategory": "Wadi el Gemal National Park"
+ },
+ "EG-REDSEA-010": {
+  "qid": "Q2915166",
+  "wikidata": "https://www.wikidata.org/wiki/Q2915166",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shadwan_Island",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shadwan%20Island.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "EG-SHARQIA-001": {
+  "qid": "Q210598",
+  "wikidata": "https://www.wikidata.org/wiki/Q210598",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tanis",
+  "sitelinks": 49,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ruins%20of%20Tanis.jpg"
+  ],
+  "commonsCategory": "Tanis, Egypt"
+ },
+ "EG-SHARQIA-002": {
+  "qid": "Q309282",
+  "wikidata": "https://www.wikidata.org/wiki/Q309282",
+  "wikipedia": "https://en.wikipedia.org/wiki/Avaris",
+  "sitelinks": 40,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lower%20Egypt-en.png"
+  ],
+  "commonsCategory": "Avaris"
+ },
+ "EG-SHARQIA-003": {
+  "qid": "Q603841",
+  "wikidata": "https://www.wikidata.org/wiki/Q603841",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bubastis",
+  "sitelinks": 44,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bubastis%20011.JPG"
+  ],
+  "commonsCategory": "Bubastis"
+ },
+ "EG-SINAIPENINSU-001": {
+  "qid": "Q1548813",
+  "wikidata": "https://www.wikidata.org/wiki/Q1548813",
+  "wikipedia": "https://en.wikipedia.org/wiki/Wadi_Maghareh",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lepsius-Projekt%20tw%201-1-10%20Wadi%20Maghara.jpg"
+  ],
+  "commonsCategory": "Wadi Maghara"
+ },
+ "EG-SOHAG-001": {
+  "qid": "Q192268",
+  "wikidata": "https://www.wikidata.org/wiki/Q192268",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abydos,_Egypt",
+  "sitelinks": 57,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SFEC-ABYDOS-2010-056.JPG",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Osireion.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AbydosFacade.jpg"
+  ],
+  "commonsCategory": "Abydos"
+ },
+ "EG-SOHAG-002": {
+  "qid": "Q202661",
+  "wikidata": "https://www.wikidata.org/wiki/Q202661",
+  "wikipedia": "https://en.wikipedia.org/wiki/White_Monastery",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/White%20Monastery%2002.JPG"
+  ],
+  "commonsCategory": "White Monastery"
+ },
+ "EG-SOHAG-003": {
+  "qid": "Q340572",
+  "wikidata": "https://www.wikidata.org/wiki/Q340572",
+  "wikipedia": "https://en.wikipedia.org/wiki/Akhmim",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AkhmimOpenAirMuseum.jpg"
+  ],
+  "commonsCategory": "Akhmim"
+ },
+ "EG-SOHAG-004": {
+  "qid": "Q749187",
+  "wikidata": "https://www.wikidata.org/wiki/Q749187",
+  "wikipedia": "https://en.wikipedia.org/wiki/Girga",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Girgeh%20%281890%29%20-%20TIMEA.jpg"
+  ],
+  "commonsCategory": "Girga"
+ },
+ "EG-SOHAG-005": {
+  "qid": "Q1302772",
+  "wikidata": "https://www.wikidata.org/wiki/Q1302772",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ptolemais_Hermiou",
+  "sitelinks": 17,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "EG-SOUTHSINAI-001": {
+  "qid": "Q185362",
+  "wikidata": "https://www.wikidata.org/wiki/Q185362",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saint_Catherine%27s_Monastery",
+  "sitelinks": 75,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Katharinenkloster%20Sinai%20BW%202.jpg"
+  ],
+  "commonsCategory": "Saint Catherine Monastery, Mount Sinai"
+ },
+ "EG-SOUTHSINAI-002": {
+  "qid": "Q933219",
+  "wikidata": "https://www.wikidata.org/wiki/Q933219",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pharaoh%27s_Island",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Salah%20El%20Din%20fortress%20on%20Pharaoh%20island.jpg"
+  ],
+  "commonsCategory": "Pharaon Island"
+ },
+ "EG-SOUTHSINAI-003": {
+  "qid": "Q1140642",
+  "wikidata": "https://www.wikidata.org/wiki/Q1140642",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Catherine",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sinai-Mosesberg-168-Blick%20zum%20Katharinenberg-2009-gje.jpg"
+  ],
+  "commonsCategory": "Mount Catherine"
+ },
+ "EG-SOUTHSINAI-004": {
+  "qid": "Q1462523",
+  "wikidata": "https://www.wikidata.org/wiki/Q1462523",
+  "wikipedia": "https://en.wikipedia.org/wiki/Serabit_el-Khadim",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SerabitBothChapels.jpg"
+  ],
+  "commonsCategory": "Serabit el-Khadim"
+ },
+ "EG-SOUTHSINAI-005": {
+  "qid": "Q3869768",
+  "wikidata": "https://www.wikidata.org/wiki/Q3869768",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naama_Bay",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Naama%20Bay%20R01.jpg"
+  ],
+  "commonsCategory": "Na'ama Bay"
+ },
+ "EG-SOUTHSINAI-006": {
+  "qid": "Q11832815",
+  "wikidata": "https://www.wikidata.org/wiki/Q11832815",
+  "wikipedia": "https://en.wikipedia.org/wiki/El-Gendi_Fortress",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sinai%20%28997009158229405171.jpg"
+  ],
+  "commonsCategory": "Kala'at el Gundi"
+ },
+ "EG-SUEZ-001": {
+  "qid": "Q840778",
+  "wikidata": "https://www.wikidata.org/wiki/Q840778",
+  "wikipedia": "https://en.wikipedia.org/wiki/Suez_Stadium",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Suez%20Stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "SV-AHUACHAPAN-002": {
+  "qid": "Q5351426",
+  "wikidata": "https://www.wikidata.org/wiki/Q5351426",
+  "wikipedia": "https://en.wikipedia.org/wiki/El_Imposible_National_Park",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mirador%20Reserva%20Natural%20El%20Imposible.JPG"
+  ],
+  "commonsCategory": "El Imposible National Park"
+ },
+ "SV-CHALATENANGO-001": {
+  "qid": "Q74214",
+  "wikidata": "https://www.wikidata.org/wiki/Q74214",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cerro_El_Pital",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cerro%20El%20Pital%2C%20Chalatenango.JPG"
+  ],
+  "commonsCategory": "Cerro El Pital"
+ },
+ "SV-ELSALVADOR-001": {
+  "qid": "Q14638420",
+  "wikidata": "https://www.wikidata.org/wiki/Q14638420",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Ilopango",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ilopango%20caldera.jpg"
+  ],
+  "commonsCategory": "Ilopango Caldera"
+ },
+ "SV-LALIBERTAD-001": {
+  "qid": "Q2000719",
+  "wikidata": "https://www.wikidata.org/wiki/Q2000719",
+  "wikipedia": "https://en.wikipedia.org/wiki/San_Andr%C3%A9s,_El_Salvador",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ES%20San%20Andres%2005%202012%20Estructura%201%20La%20Acropolis%201562.JPG"
+  ],
+  "commonsCategory": "San Andrés, El Salvador"
+ },
+ "SV-LAUNION-001": {
+  "qid": "Q31934970",
+  "wikidata": "https://www.wikidata.org/wiki/Q31934970",
+  "wikipedia": "https://en.wikipedia.org/wiki/Conchag%C3%BCita",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Isla%20Conchag%C3%BCita.png"
+  ],
+  "commonsCategory": "Conchagüita"
+ },
+ "SV-SANMIGUEL-001": {
+  "qid": "Q1062664",
+  "wikidata": "https://www.wikidata.org/wiki/Q1062664",
+  "wikipedia": "https://en.wikipedia.org/wiki/San_Miguel_(volcano)",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20Miguel%20%28Chaparrastique%29%20Volcano%20El%20Salvador.JPG"
+  ],
+  "commonsCategory": "San Miguel (volcano)"
+ },
+ "SV-SANSALVADOR-001": {
+  "qid": "Q2942929",
+  "wikidata": "https://www.wikidata.org/wiki/Q2942929",
+  "wikipedia": "https://en.wikipedia.org/wiki/Metropolitan_Cathedral_of_San_Salvador",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20Salvador%20-%20El%20Salvador%20%2850899440617%29.jpg"
+  ],
+  "commonsCategory": "Metropolitan Cathedral of San Salvador"
+ },
+ "SV-SANTAANA-001": {
+  "qid": "Q2382357",
+  "wikidata": "https://www.wikidata.org/wiki/Q2382357",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estadio_%C3%93scar_Quite%C3%B1o",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Estadio%20Oscar%20A.%20Quite%C3%B1o.jpg"
+  ],
+  "commonsCategory": "Estadio Óscar Quiteño"
+ },
+ "GQ-ANNOBON-001": {
+  "qid": "Q728665",
+  "wikidata": "https://www.wikidata.org/wiki/Q728665",
+  "wikipedia": "https://en.wikipedia.org/wiki/Annob%C3%B3n_Island",
+  "sitelinks": 40,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/San%20Antonio%20de%20Pal%C3%A9%20Airport%20SDV-1.jpg"
+  ],
+  "commonsCategory": "Annobón"
+ },
+ "GQ-BIOKONORTE-001": {
+  "qid": "Q205022",
+  "wikidata": "https://www.wikidata.org/wiki/Q205022",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bioko",
+  "sitelinks": 70,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Malabo%20a%2013-oct-01.jpg"
+  ],
+  "commonsCategory": "Bioko"
+ },
+ "ER-DEBUB-002": {
+  "qid": "Q1753730",
+  "wikidata": "https://www.wikidata.org/wiki/Q1753730",
+  "wikipedia": "https://en.wikipedia.org/wiki/Emba_Soira",
+  "sitelinks": 26,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ER-MAEKEL-002": {
+  "qid": "Q11957212",
+  "wikidata": "https://www.wikidata.org/wiki/Q11957212",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Mosque_of_Asmara",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Great%20Mosque%20%288351473351%29.jpg"
+  ],
+  "commonsCategory": "Grand Mosque (Asmara)"
+ },
+ "ER-NORTHERNREDS-001": {
+  "qid": "Q378940",
+  "wikidata": "https://www.wikidata.org/wiki/Q378940",
+  "wikipedia": "https://en.wikipedia.org/wiki/Adulis",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/MapHymiariteKingdom.jpg"
+  ],
+  "commonsCategory": "Adulis"
+ },
+ "ER-NORTHERNREDS-002": {
+  "qid": "Q787095",
+  "wikidata": "https://www.wikidata.org/wiki/Q787095",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dahlak_Kebir",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Wrecks%20on%20Dahlak%20Island.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ER-NORTHERNREDS-003": {
+  "qid": "Q55147092",
+  "wikidata": "https://www.wikidata.org/wiki/Q55147092",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mosque_of_the_Companions",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al%20Sahaba%20Mosque%2C%20Massawa.jpg"
+  ],
+  "commonsCategory": "Mosque of the Companions, Massawa"
+ },
+ "EE-HARJU-001": {
+  "qid": "Q37401",
+  "wikidata": "https://www.wikidata.org/wiki/Q37401",
+  "wikipedia": "https://en.wikipedia.org/wiki/J%C3%A4gala_Waterfall",
+  "sitelinks": 33,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/J%C3%A4gala%20Juga%20%28J%C3%A4galafallet%29.JPG"
+  ],
+  "commonsCategory": "Jägala Falls"
+ },
+ "EE-HARJU-002": {
+  "qid": "Q334761",
+  "wikidata": "https://www.wikidata.org/wiki/Q334761",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_%C3%9Clemiste",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Airplane%20landing%20at%20Tallinn%20Airport.jpg"
+  ],
+  "commonsCategory": "Lake Ülemiste"
+ },
+ "EE-HARJU-003": {
+  "qid": "Q380699",
+  "wikidata": "https://www.wikidata.org/wiki/Q380699",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aegna",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%C3%95huvaade%20Aegna%20saarest.jpg"
+  ],
+  "commonsCategory": "Aegna"
+ },
+ "EE-HARJU-004": {
+  "qid": "Q613788",
+  "wikidata": "https://www.wikidata.org/wiki/Q613788",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Nicholas_Church,_Tallinn",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tallinna%20Niguliste%20kirik%2022-03-2013.jpg"
+  ],
+  "commonsCategory": "St. Nicholas' Church, Tallinn"
+ },
+ "EE-HARJU-005": {
+  "qid": "Q625590",
+  "wikidata": "https://www.wikidata.org/wiki/Q625590",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vabamu_Museum_of_Occupations_and_Freedom",
+  "sitelinks": 17,
+  "p18": [],
+  "commonsCategory": "Museum of Occupations"
+ },
+ "EE-HARJU-006": {
+  "qid": "Q777726",
+  "wikidata": "https://www.wikidata.org/wiki/Q777726",
+  "wikipedia": "https://en.wikipedia.org/wiki/Church_of_the_Holy_Spirit,_Tallinn",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tallinn%20asv2022-04%20img74%20Holy%20Spirit%20Church.jpg"
+  ],
+  "commonsCategory": "Church of Holy Spirit in Tallinn"
+ },
+ "EE-HARJU-007": {
+  "qid": "Q834511",
+  "wikidata": "https://www.wikidata.org/wiki/Q834511",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Olaf%27s_Church,_Tallinn",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/St%20Olaf%27s%20church%2C%20Tallinn%2C%20July%202008.jpg"
+  ],
+  "commonsCategory": "St Olaf's Church, Tallinn"
+ },
+ "EE-HARJU-008": {
+  "qid": "Q859010",
+  "wikidata": "https://www.wikidata.org/wiki/Q859010",
+  "wikipedia": "https://en.wikipedia.org/wiki/Toompea_Castle",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Toompea%20linnus.jpg"
+  ],
+  "commonsCategory": "Toompea Castle"
+ },
+ "EE-HARJU-009": {
+  "qid": "Q919611",
+  "wikidata": "https://www.wikidata.org/wiki/Q919611",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kumu_(museum)",
+  "sitelinks": 30,
+  "p18": [],
+  "commonsCategory": "Kumu (museum)"
+ },
+ "EE-HARJU-010": {
+  "qid": "Q937320",
+  "wikidata": "https://www.wikidata.org/wiki/Q937320",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Mary%27s_Cathedral,_Tallinn",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Catedral%20de%20Santa%20Mar%C3%ADa%20%28Toomkirik%29%2C%20Tallin%2C%20Estonia%2C%202012-08-05%2C%20DD%2009.JPG"
+  ],
+  "commonsCategory": "Cathedral of Saint Mary, Tallinn"
+ },
+ "EE-HARJU-011": {
+  "qid": "Q1070298",
+  "wikidata": "https://www.wikidata.org/wiki/Q1070298",
+  "wikipedia": "https://en.wikipedia.org/wiki/Raekoja_plats,_Tallinn",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tallinn%20Town%20Hall%20Square%2C%202013.jpg"
+  ],
+  "commonsCategory": "Town Hall Square (Tallinn)"
+ },
+ "EE-HARJU-012": {
+  "qid": "Q1132553",
+  "wikidata": "https://www.wikidata.org/wiki/Q1132553",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naissaar",
+  "sitelinks": 35,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Naissaar%20aerial.jpg"
+  ],
+  "commonsCategory": "Naissaar"
+ },
+ "EE-HARJU-013": {
+  "qid": "Q1253709",
+  "wikidata": "https://www.wikidata.org/wiki/Q1253709",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tallinn_Song_Festival_Grounds",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/XXV%20laulupidu%20%283%29.jpg"
+  ],
+  "commonsCategory": "Tallinn Song Festival Grounds"
+ },
+ "EE-HARJU-014": {
+  "qid": "Q1418409",
+  "wikidata": "https://www.wikidata.org/wiki/Q1418409",
+  "wikipedia": "https://en.wikipedia.org/wiki/Prangli",
+  "sitelinks": 34,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Prangli%20Laurentiuse%20kirik2009.jpg"
+  ],
+  "commonsCategory": "Prangli"
+ },
+ "EE-HARJU-015": {
+  "qid": "Q2072409",
+  "wikidata": "https://www.wikidata.org/wiki/Q2072409",
+  "wikipedia": "https://en.wikipedia.org/wiki/Freedom_Square,_Tallinn",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Columna%20de%20la%20Victoria%20de%20la%20Guerra%20de%20la%20Independencia%2C%20Tallinn%2C%20Estonia%2C%202012-08-05%2C%20DD%2014.JPG"
+  ],
+  "commonsCategory": "Freedom Square (Tallinn)"
+ },
+ "EE-HARJU-016": {
+  "qid": "Q2301260",
+  "wikidata": "https://www.wikidata.org/wiki/Q2301260",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pirita_convent",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/P%C3%BCha%20Brigitta%20Klooster%28Convent%20of%20St.%20Bridget%29.jpg"
+  ],
+  "commonsCategory": "Pirita Convent"
+ },
+ "EE-HARJU-017": {
+  "qid": "Q2304576",
+  "wikidata": "https://www.wikidata.org/wiki/Q2304576",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tallinn_Synagogue",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Synagogue%20in%20Tallin.JPG"
+  ],
+  "commonsCategory": "Tallinn Synagogue"
+ },
+ "EE-HARJU-018": {
+  "qid": "Q2529281",
+  "wikidata": "https://www.wikidata.org/wiki/Q2529281",
+  "wikipedia": "https://en.wikipedia.org/wiki/War_of_Independence_Victory_Column",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/TallinnWarMemorial2009.JPG"
+  ],
+  "commonsCategory": "Independence War Victory Column"
+ },
+ "EE-HARJU-019": {
+  "qid": "Q2984041",
+  "wikidata": "https://www.wikidata.org/wiki/Q2984041",
+  "wikipedia": "https://en.wikipedia.org/wiki/Keri_Lighthouse",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Keri%20tuletorn.JPG"
+  ],
+  "commonsCategory": "Keri lighthouse"
+ },
+ "EE-HARJU-020": {
+  "qid": "Q3860574",
+  "wikidata": "https://www.wikidata.org/wiki/Q3860574",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._Catherine%27s_Monastery,_Tallinn",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/P%C3%BCha%20Katariina%20kirik%202013-06-02.JPG"
+  ],
+  "commonsCategory": "St. Catherine's Monastery (Tallinn)"
+ },
+ "EE-HARJU-021": {
+  "qid": "Q7264835",
+  "wikidata": "https://www.wikidata.org/wiki/Q7264835",
+  "wikipedia": "https://en.wikipedia.org/wiki/P%C3%B5hja-K%C3%B5rvemaa_Nature_Reserve",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/K%C3%B5nnu%20Suursoo%20winter.jpg"
+  ],
+  "commonsCategory": "Põhja-Kõrvemaa Nature Reserve"
+ },
+ "EE-HARJU-022": {
+  "qid": "Q7722735",
+  "wikidata": "https://www.wikidata.org/wiki/Q7722735",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kadriorg_Palace",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tallinn%20asv2022-04%20img55%20Kadriorg%20Palace.jpg"
+  ],
+  "commonsCategory": "Kadriorg Palace"
+ },
+ "EE-HARJU-023": {
+  "qid": "Q12058281",
+  "wikidata": "https://www.wikidata.org/wiki/Q12058281",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tallinn_Bay",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kopli%20laht%202006-04-28.jpg"
+  ],
+  "commonsCategory": "Tallinn Bay"
+ },
+ "EE-HARJU-024": {
+  "qid": "Q12361299",
+  "wikidata": "https://www.wikidata.org/wiki/Q12361299",
+  "wikipedia": "https://en.wikipedia.org/wiki/Estonian_Museum_of_Natural_History",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/N%C3%A4itus%20%22M%C3%BCstiline%20%C3%BCrgmeri%22.jpg"
+  ],
+  "commonsCategory": "Estonian Museum of Natural History"
+ },
+ "EE-HIIU-001": {
+  "qid": "Q146530",
+  "wikidata": "https://www.wikidata.org/wiki/Q146530",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hiiumaa",
+  "sitelinks": 77,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Havenvanhiiuma.JPG"
+  ],
+  "commonsCategory": "Hiiumaa"
+ },
+ "EE-HIIU-002": {
+  "qid": "Q1357248",
+  "wikidata": "https://www.wikidata.org/wiki/Q1357248",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kassari",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/S%C3%A4%C3%A4retirp.JPG"
+  ],
+  "commonsCategory": "Kassari"
+ },
+ "EE-HIIU-003": {
+  "qid": "Q1795607",
+  "wikidata": "https://www.wikidata.org/wiki/Q1795607",
+  "wikipedia": "https://en.wikipedia.org/wiki/K%C3%B5pu_Lighthouse",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/K%C3%B5pu%20tuletorn%20Hiiumaal.jpg"
+  ],
+  "commonsCategory": "Kõpu lighthouse"
+ },
+ "EE-IDAVIRU-001": {
+  "qid": "Q660001",
+  "wikidata": "https://www.wikidata.org/wiki/Q660001",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hermann_Castle",
+  "sitelinks": 40,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Narva%20asv2022-04%20img09%20Castle.jpg"
+  ],
+  "commonsCategory": "Narva Castle"
+ },
+ "EE-IDAVIRU-002": {
+  "qid": "Q59282938",
+  "wikidata": "https://www.wikidata.org/wiki/Q59282938",
+  "wikipedia": "https://en.wikipedia.org/wiki/Alutaguse_National_Park",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Muraka%20raba.JPG"
+  ],
+  "commonsCategory": "Alutaguse National Park"
+ },
+ "EE-JOGEVA-001": {
+  "qid": "Q1012821",
+  "wikidata": "https://www.wikidata.org/wiki/Q1012821",
+  "wikipedia": "https://en.wikipedia.org/wiki/Laiuse_Castle",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Laiuse%20linnus.jpg"
+  ],
+  "commonsCategory": "Laiuse Castle"
+ },
+ "EE-LAANE-001": {
+  "qid": "Q630156",
+  "wikidata": "https://www.wikidata.org/wiki/Q630156",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vormsi",
+  "sitelinks": 43,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Vormsi%20sadam%202015.jpg"
+  ],
+  "commonsCategory": "Vormsi"
+ },
+ "EE-LAANE-002": {
+  "qid": "Q648860",
+  "wikidata": "https://www.wikidata.org/wiki/Q648860",
+  "wikipedia": "https://en.wikipedia.org/wiki/Osmussaar",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Osmussaar-vaade%20tuletornist.jpg"
+  ],
+  "commonsCategory": "Osmussaar"
+ },
+ "EE-LAANE-003": {
+  "qid": "Q866154",
+  "wikidata": "https://www.wikidata.org/wiki/Q866154",
+  "wikipedia": "https://en.wikipedia.org/wiki/Haapsalu_Castle",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Haapsalu%20Castle.jpg"
+  ],
+  "commonsCategory": "Haapsalu Castle"
+ },
+ "EE-LAANE-004": {
+  "qid": "Q1767946",
+  "wikidata": "https://www.wikidata.org/wiki/Q1767946",
+  "wikipedia": "https://en.wikipedia.org/wiki/Koluvere_Castle",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Koluvere%20linnus%20vallikraaviga..jpg"
+  ],
+  "commonsCategory": "Koluvere Castle"
+ },
+ "EE-LAANEVIRU-001": {
+  "qid": "Q918763",
+  "wikidata": "https://www.wikidata.org/wiki/Q918763",
+  "wikipedia": "https://en.wikipedia.org/wiki/Endla_Nature_Reserve",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/M%C3%A4nnikj%C3%A4rve%20raba%20tornist.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Endla%20nature%20reserve%2C%20boardwalk%20and%20observation%20tower%20in%20J%C3%B5gevamaa%2C%20Estonia%20%28spring%202023%29.jpg"
+  ],
+  "commonsCategory": "Endla Nature Reserve"
+ },
+ "EE-PARNU-001": {
+  "qid": "Q736682",
+  "wikidata": "https://www.wikidata.org/wiki/Q736682",
+  "wikipedia": "https://en.wikipedia.org/wiki/Soomaa_National_Park",
+  "sitelinks": 38,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Soomaa%20-%20Garden.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Soomaa.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Soomaa-masterplaan-2008.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Raudna%20j%C3%B5gi-masterplaan-2008.jpg"
+  ],
+  "commonsCategory": "Soomaa National Park"
+ },
+ "EE-PARNU-002": {
+  "qid": "Q1540273",
+  "wikidata": "https://www.wikidata.org/wiki/Q1540273",
+  "wikipedia": "https://en.wikipedia.org/wiki/Matsalu_National_Park",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Matsalu%20view.jpg"
+  ],
+  "commonsCategory": "Matsalu National Park"
+ },
+ "EE-PARNU-003": {
+  "qid": "Q1741199",
+  "wikidata": "https://www.wikidata.org/wiki/Q1741199",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kihnu",
+  "sitelinks": 53,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Seashore%20of%20Kihnu.jpg"
+  ],
+  "commonsCategory": "Kihnu"
+ },
+ "EE-SAARE-001": {
+  "qid": "Q331594",
+  "wikidata": "https://www.wikidata.org/wiki/Q331594",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abruka",
+  "sitelinks": 42,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abruka%20maja%2C%202010.jpg"
+  ],
+  "commonsCategory": "Abruka"
+ },
+ "EE-SAARE-002": {
+  "qid": "Q498583",
+  "wikidata": "https://www.wikidata.org/wiki/Q498583",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kiipsaare_Lighthouse",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kiipsaare%20majakas%2C%202006-07-27.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kiipsaare%20leaning%20lighthouse.jpg"
+  ],
+  "commonsCategory": "Kiipsaare lighthouse"
+ },
+ "EE-SAARE-003": {
+  "qid": "Q951302",
+  "wikidata": "https://www.wikidata.org/wiki/Q951302",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saaremaa",
+  "sitelinks": 84,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Castlekuressaare.JPG"
+  ],
+  "commonsCategory": "Saaremaa"
+ },
+ "EE-SAARE-004": {
+  "qid": "Q977639",
+  "wikidata": "https://www.wikidata.org/wiki/Q977639",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vilsandi_National_Park",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SoegininaPank062911.jpg"
+  ],
+  "commonsCategory": "Vilsandi National Park"
+ },
+ "EE-SAARE-005": {
+  "qid": "Q1240598",
+  "wikidata": "https://www.wikidata.org/wiki/Q1240598",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ruhnu",
+  "sitelinks": 58,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ruhnu%20kirikud.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ruhnu%20island.jpg"
+  ],
+  "commonsCategory": "Ruhnu"
+ },
+ "EE-SAARE-006": {
+  "qid": "Q1330853",
+  "wikidata": "https://www.wikidata.org/wiki/Q1330853",
+  "wikipedia": "https://en.wikipedia.org/wiki/Vilsandi",
+  "sitelinks": 38,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Paadikuur%20Vilsandil.JPG"
+  ],
+  "commonsCategory": "Vilsandi"
+ },
+ "EE-SAARE-007": {
+  "qid": "Q1768091",
+  "wikidata": "https://www.wikidata.org/wiki/Q1768091",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kuressaare_Castle",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kuressaare%20linnus%20%C3%B5hust.jpg"
+  ],
+  "commonsCategory": "Kuressaare Castle"
+ },
+ "EE-SAARE-008": {
+  "qid": "Q1778301",
+  "wikidata": "https://www.wikidata.org/wiki/Q1778301",
+  "wikipedia": "https://en.wikipedia.org/wiki/Muhu",
+  "sitelinks": 55,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NorthMuhuCoast.JPG"
+  ],
+  "commonsCategory": "Muhu"
+ },
+ "EE-SAARE-009": {
+  "qid": "Q3376479",
+  "wikidata": "https://www.wikidata.org/wiki/Q3376479",
+  "wikipedia": "https://en.wikipedia.org/wiki/S%C3%B5rve_Lighthouse",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sorve%20tuletorn.JPG"
+  ],
+  "commonsCategory": "Sõrve lighthouse"
+ },
+ "EE-TARTU-001": {
+  "qid": "Q1456246",
+  "wikidata": "https://www.wikidata.org/wiki/Q1456246",
+  "wikipedia": "https://en.wikipedia.org/wiki/Saadj%C3%A4rv",
+  "sitelinks": 30,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Saadjarv.jpg"
+  ],
+  "commonsCategory": "Saadjärv"
+ },
+ "EE-TARTU-002": {
+  "qid": "Q1698949",
+  "wikidata": "https://www.wikidata.org/wiki/Q1698949",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._John%27s_Church,_Tartu",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tartu%20asv2022-04%20img15%20StJohn%20Church.jpg"
+  ],
+  "commonsCategory": "St. John's Church, Tartu"
+ },
+ "EE-VALGA-001": {
+  "qid": "Q1515717",
+  "wikidata": "https://www.wikidata.org/wiki/Q1515717",
+  "wikipedia": "https://en.wikipedia.org/wiki/P%C3%BChaj%C3%A4rv",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/P%C3%BChaj%C3%A4rv%20lake%202008.jpg"
+  ],
+  "commonsCategory": "Pühajärv"
+ },
+ "EE-VALGA-002": {
+  "qid": "Q1751660",
+  "wikidata": "https://www.wikidata.org/wiki/Q1751660",
+  "wikipedia": "https://en.wikipedia.org/wiki/Karula_National_Park",
+  "sitelinks": 41,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Karula%20RP1.JPG"
+  ],
+  "commonsCategory": "Karula National Park"
+ },
+ "EE-VILJANDI-001": {
+  "qid": "Q211516",
+  "wikidata": "https://www.wikidata.org/wiki/Q211516",
+  "wikipedia": "https://en.wikipedia.org/wiki/V%C3%B5rtsj%C3%A4rv",
+  "sitelinks": 50,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Voerts.jpg"
+  ],
+  "commonsCategory": "Võrtsjärv"
+ },
+ "EE-VILJANDI-002": {
+  "qid": "Q373326",
+  "wikidata": "https://www.wikidata.org/wiki/Q373326",
+  "wikipedia": "https://en.wikipedia.org/wiki/Viljandi_Castle",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Viljandi%20castle%20convent%20wall.jpg"
+  ],
+  "commonsCategory": "Viljandi Castle"
+ },
+ "EE-VILJANDI-003": {
+  "qid": "Q1717706",
+  "wikidata": "https://www.wikidata.org/wiki/Q1717706",
+  "wikipedia": "https://en.wikipedia.org/wiki/Veisj%C3%A4rv",
+  "sitelinks": 30,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "SZ-ESWATINI-001": {
+  "qid": "Q1960512",
+  "wikidata": "https://www.wikidata.org/wiki/Q1960512",
+  "wikipedia": "https://en.wikipedia.org/wiki/Indingilizi_Gallery",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "SZ-ESWATINI-002": {
+  "qid": "Q6732509",
+  "wikidata": "https://www.wikidata.org/wiki/Q6732509",
+  "wikipedia": "https://en.wikipedia.org/wiki/Maguga_Dam",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Maguga%20Dam%20at%20Komati%20River%2C%20Eswatini.jpg"
+  ],
+  "commonsCategory": "Maguga Dam"
+ },
+ "SZ-HHOHHO-003": {
+  "qid": "Q106371762",
+  "wikidata": "https://www.wikidata.org/wiki/Q106371762",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ezulwini_Mosque",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "SZ-MANZINI-002": {
+  "qid": "Q2942235",
+  "wikidata": "https://www.wikidata.org/wiki/Q2942235",
+  "wikipedia": "https://en.wikipedia.org/wiki/Our_Lady_of_Assumption_Cathedral,_Manzini",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ADDISABABA-001": {
+  "qid": "Q641447",
+  "wikidata": "https://www.wikidata.org/wiki/Q641447",
+  "wikipedia": "https://en.wikipedia.org/wiki/St._George%27s_Cathedral,_Addis_Ababa",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Katedr%C3%A1la%20sv.%20Ji%C5%99%C3%AD.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cath%C3%A9drale%20Saint%20Georges%20Addis%20Abeba1.jpg"
+  ],
+  "commonsCategory": "St. George's Cathedral in Addis Ababa"
+ },
+ "ET-ADDISABABA-002": {
+  "qid": "Q2671162",
+  "wikidata": "https://www.wikidata.org/wiki/Q2671162",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Entoto",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mount%20Entoto.jpg"
+  ],
+  "commonsCategory": "Entoto"
+ },
+ "ET-ADDISABABA-003": {
+  "qid": "Q2915799",
+  "wikidata": "https://www.wikidata.org/wiki/Q2915799",
+  "wikipedia": "https://en.wikipedia.org/wiki/Meskel_Square",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Addis%20asv2018-01%20img01%20Meskel%20Square.jpg"
+  ],
+  "commonsCategory": "Meskel Adebabay"
+ },
+ "ET-ADDISABABA-004": {
+  "qid": "Q2916449",
+  "wikidata": "https://www.wikidata.org/wiki/Q2916449",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yekatit_12_monument",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Antun%20Augustin%C4%8Di%C4%87%20e%20Frano%20Kr%C5%A1ini%C4%87%2C%20monumento%20allo%20yehkatit%2012%2C%201955%2C%2001.jpg"
+  ],
+  "commonsCategory": "Yekatit 12 Monument"
+ },
+ "ET-ADDISABABA-005": {
+  "qid": "Q3528328",
+  "wikidata": "https://www.wikidata.org/wiki/Q3528328",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tiglachin_Monument",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ethiopia-Cuba%20Friendship%20Memorial%20Park%20%2811292868226%29.jpg"
+  ],
+  "commonsCategory": "Tiglachin monument"
+ },
+ "ET-ADDISABABA-006": {
+  "qid": "Q3609008",
+  "wikidata": "https://www.wikidata.org/wiki/Q3609008",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Palace,_Addis_Ababa",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jubilee%20Palace.png"
+  ],
+  "commonsCategory": "National Palace (Ethiopia)"
+ },
+ "ET-ADDISABABA-007": {
+  "qid": "Q15856263",
+  "wikidata": "https://www.wikidata.org/wiki/Q15856263",
+  "wikipedia": "https://en.wikipedia.org/wiki/Red_Terror_Martyrs%27_Memorial_Museum",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Addis%20asv2018-02%20img7.jpg"
+  ],
+  "commonsCategory": "Red Terror Martyrs' Memorial Museum"
+ },
+ "ET-ADDISABABA-008": {
+  "qid": "Q113450401",
+  "wikidata": "https://www.wikidata.org/wiki/Q113450401",
+  "wikipedia": "https://en.wikipedia.org/wiki/Grand_Anwar_Mosque",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Anwar%20Mosque%2C%20Mekele%2C%20Ethiopia%202013%20-%20panoramio.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Anwar%20Mosque%20%28211073075%29.jpeg"
+  ],
+  "commonsCategory": "Grand Anwar Mosque"
+ },
+ "ET-AFAR-001": {
+  "qid": "Q139538",
+  "wikidata": "https://www.wikidata.org/wiki/Q139538",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Karum",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Afar%20asv2018-01%20img11%20Lake%20Karum%20area.jpg"
+  ],
+  "commonsCategory": "Lake Karum"
+ },
+ "ET-AFAR-002": {
+  "qid": "Q380084",
+  "wikidata": "https://www.wikidata.org/wiki/Q380084",
+  "wikipedia": "https://en.wikipedia.org/wiki/Adwa_(volcano)",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Adwa.jpg"
+  ],
+  "commonsCategory": "Adwa volcano"
+ },
+ "ET-AFAR-003": {
+  "qid": "Q382139",
+  "wikidata": "https://www.wikidata.org/wiki/Q382139",
+  "wikipedia": "https://en.wikipedia.org/wiki/Afdera_(volcano)",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Alayta%20shield%20volcano.jpg"
+  ],
+  "commonsCategory": "Afdera volcano"
+ },
+ "ET-AFAR-004": {
+  "qid": "Q383714",
+  "wikidata": "https://www.wikidata.org/wiki/Q383714",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Afrera",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Afrera%20NASA.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Afar%20asv2018-01%20img113%20Afdera.jpg"
+  ],
+  "commonsCategory": "Lake Afdera"
+ },
+ "ET-AFAR-005": {
+  "qid": "Q791635",
+  "wikidata": "https://www.wikidata.org/wiki/Q791635",
+  "wikipedia": "https://en.wikipedia.org/wiki/Awash_National_Park",
+  "sitelinks": 37,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parc%20national%20d%27Awash-Ethiopie-Chutes%20d%27eau%20%282%29.jpg"
+  ],
+  "commonsCategory": "Awash National Park"
+ },
+ "ET-AFAR-006": {
+  "qid": "Q1058401",
+  "wikidata": "https://www.wikidata.org/wiki/Q1058401",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hayli_Gubbi",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20new%20morphology%20of%20the%20Hayli%20Gubbi%20volcano%20%28Copernicus%202025-11-28%29.png"
+  ],
+  "commonsCategory": "Hayli Gubbi"
+ },
+ "ET-AFAR-007": {
+  "qid": "Q1156519",
+  "wikidata": "https://www.wikidata.org/wiki/Q1156519",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dabbahu_Volcano",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Manda-Hararo%20rift%2C%20Afar.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-AFAR-008": {
+  "qid": "Q1189160",
+  "wikidata": "https://www.wikidata.org/wiki/Q1189160",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ale_Bagu",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Afar%20asv2018-01%20img96%20way%20to%20Ertale.jpg"
+  ],
+  "commonsCategory": "Ale Bagu"
+ },
+ "ET-AFAR-009": {
+  "qid": "Q2859496",
+  "wikidata": "https://www.wikidata.org/wiki/Q2859496",
+  "wikipedia": "https://en.wikipedia.org/wiki/Aramis,_Ethiopia",
+  "sitelinks": 9,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-AFAR-010": {
+  "qid": "Q12314119",
+  "wikidata": "https://www.wikidata.org/wiki/Q12314119",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gona,_Ethiopia",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-AMHARA-001": {
+  "qid": "Q116685",
+  "wikidata": "https://www.wikidata.org/wiki/Q116685",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Tana",
+  "sitelinks": 77,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Amhara%20asv2018-02%20img040%20Lake%20Tana%20at%20Gorgora.jpg"
+  ],
+  "commonsCategory": "Lake Tana"
+ },
+ "ET-AMHARA-002": {
+  "qid": "Q275435",
+  "wikidata": "https://www.wikidata.org/wiki/Q275435",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ras_Dashen",
+  "sitelinks": 47,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Dejen%20misura%20da%20cima%20W.jpg"
+  ],
+  "commonsCategory": "Ras Dashen"
+ },
+ "ET-AMHARA-003": {
+  "qid": "Q867835",
+  "wikidata": "https://www.wikidata.org/wiki/Q867835",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Abuna_Yosef",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abuna%20Yosef%20Peak.JPG"
+  ],
+  "commonsCategory": "Abuna Yosef"
+ },
+ "ET-AMHARA-004": {
+  "qid": "Q1266055",
+  "wikidata": "https://www.wikidata.org/wiki/Q1266055",
+  "wikipedia": "https://en.wikipedia.org/wiki/Blue_Nile_Falls",
+  "sitelinks": 32,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Bahir%20Dar%20asv2018-02%20img17%20Tis%20Issat.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Blue%20Nile%20Falls-03%2C%20by%20CT%20Snow.jpg"
+  ],
+  "commonsCategory": "Blue Nile Falls"
+ },
+ "ET-AMHARA-005": {
+  "qid": "Q1550316",
+  "wikidata": "https://www.wikidata.org/wiki/Q1550316",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Hayq",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Hayq.jpg"
+  ],
+  "commonsCategory": "Lake Hayq"
+ },
+ "ET-AMHARA-006": {
+  "qid": "Q1982017",
+  "wikidata": "https://www.wikidata.org/wiki/Q1982017",
+  "wikipedia": "https://en.wikipedia.org/wiki/Simien_Mountains",
+  "sitelinks": 29,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Simiensk%C3%A9%20hory.jpg"
+  ],
+  "commonsCategory": "Simien Mountains"
+ },
+ "ET-AMHARA-007": {
+  "qid": "Q2900045",
+  "wikidata": "https://www.wikidata.org/wiki/Q2900045",
+  "wikipedia": "https://en.wikipedia.org/wiki/Biete_Abba_Libanos",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bete%20Abba%20Libanos.jpg"
+  ],
+  "commonsCategory": "Biete Abba Libanos"
+ },
+ "ET-AMHARA-008": {
+  "qid": "Q2900053",
+  "wikidata": "https://www.wikidata.org/wiki/Q2900053",
+  "wikipedia": "https://en.wikipedia.org/wiki/Biete_Maryam",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bete%20Maryam%2001.jpg"
+  ],
+  "commonsCategory": "Biete Mariam"
+ },
+ "ET-AMHARA-009": {
+  "qid": "Q2900055",
+  "wikidata": "https://www.wikidata.org/wiki/Q2900055",
+  "wikipedia": "https://en.wikipedia.org/wiki/Biete_Medhane_Alem",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lalibela%2C%20chiesa%20di%20bete%20medhane%20alem%2C%20esterno%2008%2C0.jpg"
+  ],
+  "commonsCategory": "Biete Medhani Alem"
+ },
+ "ET-AMHARA-010": {
+  "qid": "Q7971367",
+  "wikidata": "https://www.wikidata.org/wiki/Q7971367",
+  "wikipedia": "https://en.wikipedia.org/wiki/Church_of_Saint_George,_Lalibela",
+  "sitelinks": 34,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lalibela%2C%20san%20giorgio%2C%20esterno%2024.jpg"
+  ],
+  "commonsCategory": "Biete Ghiorgis"
+ },
+ "ET-AMHARA-011": {
+  "qid": "Q15051136",
+  "wikidata": "https://www.wikidata.org/wiki/Q15051136",
+  "wikipedia": "https://en.wikipedia.org/wiki/Alitash_National_Park",
+  "sitelinks": 9,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-AMHARA-012": {
+  "qid": "Q20982407",
+  "wikidata": "https://www.wikidata.org/wiki/Q20982407",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bahir_Dar_Stadium",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bahir-Dar%20Stadium.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-CENTRALETHIO-001": {
+  "qid": "Q6130080",
+  "wikidata": "https://www.wikidata.org/wiki/Q6130080",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tiya_(archaeological_site)",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tiya%20vue%20d%27ensemble.JPG"
+  ],
+  "commonsCategory": "Tiya"
+ },
+ "ET-DIREDAWA-001": {
+  "qid": "Q1227399",
+  "wikidata": "https://www.wikidata.org/wiki/Q1227399",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dire_Dawa_Stadium",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-001": {
+  "qid": "Q231817",
+  "wikidata": "https://www.wikidata.org/wiki/Q231817",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Ziway",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Ziway.jpg"
+  ],
+  "commonsCategory": "Lake Ziway"
+ },
+ "ET-ETHIOPIA-002": {
+  "qid": "Q288545",
+  "wikidata": "https://www.wikidata.org/wiki/Q288545",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gambella_National_Park",
+  "sitelinks": 18,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-003": {
+  "qid": "Q304933",
+  "wikidata": "https://www.wikidata.org/wiki/Q304933",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Abaya",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Abaya.jpg"
+  ],
+  "commonsCategory": "Lake Abaya"
+ },
+ "ET-ETHIOPIA-004": {
+  "qid": "Q319288",
+  "wikidata": "https://www.wikidata.org/wiki/Q319288",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ethiopian_Highlands",
+  "sitelinks": 66,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Amhara%20asv2018-02%20img023%20Wunenia.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-005": {
+  "qid": "Q321200",
+  "wikidata": "https://www.wikidata.org/wiki/Q321200",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abijatta-Shalla_National_Park",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Shalla%20Landscape.jpg"
+  ],
+  "commonsCategory": "Abijatta-Shalla National Park"
+ },
+ "ET-ETHIOPIA-006": {
+  "qid": "Q499030",
+  "wikidata": "https://www.wikidata.org/wiki/Q499030",
+  "wikipedia": "https://en.wikipedia.org/wiki/Middle_Awash",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-007": {
+  "qid": "Q591775",
+  "wikidata": "https://www.wikidata.org/wiki/Q591775",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yangudi_Rassa_National_Park",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Parc%20national%20de%20Yangudi%20Rassa%20%281%29.jpg"
+  ],
+  "commonsCategory": "Yangudi Rassa National Park"
+ },
+ "ET-ETHIOPIA-008": {
+  "qid": "Q902477",
+  "wikidata": "https://www.wikidata.org/wiki/Q902477",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gilgel_Gibe_I_Dam",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-009": {
+  "qid": "Q1060962",
+  "wikidata": "https://www.wikidata.org/wiki/Q1060962",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Chamo",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Chamo%2001.jpg"
+  ],
+  "commonsCategory": "Lake Chamo"
+ },
+ "ET-ETHIOPIA-010": {
+  "qid": "Q1126184",
+  "wikidata": "https://www.wikidata.org/wiki/Q1126184",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tekez%C3%A9_Dam",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tekeze%20reservoir.jpg"
+  ],
+  "commonsCategory": "Tekeze Reservoir"
+ },
+ "ET-ETHIOPIA-011": {
+  "qid": "Q1157176",
+  "wikidata": "https://www.wikidata.org/wiki/Q1157176",
+  "wikipedia": "https://en.wikipedia.org/wiki/Daga_Island",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Iss050e030102%20lrg%20Dek%20and%20Daga%20Islands.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-012": {
+  "qid": "Q1225305",
+  "wikidata": "https://www.wikidata.org/wiki/Q1225305",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dikika",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/SelamAustralopithecus.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-013": {
+  "qid": "Q1567353",
+  "wikidata": "https://www.wikidata.org/wiki/Q1567353",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hadar,_Ethiopia",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/AL%20444-2%20skull.jpg"
+  ],
+  "commonsCategory": "Hadar, Ethiopia"
+ },
+ "ET-ETHIOPIA-014": {
+  "qid": "Q1804865",
+  "wikidata": "https://www.wikidata.org/wiki/Q1804865",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Langano",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Southwestern%20shore%20of%20Lake%20Langano%2C%20Ethiopia%2C%202004-10-29.jpg"
+  ],
+  "commonsCategory": "Lake Langano"
+ },
+ "ET-ETHIOPIA-015": {
+  "qid": "Q2142444",
+  "wikidata": "https://www.wikidata.org/wiki/Q2142444",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dek_Island",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Church%20of%20Narga%20Selassie%2C%20Dek%20Island.jpg"
+  ],
+  "commonsCategory": "Dek Island"
+ },
+ "ET-ETHIOPIA-016": {
+  "qid": "Q3502707",
+  "wikidata": "https://www.wikidata.org/wiki/Q3502707",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Tullu_Dimtu",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bale%20Mountains%20National%20Park%20%2849849653091%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-017": {
+  "qid": "Q4829934",
+  "wikidata": "https://www.wikidata.org/wiki/Q4829934",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hawassa_Kenema_Stadium",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-018": {
+  "qid": "Q7682177",
+  "wikidata": "https://www.wikidata.org/wiki/Q7682177",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tana_Qirqos",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-019": {
+  "qid": "Q7801696",
+  "wikidata": "https://www.wikidata.org/wiki/Q7801696",
+  "wikipedia": "https://en.wikipedia.org/wiki/Tigray_Stadium",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Mekele%20asv2018-01%20img16%20Tigray%20Stadium.jpg"
+  ],
+  "commonsCategory": "Tigray Stadium"
+ },
+ "ET-ETHIOPIA-020": {
+  "qid": "Q19376740",
+  "wikidata": "https://www.wikidata.org/wiki/Q19376740",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kafta_Sheraro_National_Park",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-021": {
+  "qid": "Q24032655",
+  "wikidata": "https://www.wikidata.org/wiki/Q24032655",
+  "wikipedia": "https://en.wikipedia.org/wiki/Koysha_Dam",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-022": {
+  "qid": "Q28223075",
+  "wikidata": "https://www.wikidata.org/wiki/Q28223075",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chebera_Churchura_National_Park",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/A%20picture%20of%20Chebera%20Churchura%20National%20Park%20landscape.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-ETHIOPIA-023": {
+  "qid": "Q108440155",
+  "wikidata": "https://www.wikidata.org/wiki/Q108440155",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al_Nejashi_Mosque",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Negash%2C%20la%20moschea%20sul%20sito%20della%20pi%C3%B9%20antica%20moschea%20d%27etiopia%2C%20del%20vii%20secolo%2003.jpg"
+  ],
+  "commonsCategory": "Al Nejashi Mosque"
+ },
+ "ET-OROMIA-001": {
+  "qid": "Q230269",
+  "wikidata": "https://www.wikidata.org/wiki/Q230269",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Zuqualla",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mount%20Zuqualla.jpg"
+  ],
+  "commonsCategory": "Zuqualla"
+ },
+ "ET-OROMIA-002": {
+  "qid": "Q247952",
+  "wikidata": "https://www.wikidata.org/wiki/Q247952",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Batu",
+  "sitelinks": 18,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-OROMIA-003": {
+  "qid": "Q321193",
+  "wikidata": "https://www.wikidata.org/wiki/Q321193",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Abijatta",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Flamingoes%20on%20Lake%20Abiyatta.jpg"
+  ],
+  "commonsCategory": "Abiyatta"
+ },
+ "ET-OROMIA-004": {
+  "qid": "Q2511832",
+  "wikidata": "https://www.wikidata.org/wiki/Q2511832",
+  "wikipedia": "https://en.wikipedia.org/wiki/Debre_Libanos",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Debre%20Libanos%20Monastery%20Ethiopia%20Oct19%20D72%2012186.jpg"
+  ],
+  "commonsCategory": "Debre Libanos"
+ },
+ "ET-OROMIA-005": {
+  "qid": "Q3063392",
+  "wikidata": "https://www.wikidata.org/wiki/Q3063392",
+  "wikipedia": "https://en.wikipedia.org/wiki/Melka_Kunture",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Pierre%20taill%C3%A9e%20Melka%20Kunture%20%C3%89thiopie.jpg"
+  ],
+  "commonsCategory": "Melka Kunture"
+ },
+ "ET-OROMIA-006": {
+  "qid": "Q3444339",
+  "wikidata": "https://www.wikidata.org/wiki/Q3444339",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sof_Omar_Caves",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Underground%20River%2C%20Sof%20Omer%20Cave%2C%20Ethiopia%20%2811562528124%29.jpg"
+  ],
+  "commonsCategory": "Sof Omar caves"
+ },
+ "ET-OROMIA-007": {
+  "qid": "Q12348734",
+  "wikidata": "https://www.wikidata.org/wiki/Q12348734",
+  "wikipedia": "https://en.wikipedia.org/wiki/Harenna_Forest",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Harenna%20Forest%20and%20Bale%20Mountains.jpg"
+  ],
+  "commonsCategory": "Harenna Forest"
+ },
+ "ET-OROMIA-008": {
+  "qid": "Q16903813",
+  "wikidata": "https://www.wikidata.org/wiki/Q16903813",
+  "wikipedia": "https://en.wikipedia.org/wiki/Yabelo_Wildlife_Sanctuary",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Yabello%20Wildlife%20Sanctuary%20%283%29%20%2828988356970%29.jpg"
+  ],
+  "commonsCategory": "Yabello Wildlife Sanctuary"
+ },
+ "ET-SOUTHERNNATI-001": {
+  "qid": "Q791631",
+  "wikidata": "https://www.wikidata.org/wiki/Q791631",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Hawassa",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sunset%20over%20Lake%20Awassa%2C%20Ethiopia.jpg"
+  ],
+  "commonsCategory": "Lake Awasa"
+ },
+ "ET-SOUTHETHIOPI-001": {
+  "qid": "Q1136922",
+  "wikidata": "https://www.wikidata.org/wiki/Q1136922",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gilgel_Gibe_III_Dam",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Omo%20Gibe%20III%2C%20Wolayita%203.jpg"
+  ],
+  "commonsCategory": "Gilgel Gibe III Dam"
+ },
+ "ET-SOUTHETHIOPI-002": {
+  "qid": "Q1270310",
+  "wikidata": "https://www.wikidata.org/wiki/Q1270310",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nechisar_National_Park",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/LakeChamoCrocodile.jpg"
+  ],
+  "commonsCategory": "Nechisar National Park"
+ },
+ "ET-SOUTHETHIOPI-003": {
+  "qid": "Q1305538",
+  "wikidata": "https://www.wikidata.org/wiki/Q1305538",
+  "wikipedia": "https://en.wikipedia.org/wiki/Omo_National_Park",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Omo%20River%2002.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ET-SOUTHETHIOPI-004": {
+  "qid": "Q1651644",
+  "wikidata": "https://www.wikidata.org/wiki/Q1651644",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mago_National_Park",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mago%20Park.JPG"
+  ],
+  "commonsCategory": "Mago National Park"
+ },
+ "ET-SOUTHETHIOPI-005": {
+  "qid": "Q15252338",
+  "wikidata": "https://www.wikidata.org/wiki/Q15252338",
+  "wikipedia": "https://en.wikipedia.org/wiki/Maze_National_Park",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ET-TIGRAY-001": {
+  "qid": "Q456557",
+  "wikidata": "https://www.wikidata.org/wiki/Q456557",
+  "wikipedia": "https://en.wikipedia.org/wiki/Amba_Alagi",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Alagi%20Amba%2C%20near%20Attala%20-%20The%20Abyssinian%20Expedition%201868%20Q69840.jpg"
+  ],
+  "commonsCategory": "Amba Alagi"
+ },
+ "ET-TIGRAY-002": {
+  "qid": "Q1150986",
+  "wikidata": "https://www.wikidata.org/wiki/Q1150986",
+  "wikipedia": "https://en.wikipedia.org/wiki/Church_of_Our_Lady_Mary_of_Zion",
+  "sitelinks": 33,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ET%20Axum%20asv2018-01%20img33%20StMary%20of%20Zion%20Church.jpg"
+  ],
+  "commonsCategory": "Church of Our Lady Mary of Zion, Axum"
+ },
+ "ET-TIGRAY-003": {
+  "qid": "Q20626624",
+  "wikidata": "https://www.wikidata.org/wiki/Q20626624",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abuna_Yemata_Guh",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Priest%20holding%20the%20staff.jpg"
+  ],
+  "commonsCategory": "Abuna Yemata Guh"
+ }
+}

@@ -1,0 +1,401 @@
+{
+ "YE-ADEN-001": {
+  "qid": "Q9341101",
+  "wikidata": "https://www.wikidata.org/wiki/Q9341101",
+  "wikipedia": "https://en.wikipedia.org/wiki/22_May_Stadium",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "YE-ALHUDAYDAH-001": {
+  "qid": "Q230265",
+  "wikidata": "https://www.wikidata.org/wiki/Q230265",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zuqar_Island",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Zuqar.jpg"
+  ],
+  "commonsCategory": "Zuqar Island"
+ },
+ "YE-ALHUDAYDAH-002": {
+  "qid": "Q978441",
+  "wikidata": "https://www.wikidata.org/wiki/Q978441",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_al-Tair_Island",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jebel%20at%20Tair.jpg"
+  ],
+  "commonsCategory": "Jabal al-Tair Island"
+ },
+ "YE-ALHUDAYDAH-003": {
+  "qid": "Q1320260",
+  "wikidata": "https://www.wikidata.org/wiki/Q1320260",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kamaran",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kamaran%20Island%20mangrove.jpg"
+  ],
+  "commonsCategory": "Kamaran Island"
+ },
+ "YE-ALHUDAYDAH-004": {
+  "qid": "Q1417843",
+  "wikidata": "https://www.wikidata.org/wiki/Q1417843",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hanish_Islands",
+  "sitelinks": 36,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Hanish.jpg"
+  ],
+  "commonsCategory": "Hanish Islands"
+ },
+ "YE-ALHUDAYDAH-005": {
+  "qid": "Q6109820",
+  "wikidata": "https://www.wikidata.org/wiki/Q6109820",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Bura",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The-biotope-of-Wadi-Bura-Yemen-a-locality-of-the-paratypes-from-Wadi-Bura-of-Parasa-dusii-sp.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "YE-ALHUDAYDAH-006": {
+  "qid": "Q12204201",
+  "wikidata": "https://www.wikidata.org/wiki/Q12204201",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Asha%27ir_Mosque",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/30%20Zabid%20%2815%29.jpg"
+  ],
+  "commonsCategory": "Al-Asha'ir Mosque"
+ },
+ "YE-ALMAHRAH-001": {
+  "qid": "Q4078778",
+  "wikidata": "https://www.wikidata.org/wiki/Q4078778",
+  "wikipedia": "https://en.wikipedia.org/wiki/Well_of_Barhout",
+  "sitelinks": 15,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "YE-AMRAN-001": {
+  "qid": "Q3397149",
+  "wikidata": "https://www.wikidata.org/wiki/Q3397149",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shaharah_Bridge",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shehara%2002.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/10%20Yemeni%20rials%20-%20reverse.jpg"
+  ],
+  "commonsCategory": "Shaharah bridge"
+ },
+ "YE-AMRAN-002": {
+  "qid": "Q3481209",
+  "wikidata": "https://www.wikidata.org/wiki/Q3481209",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shaharah",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shaharah%2001.jpg"
+  ],
+  "commonsCategory": "Shaharah"
+ },
+ "YE-HADHRAMAUT-001": {
+  "qid": "Q10951815",
+  "wikidata": "https://www.wikidata.org/wiki/Q10951815",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Muhdhar_Mosque",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/%D9%85%D8%B3%D8%AC%D8%AF%20%D8%A7%D9%84%D9%85%D8%AD%D8%B6%D8%A7%D8%B1.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Minaret%20Al%20Muhdhar%20Mosque%20Tarim%20Yemen.jpg"
+  ],
+  "commonsCategory": "Masjid Al-Muhdhar, Tarim"
+ },
+ "YE-IBB-001": {
+  "qid": "Q140131",
+  "wikidata": "https://www.wikidata.org/wiki/Q140131",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zafar,_Yemen",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Zafar%20engl%20simple.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "YE-IBB-002": {
+  "qid": "Q12204250",
+  "wikidata": "https://www.wikidata.org/wiki/Q12204250",
+  "wikipedia": "https://en.wikipedia.org/wiki/Queen_Arwa_Mosque",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Queen%20Arwa%20Mosque%20-%20Jibla.jpg"
+  ],
+  "commonsCategory": "Queen Arwa mosque, Jibla"
+ },
+ "YE-IBB-003": {
+  "qid": "Q16642142",
+  "wikidata": "https://www.wikidata.org/wiki/Q16642142",
+  "wikipedia": "https://en.wikipedia.org/wiki/Palace_of_Queen_Arwa",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jibla%2C%20Mosque%20of%20Queen%20Arwa%20bint%20Ahmad%20al%E2%80%91Sulayhi.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Queen%20Arwa%20al-%20Sulaihi%20Palace%201.jpg"
+  ],
+  "commonsCategory": "Queen Arwa's palace"
+ },
+ "YE-MARIB-001": {
+  "qid": "Q130254",
+  "wikidata": "https://www.wikidata.org/wiki/Q130254",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sirwah",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jemen%20Sirwah%2004.JPG"
+  ],
+  "commonsCategory": "Sirwah"
+ },
+ "YE-MARIB-002": {
+  "qid": "Q791823",
+  "wikidata": "https://www.wikidata.org/wiki/Q791823",
+  "wikipedia": "https://en.wikipedia.org/wiki/Temple_of_Awwam",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bar%27an%20temple%201986-1.jpg"
+  ],
+  "commonsCategory": "Temple of Awwam"
+ },
+ "YE-MARIB-003": {
+  "qid": "Q16120623",
+  "wikidata": "https://www.wikidata.org/wiki/Q16120623",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bar%27an_Temple",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Baran%20Temple.jpg"
+  ],
+  "commonsCategory": "Mahram Bilqis"
+ },
+ "YE-SANAA-001": {
+  "qid": "Q1261935",
+  "wikidata": "https://www.wikidata.org/wiki/Q1261935",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_An-Nabi_Shu%27ayb",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Haraz%20200612%20Yemen-117%20%28353667919%29.jpg"
+  ],
+  "commonsCategory": "Jabal An-Nabi Shu'ayb"
+ },
+ "YE-SANAA-002": {
+  "qid": "Q1521987",
+  "wikidata": "https://www.wikidata.org/wiki/Q1521987",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ghumdan_Palace",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Old%20sanaa.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "YE-SANAA-003": {
+  "qid": "Q1837324",
+  "wikidata": "https://www.wikidata.org/wiki/Q1837324",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Museum_of_Yemen",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/National%20Museum%20of%20Yemen.jpg"
+  ],
+  "commonsCategory": "National Museum of Yemen in Sana'a"
+ },
+ "YE-SANAA-004": {
+  "qid": "Q2548705",
+  "wikidata": "https://www.wikidata.org/wiki/Q2548705",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Mosque_of_Sanaa",
+  "sitelinks": 22,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Old%20City%2C%20Sana%27a%2C%20Yemen%20%2815335600470%29.jpg"
+  ],
+  "commonsCategory": "Great Mosque of Sana'a"
+ },
+ "YE-SANAA-005": {
+  "qid": "Q4115837",
+  "wikidata": "https://www.wikidata.org/wiki/Q4115837",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Saleh_Mosque",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Al%20Saleh%20Mosque%20-%20Sana%27a%202013.jpg"
+  ],
+  "commonsCategory": "Al-Saleh Mosque"
+ },
+ "YE-SANAA-006": {
+  "qid": "Q12195545",
+  "wikidata": "https://www.wikidata.org/wiki/Q12195545",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bab_al_Yemen",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bab%20Al%20Yemen%20in%20Sana%27a.JPG"
+  ],
+  "commonsCategory": "Yemen Gate"
+ },
+ "YE-SANAA-007": {
+  "qid": "Q12204207",
+  "wikidata": "https://www.wikidata.org/wiki/Q12204207",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Bakiriyya_Mosque",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jemen1988-153%20hg.jpg"
+  ],
+  "commonsCategory": "Al-Bakiriyya Mosque"
+ },
+ "YE-SANAA-008": {
+  "qid": "Q13668725",
+  "wikidata": "https://www.wikidata.org/wiki/Q13668725",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Mahdi_Mosque,_Sanaa",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mosque%20in%20Sana%27a.jpg"
+  ],
+  "commonsCategory": "Al-Mahdi Mosque"
+ },
+ "YE-SHABWAH-001": {
+  "qid": "Q2005211",
+  "wikidata": "https://www.wikidata.org/wiki/Q2005211",
+  "wikipedia": "https://en.wikipedia.org/wiki/Shabwa",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Y%C3%A9men-104.JPG"
+  ],
+  "commonsCategory": "Shabwah, Yemen"
+ },
+ "YE-SOCOTRAARCHI-001": {
+  "qid": "Q82859",
+  "wikidata": "https://www.wikidata.org/wiki/Q82859",
+  "wikipedia": "https://en.wikipedia.org/wiki/Socotra",
+  "sitelinks": 93,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Socotra%20satview.jpg"
+  ],
+  "commonsCategory": "Socotra"
+ },
+ "YE-SOCOTRAARCHI-002": {
+  "qid": "Q307268",
+  "wikidata": "https://www.wikidata.org/wiki/Q307268",
+  "wikipedia": "https://en.wikipedia.org/wiki/Abd_al_Kuri",
+  "sitelinks": 31,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Abd-al-Kuri%20ISS.jpg"
+  ],
+  "commonsCategory": "Abd al Kuri"
+ },
+ "YE-SOCOTRAARCHI-003": {
+  "qid": "Q942422",
+  "wikidata": "https://www.wikidata.org/wiki/Q942422",
+  "wikipedia": "https://en.wikipedia.org/wiki/Darsah",
+  "sitelinks": 20,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Darsah%20ISS006.jpg"
+  ],
+  "commonsCategory": "Darsa"
+ },
+ "YE-SOCOTRAARCHI-004": {
+  "qid": "Q1807728",
+  "wikidata": "https://www.wikidata.org/wiki/Q1807728",
+  "wikipedia": "https://en.wikipedia.org/wiki/Samhah",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Samhah%20ISS006.jpg"
+  ],
+  "commonsCategory": "Samha"
+ },
+ "YE-TAIZZ-001": {
+  "qid": "Q1160017",
+  "wikidata": "https://www.wikidata.org/wiki/Q1160017",
+  "wikipedia": "https://en.wikipedia.org/wiki/Perim",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bab%20el%20Mandeb%20NASA%20with%20description.jpg"
+  ],
+  "commonsCategory": "Perim Island"
+ },
+ "YE-TAIZZ-002": {
+  "qid": "Q6757154",
+  "wikidata": "https://www.wikidata.org/wiki/Q6757154",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Sabir",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jabal%20saber%20%2815963903633%29.jpg"
+  ],
+  "commonsCategory": "Jebel Saber"
+ },
+ "YE-TAIZZ-003": {
+  "qid": "Q6931751",
+  "wikidata": "https://www.wikidata.org/wiki/Q6931751",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mudhaffar_Mosque",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mudhaffer%20Mosque%2C%20Taiz%20%2850851378033%29.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/The%20Mussaffar%20Mosque%20in%20Taiz.jpg"
+  ],
+  "commonsCategory": "Mudhaffar Mosque"
+ },
+ "YE-TAIZZ-004": {
+  "qid": "Q12204214",
+  "wikidata": "https://www.wikidata.org/wiki/Q12204214",
+  "wikipedia": "https://en.wikipedia.org/wiki/Al-Janad_Mosque",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Jennad%20Mosque%20%2813381757945%29%20%282%29.jpg"
+  ],
+  "commonsCategory": "Jennad Mosque"
+ },
+ "YE-YEMEN-001": {
+  "qid": "Q1533048",
+  "wikidata": "https://www.wikidata.org/wiki/Q1533048",
+  "wikipedia": "https://en.wikipedia.org/wiki/Timna",
+  "sitelinks": 18,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "YE-YEMEN-002": {
+  "qid": "Q2502720",
+  "wikidata": "https://www.wikidata.org/wiki/Q2502720",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cheikh_Sa%C3%AFd",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Perim%20and%20entire%20Shaikh%20Said%20Peninsula.jpg"
+  ],
+  "commonsCategory": "Sheikh Said (Yemen)"
+ },
+ "YE-YEMEN-003": {
+  "qid": "Q6109849",
+  "wikidata": "https://www.wikidata.org/wiki/Q6109849",
+  "wikipedia": "https://en.wikipedia.org/wiki/Jabal_Haraz",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Manakha%2001.jpg"
+  ],
+  "commonsCategory": "Jabal Haraz"
+ },
+ "YE-YEMEN-004": {
+  "qid": "Q11294590",
+  "wikidata": "https://www.wikidata.org/wiki/Q11294590",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ramlat_al-Sab%27atayn",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Yemeni%20Desert.jpg"
+  ],
+  "commonsCategory": "Ramlat as-Sab`atayn"
+ },
+ "YE-YEMEN-005": {
+  "qid": "Q30621643",
+  "wikidata": "https://www.wikidata.org/wiki/Q30621643",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hajhir_Mountains",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Socotra%20Island%20%2811007223546%29.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mashanig.jpg"
+  ],
+  "commonsCategory": "Hajhir Mountains"
+ },
+ "YE-YEMEN-006": {
+  "qid": "Q116943542",
+  "wikidata": "https://www.wikidata.org/wiki/Q116943542",
+  "wikipedia": "https://en.wikipedia.org/wiki/Landmarks_of_the_Ancient_Kingdom_of_Saba,_Marib",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Barran%20Temple.jpg"
+  ],
+  "commonsCategory": "Landmarks of the Kingdom of Saba (Marib)"
+ }
+}

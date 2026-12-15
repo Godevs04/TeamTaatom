@@ -53,6 +53,40 @@ export function getPlayableVideoUrl(post: Pick<Post, "mediaUrl" | "videoUrl"> | 
   return typeof raw === "string" ? toWebVideoUrl(raw) : "";
 }
 
+/** True when a URL is likely a video/playlist, not a raster image for <img>. */
+export function looksLikeVideoUrl(url: string | null | undefined): boolean {
+  if (!url || typeof url !== "string") return false;
+  const u = url.toLowerCase();
+  return (
+    u.includes("hls=") ||
+    u.includes(".m3u8") ||
+    /\.(mp4|mov|webm|m4v|mkv)(\?|#|$)/i.test(u) ||
+    /\/(video|videos|hls)\b/i.test(u)
+  );
+}
+
+/**
+ * Cover/poster image for feed cards. Never returns a video URL — browsers show a
+ * broken-image icon if mediaUrl/videoUrl is put in <img src>.
+ */
+export function getPostCoverUrl(
+  post: Pick<Post, "imageUrl" | "thumbnailUrl" | "images" | "imageUrls"> | null | undefined
+): string {
+  if (!post) return "";
+  const candidates = [
+    post.imageUrl,
+    post.thumbnailUrl,
+    Array.isArray(post.images) ? post.images[0] : undefined,
+    Array.isArray(post.imageUrls) ? post.imageUrls[0] : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (typeof candidate === "string" && candidate.trim() && !looksLikeVideoUrl(candidate)) {
+      return candidate.trim();
+    }
+  }
+  return "";
+}
+
 /**
  * Returns latitude/longitude for a post (for map display).
  * Prefers location.coordinates, then detectedPlace, then top-level latitude/longitude.

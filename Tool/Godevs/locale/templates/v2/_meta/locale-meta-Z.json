@@ -1,0 +1,898 @@
+{
+ "ZM-CENTRAL-001": {
+  "qid": "Q882447",
+  "wikidata": "https://www.wikidata.org/wiki/Q882447",
+  "wikipedia": "https://en.wikipedia.org/wiki/Blue_Lagoon_National_Park",
+  "sitelinks": 14,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-CENTRAL-002": {
+  "qid": "Q1721097",
+  "wikidata": "https://www.wikidata.org/wiki/Q1721097",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kafue_National_Park",
+  "sitelinks": 24,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kafue%20National%20Park.jpg"
+  ],
+  "commonsCategory": "Kafue National Park"
+ },
+ "ZM-CENTRAL-003": {
+  "qid": "Q1734819",
+  "wikidata": "https://www.wikidata.org/wiki/Q1734819",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kasanka_National_Park",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kasanka.jpg"
+  ],
+  "commonsCategory": "Kasanka National Park"
+ },
+ "ZM-CENTRAL-004": {
+  "qid": "Q3643954",
+  "wikidata": "https://www.wikidata.org/wiki/Q3643954",
+  "wikipedia": "https://en.wikipedia.org/wiki/Livingstone_Memorial",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Monument%20to%20david%20livingstone.jpg"
+  ],
+  "commonsCategory": "Livingstone Memorial"
+ },
+ "ZM-CENTRAL-005": {
+  "qid": "Q6444278",
+  "wikidata": "https://www.wikidata.org/wiki/Q6444278",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kundalila_Falls",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kundalila%20Falls%20downside.jpg"
+  ],
+  "commonsCategory": "Kundalila Falls"
+ },
+ "ZM-CENTRAL-006": {
+  "qid": "Q6935230",
+  "wikidata": "https://www.wikidata.org/wiki/Q6935230",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mulungushi_Dam",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": "Mulungushi Dam"
+ },
+ "ZM-CENTRAL-007": {
+  "qid": "Q13649673",
+  "wikidata": "https://www.wikidata.org/wiki/Q13649673",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mita_Hills_Dam",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Mita-Hill.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-COPPERBELT-001": {
+  "qid": "Q2385498",
+  "wikidata": "https://www.wikidata.org/wiki/Q2385498",
+  "wikipedia": "https://en.wikipedia.org/wiki/Levy_Mwanawasa_Stadium",
+  "sitelinks": 13,
+  "p18": [],
+  "commonsCategory": "Levy Mwanawasa Stadium"
+ },
+ "ZM-COPPERBELT-002": {
+  "qid": "Q2996845",
+  "wikidata": "https://www.wikidata.org/wiki/Q2996845",
+  "wikipedia": "https://en.wikipedia.org/wiki/Copperbelt_Museum",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-EASTERN-001": {
+  "qid": "Q503525",
+  "wikidata": "https://www.wikidata.org/wiki/Q503525",
+  "wikipedia": "https://en.wikipedia.org/wiki/Luambe_National_Park",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-EASTERN-002": {
+  "qid": "Q1973215",
+  "wikidata": "https://www.wikidata.org/wiki/Q1973215",
+  "wikipedia": "https://en.wikipedia.org/wiki/South_Luangwa_National_Park",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Luangwa%20River%20crossing.jpg"
+  ],
+  "commonsCategory": "South Luangwa National Park"
+ },
+ "ZM-EASTERN-003": {
+  "qid": "Q3325227",
+  "wikidata": "https://www.wikidata.org/wiki/Q3325227",
+  "wikipedia": "https://en.wikipedia.org/wiki/Moto_Moto_Museum",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-LUAPULA-001": {
+  "qid": "Q505561",
+  "wikidata": "https://www.wikidata.org/wiki/Q505561",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kilwa_Island",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-LUAPULA-002": {
+  "qid": "Q505567",
+  "wikidata": "https://www.wikidata.org/wiki/Q505567",
+  "wikipedia": "https://en.wikipedia.org/wiki/Isokwe",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-LUAPULA-003": {
+  "qid": "Q806561",
+  "wikidata": "https://www.wikidata.org/wiki/Q806561",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangweulu_wetlands_conservation_areas",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bangweulu%20Swamps.jpg"
+  ],
+  "commonsCategory": "Bangweulu Wetlands"
+ },
+ "ZM-LUSAKA-001": {
+  "qid": "Q201307",
+  "wikidata": "https://www.wikidata.org/wiki/Q201307",
+  "wikipedia": "https://en.wikipedia.org/wiki/Independence_Stadium_(Zambia)",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Zambiafan.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-LUSAKA-002": {
+  "qid": "Q503518",
+  "wikidata": "https://www.wikidata.org/wiki/Q503518",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lower_Zambezi_National_Park",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lower%20Zambezi%2C%20Zambia%20%282518067857%29.jpg"
+  ],
+  "commonsCategory": "Lower Zambezi National Park"
+ },
+ "ZM-LUSAKA-003": {
+  "qid": "Q8342874",
+  "wikidata": "https://www.wikidata.org/wiki/Q8342874",
+  "wikipedia": "https://en.wikipedia.org/wiki/Cathedral_of_the_Holy_Cross,_Lusaka",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cathedral%20of%20the%20Holy%20Cross%2C%20Lusaka%2C%20exterior.jpg"
+  ],
+  "commonsCategory": "Cathedral of the Holy Cross, Lusaka"
+ },
+ "ZM-LUSAKA-004": {
+  "qid": "Q16632749",
+  "wikidata": "https://www.wikidata.org/wiki/Q16632749",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Heroes_Stadium",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Inauguration%20of%20Edgar%20Lungu.jpg"
+  ],
+  "commonsCategory": "National Heroes Stadium"
+ },
+ "ZM-LUSAKA-005": {
+  "qid": "Q22080882",
+  "wikidata": "https://www.wikidata.org/wiki/Q22080882",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lusaka_National_Park",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-MUCHINGA-001": {
+  "qid": "Q1264070",
+  "wikidata": "https://www.wikidata.org/wiki/Q1264070",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lavushi_Manda_National_Park",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": "Lavushi Manda National Park"
+ },
+ "ZM-NORTHERN-001": {
+  "qid": "Q651162",
+  "wikidata": "https://www.wikidata.org/wiki/Q651162",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Mweru_Wantipa",
+  "sitelinks": 23,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Mweru%20Wantipa.png"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-NORTHERN-002": {
+  "qid": "Q798283",
+  "wikidata": "https://www.wikidata.org/wiki/Q798283",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kalambo_Falls",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kalambo%20Falls.jpg"
+  ],
+  "commonsCategory": "Chutes de Kalambo"
+ },
+ "ZM-NORTHERN-003": {
+  "qid": "Q1074827",
+  "wikidata": "https://www.wikidata.org/wiki/Q1074827",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chisimba_Falls",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chisimba%20Falls.JPG"
+  ],
+  "commonsCategory": "Chisimba Falls"
+ },
+ "ZM-NORTHERN-004": {
+  "qid": "Q1673711",
+  "wikidata": "https://www.wikidata.org/wiki/Q1673711",
+  "wikipedia": "https://en.wikipedia.org/wiki/Isangano_National_Park",
+  "sitelinks": 13,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-NORTHERN-005": {
+  "qid": "Q7941478",
+  "wikidata": "https://www.wikidata.org/wiki/Q7941478",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chambeshi_Monument",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chambeshi%20Monument%2003.jpg"
+  ],
+  "commonsCategory": "Chambeshi Monument"
+ },
+ "ZM-NORTHWESTERN-001": {
+  "qid": "Q519328",
+  "wikidata": "https://www.wikidata.org/wiki/Q519328",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chavuma_Falls",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-NORTHWESTERN-002": {
+  "qid": "Q2564119",
+  "wikidata": "https://www.wikidata.org/wiki/Q2564119",
+  "wikipedia": "https://en.wikipedia.org/wiki/West_Lunga_National_Park",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": "West Lunga National Park"
+ },
+ "ZM-SOUTHERN-001": {
+  "qid": "Q43278",
+  "wikidata": "https://www.wikidata.org/wiki/Q43278",
+  "wikipedia": "https://en.wikipedia.org/wiki/Victoria_Falls",
+  "sitelinks": 111,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Cataratas%20Victoria%2C%20Zambia-Zimbabue%2C%202018-07-27%2C%20DD%2005.jpg"
+  ],
+  "commonsCategory": "Victoria Falls"
+ },
+ "ZM-SOUTHERN-002": {
+  "qid": "Q503514",
+  "wikidata": "https://www.wikidata.org/wiki/Q503514",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lochinvar_National_Park",
+  "sitelinks": 14,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lochinvar%20National%20Park.png"
+  ],
+  "commonsCategory": "Lochinvar National Park"
+ },
+ "ZM-SOUTHERN-003": {
+  "qid": "Q2943618",
+  "wikidata": "https://www.wikidata.org/wiki/Q2943618",
+  "wikipedia": "https://en.wikipedia.org/wiki/Livingstone_Museum",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Livingstone%20Museum%2C%20Livingstone%2C%20Zambia%20-%20200310.jpg"
+  ],
+  "commonsCategory": "Livingstone Museum, Zambia"
+ },
+ "ZM-WESTERN-001": {
+  "qid": "Q1471784",
+  "wikidata": "https://www.wikidata.org/wiki/Q1471784",
+  "wikipedia": "https://en.wikipedia.org/wiki/Liuwa_Plain_National_Park",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Safari%20Liuwa%20Sambia%20-%208215581739%20%28cropped%29.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lady%20Liuwa%2C%20Liuwa%20Plain%20National%20Park%2C%20November%202012.jpg"
+  ],
+  "commonsCategory": "Liuwa Plain National Park"
+ },
+ "ZM-WESTERN-002": {
+  "qid": "Q1650303",
+  "wikidata": "https://www.wikidata.org/wiki/Q1650303",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ngonye_Falls",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ngonye%20Falls.jpg"
+  ],
+  "commonsCategory": "Ngonye Falls"
+ },
+ "ZM-ZAMBIA-001": {
+  "qid": "Q503530",
+  "wikidata": "https://www.wikidata.org/wiki/Q503530",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sioma_Ngwezi_National_Park",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/NASA%20Barotse%20Floodplain%20compressed.JPG"
+  ],
+  "commonsCategory": "Sioma Ngwezi National Park"
+ },
+ "ZM-ZAMBIA-002": {
+  "qid": "Q673169",
+  "wikidata": "https://www.wikidata.org/wiki/Q673169",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lake_Bangweulu",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Bangweulu.jpg",
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Bangweulu%20NASA%20satellite%20photo.PNG"
+  ],
+  "commonsCategory": "Lake Bangweulu"
+ },
+ "ZM-ZAMBIA-003": {
+  "qid": "Q1417669",
+  "wikidata": "https://www.wikidata.org/wiki/Q1417669",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nsumbu_National_Park",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nsumbu%20-%20panoramio.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-004": {
+  "qid": "Q1461688",
+  "wikidata": "https://www.wikidata.org/wiki/Q1461688",
+  "wikipedia": "https://en.wikipedia.org/wiki/Itezhi-Tezhi_Dam",
+  "sitelinks": 12,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Itezhi-Tezhi%20Lake.png"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-005": {
+  "qid": "Q1462385",
+  "wikidata": "https://www.wikidata.org/wiki/Q1462385",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kafue_Gorge_Upper_Power_Station",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Eastern%20Kafue%20Flats%20in%20flood%202004.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-006": {
+  "qid": "Q1663267",
+  "wikidata": "https://www.wikidata.org/wiki/Q1663267",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ingombe_Ilede",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": "Ingombe Ilede"
+ },
+ "ZM-ZAMBIA-007": {
+  "qid": "Q1998450",
+  "wikidata": "https://www.wikidata.org/wiki/Q1998450",
+  "wikipedia": "https://en.wikipedia.org/wiki/North_Luangwa_National_Park",
+  "sitelinks": 17,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-008": {
+  "qid": "Q2918962",
+  "wikidata": "https://www.wikidata.org/wiki/Q2918962",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mumbuluma_Falls",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mumbuluma%20falls%20-%20lower%20falls.jpg"
+  ],
+  "commonsCategory": "Mumbuluma Falls"
+ },
+ "ZM-ZAMBIA-009": {
+  "qid": "Q3812559",
+  "wikidata": "https://www.wikidata.org/wiki/Q3812559",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kalambo_structure",
+  "sitelinks": 17,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Shaping%20marks%20on%20the%20upper%20surfaces%20of%20object%201033%20and%20on%20the%20underlying%20treetrunk.webp"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-010": {
+  "qid": "Q5208409",
+  "wikidata": "https://www.wikidata.org/wiki/Q5208409",
+  "wikipedia": "https://en.wikipedia.org/wiki/Dag_Hammarskj%C3%B6ld_Crash_Site_Memorial",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-011": {
+  "qid": "Q6703036",
+  "wikidata": "https://www.wikidata.org/wiki/Q6703036",
+  "wikipedia": "https://en.wikipedia.org/wiki/Lumangwe_Falls",
+  "sitelinks": 10,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lumangwe%20falls%20on%20the%20Kalungwishi%20river%20during%20the%20dry%20season%28September-October%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-012": {
+  "qid": "Q6935377",
+  "wikidata": "https://www.wikidata.org/wiki/Q6935377",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mumbwa_Caves",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-013": {
+  "qid": "Q6944658",
+  "wikidata": "https://www.wikidata.org/wiki/Q6944658",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mwanda_Peak",
+  "sitelinks": 6,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-014": {
+  "qid": "Q8539850",
+  "wikidata": "https://www.wikidata.org/wiki/Q8539850",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Mumpu",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZM-ZAMBIA-015": {
+  "qid": "Q16888311",
+  "wikidata": "https://www.wikidata.org/wiki/Q16888311",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kabwelume_Falls",
+  "sitelinks": 9,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kabwelume%20falls%20in%20the%20dry%20season.JPG"
+  ],
+  "commonsCategory": "Kabwelume Falls"
+ },
+ "ZM-ZAMBIA-016": {
+  "qid": "Q18386637",
+  "wikidata": "https://www.wikidata.org/wiki/Q18386637",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kafue_Flats",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Kafue%20Flats%2C%20Zambia%20%28MODIS%202021-04-05%29.jpg"
+  ],
+  "commonsCategory": "Kafue Flats"
+ },
+ "ZM-ZAMBIA-017": {
+  "qid": "Q21007716",
+  "wikidata": "https://www.wikidata.org/wiki/Q21007716",
+  "wikipedia": "https://en.wikipedia.org/wiki/FINDECO_House",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Downtown%20Lusaka.JPG"
+  ],
+  "commonsCategory": "Findeco House"
+ },
+ "ZW-BULAWAYO-001": {
+  "qid": "Q938685",
+  "wikidata": "https://www.wikidata.org/wiki/Q938685",
+  "wikipedia": "https://en.wikipedia.org/wiki/Khami",
+  "sitelinks": 39,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Khami.jpg"
+  ],
+  "commonsCategory": "Khami ruins"
+ },
+ "ZW-BULAWAYO-002": {
+  "qid": "Q2746929",
+  "wikidata": "https://www.wikidata.org/wiki/Q2746929",
+  "wikipedia": "https://en.wikipedia.org/wiki/Barbourfields_Stadium",
+  "sitelinks": 10,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-BULAWAYO-003": {
+  "qid": "Q7270821",
+  "wikidata": "https://www.wikidata.org/wiki/Q7270821",
+  "wikipedia": "https://en.wikipedia.org/wiki/Queens_Sports_Club",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-HARARE-001": {
+  "qid": "Q1658746",
+  "wikidata": "https://www.wikidata.org/wiki/Q1658746",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Sports_Stadium_(Zimbabwe)",
+  "sitelinks": 13,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-HARARE-002": {
+  "qid": "Q4113712",
+  "wikidata": "https://www.wikidata.org/wiki/Q4113712",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Gallery_of_Zimbabwe",
+  "sitelinks": 13,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/National%20Gallery%20Zimbabwe.jpg"
+  ],
+  "commonsCategory": "National Gallery of Zimbabwe"
+ },
+ "ZW-HARARE-003": {
+  "qid": "Q6971101",
+  "wikidata": "https://www.wikidata.org/wiki/Q6971101",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Botanic_Garden_(Zimbabwe)",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Euphorbia%20cooperi%2C%20Harare.jpg"
+  ],
+  "commonsCategory": "National Botanic Garden of Zimbabwe"
+ },
+ "ZW-HARARE-004": {
+  "qid": "Q6973056",
+  "wikidata": "https://www.wikidata.org/wiki/Q6973056",
+  "wikipedia": "https://en.wikipedia.org/wiki/National_Heroes%27_Acre",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nationalhelden-Denkmal%20%2840153835081%29.jpg"
+  ],
+  "commonsCategory": "Heroes Acre (Zimbabwe)"
+ },
+ "ZW-HARARE-005": {
+  "qid": "Q8071996",
+  "wikidata": "https://www.wikidata.org/wiki/Q8071996",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zimbabwe_Museum_of_Human_Sciences",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/1970s%20National%20Museum%20in%20Salisbury%2C%20Rhodesia%206847123932.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-MANICALAND-001": {
+  "qid": "Q152294",
+  "wikidata": "https://www.wikidata.org/wiki/Q152294",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mount_Nyangani",
+  "sitelinks": 28,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Nyangani%20from%20nyamuziwa%20source.jpg"
+  ],
+  "commonsCategory": "Mount Nyangani"
+ },
+ "ZW-MANICALAND-002": {
+  "qid": "Q1771023",
+  "wikidata": "https://www.wikidata.org/wiki/Q1771023",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mutare_Museum",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-MANICALAND-003": {
+  "qid": "Q3123675",
+  "wikidata": "https://www.wikidata.org/wiki/Q3123675",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mutarazi_Falls",
+  "sitelinks": 21,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mutarazi%20Falls00.jpg"
+  ],
+  "commonsCategory": "Mutarazi Falls"
+ },
+ "ZW-MANICALAND-004": {
+  "qid": "Q31776987",
+  "wikidata": "https://www.wikidata.org/wiki/Q31776987",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chimanimani_Mountains",
+  "sitelinks": 11,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Tucker%27s%20Falls%2C%20Chimanimani%2C%20Mozambique01.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-MASVINGO-001": {
+  "qid": "Q209217",
+  "wikidata": "https://www.wikidata.org/wiki/Q209217",
+  "wikipedia": "https://en.wikipedia.org/wiki/Great_Zimbabwe",
+  "sitelinks": 75,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Great-Zimbabwe-6.jpg"
+  ],
+  "commonsCategory": "Great Zimbabwe"
+ },
+ "ZW-MASVINGO-002": {
+  "qid": "Q595121",
+  "wikidata": "https://www.wikidata.org/wiki/Q595121",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gonarezhou_National_Park",
+  "sitelinks": 19,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Zimbabwe%20Gonarezhou%20Landscape%20Chilojo%20Cliffs.jpg"
+  ],
+  "commonsCategory": "Gonarezhou National Park"
+ },
+ "ZW-MATABELELAND-001": {
+  "qid": "Q1193888",
+  "wikidata": "https://www.wikidata.org/wiki/Q1193888",
+  "wikipedia": "https://en.wikipedia.org/wiki/Naletale",
+  "sitelinks": 7,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Naletale%20Ruins%20%285%29.jpg"
+  ],
+  "commonsCategory": "Naletale"
+ },
+ "ZW-MATABELELAND-002": {
+  "qid": "Q1640800",
+  "wikidata": "https://www.wikidata.org/wiki/Q1640800",
+  "wikipedia": "https://en.wikipedia.org/wiki/Victoria_Falls_National_Park",
+  "sitelinks": 25,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Victoria%20Falls%202012%2005%2024%201715%20%287421915682%29.jpg"
+  ],
+  "commonsCategory": "Victoria Falls"
+ },
+ "ZW-MATABELELAND-003": {
+  "qid": "Q4997271",
+  "wikidata": "https://www.wikidata.org/wiki/Q4997271",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bumbusi_National_Monument",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-MATABELELAND-004": {
+  "qid": "Q24235830",
+  "wikidata": "https://www.wikidata.org/wiki/Q24235830",
+  "wikipedia": "https://en.wikipedia.org/wiki/Zambezi_National_Park",
+  "sitelinks": 18,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Victoria%20Falls%202012%2005%2024%201629%20%287421900826%29.jpg"
+  ],
+  "commonsCategory": "Zambezi National Park"
+ },
+ "ZW-MATABELELAND-005": {
+  "qid": "Q31999072",
+  "wikidata": "https://www.wikidata.org/wiki/Q31999072",
+  "wikipedia": "https://en.wikipedia.org/wiki/Pomongwe_Cave",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-MIDLANDS-001": {
+  "qid": "Q24235837",
+  "wikidata": "https://www.wikidata.org/wiki/Q24235837",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mabura_Caves",
+  "sitelinks": 3,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-001": {
+  "qid": "Q398267",
+  "wikidata": "https://www.wikidata.org/wiki/Q398267",
+  "wikipedia": "https://en.wikipedia.org/wiki/Honde_Valley",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Honde%20Valley%20%283140413431%29.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-002": {
+  "qid": "Q478677",
+  "wikidata": "https://www.wikidata.org/wiki/Q478677",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nyanga_National_Park",
+  "sitelinks": 15,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Central%20nyanga%20np.jpg"
+  ],
+  "commonsCategory": "Nyanga National Park"
+ },
+ "ZW-ZIMBABWE-003": {
+  "qid": "Q693254",
+  "wikidata": "https://www.wikidata.org/wiki/Q693254",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mana_Pools_National_Park",
+  "sitelinks": 46,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/ZmbziRvr.jpg"
+  ],
+  "commonsCategory": "Mana Pools National Park"
+ },
+ "ZW-ZIMBABWE-004": {
+  "qid": "Q917429",
+  "wikidata": "https://www.wikidata.org/wiki/Q917429",
+  "wikipedia": "https://en.wikipedia.org/wiki/Matobo_Hills",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Balancing%20Rocks%20in%20Matopos%20National%20Park.jpg"
+  ],
+  "commonsCategory": "Matobo Hills"
+ },
+ "ZW-ZIMBABWE-005": {
+  "qid": "Q1075091",
+  "wikidata": "https://www.wikidata.org/wiki/Q1075091",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chizarira_National_Park",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-006": {
+  "qid": "Q1144585",
+  "wikidata": "https://www.wikidata.org/wiki/Q1144585",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ziwa",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ziwa%20ruins%20pitentrance.JPG"
+  ],
+  "commonsCategory": "Ziwa Ruins"
+ },
+ "ZW-ZIMBABWE-007": {
+  "qid": "Q1375934",
+  "wikidata": "https://www.wikidata.org/wiki/Q1375934",
+  "wikipedia": "https://en.wikipedia.org/wiki/Matusadona_National_Park",
+  "sitelinks": 12,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-008": {
+  "qid": "Q1571380",
+  "wikidata": "https://www.wikidata.org/wiki/Q1571380",
+  "wikipedia": "https://en.wikipedia.org/wiki/Hwange_National_Park",
+  "sitelinks": 27,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Down%20the%20water%20hole.jpg"
+  ],
+  "commonsCategory": "Hwange National Park"
+ },
+ "ZW-ZIMBABWE-009": {
+  "qid": "Q1737562",
+  "wikidata": "https://www.wikidata.org/wiki/Q1737562",
+  "wikipedia": "https://en.wikipedia.org/wiki/Kazuma_Pan_National_Park",
+  "sitelinks": 11,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-010": {
+  "qid": "Q1778838",
+  "wikidata": "https://www.wikidata.org/wiki/Q1778838",
+  "wikipedia": "https://en.wikipedia.org/wiki/Matobo_National_Park",
+  "sitelinks": 26,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Sunrise%20Matobo%20Zimbabwe.jpg"
+  ],
+  "commonsCategory": "Matobo National Park"
+ },
+ "ZW-ZIMBABWE-011": {
+  "qid": "Q2671557",
+  "wikidata": "https://www.wikidata.org/wiki/Q2671557",
+  "wikipedia": "https://en.wikipedia.org/wiki/Rufaro_Stadium",
+  "sitelinks": 9,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-012": {
+  "qid": "Q4850004",
+  "wikidata": "https://www.wikidata.org/wiki/Q4850004",
+  "wikipedia": "https://en.wikipedia.org/wiki/Balancing_rocks_of_Zimbabwe",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Balancing%20Rocks%20in%20Matopos%20National%20Park.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-013": {
+  "qid": "Q4855022",
+  "wikidata": "https://www.wikidata.org/wiki/Q4855022",
+  "wikipedia": "https://en.wikipedia.org/wiki/Bangala_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-014": {
+  "qid": "Q5101060",
+  "wikidata": "https://www.wikidata.org/wiki/Q5101060",
+  "wikipedia": "https://en.wikipedia.org/wiki/Chinhoyi_Caves",
+  "sitelinks": 16,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Chinhoyi%20caves%2C%20Zimbabwe.JPG"
+  ],
+  "commonsCategory": "Chinhoyi Caves"
+ },
+ "ZW-ZIMBABWE-015": {
+  "qid": "Q5623530",
+  "wikidata": "https://www.wikidata.org/wiki/Q5623530",
+  "wikipedia": "https://en.wikipedia.org/wiki/Gwenoro_Dam",
+  "sitelinks": 7,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-016": {
+  "qid": "Q6750403",
+  "wikidata": "https://www.wikidata.org/wiki/Q6750403",
+  "wikipedia": "https://en.wikipedia.org/wiki/Manjirenji_Dam",
+  "sitelinks": 4,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-017": {
+  "qid": "Q6785923",
+  "wikidata": "https://www.wikidata.org/wiki/Q6785923",
+  "wikipedia": "https://en.wikipedia.org/wiki/Matabeleland_Zambezi_Water_Project",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Lake%20Kariba.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-018": {
+  "qid": "Q6798647",
+  "wikidata": "https://www.wikidata.org/wiki/Q6798647",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mazowe_Dam",
+  "sitelinks": 8,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-019": {
+  "qid": "Q6799078",
+  "wikidata": "https://www.wikidata.org/wiki/Q6799078",
+  "wikipedia": "https://en.wikipedia.org/wiki/Mazvikadei_Dam",
+  "sitelinks": 8,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Mazwik%20Aerial.jpg"
+  ],
+  "commonsCategory": "Mazvikadei Dam"
+ },
+ "ZW-ZIMBABWE-020": {
+  "qid": "Q7105785",
+  "wikidata": "https://www.wikidata.org/wiki/Q7105785",
+  "wikipedia": "https://en.wikipedia.org/wiki/Osborne_Dam",
+  "sitelinks": 6,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Osborne%20spillway.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-021": {
+  "qid": "Q7798757",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798757",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thuli_Parks_and_Wildlife_Land",
+  "sitelinks": 5,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Thuli%20sa%20northx.JPG"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-022": {
+  "qid": "Q7798773",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798773",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thuli%E2%80%93Makwe_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-023": {
+  "qid": "Q7798774",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798774",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thuli%E2%80%93Manyange_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-024": {
+  "qid": "Q7798775",
+  "wikidata": "https://www.wikidata.org/wiki/Q7798775",
+  "wikipedia": "https://en.wikipedia.org/wiki/Thuli%E2%80%93Moswa_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-025": {
+  "qid": "Q24235818",
+  "wikidata": "https://www.wikidata.org/wiki/Q24235818",
+  "wikipedia": "https://en.wikipedia.org/wiki/Ngondoma_Dam",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Ngondoma%20Dam%20Spillway%20Aug%2018%2C%202014.jpg"
+  ],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-026": {
+  "qid": "Q24235934",
+  "wikidata": "https://www.wikidata.org/wiki/Q24235934",
+  "wikipedia": "https://en.wikipedia.org/wiki/Sebakwe_Dam",
+  "sitelinks": 5,
+  "p18": [],
+  "commonsCategory": ""
+ },
+ "ZW-ZIMBABWE-027": {
+  "qid": "Q108044157",
+  "wikidata": "https://www.wikidata.org/wiki/Q108044157",
+  "wikipedia": "https://en.wikipedia.org/wiki/Statue_of_David_Livingstone,_Victoria_Falls",
+  "sitelinks": 4,
+  "p18": [
+   "http://commons.wikimedia.org/wiki/Special:FilePath/Livingstone%20statue%20at%20Victoria%20Falls%2C%20Zimbabwean%20side.jpg"
+  ],
+  "commonsCategory": "Statue of David Livingstone, Victoria Falls, Zimbabwe"
+ }
+}

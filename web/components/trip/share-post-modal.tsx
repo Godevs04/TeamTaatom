@@ -29,6 +29,7 @@ import {
 } from "../../lib/post-share-chat";
 import { getFriendlyErrorMessage } from "../../lib/auth-errors";
 import { patchPostInLists } from "../../lib/post-list-queries";
+import { getPostCoverUrl } from "../../lib/post-utils";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -39,16 +40,6 @@ type SharePostModalProps = {
   post: Post;
   currentUserId?: string;
 };
-
-function previewImageUrl(post: Post): string {
-  return (
-    post.imageUrl ||
-    (Array.isArray(post.images) && post.images[0]) ||
-    post.thumbnailUrl ||
-    post.mediaUrl ||
-    ""
-  );
-}
 
 export function SharePostModal({ open, onClose, post, currentUserId }: SharePostModalProps) {
   const qc = useQueryClient();
@@ -85,7 +76,7 @@ export function SharePostModal({ open, onClose, post, currentUserId }: SharePost
 
   const displayUrl = shareUrl || getDefaultPostShareUrl({ _id: post._id, type: post.type });
   const shareText = post.caption ? `${post.caption}\n\n${displayUrl}` : displayUrl;
-  const img = previewImageUrl(post);
+  const img = getPostCoverUrl(post);
   const author = post.user?.fullName || post.user?.username || "Traveler";
 
   const suggestedQuery = useQuery({
