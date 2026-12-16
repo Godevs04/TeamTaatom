@@ -236,6 +236,10 @@ const createPage = async (req, res) => {
       return sendError(res, 'VALIDATION_FAILED', 'Community name must be 3-50 characters');
     }
 
+    if (bio && String(bio).trim().length > 300) {
+      return sendError(res, 'VALIDATION_FAILED', 'Bio cannot exceed 300 characters');
+    }
+
     // Parse features (may come as JSON string from FormData)
     let parsedFeatures = features;
     if (typeof features === 'string') {

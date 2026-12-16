@@ -181,7 +181,8 @@ const ConnectPageSchema = new Schema({
   bio: {
     type: String,
     trim: true,
-    maxlength: [250, 'Bio cannot exceed 250 characters'],
+    // Keep in sync with app/web community create + edit screens (300).
+    maxlength: [300, 'Bio cannot exceed 300 characters'],
     default: ''
   },
   features: {

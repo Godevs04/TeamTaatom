@@ -43,3 +43,15 @@ Excluded placeholder batches: `locale-import-batch-fr.csv`, `locale-import-batch
 - submerged feature: 9
 - name too long: 1
 - same as country: 8
+
+Flags: any answer can be passed up front (--letters, --env, --action, --images, --limit, --created-by, --yes), for example:
+
+
+bash backend/scripts/locale-import/locale-push.sh --letters A-D --env prod --action draft --images with
+
+Files
+
+locale-push.sh: the menu itself.
+push-helper.js (new): builds the letter table and the summaries.
+import-locales.js: the prod-env fix, plus two new options. One skips places already in the database; the other skips places that have no photos.
+For a first real push, I'd do one small letter (for example Q, 40 places) to Production as a draft and check it in the admin panel before doing the rest.

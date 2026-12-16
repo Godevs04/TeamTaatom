@@ -2,3 +2,4 @@
 .cache/
 # Downloaded Commons photos (GBs) — regenerable via fetch-commons-images.js
 templates/v2/images/
+templates/v2/push-logs/

@@ -25,6 +25,10 @@ const DRAFT = process.argv.includes('--draft');
 const SKIP_IMAGES = process.argv.includes('--skip-images');
 const FOLD_META = process.argv.includes('--fold-meta');
 const CHECK_DB = process.argv.includes('--check-db');
+// Skip (not fail) rows that already exist in the DB (name + countryCode + city) — makes re-runs safe.
+const SKIP_EXISTING = process.argv.includes('--skip-existing');
+// Skip (not fail) rows with no image files when images are required.
+const SKIP_NO_IMAGES = process.argv.includes('--skip-no-images');
 
 function arg(name, fallback = null) {
   const i = process.argv.indexOf(`--${name}`);
@@ -67,7 +71,9 @@ function loadEnvFile(file) {
     if ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'"))) {
       v = v.slice(1, -1);
     }
-    if (process.env[m[1]] === undefined) process.env[m[1]] = v;
+    // An explicitly chosen --env file overrides keys already loaded from backend/.env
+    // (otherwise --env .env.prod would silently keep the local MONGO_URL).
+    process.env[m[1]] = v;
   }
 }
 
@@ -377,7 +383,7 @@ async function main() {
   const report = {
     mode: APPLY ? 'APPLY' : 'DRY_RUN',
     csv: csvAbs,
-    totals: { ok: 0, fail: 0, warn: 0, imagesOk: 0, imagesFail: 0 },
+    totals: { ok: 0, fail: 0, warn: 0, skipped: 0, imagesOk: 0, imagesFail: 0, created: 0, uploaded: 0 },
     rows: [],
   };
 
@@ -386,7 +392,7 @@ async function main() {
   let buildMediaKey;
   let deleteObject;
 
-  if (APPLY || CHECK_DB) {
+  if (APPLY || CHECK_DB || SKIP_EXISTING) {
     if (!process.env.MONGO_URL) {
       console.error('MONGO_URL required for --apply / --check-db (use --env .env.prod)');
       process.exit(1);
@@ -428,7 +434,10 @@ async function main() {
       }
     }
 
-    if (!SKIP_IMAGES && imageRefs.length === 0) {
+    let skipReason = null;
+    if (!SKIP_IMAGES && imageRefs.length === 0 && SKIP_NO_IMAGES) {
+      skipReason = 'no images';
+    } else if (!SKIP_IMAGES && imageRefs.length === 0) {
       n.warnings.push('no images resolved (admin create normally requires ≥1 image)');
       if (APPLY) n.errors.push('at least one image required for apply (or use --skip-images)');
     }
@@ -442,14 +451,17 @@ async function main() {
       })
         .select('_id name isActive')
         .lean();
-      if (existing) {
+      if (existing && SKIP_EXISTING) {
+        skipReason = skipReason || `already in DB (${existing._id})`;
+      } else if (existing) {
         n.warnings.push(`possible duplicate of ${existing._id} (isActive=${existing.isActive})`);
       }
     }
 
     const rowReport = {
       sourceId: n.sourceId,
-      status: n.errors.length ? 'FAIL' : 'OK',
+      status: skipReason ? 'SKIP' : n.errors.length ? 'FAIL' : 'OK',
+      skipReason,
       errors: n.errors,
       warnings: n.warnings,
       mongoPreview: n.mongoDoc,
@@ -461,7 +473,9 @@ async function main() {
       })),
     };
 
-    if (n.errors.length) {
+    if (skipReason) {
+      report.totals.skipped += 1;
+    } else if (n.errors.length) {
       report.totals.fail += 1;
     } else {
       report.totals.ok += 1;
@@ -469,7 +483,7 @@ async function main() {
     }
 
     // APPLY
-    if (APPLY && n.errors.length === 0) {
+    if (APPLY && !skipReason && n.errors.length === 0) {
       const uploadedKeys = [];
       try {
         if (!SKIP_IMAGES) {
@@ -519,6 +533,8 @@ async function main() {
         const doc = await Locale.create(createPayload);
         rowReport.createdId = String(doc._id);
         rowReport.uploadedKeys = uploadedKeys;
+        report.totals.created += 1;
+        report.totals.uploaded += uploadedKeys.length;
       } catch (err) {
         rowReport.status = 'FAIL';
         rowReport.errors.push(`apply failed: ${err.message}`);
@@ -536,7 +552,7 @@ async function main() {
 
     report.rows.push(rowReport);
 
-    const flag = rowReport.status === 'OK' ? 'OK ' : 'FAIL';
+    const flag = rowReport.status === 'OK' ? 'OK ' : rowReport.status;
     console.log(
       `\n[${flag}] ${n.sourceId}  ${n.mongoDoc.name} (${n.mongoDoc.countryCode}/${n.mongoDoc.city})`,
     );
@@ -546,6 +562,7 @@ async function main() {
     );
     console.log(`  images: ${imageDetails.length}`);
     imageDetails.forEach((d) => console.log(`    - ${d.label} (${d.ok ? 'ok' : 'bad'})`));
+    if (skipReason) console.log(`  skipped: ${skipReason}`);
     n.errors.forEach((e) => console.log(`  ERROR: ${e}`));
     n.warnings.slice(0, 5).forEach((w) => console.log(`  warn: ${w}`));
   }
