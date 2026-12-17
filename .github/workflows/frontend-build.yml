@@ -76,9 +76,20 @@ jobs:
             MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "TAATOM: workflow run")
           fi
 
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$ACTOR" = "dependabot[bot]" ]; then
+          # Dependabot PRs + squash merges onto main (actor is often the merger, not the bot)
+          if [ "$ACTOR" = "dependabot[bot]" ] || [ "$ACTOR" = "dependabot" ]; then
             echo "message_ok=true" >> "$GITHUB_OUTPUT"
-            echo "✅ Dependabot PR; commit message validation skipped."
+            echo "✅ Dependabot actor; commit message validation skipped."
+            exit 0
+          fi
+          if echo "${HEAD_COMMIT_MESSAGE}" | grep -qi 'dependabot\[bot\]'; then
+            echo "message_ok=true" >> "$GITHUB_OUTPUT"
+            echo "✅ Dependabot co-author/body; commit message validation skipped."
+            exit 0
+          fi
+          if echo "$MSG" | grep -qE '^(Bump |build\(deps(-dev)?\): |chore\(deps(-dev)?\): )'; then
+            echo "message_ok=true" >> "$GITHUB_OUTPUT"
+            echo "✅ Dependabot-style dependency bump; commit message validation skipped."
             exit 0
           fi
           # Allow bypass
