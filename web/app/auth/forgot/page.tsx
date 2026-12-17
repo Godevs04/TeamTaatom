@@ -43,12 +43,12 @@ export default function ForgotPage() {
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-5">
         <div className="grid gap-2">
-          <label className="text-sm font-semibold text-slate-700">Email</label>
+          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Email</label>
           <Input
             {...form.register("email")}
             placeholder="you@example.com"
             autoComplete="email"
-            className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80"
+            className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.04]"
           />
           {form.formState.errors.email && (
             <p className="text-xs text-red-600">{form.formState.errors.email.message}</p>

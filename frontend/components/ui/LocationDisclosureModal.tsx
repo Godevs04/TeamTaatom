@@ -2,7 +2,7 @@ import React from 'react';
 import { View, StyleSheet, Modal, Text, Platform, ViewStyle, StyleProp } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useTheme } from '../../context/ThemeContext';
-import Animated, { SlideInDown, SlideOutDown } from 'react-native-reanimated';
+import Animated, { Easing, FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { getFontFamily } from '../../constants/typography';
 import { GlassButton } from './GlassButton';
 import { Ionicons } from '@expo/vector-icons';
@@ -122,8 +122,10 @@ export const LocationDisclosureModal = ({
         <BlurView intensity={25} tint="dark" style={StyleSheet.absoluteFill} />
         
         <Animated.View
-          entering={SlideInDown.duration(400).springify().damping(15)}
-          exiting={SlideOutDown.duration(200)}
+          entering={FadeInDown.duration(560)
+            .easing(Easing.bezier(0.22, 1, 0.36, 1))
+            .withInitialValues({ opacity: 0, transform: [{ translateY: -36 }] })}
+          exiting={FadeOutDown.duration(320).easing(Easing.in(Easing.cubic))}
           style={[
             styles.card,
             {

@@ -27,7 +27,7 @@ interface OptionsState {
 
 interface AlertContextType {
   showAlert: (title: string, message: string) => void;
-  showSuccess: (message: string, title?: string, onConfirm?: () => void) => void;
+  showSuccess: (message: string, title?: string, onConfirm?: () => void, confirmText?: string) => void;
   showError: (message: string, title?: string, onConfirm?: () => void) => void;
   showWarning: (message: string, title?: string, onConfirm?: () => void) => void;
   showInfo: (message: string, title?: string, onConfirm?: () => void) => void;
@@ -118,13 +118,14 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     showAlert: (title: string, message: string) => {
       showAlert({ title, message, type: 'info' });
     },
-    showSuccess: (message: string, title?: string, onConfirm?: () => void) => {
+    showSuccess: (message: string, title?: string, onConfirm?: () => void, confirmText?: string) => {
       // Success messages are typically user-friendly, but sanitize just in case
       const sanitizedMessage = sanitizeErrorMessage(message, 'AlertContext.showSuccess');
       showAlert({
         title: title || 'Success',
         message: sanitizedMessage,
         type: 'success',
+        confirmText: confirmText || 'OK',
         onConfirm: onConfirm ? () => { onConfirm(); hideAlert(); } : hideAlert,
       });
     },

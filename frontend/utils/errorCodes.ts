@@ -69,13 +69,17 @@ export const parseError = (error: any): { code: string; message: string; userMes
     const catalog = ERROR_CODES[code as keyof typeof ERROR_CODES];
     const message =
       error.response.data.error.message || catalog?.message || 'An error occurred';
-    // Prefer the API's specific message over generic catalog copy (e.g. BIZ_7001
-    // "Submissions are closed" instead of "This action is not allowed").
+    // Prefer the API's specific message over generic catalog copy (e.g. BIZ_7001 /
+    // invalid OTP) instead of the generic code text.
     const userMessage =
-      message && message !== catalog?.message
+      typeof message === 'string' &&
+      message.length > 0 &&
+      message.length < 240 &&
+      catalog &&
+      message !== catalog.message
         ? message
         : getErrorMessage(code, message);
-    
+
     return { code, message, userMessage };
   }
 
@@ -92,12 +96,32 @@ export const parseError = (error: any): { code: string; message: string; userMes
     };
   }
 
-  // Handle 400 with error message string (validation middleware fallback)
-  if (status === 400 && data?.message && typeof data.message === 'string') {
+  // Handle 400/404 with a user-facing message (legacy auth JSON uses string `error`)
+  if (status === 400 || status === 404) {
+    const legacyMessage =
+      (typeof data?.message === 'string' && data.message) ||
+      (typeof data?.error === 'string' && data.error) ||
+      '';
+    if (legacyMessage) {
+      return {
+        code: status === 404 ? 'RES_3001' : 'VAL_2001',
+        message: typeof data.error === 'string' ? data.error : 'Validation failed',
+        userMessage: legacyMessage === 'User not found'
+          ? 'No account found with this email. Please sign up again.'
+          : legacyMessage,
+      };
+    }
+  }
+
+  if (status === 429) {
+    const waitMessage =
+      (typeof data?.message === 'string' && data.message) ||
+      (typeof data?.error?.message === 'string' && data.error.message) ||
+      ERROR_CODES.RATE_5001.userMessage;
     return {
-      code: 'VAL_2001',
-      message: data.error || 'Validation failed',
-      userMessage: data.message,
+      code: 'RATE_5001',
+      message: 'Too many requests',
+      userMessage: waitMessage,
     };
   }
 

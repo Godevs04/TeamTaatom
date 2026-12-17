@@ -38,59 +38,69 @@ export default function CustomAlert({
   onClose,
 }: CustomAlertProps) {
   const { theme, isDark } = useTheme();
-  const [scaleValue] = React.useState(new Animated.Value(0));
+  const [scaleValue] = React.useState(new Animated.Value(0.96));
+  const [fadeValue] = React.useState(new Animated.Value(0));
 
   React.useEffect(() => {
     if (visible) {
-      Animated.spring(scaleValue, {
-        toValue: 1,
-        useNativeDriver: true,
-        tension: 100,
-        friction: 8,
-      }).start();
+      scaleValue.setValue(0.96);
+      fadeValue.setValue(0);
+      Animated.parallel([
+        Animated.spring(scaleValue, {
+          toValue: 1,
+          useNativeDriver: true,
+          tension: 78,
+          friction: 11,
+        }),
+        Animated.timing(fadeValue, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+      ]).start();
     } else {
-      scaleValue.setValue(0);
+      scaleValue.setValue(0.96);
+      fadeValue.setValue(0);
     }
-  }, [visible, scaleValue]);
+  }, [visible, scaleValue, fadeValue]);
 
-  const getIconName = () => {
+  const tone = (() => {
     switch (type) {
       case 'success':
-        return 'checkmark-circle';
+        return {
+          icon: 'checkmark' as const,
+          iconColor: '#0F6E8C',
+          badge: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(28, 115, 180, 0.10)',
+          ring: isDark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(28, 115, 180, 0.16)',
+        };
       case 'error':
-        return 'close-circle';
+        return {
+          icon: 'close' as const,
+          iconColor: '#C2413A',
+          badge: isDark ? 'rgba(248, 113, 113, 0.14)' : 'rgba(194, 65, 58, 0.10)',
+          ring: isDark ? 'rgba(248, 113, 113, 0.28)' : 'rgba(194, 65, 58, 0.16)',
+        };
       case 'warning':
-        return 'warning';
+        return {
+          icon: 'alert' as const,
+          iconColor: '#B45309',
+          badge: isDark ? 'rgba(251, 191, 36, 0.14)' : 'rgba(180, 83, 9, 0.10)',
+          ring: isDark ? 'rgba(251, 191, 36, 0.28)' : 'rgba(180, 83, 9, 0.16)',
+        };
       default:
-        return 'information-circle';
+        return {
+          icon: 'information' as const,
+          iconColor: '#1C73B4',
+          badge: isDark ? 'rgba(56, 189, 248, 0.14)' : 'rgba(28, 115, 180, 0.10)',
+          ring: isDark ? 'rgba(56, 189, 248, 0.28)' : 'rgba(28, 115, 180, 0.16)',
+        };
     }
-  };
+  })();
 
-  const getIconColor = () => {
-    switch (type) {
-      case 'success':
-        return '#4CAF50';
-      case 'error':
-        return '#F44336';
-      case 'warning':
-        return '#FF9800';
-      default:
-        return theme.colors.primary;
-    }
-  };
-
-  const getIconBgColor = () => {
-    switch (type) {
-      case 'success':
-        return 'rgba(76, 175, 80, 0.12)';
-      case 'error':
-        return 'rgba(244, 67, 54, 0.12)';
-      case 'warning':
-        return 'rgba(255, 152, 0, 0.12)';
-      default:
-        return isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.04)';
-    }
-  };
+  const messageParts = message
+    .split(/\n\n+/)
+    .map((part) => part.replace(/^📧\s*/, '').trim())
+    .filter(Boolean);
 
   const handleConfirm = () => {
     if (onConfirm) {
@@ -110,6 +120,8 @@ export default function CustomAlert({
     }
   };
 
+  const confirmIsDanger = type === 'error' && showCancel;
+
   return (
     <Modal
       visible={visible}
@@ -119,80 +131,103 @@ export default function CustomAlert({
     >
       <View style={styles.overlay}>
         <BlurView
-          intensity={isDark ? 55 : 45}
+          intensity={isDark ? 42 : 28}
           tint={isDark ? 'dark' : 'light'}
           style={StyleSheet.absoluteFill}
         />
-        
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: isDark ? 'rgba(6, 12, 22, 0.46)' : 'rgba(15, 23, 42, 0.22)' },
+          ]}
+        />
+
         <Animated.View
           style={[
             styles.alertContainer,
             {
-              backgroundColor: isDark ? 'rgba(24, 24, 28, 0.90)' : 'rgba(255, 255, 255, 0.92)',
-              borderColor: isDark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.45)',
+              backgroundColor: isDark ? 'rgba(10, 18, 32, 0.96)' : 'rgba(255, 255, 255, 0.96)',
+              borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
+              opacity: fadeValue,
               transform: [{ scale: scaleValue }],
             },
           ]}
         >
-          <BlurView
-            intensity={isDark ? 80 : 90}
-            tint={isDark ? 'dark' : 'light'}
-            style={[StyleSheet.absoluteFill, { borderRadius: 24 }]}
-          />
-          
           <View style={styles.contentWrapper}>
             <View style={styles.iconContainer}>
-              <View style={[styles.iconBadge, { backgroundColor: getIconBgColor() }]}>
-                <Ionicons
-                  name={getIconName()}
-                  size={32}
-                  color={getIconColor()}
-                />
+              <View
+                style={[
+                  styles.iconBadge,
+                  {
+                    backgroundColor: tone.badge,
+                    borderColor: tone.ring,
+                  },
+                ]}
+              >
+                <Ionicons name={tone.icon} size={22} color={tone.iconColor} />
               </View>
             </View>
-            
-            <Text style={[styles.title, { color: theme.colors.text }]}>
-              {title}
-            </Text>
-            
-            <Text style={[styles.message, { color: theme.colors.textSecondary }]}>
-              {message}
-            </Text>
-            
+
+            {title ? (
+              <Text style={[styles.title, { color: theme.colors.text }]}>
+                {title}
+              </Text>
+            ) : null}
+
+            {messageParts.map((part, index) => (
+              <Text
+                key={`${part}-${index}`}
+                style={[
+                  index === 0 ? styles.message : styles.hint,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
+                {part}
+              </Text>
+            ))}
+
             <View style={styles.buttonContainer}>
               {showCancel && (
                 <TouchableOpacity
                   style={[
                     styles.cancelButton,
-                    { 
-                      borderColor: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)',
-                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(0, 0, 0, 0.02)'
+                    {
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.12)' : 'rgba(15, 23, 42, 0.08)',
+                      backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.03)',
                     },
                   ]}
                   onPress={handleCancel}
-                  activeOpacity={0.7}
+                  activeOpacity={0.75}
+                  accessibilityRole="button"
+                  accessibilityLabel={cancelText}
                 >
                   <Text style={[styles.buttonText, { color: theme.colors.text }]}>
                     {cancelText}
                   </Text>
                 </TouchableOpacity>
               )}
-              
+
               <TouchableOpacity
                 style={styles.confirmButtonWrapper}
                 onPress={handleConfirm}
-                activeOpacity={0.8}
+                activeOpacity={0.86}
+                accessibilityRole="button"
+                accessibilityLabel={confirmText}
               >
-                <LinearGradient
-                  colors={['#50C878', '#1C73B4']}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
-                  style={styles.confirmButtonGradient}
-                >
-                  <Text style={styles.confirmButtonText}>
-                    {confirmText}
-                  </Text>
-                </LinearGradient>
+                {confirmIsDanger ? (
+                  <View style={[styles.confirmButtonGradient, styles.dangerButton]}>
+                    <Text style={styles.confirmButtonText}>{confirmText}</Text>
+                  </View>
+                ) : (
+                  <LinearGradient
+                    colors={['#1C73B4', '#38BDF8']}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={styles.confirmButtonGradient}
+                  >
+                    <Text style={styles.confirmButtonText}>{confirmText}</Text>
+                  </LinearGradient>
+                )}
               </TouchableOpacity>
             </View>
           </View>
@@ -207,59 +242,65 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 24,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+    paddingHorizontal: 28,
   },
   alertContainer: {
     width: '100%',
-    maxWidth: 320,
-    borderRadius: 24,
-    borderWidth: 1.5,
+    maxWidth: 332,
+    borderRadius: 28,
+    borderWidth: 1,
     overflow: 'hidden',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
-    shadowRadius: 15,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 18 },
+    shadowOpacity: 0.12,
+    shadowRadius: 28,
+    elevation: 8,
   },
   contentWrapper: {
-    padding: 24,
-    zIndex: 2,
+    paddingHorizontal: 22,
+    paddingTop: 26,
+    paddingBottom: 20,
   },
   iconContainer: {
     alignItems: 'center',
     marginBottom: 16,
   },
   iconBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 48,
+    height: 48,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: 20,
+    fontWeight: '600',
     textAlign: 'center',
     marginBottom: 8,
-    letterSpacing: 0.3,
+    letterSpacing: -0.4,
   },
   message: {
     fontSize: 14,
     textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 24,
+    lineHeight: 21,
+    marginBottom: 8,
+  },
+  hint: {
+    fontSize: 13,
+    textAlign: 'center',
+    lineHeight: 19,
+    marginBottom: 8,
   },
   buttonContainer: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
+    marginTop: 14,
   },
   confirmButtonWrapper: {
     flex: 1,
-    height: 46,
-    borderRadius: 14,
+    height: 50,
+    borderRadius: 16,
     overflow: 'hidden',
   },
   confirmButtonGradient: {
@@ -267,22 +308,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  dangerButton: {
+    backgroundColor: '#C2413A',
+  },
   confirmButtonText: {
     color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-    letterSpacing: 0.3,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: -0.1,
   },
   cancelButton: {
     flex: 1,
     borderWidth: 1,
-    height: 46,
-    borderRadius: 14,
+    height: 50,
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
   buttonText: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
   },
 });
