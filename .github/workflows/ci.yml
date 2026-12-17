@@ -16,6 +16,7 @@ on:
       - 'web/**'
       - 'backend/**'
       - 'SuperAdmin/**'
+      - '.github/workflows/**'
   pull_request:
     branches: [main, develop]
     paths:
@@ -23,6 +24,7 @@ on:
       - 'web/**'
       - 'backend/**'
       - 'SuperAdmin/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 env:
@@ -65,8 +67,17 @@ jobs:
             MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "TAATOM: workflow run")
           fi
 
-          if [ "$EVENT_NAME" = "pull_request" ] && [ "$ACTOR" = "dependabot[bot]" ]; then
-            echo "✅ Dependabot PR; validation skipped."
+          # Dependabot PRs + squash merges onto main (actor is often the merger, not the bot)
+          if [ "$ACTOR" = "dependabot[bot]" ] || [ "$ACTOR" = "dependabot" ]; then
+            echo "✅ Dependabot actor; validation skipped."
+            exit 0
+          fi
+          if echo "${HEAD_COMMIT_MESSAGE}" | grep -qi 'dependabot\[bot\]'; then
+            echo "✅ Dependabot co-author/body; validation skipped."
+            exit 0
+          fi
+          if echo "$MSG" | grep -qE '^(Bump |build\(deps(-dev)?\): |chore\(deps(-dev)?\): )'; then
+            echo "✅ Dependabot-style dependency bump; validation skipped."
             exit 0
           fi
           if echo "$MSG" | grep -qi '\[skip validation\]'; then
