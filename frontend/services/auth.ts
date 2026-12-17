@@ -63,7 +63,11 @@ export interface AuthResponse {
 // Sign up user
 export const signUp = async (data: SignUpData): Promise<AuthResponse> => {
   try {
-    const response = await api.post('/api/v1/auth/signup', data);
+    const response = await api.post('/api/v1/auth/signup', {
+      ...data,
+      email: data.email.trim().toLowerCase(),
+      username: data.username.trim().toLowerCase(),
+    });
     return response.data;
   } catch (error: any) {
     // Use error code parser for user-friendly messages
@@ -79,7 +83,7 @@ export const signUp = async (data: SignUpData): Promise<AuthResponse> => {
 // Check username availability
 export const checkUsernameAvailability = async (username: string): Promise<{ available?: boolean; error?: string }> => {
   try {
-    const response = await api.get('/api/v1/auth/check-username', { params: { username } });
+    const response = await api.get('/api/v1/auth/check-username', { params: { username: username.trim().toLowerCase() } });
     
     // Backend returns { success: boolean, available: boolean }
     const data = response.data;
@@ -308,6 +312,28 @@ export const getUserFromStorage = async (): Promise<UserType | null> => {
     logger.error('getUserFromStorage', error);
     return null;
   }
+};
+
+/**
+ * Local user blob, or a recovered session from the auth token.
+ * Profile used to treat a missing/unreadable blob as logged-out even when
+ * the token was still valid, which flashed the Sign In screen.
+ */
+export const resolveStoredUser = async (): Promise<UserType | null> => {
+  const storedUser = await getUserFromStorage();
+  if (storedUser?._id) return storedUser;
+
+  try {
+    if (!isWeb) {
+      const token = await getCachedAuthToken();
+      if (!token) return null;
+    }
+    const current = await getCurrentUser();
+    if (current && current !== 'network-error') return current;
+  } catch (error) {
+    logger.error('resolveStoredUser', error);
+  }
+  return storedUser;
 };
 
 // Check if user is authenticated

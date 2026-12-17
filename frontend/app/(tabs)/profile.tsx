@@ -27,7 +27,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { useAlert } from '../../context/AlertContext';
 import NavBar from '../../components/NavBar';
-import { getUserFromStorage, signOut, saveUserToStorage } from '../../services/auth';
+import { resolveStoredUser, signOut, saveUserToStorage } from '../../services/auth';
+import { getCachedAuthToken } from '../../utils/authTokenCache';
 import { getProfile, getTravelMapData } from '../../services/profile';
 import { getUserPosts, getShorts, getUserShorts, getPostById, deletePost, deleteShort } from '../../services/posts';
 import { savedEvents } from '../../utils/savedEvents';
@@ -492,8 +493,8 @@ export default function ProfileScreen() {
     
     try {
       const startTime = Date.now();
-      const userData = await getUserFromStorage();
-      logger.debug('getUserFromStorage:', userData);
+      const userData = await resolveStoredUser();
+      logger.debug('resolveStoredUser:', userData);
       
       if (!isMountedRef.current) return;
       
@@ -740,7 +741,7 @@ export default function ProfileScreen() {
     
     const initializeProfile = async () => {
       try {
-        const userData = await getUserFromStorage();
+        const userData = await resolveStoredUser();
         if (!isMountedRef.current) return;
         if (!userData) {
           setCheckingUser(false);
@@ -1268,9 +1269,29 @@ export default function ProfileScreen() {
   }, [params.editProfile]);
 
   useEffect(() => {
-    if (!checkingUser && !user) {
+    if (checkingUser || user) return;
+
+    let cancelled = false;
+    (async () => {
+      const recovered = await resolveStoredUser();
+      if (cancelled || !isMountedRef.current) return;
+      if (recovered) {
+        setUser(recovered);
+        return;
+      }
+
+      // A valid token means the session is still alive. Stay on Profile and
+      // let Retry recover instead of flashing Sign In and bouncing Home.
+      const token = await getCachedAuthToken();
+      if (cancelled || !isMountedRef.current) return;
+      if (token) return;
+
       router.replace('/(auth)/signin');
-    }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [checkingUser, user, router]);
 
   const handleRefresh = useCallback(async () => {

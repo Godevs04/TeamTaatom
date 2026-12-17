@@ -9,6 +9,17 @@ const { sendError, sendSuccess } = require('../utils/errorCodes');
 const { generateSignedUrl, resolveProfileImages } = require('../services/mediaService');
 const { getUserFollowCounts } = require('../utils/followCounts');
 const { TAATOM_OFFICIAL_USER_ID, TAATOM_OFFICIAL_USER } = require('../constants/taatomOfficial');
+const { normalizeAuthEmail, normalizeAuthUsername } = require('../utils/authEmail');
+
+const sendSignupOtp = async (email, otp, fullName) => {
+  try {
+    await sendOTPEmail(email, otp, fullName);
+    return true;
+  } catch (error) {
+    logger.error('Signup OTP email failed:', error);
+    return false;
+  }
+};
 
 // Google OAuth client
 const googleClient = new OAuth2Client(
@@ -35,36 +46,49 @@ const signup = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Validation failed', { validationErrors: errors.array() });
     }
 
-    const { fullName, username, email, password, termsAccepted } = req.body;
+    const fullName = req.body.fullName;
+    const username = normalizeAuthUsername(req.body.username);
+    const email = normalizeAuthEmail(req.body.email);
+    const { password, termsAccepted } = req.body;
 
     if (termsAccepted !== true && termsAccepted !== 'true') {
       return sendError(res, 'VAL_2001', 'You must accept the Terms & Conditions to create an account');
     }
 
-    // Check if user already exists (email or username)
-    const existingUser = await User.findOne({
-      $or: [{ email }, { username }]
-    });
-    if (existingUser) {
-      const isSameEmail = existingUser.email === email;
-      if (existingUser.isVerified) {
-        const errorCode = isSameEmail ? 'RES_3003' : 'RES_3004';
-        const message = isSameEmail
-          ? 'An account with this email already exists and is verified'
-          : 'Username already exists';
-        return sendError(res, errorCode, message);
-      } else {
-        // User exists but not verified, resend OTP
-        const otp = existingUser.generateOTP();
-        await existingUser.save();
-        
-        await sendOTPEmail(email, otp, fullName);
-        
-        return res.status(200).json({
-          message: 'Account exists but not verified. New OTP sent to your email',
-          email: email
-        });
+    // Email match first. Never treat a username-only hit as "same pending signup":
+    // that used to resend OTP onto a different unverified account while the client
+    // navigated to verify with the new email, which then 404'd.
+    const existingByEmail = await User.findOne({ email });
+    if (existingByEmail) {
+      if (existingByEmail.isVerified) {
+        return sendError(res, 'RES_3003', 'An account with this email already exists and is verified');
       }
+
+      if (username && username !== existingByEmail.username) {
+        const usernameOwner = await User.findOne({ username });
+        if (usernameOwner && String(usernameOwner._id) !== String(existingByEmail._id)) {
+          return sendError(res, 'RES_3004', 'Username already exists');
+        }
+        existingByEmail.username = username;
+      }
+      if (fullName) existingByEmail.fullName = fullName;
+      if (password) existingByEmail.password = password;
+
+      const otp = existingByEmail.generateOTP();
+      await existingByEmail.save();
+      const emailed = await sendSignupOtp(existingByEmail.email, otp, existingByEmail.fullName || fullName);
+
+      return res.status(200).json({
+        message: emailed
+          ? 'Account exists but not verified. New OTP sent to your email'
+          : 'Account exists but not verified. We could not send the email just now. Please tap Resend OTP.',
+        email: existingByEmail.email
+      });
+    }
+
+    const existingByUsername = await User.findOne({ username });
+    if (existingByUsername) {
+      return sendError(res, 'RES_3004', 'Username already exists');
     }
 
     // Create new user (Apple Guideline 1.2 - store Terms acceptance)
@@ -80,14 +104,24 @@ const signup = async (req, res) => {
     const otp = user.generateOTP();
     await user.save();
 
-    // Send OTP email
-    await sendOTPEmail(email, otp, fullName);
+    const emailed = await sendSignupOtp(email, otp, fullName);
 
-    return sendSuccess(res, 201, 'Signup successful, please verify OTP sent to your email', { email });
+    return sendSuccess(
+      res,
+      201,
+      emailed
+        ? 'Signup successful, please verify OTP sent to your email'
+        : 'Account created. We could not send the verification email just now. Please tap Resend OTP.',
+      { email }
+    );
 
   } catch (error) {
     if (error?.code === 11000) {
-      return sendError(res, 'VAL_2001', 'An account with this email already exists. Please sign in or use a different email.');
+      const key = error.keyPattern || {};
+      if (key.username) {
+        return sendError(res, 'RES_3004', 'Username already exists');
+      }
+      return sendError(res, 'RES_3003', 'An account with this email already exists. Please sign in or use a different email.');
     }
     logger.error('Signup error:', error);
     return sendError(res, 'SRV_6001', 'Error creating account');
@@ -107,31 +141,23 @@ const verifyOTP = async (req, res) => {
       });
     }
 
-    const { email, otp } = req.body;
+    const email = normalizeAuthEmail(req.body.email);
+    const otp = String(req.body.otp || '').trim();
 
     // Find user
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(404).json({
-        error: 'User not found',
-        message: 'No account found with this email'
-      });
+      return sendError(res, 'RES_3001', 'No account found with this email. Please sign up again.');
     }
 
     // Check if already verified
     if (user.isVerified) {
-      return res.status(400).json({
-        error: 'Already verified',
-        message: 'This account is already verified'
-      });
+      return sendError(res, 'VAL_2001', 'This account is already verified. Please sign in.');
     }
 
     // Verify OTP
     if (!user.verifyOTP(otp)) {
-      return res.status(400).json({
-        error: 'Invalid OTP',
-        message: 'The OTP is invalid or has expired'
-      });
+      return sendError(res, 'VAL_2001', 'The OTP is invalid or has expired');
     }
 
     // Update user as verified and clear OTP
@@ -163,40 +189,33 @@ const verifyOTP = async (req, res) => {
 // @access  Public
 const resendOTP = async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = normalizeAuthEmail(req.body.email);
 
     if (!email) {
-      return res.status(400).json({
-        error: 'Email required',
-        message: 'Email is required to resend OTP'
-      });
+      return sendError(res, 'VAL_2001', 'Email is required to resend OTP');
     }
 
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(404).json({
-        error: 'User not found',
-        message: 'No account found with this email'
-      });
+      return sendError(res, 'RES_3001', 'No account found with this email. Please sign up again.');
     }
 
     if (user.isVerified) {
-      return res.status(400).json({
-        error: 'Already verified',
-        message: 'This account is already verified'
-      });
+      return sendError(res, 'VAL_2001', 'This account is already verified. Please sign in.');
     }
 
     // Generate new OTP
     const otp = user.generateOTP();
     await user.save();
 
-    // Send OTP email
-    await sendOTPEmail(email, otp, user.fullName);
+    const emailed = await sendSignupOtp(user.email, otp, user.fullName);
+    if (!emailed) {
+      return sendError(res, 'SRV_6003', 'Could not send the verification email. Please try again.');
+    }
 
     res.status(200).json({
       message: 'New OTP sent to your email',
-      email: email
+      email: user.email
     });
 
   } catch (error) {
@@ -406,7 +425,8 @@ const googleSignIn = async (req, res) => {
       });
     }
 
-    const { sub: googleId, email, name, picture } = payload;
+    const { sub: googleId, name, picture } = payload;
+    const email = normalizeAuthEmail(payload.email);
 
     // Check if user already exists
     let user = await User.findOne({ email });

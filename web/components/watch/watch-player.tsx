@@ -20,7 +20,11 @@ import {
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 
-export type WatchPlayerSchedule = { slots?: AdSlot[] } | null | undefined;
+export type WatchPlayerSchedule = {
+  slots?: AdSlot[];
+  /** When set, do not rebuild slots from duration (8h re-watch window). */
+  adsSuppressedUntil?: string | null;
+} | null | undefined;
 
 type WatchPlayerProps = {
   videoUrl: string;
@@ -76,6 +80,7 @@ export function WatchPlayer({
   const [playerEpoch, setPlayerEpoch] = React.useState(0);
 
   const slots = React.useMemo(() => {
+    if (adSchedule?.adsSuppressedUntil) return [];
     const fromApi = adSchedule?.slots;
     const built =
       Array.isArray(fromApi) && fromApi.length

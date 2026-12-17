@@ -111,7 +111,7 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
           variant: "default",
         });
         if (ok) {
-          router.push(`/auth/verify-otp?email=${encodeURIComponent(values.email)}`);
+          router.push(`/auth/verify-otp?email=${encodeURIComponent(values.email.trim().toLowerCase())}`);
         }
         return;
       }
@@ -130,7 +130,7 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
   if (user?._id) return null;
 
   return (
-    <div className="landing-bg relative w-full overflow-hidden">
+    <div className="auth-atmosphere relative w-full overflow-hidden">
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/40 via-transparent to-white/30" />
 
       {/* Hero */}
@@ -224,7 +224,7 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.6, ease: easeOut, delay: 0.15 }}
-            className="ui-panel w-full max-w-md scroll-mt-28 rounded-[1.75rem] border border-slate-200/90 p-6 shadow-premium sm:p-8"
+            className="w-full max-w-md scroll-mt-28 rounded-[1.75rem] border border-slate-200/80 bg-white/80 p-6 shadow-premium backdrop-blur-xl dark:border-white/10 dark:bg-[#0A1220]/80 sm:p-8"
           >
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -232,33 +232,33 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
               transition={{ delay: 0.35, duration: 0.45, ease: easeOut }}
             >
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Welcome back</p>
-              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-slate-950 sm:text-[1.65rem]">
+              <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[1.65rem]">
                 Sign in to Taatom
               </h2>
-              <p className="mt-1 text-sm text-slate-500">Pick up where you left off on web.</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pick up where you left off.</p>
             </motion.div>
 
             <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 grid gap-5">
               <div className="grid gap-2">
-                <label className="text-sm font-semibold text-slate-700">Email</label>
+                <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Email or username</label>
                 <Input
                   {...form.register("email")}
                   placeholder="you@example.com"
                   autoComplete="email"
-                  className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80"
+                  className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.04]"
                 />
                 {form.formState.errors.email && (
                   <p className="text-xs text-red-600">{form.formState.errors.email.message}</p>
                 )}
               </div>
               <div className="grid gap-2">
-                <label className="text-sm font-semibold text-slate-700">Password</label>
+                <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Password</label>
                 <div className="relative">
                   <Input
                     {...form.register("password")}
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
-                    className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 pr-11"
+                    className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 pr-11 dark:border-white/10 dark:bg-white/[0.04]"
                   />
                   <button
                     type="button"

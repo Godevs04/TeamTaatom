@@ -52,8 +52,15 @@ export function isVerifyRequiredError(error: unknown): boolean {
 export function getFriendlyAuthErrorMessage(error: unknown): string {
   if (isAxiosError(error)) {
     const status = error.response?.status;
-    const data = error.response?.data as { message?: string; error?: string } | undefined;
-    const serverMessage = data?.message ?? data?.error;
+    const data = error.response?.data as { message?: string; error?: string | { message?: string } } | undefined;
+    const nested = getNestedApiMessage(error.response?.data);
+    const flat =
+      typeof data?.message === "string"
+        ? data.message
+        : typeof data?.error === "string"
+          ? data.error
+          : undefined;
+    const serverMessage = nested ?? flat;
 
     if (typeof serverMessage === "string" && serverMessage.length > 0 && serverMessage.length < 200) {
       // Prefer backend message if it looks user-facing (short, no stack traces)
@@ -67,6 +74,8 @@ export function getFriendlyAuthErrorMessage(error: unknown): string {
         return "Please check your details and try again.";
       case 401:
         return "Invalid email or password. Please try again.";
+      case 404:
+        return "No account found with this email. Please sign up again.";
       case 409:
         return "This email or username is already registered. Try signing in or use a different email.";
       case 429:

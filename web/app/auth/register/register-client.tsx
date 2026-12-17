@@ -214,7 +214,7 @@ export default function RegisterClient() {
       return;
     }
     try {
-      await authSignUp({
+      const created = await authSignUp({
         fullName: values.fullName,
         username: values.username,
         email: values.email,
@@ -225,7 +225,8 @@ export default function RegisterClient() {
       if (typeof window !== "undefined") {
         sessionStorage.setItem(STORAGE_KEYS.webOnboardingAfterVerify, "1");
       }
-      router.replace(`/auth/verify-otp?email=${encodeURIComponent(values.email)}`);
+      const verifyEmail = created?.email || created?.data?.email || values.email.trim().toLowerCase();
+      router.replace(`/auth/verify-otp?email=${encodeURIComponent(verifyEmail)}`);
     } catch (e: unknown) {
       toast.error(getFriendlyAuthErrorMessage(e));
     }
@@ -239,7 +240,7 @@ export default function RegisterClient() {
       <AuthPageShell
         cardEyebrow="Join us"
         cardTitle="Create your account"
-        cardSubtitle="A few details and you’re ready to explore Taatom on the web."
+        cardSubtitle="A few details and you’re ready to explore."
       >
         <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
           <div className="grid gap-2">
@@ -272,7 +273,7 @@ export default function RegisterClient() {
             {form.formState.errors.username && (
               <p className="text-xs text-red-600">{form.formState.errors.username.message}</p>
             )}
-            {isCheckingUsername && <p className="text-xs text-amber-600">Checking availability…</p>}
+            {isCheckingUsername && <p className="text-xs text-slate-500">Checking availability…</p>}
             {!form.formState.errors.username && usernameAvailable === true && (
               <p className="text-xs text-green-600">Username is available!</p>
             )}
@@ -342,35 +343,51 @@ export default function RegisterClient() {
           </div>
 
           <div className="space-y-2">
-            <label className="flex cursor-pointer items-start gap-3">
-              <input
-                type="checkbox"
-                {...form.register("termsAccepted")}
-                className="mt-1 h-4 w-4 rounded border-slate-300 text-primary"
-              />
-              <span className="text-sm text-slate-600">
-                I accept the{" "}
-                <button
-                  type="button"
-                  onClick={() => setTermsPopupOpen(true)}
-                  className="font-semibold text-primary hover:underline"
-                >
-                  Terms &amp; Conditions
-                </button>
-                . No objectionable, abusive, sexual, violent, hateful, or illegal content. Violations may result in
-                suspension.
-              </span>
-            </label>
+            <div
+              className={`rounded-2xl border px-3.5 py-3.5 transition-colors ${
+                termsAccepted
+                  ? "border-primary/25 bg-primary/[0.04] dark:border-sky-400/30 dark:bg-sky-400/[0.06]"
+                  : "border-slate-200/90 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.03]"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <input
+                  id="terms-accepted"
+                  type="checkbox"
+                  {...form.register("termsAccepted")}
+                  aria-label="I accept the Terms and Conditions"
+                  className="mt-0.5 h-[18px] w-[18px] shrink-0 rounded-[5px] border-slate-300 text-primary accent-[#1C73B4] dark:border-slate-500"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium leading-5 text-slate-800 dark:text-slate-100">
+                    <label htmlFor="terms-accepted" className="cursor-pointer">
+                      I accept the{" "}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setTermsPopupOpen(true)}
+                      className="font-semibold text-primary hover:underline"
+                    >
+                      Terms &amp; Conditions
+                    </button>
+                  </p>
+                  <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
+                    No objectionable, abusive, sexual, violent, hateful, or illegal content is allowed. Violations will
+                    result in suspension.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setTermsPopupOpen(true)}
+                    className="mt-2 text-xs font-semibold text-taatom-link hover:underline"
+                  >
+                    View full terms
+                  </button>
+                </div>
+              </div>
+            </div>
             {form.formState.errors.termsAccepted && (
               <p className="text-xs text-red-600">{form.formState.errors.termsAccepted.message}</p>
             )}
-            <button
-              type="button"
-              onClick={() => setTermsPopupOpen(true)}
-              className="text-xs font-semibold text-taatom-link hover:underline"
-            >
-              View full Terms →
-            </button>
           </div>
 
           <motion.div whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.99 }} transition={{ duration: 0.2 }}>

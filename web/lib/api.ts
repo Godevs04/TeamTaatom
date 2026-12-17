@@ -47,7 +47,7 @@ export async function authSignUp(input: {
   termsAccepted?: boolean;
 }) {
   const res = await api.post("/auth/signup", { ...input, termsAccepted: input.termsAccepted ?? true });
-  return res.data as { success?: boolean; message?: string };
+  return res.data as { success?: boolean; message?: string; email?: string; data?: { email?: string } };
 }
 
 export async function authVerifyOtp(input: { email: string; otp: string }) {

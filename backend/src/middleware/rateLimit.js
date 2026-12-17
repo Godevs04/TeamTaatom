@@ -200,9 +200,46 @@ const createIPLimiter = (maxRequests = 100, windowMs = 15 * 60 * 1000) => {
 // Endpoint-specific limiters
 const endpointLimiters = {
   // Auth endpoints
-  signup: createIPLimiter(5, 15 * 60 * 1000), // 5 signups per 15 minutes per IP
+  signup: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Too many requests',
+      message: 'Too many signup attempts. Please wait a few minutes and try again.',
+    },
+    keyGenerator: ipKeyGenerator,
+    skipSuccessfulRequests: false,
+    store: new ResilientRedisStore('signup'),
+  }),
   signin: createIPLimiter(10, 15 * 60 * 1000), // 10 signins per 15 minutes per IP
-  otp: strictLimiter, // 5 OTP requests per 15 minutes per IP
+  otp: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 8,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Too many requests',
+      message: 'Too many OTP resend attempts. Please wait a few minutes and try again.',
+    },
+    keyGenerator: ipKeyGenerator,
+    skipSuccessfulRequests: false,
+    store: new ResilientRedisStore('otp-resend'),
+  }),
+  otpVerify: rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+      error: 'Too many requests',
+      message: 'Too many OTP attempts. Please wait a few minutes and try again.',
+    },
+    keyGenerator: ipKeyGenerator,
+    skipSuccessfulRequests: true,
+    store: new ResilientRedisStore('otp-verify'),
+  }),
   passwordReset: strictLimiter, // 5 password resets per 15 minutes per IP
   
   // Post endpoints

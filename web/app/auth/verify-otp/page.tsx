@@ -3,8 +3,8 @@ import VerifyOtpClient from "./verify-otp-client";
 
 function VerifyOtpFallback() {
   return (
-    <div className="mx-auto grid max-w-md gap-6 py-10">
-      <div className="h-64 animate-pulse rounded-2xl bg-muted" />
+    <div className="auth-atmosphere flex min-h-[calc(100vh-3.5rem)] items-center justify-center">
+      <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
     </div>
   );
 }

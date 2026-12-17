@@ -966,9 +966,36 @@ function RootLayoutInner() {
         // Will navigate to signin in the else block below
         return;
       }
+
+      // Login writes token/userData and replaces to Home, but root auth state
+      // can still be false until the next periodic check. Rehydrate immediately
+      // so a Profile recovery is not treated as a signed-out session.
+      if (isAuthenticated === false && hasAuthData && !sessionExpired) {
+        try {
+          const restored = await initializeAuth();
+          if (restored && restored !== 'network-error') {
+            setIsAuthenticated(true);
+            setIsOffline(false);
+            return;
+          }
+          if (restored === 'network-error') {
+            setIsAuthenticated(true);
+            setIsOffline(true);
+            return;
+          }
+        } catch (restoreError) {
+          logger.debug('[Navigation] Failed to rehydrate auth after login:', restoreError);
+        }
+      }
       
       if (isAuthenticated && hasAuthData) {
         let user = await getUserFromStorage();
+        if (!user) {
+          const recovered = await getCurrentUser();
+          if (recovered && recovered !== 'network-error') {
+            user = recovered;
+          }
+        }
         let profileVersion =
           typeof user?.profileOnboardingVersion === 'number' ? user.profileOnboardingVersion : 0;
 

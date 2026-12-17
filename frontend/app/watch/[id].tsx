@@ -254,6 +254,27 @@ export default function WatchDetailScreen() {
     }
   }, [id]);
 
+  // Reset ad / preroll state whenever the watched video changes. Expo Router can
+  // reuse this screen for /watch/:id → /watch/:otherId; without a reset,
+  // prerollDoneRef stays true and the next video (often an event entry) never
+  // runs ads even though the schedule is identical to a normal upload.
+  useEffect(() => {
+    prerollDoneRef.current = false;
+    firedSlotsRef.current = new Set();
+    adWindowMarkedRef.current = false;
+    endedRef.current = false;
+    autoOpenedCommentsRef.current = false;
+    setPrerollGateOpen(false);
+    setAdsAllowed(false);
+    setAdBusy(false);
+    setPaused(true);
+    setPost(null);
+    setLoadError(null);
+    setLoading(true);
+    setDuration(0);
+    setPlayerEpoch((n) => n + 1);
+  }, [id]);
+
   useEffect(() => {
     fetchVideo();
   }, [fetchVideo]);
@@ -394,9 +415,15 @@ export default function WatchDetailScreen() {
   }, [publishClock, bumpChrome]);
 
   const runPreroll = useCallback(async () => {
-    if (prerollDoneRef.current) return;
+    if (prerollDoneRef.current || !post) return;
     const pre = schedule.find((s) => s.atSeconds === 0);
     if (!pre) {
+      // Schedule can be empty while adsAllowed is still resolving, or when the
+      // 8h window suppresses ads. Only open the gate for a real "no preroll" case.
+      const suppressed = !!(post as any)?.adSchedule?.adsSuppressedUntil;
+      if (!adsAllowed && !suppressed) {
+        return;
+      }
       prerollDoneRef.current = true;
       setPrerollGateOpen(true);
       setPaused(false);
@@ -413,13 +440,13 @@ export default function WatchDetailScreen() {
     prerollDoneRef.current = true;
     endedRef.current = false;
     resumePlayback(0);
-  }, [schedule, bumpChrome, publishClock, resumePlayback, playAdSlot]);
+  }, [post, schedule, adsAllowed, bumpChrome, publishClock, resumePlayback, playAdSlot]);
 
   useEffect(() => {
     if (post && !prerollDoneRef.current) {
       void runPreroll();
     }
-  }, [post?._id, runPreroll]);
+  }, [post?._id, schedule, adsAllowed, runPreroll]);
 
   useEffect(() => {
     return () => {

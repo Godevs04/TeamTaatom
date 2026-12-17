@@ -64,7 +64,7 @@ export default function LoginClient({ nextUrl, initialEmail }: { nextUrl?: strin
           variant: "default",
         });
         if (ok) {
-          router.push(`/auth/verify-otp?email=${encodeURIComponent(values.email)}`);
+          router.push(`/auth/verify-otp?email=${encodeURIComponent(values.email.trim().toLowerCase())}`);
         }
         return;
       }
@@ -74,7 +74,7 @@ export default function LoginClient({ nextUrl, initialEmail }: { nextUrl?: strin
 
   if (authLoading) {
     return (
-      <div className="landing-bg flex min-h-[calc(100vh-3.5rem)] items-center justify-center">
+      <div className="auth-atmosphere flex min-h-[calc(100vh-3.5rem)] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
       </div>
     );
@@ -86,29 +86,29 @@ export default function LoginClient({ nextUrl, initialEmail }: { nextUrl?: strin
     <AuthPageShell
       cardEyebrow="Welcome back"
       cardTitle="Sign in to Taatom"
-      cardSubtitle="Pick up where you left off on web."
+      cardSubtitle="Pick up where you left off."
     >
       <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-5">
         <div className="grid gap-2">
-          <label className="text-sm font-semibold text-slate-700">Email or username</label>
+          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Email or username</label>
           <Input
             {...form.register("email")}
             placeholder="you@example.com"
             autoComplete="email"
-            className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80"
+            className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 dark:border-white/10 dark:bg-white/[0.04]"
           />
           {form.formState.errors.email && (
             <p className="text-xs text-red-600">{form.formState.errors.email.message}</p>
           )}
         </div>
         <div className="grid gap-2">
-          <label className="text-sm font-semibold text-slate-700">Password</label>
+          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Password</label>
           <div className="relative">
             <Input
               {...form.register("password")}
               type={showPassword ? "text" : "password"}
               autoComplete="current-password"
-              className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 pr-11"
+              className="h-12 rounded-xl border-slate-200/90 bg-slate-50/80 pr-11 dark:border-white/10 dark:bg-white/[0.04]"
             />
             <button
               type="button"
