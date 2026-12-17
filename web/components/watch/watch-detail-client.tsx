@@ -138,6 +138,7 @@ export function WatchDetailClient({ id }: { id: string }) {
   const posterUrl = post?.thumbnailUrl || post?.imageUrl || undefined;
   const adSchedule = post?.adSchedule
     ? {
+        adsSuppressedUntil: post.adSchedule.adsSuppressedUntil ?? null,
         slots: (post.adSchedule.slots ?? []).map((s) => ({
           atSeconds: s.atSeconds,
           type: (s.type === "interstitial" ? "interstitial" : "rewarded") as AdSlot["type"],

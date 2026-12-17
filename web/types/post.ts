@@ -104,6 +104,8 @@ export type Post = {
       type?: string;
       preferRewarded?: boolean;
     }>;
+    /** Present when this viewer already watched within the 8h ad window. */
+    adsSuppressedUntil?: string | null;
   };
 
   createdAt?: string;

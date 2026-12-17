@@ -16,7 +16,7 @@ import { Formik } from 'formik';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { theme } from '../../constants/theme';
+import { useTheme } from '../../context/ThemeContext';
 import { useAlert } from '../../context/AlertContext';
 import AuthInput from '../../components/AuthInput';
 import { signUpSchema } from '../../utils/validation';
@@ -27,6 +27,7 @@ import { track } from '../../services/analytics';
 import Constants from 'expo-constants';
 import { LOGO_IMAGE } from '../../utils/config';
 import logger from '../../utils/logger';
+import AuthAtmosphere from '../../components/auth/AuthAtmosphere';
 
 // Responsive dimensions
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -118,251 +119,9 @@ interface SignUpFormValues {
   termsAccepted: boolean;
 }
 
-// Travel-themed animated background component
-const TravelAnimatedBackground = () => {
-  const airplane1Anim = useRef(new Animated.Value(0)).current;
-  const airplane2Anim = useRef(new Animated.Value(0)).current;
-  const locationAnim = useRef(new Animated.Value(0)).current;
-  const compassAnim = useRef(new Animated.Value(0)).current;
-  const mapAnim = useRef(new Animated.Value(0)).current;
-  const suitcaseAnim = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    // Fade in animation
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 1000,
-      useNativeDriver: true,
-    }).start();
-
-    // Airplane 1 - flying across top
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(airplane1Anim, {
-          toValue: 1,
-          duration: 8000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.timing(airplane1Anim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Airplane 2 - flying across middle (delayed)
-    Animated.loop(
-      Animated.sequence([
-        Animated.delay(3000),
-        Animated.timing(airplane2Anim, {
-          toValue: 1,
-          duration: 10000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.timing(airplane2Anim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Location pin - floating
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(locationAnim, {
-          toValue: 1,
-          duration: 3000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(locationAnim, {
-          toValue: 0,
-          duration: 3000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Compass - rotating
-    Animated.loop(
-      Animated.timing(compassAnim, {
-        toValue: 1,
-        duration: 5000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-
-    // Map - subtle pulse
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(mapAnim, {
-          toValue: 1,
-          duration: 2000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(mapAnim, {
-          toValue: 0,
-          duration: 2000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Suitcase - floating
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(suitcaseAnim, {
-          toValue: 1,
-          duration: 2500,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(suitcaseAnim, {
-          toValue: 0,
-          duration: 2500,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
-
-  const airplane1TranslateX = airplane1Anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-100, screenWidth + 100],
-  });
-
-  const airplane2TranslateX = airplane2Anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-100, screenWidth + 100],
-  });
-
-  const locationTranslateY = locationAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -20],
-  });
-
-  const compassRotate = compassAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  const mapScale = mapAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.1],
-  });
-
-  const suitcaseTranslateY = suitcaseAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -15],
-  });
-
-  return (
-    <Animated.View style={[styles.animatedBackground, { opacity: fadeAnim }]} pointerEvents="none">
-      {/* Airplane 1 - Top - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.airplane1,
-          {
-            transform: [{ translateX: airplane1TranslateX }],
-          },
-        ]}
-      >
-        <Ionicons name="airplane" size={40} color="rgba(255, 255, 255, 0.25)" />
-      </Animated.View>
-
-      {/* Airplane 2 - Middle - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.airplane2,
-          {
-            transform: [{ translateX: airplane2TranslateX }],
-          },
-        ]}
-      >
-        <Ionicons name="airplane" size={36} color="rgba(255, 255, 255, 0.22)" />
-      </Animated.View>
-
-      {/* Location Pin - Floating - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.locationPin,
-          {
-            transform: [{ translateY: locationTranslateY }],
-          },
-        ]}
-      >
-        <Ionicons name="location" size={48} color="rgba(100, 200, 255, 0.3)" />
-      </Animated.View>
-
-      {/* Compass - Rotating - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.compass,
-          {
-            transform: [{ rotate: compassRotate }],
-          },
-        ]}
-      >
-        <Ionicons name="compass" size={44} color="rgba(255, 255, 255, 0.25)" />
-      </Animated.View>
-
-      {/* Map - Pulsing - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.map,
-          {
-            transform: [{ scale: mapScale }],
-          },
-        ]}
-      >
-        <Ionicons name="map" size={52} color="rgba(150, 200, 255, 0.2)" />
-      </Animated.View>
-
-      {/* Suitcase - Floating - More visible */}
-      <Animated.View
-        style={[
-          styles.travelIcon,
-          styles.suitcase,
-          {
-            transform: [{ translateY: suitcaseTranslateY }],
-          },
-        ]}
-      >
-        <Ionicons name="bag" size={40} color="rgba(255, 255, 255, 0.2)" />
-      </Animated.View>
-
-      {/* Additional decorative icons - More visible */}
-      <View style={[styles.travelIcon, styles.camera]}>
-        <Ionicons name="camera" size={32} color="rgba(255, 255, 255, 0.15)" />
-      </View>
-      <View style={[styles.travelIcon, styles.bed]}>
-        <Ionicons name="bed" size={36} color="rgba(255, 255, 255, 0.15)" />
-      </View>
-      
-      {/* Travel-themed decorative circles */}
-      <View style={[styles.decorativeCircle, styles.circle1]} />
-      <View style={[styles.decorativeCircle, styles.circle2]} />
-      <View style={[styles.decorativeCircle, styles.circle3]} />
-    </Animated.View>
-  );
-};
-
 export default function SignUpScreen() {
+  const { theme, isDark } = useTheme();
+  const styles = getStyles(theme, isDark);
   const [isLoading, setIsLoading] = useState(false);
   // const [isGoogleLoading, setIsGoogleLoading] = useState(false); // Hidden for now
   const [showPassword, setShowPassword] = useState(false);
@@ -375,6 +134,7 @@ export default function SignUpScreen() {
   // Form entrance animation
   const formFadeAnim = useRef(new Animated.Value(0)).current;
   const formSlideAnim = useRef(new Animated.Value(30)).current;
+  const verifyNavTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     Animated.parallel([
@@ -391,6 +151,14 @@ export default function SignUpScreen() {
         useNativeDriver: true,
       }),
     ]).start();
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (verifyNavTimerRef.current) {
+        clearTimeout(verifyNavTimerRef.current);
+      }
+    };
   }, []);
 
   const handleSignUp = async (values: SignUpFormValues) => {
@@ -412,16 +180,27 @@ export default function SignUpScreen() {
       await AsyncStorage.removeItem('onboarding_completed');
 
       track('signup_success', {});
-      showSuccess(
-        `${response.message}\n\n📧 Please check your inbox and spam folder for the verification code.`,
-        'Verification Code Sent'
-      );
-      setTimeout(() => {
+      const verifyEmail =
+        (typeof (response as any)?.email === 'string' && (response as any).email) ||
+        (typeof (response as any)?.data?.email === 'string' && (response as any).data.email) ||
+        values.email.trim().toLowerCase();
+      const openVerify = () => {
+        if (verifyNavTimerRef.current) {
+          clearTimeout(verifyNavTimerRef.current);
+          verifyNavTimerRef.current = null;
+        }
         router.push({
           pathname: '/(auth)/verifyOtp',
-          params: { email: values.email }
+          params: { email: verifyEmail },
         });
-      }, 2000);
+      };
+      showSuccess(
+        'We sent a 6-digit code to your email.\n\nIf it is not in your inbox, check the spam folder.',
+        'Check your email',
+        openVerify,
+        'Continue'
+      );
+      verifyNavTimerRef.current = setTimeout(openVerify, 4000);
     } catch (error: any) {
       // Extract detailed error information for Sentry reporting
       const parsedError = error?.parsedError || (error?.originalError ? require('../../utils/errorCodes').parseError(error.originalError) : null);
@@ -498,8 +277,7 @@ export default function SignUpScreen() {
       colors={[theme.colors.gradient.dark[0], theme.colors.gradient.dark[1]]}
       style={styles.container}
     >
-      {/* Travel-themed animated background */}
-      <TravelAnimatedBackground />
+      <AuthAtmosphere />
       
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : isWeb ? undefined : 'height'}
@@ -520,8 +298,9 @@ export default function SignUpScreen() {
                 accessibilityLabel="Taatom Logo"
               />
             </View>
-            <Text style={styles.title}>Taatom</Text>
-            <Text style={styles.subtitle}>Share your world</Text>
+            <Text style={styles.eyebrow}>Taatom</Text>
+            <Text style={styles.title}>Create your account</Text>
+            <Text style={styles.subtitle}>A quiet place for the journeys you share</Text>
           </View>
 
           <Animated.View
@@ -605,7 +384,7 @@ export default function SignUpScreen() {
                         }}
                       />
                       {isCheckingUsername && (
-                        <Text style={{ color: '#FF9800', fontSize: 12, marginTop: -8, marginBottom: 8 }}>
+                        <Text style={{ color: theme.colors.textSecondary, fontSize: 12, marginTop: -8, marginBottom: 8 }}>
                           Checking availability...
                         </Text>
                       )}
@@ -665,36 +444,77 @@ export default function SignUpScreen() {
                   />
 
                   {/* Apple Guideline 1.2 - Mandatory T&C acceptance */}
-                  <View style={styles.termsRow}>
-                    <TouchableOpacity
-                      style={{ flexDirection: 'row', alignItems: 'flex-start', flex: 1 }}
-                      onPress={() => setFieldValue('termsAccepted', !values.termsAccepted)}
-                      activeOpacity={0.7}
-                    >
-                      <View style={[
-                        styles.checkbox,
-                        values.termsAccepted && { borderColor: '#1C73B4', overflow: 'hidden' },
-                        !values.termsAccepted && { borderColor: theme.colors.primary }
-                      ]}>
-                        {values.termsAccepted && (
-                          <LinearGradient
-                            colors={['#1C73B4', '#50C878']}
-                            style={StyleSheet.absoluteFill}
-                            start={{ x: 0, y: 0 }}
-                            end={{ x: 1, y: 1 }}
-                          />
-                        )}
-                        {values.termsAccepted && <Ionicons name="checkmark" size={14} color="#fff" />}
+                  <View
+                    style={[
+                      styles.termsCard,
+                      {
+                        backgroundColor: isDark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(15, 23, 42, 0.03)',
+                        borderColor: values.termsAccepted
+                          ? isDark
+                            ? 'rgba(56, 189, 248, 0.34)'
+                            : 'rgba(28, 115, 180, 0.22)'
+                          : isDark
+                            ? 'rgba(255, 255, 255, 0.08)'
+                            : 'rgba(15, 23, 42, 0.08)',
+                      },
+                    ]}
+                  >
+                    <View style={styles.termsRow}>
+                      <TouchableOpacity
+                        onPress={() => setFieldValue('termsAccepted', !values.termsAccepted)}
+                        activeOpacity={0.75}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: values.termsAccepted }}
+                        accessibilityLabel="Accept Terms and Conditions"
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                      >
+                        <View
+                          style={[
+                            styles.checkbox,
+                            values.termsAccepted && { borderColor: '#1C73B4', overflow: 'hidden' },
+                            !values.termsAccepted && {
+                              borderColor: isDark ? 'rgba(148, 163, 184, 0.7)' : 'rgba(28, 115, 180, 0.45)',
+                            },
+                          ]}
+                        >
+                          {values.termsAccepted && (
+                            <LinearGradient
+                              colors={['#1C73B4', '#50C878']}
+                              style={StyleSheet.absoluteFill}
+                              start={{ x: 0, y: 0 }}
+                              end={{ x: 1, y: 1 }}
+                            />
+                          )}
+                          {values.termsAccepted && <Ionicons name="checkmark" size={14} color="#fff" />}
+                        </View>
+                      </TouchableOpacity>
+                      <View style={styles.termsCopy}>
+                        <TouchableOpacity
+                          onPress={() => setFieldValue('termsAccepted', !values.termsAccepted)}
+                          activeOpacity={0.75}
+                        >
+                          <Text style={[styles.termsTitle, { color: theme.colors.text }]}>
+                            I accept the{' '}
+                            <Text
+                              style={[styles.termsLink, { color: theme.colors.link }]}
+                              onPress={() => router.push('/terms')}
+                            >
+                              Terms & Conditions
+                            </Text>
+                          </Text>
+                        </TouchableOpacity>
+                        <Text style={[styles.termsHint, { color: theme.colors.textSecondary }]}>
+                          No objectionable, abusive, sexual, violent, hateful, or illegal content is allowed. Violations will result in suspension.
+                        </Text>
+                        <TouchableOpacity
+                          onPress={() => router.push('/terms')}
+                          activeOpacity={0.7}
+                          hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+                        >
+                          <Text style={[styles.termsViewLink, { color: theme.colors.link }]}>View full terms</Text>
+                        </TouchableOpacity>
                       </View>
-                      <Text style={[styles.termsText, { color: theme.colors.text }]}>
-                        I accept the{' '}
-                        <Text style={[styles.termsLink, { color: theme.colors.primary }]}>Terms & Conditions</Text>
-                        . No objectionable, abusive, sexual, violent, hateful, or illegal content is allowed. Violations will result in suspension.
-                      </Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => router.push('/terms')} style={{ marginTop: 4 }}>
-                      <Text style={[styles.termsLink, { color: theme.colors.primary }]}>View full Terms →</Text>
-                    </TouchableOpacity>
+                    </View>
                   </View>
                   {touched.termsAccepted && errors.termsAccepted && (
                     <Text style={[styles.termsError, { color: theme.colors.error }]}>{errors.termsAccepted}</Text>
@@ -706,10 +526,10 @@ export default function SignUpScreen() {
                     disabled={isLoading || !values.termsAccepted}
                   >
                     <LinearGradient
-                      colors={['#50C878', '#1C73B4']}
+                      colors={['#1C73B4', '#38BDF8']}
                       style={StyleSheet.absoluteFill}
                       start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
+                      end={{ x: 1, y: 0 }}
                     />
                     <Text style={[styles.signUpButtonText, { color: '#FFFFFF' }]}>
                       {isLoading ? 'Creating Account...' : !values.termsAccepted ? 'Accept Terms to Continue' : 'Create Account'}
@@ -752,7 +572,7 @@ export default function SignUpScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   container: {
     flex: 1,
   },
@@ -766,7 +586,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: isTablet ? theme.spacing.xl : theme.spacing.lg,
     paddingVertical: isTablet ? theme.spacing.xxl + 8 : theme.spacing.xl + 4,
-    minHeight: isWeb ? screenHeight : screenHeight,
+    minHeight: isWeb ? screenHeight : undefined,
     ...(isWeb && {
       maxWidth: 1200,
       alignSelf: 'center',
@@ -775,129 +595,141 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: isTablet ? theme.spacing.xxl * 1.5 : theme.spacing.xxl,
+    marginBottom: isTablet ? 36 : 28,
     width: '100%',
     zIndex: 2,
   },
   logoContainer: {
-    width: isTablet ? 150 : 130,
-    height: isTablet ? 150 : 130,
-    backgroundColor: 'rgba(255, 255, 255, 0.12)',
-    borderRadius: isTablet ? 40 : 35,
+    width: isTablet ? 84 : 72,
+    height: isTablet ? 84 : 72,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: theme.spacing.lg + 4,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.2)',
-    // Enhanced glassmorphism effect
-    ...(isWeb && {
-      backdropFilter: 'blur(30px) saturate(180%)',
-      backgroundColor: 'rgba(255, 255, 255, 0.15)',
-      boxShadow: '0 12px 40px 0 rgba(31, 38, 135, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',
-    } as any),
+    marginBottom: 10,
   },
   logo: {
-    width: isTablet ? 120 : 100,
-    height: isTablet ? 120 : 100,
+    width: isTablet ? 84 : 72,
+    height: isTablet ? 84 : 72,
     resizeMode: 'contain' as const,
     tintColor: undefined,
     borderRadius: isTablet ? 24 : 20,
   },
+  eyebrow: {
+    fontSize: 11,
+    letterSpacing: 2.4,
+    textTransform: 'uppercase' as const,
+    color: theme.colors.textSecondary,
+    fontFamily: getFontFamily('600'),
+    fontWeight: '600',
+    marginBottom: 8,
+  },
   title: {
-    fontSize: isTablet ? 38 : 34,
+    fontSize: isTablet ? 34 : 30,
     fontWeight: '600',
     fontFamily: getFontFamily('600'),
-    color: '#FFFFFF',
-    marginTop: theme.spacing.md + 4,
+    color: theme.colors.text,
     textAlign: 'center',
-    letterSpacing: isIOS ? -1 : -0.8,
-    lineHeight: isTablet ? 52 : 46,
-    textShadowColor: 'rgba(0, 0, 0, 0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    letterSpacing: -0.6,
+    lineHeight: isTablet ? 42 : 38,
     ...(isWeb && {
       fontFamily: '"Poppins", -apple-system, BlinkMacSystemFont, sans-serif',
       fontWeight: '600',
     }),
   },
   subtitle: {
-    fontSize: isTablet ? 18 : 17,
+    fontSize: isTablet ? 16 : 15,
     fontFamily: getFontFamily('400'),
-    color: 'rgba(255, 255, 255, 0.75)',
-    marginTop: theme.spacing.sm,
+    color: theme.colors.textSecondary,
+    marginTop: 8,
     textAlign: 'center',
-    letterSpacing: 0.4,
+    letterSpacing: 0.2,
     ...(isWeb && {
       fontFamily: '"Poppins", -apple-system, BlinkMacSystemFont, sans-serif',
       fontWeight: '400',
     }),
   },
   formContainer: {
-    backgroundColor: 'rgba(20, 20, 30, 0.7)',
-    borderRadius: isTablet ? 32 : 28,
-    padding: isTablet ? theme.spacing.xl + 12 : theme.spacing.lg + 8,
+    backgroundColor: isDark ? 'rgba(10, 18, 32, 0.82)' : 'rgba(255, 255, 255, 0.92)',
+    borderRadius: 28,
+    padding: isTablet ? 32 : 22,
     width: '100%',
-    maxWidth: isWeb ? 460 : isTablet ? 580 : 500,
+    maxWidth: isWeb ? 440 : isTablet ? 520 : 440,
     alignSelf: 'center',
-    borderWidth: 1.5,
-    borderColor: 'rgba(255, 255, 255, 0.15)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
     zIndex: 2,
-    // Enhanced glassmorphism with better shadows and depth
     ...(isWeb && {
-      backdropFilter: 'blur(30px) saturate(180%)',
-      backgroundColor: 'rgba(20, 20, 30, 0.75)',
-      boxShadow: '0 20px 60px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05)',
+      backdropFilter: 'blur(28px) saturate(160%)',
+      backgroundColor: isDark ? 'rgba(10, 18, 32, 0.86)' : 'rgba(255, 255, 255, 0.94)',
+      boxShadow: isDark ? '0 24px 60px rgba(0, 0, 0, 0.45)' : '0 24px 50px rgba(15, 23, 42, 0.08)',
     } as any),
   },
   formFields: {
     width: '100%',
   },
-  termsRow: {
+  termsCard: {
     marginTop: theme.spacing.lg,
-    paddingHorizontal: 4,
+    borderRadius: 16,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+  },
+  termsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
   },
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: 2,
+    borderRadius: 7,
+    borderWidth: 1.5,
     marginRight: 12,
-    marginTop: 2,
+    marginTop: 1,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  checkboxChecked: {
-    backgroundColor: theme.colors.primary,
-    borderColor: theme.colors.primary,
-  },
-  termsText: {
+  termsCopy: {
     flex: 1,
+    paddingTop: 1,
+  },
+  termsTitle: {
     fontSize: 14,
     lineHeight: 20,
+    fontWeight: '500',
+    letterSpacing: -0.1,
+  },
+  termsHint: {
+    marginTop: 6,
+    fontSize: 12,
+    lineHeight: 18,
   },
   termsLink: {
     fontWeight: '600',
-    textDecorationLine: 'underline',
+  },
+  termsViewLink: {
+    marginTop: 8,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.1,
   },
   termsError: {
     fontSize: 12,
-    marginTop: 4,
-    marginLeft: 34,
+    marginTop: 8,
+    marginLeft: 2,
   },
   signUpButton: {
     backgroundColor: theme.colors.primary,
-    borderRadius: isTablet ? 18 : 16,
-    paddingVertical: isTablet ? theme.spacing.lg + 4 : theme.spacing.md + 6,
+    borderRadius: 16,
+    paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: theme.spacing.xl + 4,
-    minHeight: isTablet ? 60 : 56,
+    marginTop: 22,
+    minHeight: 52,
     overflow: 'hidden',
     // Enhanced elegant gradient with better shadows
     ...(isWeb && {
       cursor: 'pointer',
       ['transition']: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      background: 'linear-gradient(135deg, #50C878 0%, #1C73B4 100%)',
+      background: 'linear-gradient(90deg, #1C73B4 0%, #38BDF8 100%)',
       boxShadow: '0 8px 24px 0 rgba(0, 0, 0, 0.3), 0 2px 8px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',
     } as any),
   },
@@ -927,7 +759,7 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.xl,
     paddingTop: theme.spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.08)',
+    borderTopColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)',
     flexWrap: 'wrap',
   },
   footerText: {
@@ -939,7 +771,7 @@ const styles = StyleSheet.create({
     }),
   },
   linkText: {
-    color: theme.colors.primary,
+    color: theme.colors.link,
     fontSize: theme.typography.body.fontSize,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',

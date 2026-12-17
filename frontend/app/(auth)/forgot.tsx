@@ -18,7 +18,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
-import { theme } from '../../constants/theme';
 import AuthInput from '../../components/AuthInput';
 import { forgotPasswordSchema } from '../../utils/validation';
 import { forgotPassword } from '../../services/auth';
@@ -27,6 +26,7 @@ import Constants from 'expo-constants';
 import { LOGO_IMAGE } from '../../utils/config';
 import { getUserFromStorage } from '../../services/auth';
 import { getCachedAuthToken } from '../../utils/authTokenCache';
+import AuthAtmosphere from '../../components/auth/AuthAtmosphere';
 
 // Responsive dimensions
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -47,143 +47,6 @@ const getFontFamily = (weight: '400' | '500' | '600' | '700' | '800' = '400') =>
   }
   // Android: Use Roboto (default) or custom elegant font
   return 'Roboto';
-};
-
-// Travel-themed animated background component
-const TravelAnimatedBackground = () => {
-  const airplane1Anim = useRef(new Animated.Value(0)).current;
-  const airplane2Anim = useRef(new Animated.Value(0)).current;
-  const locationAnim = useRef(new Animated.Value(0)).current;
-  const compassAnim = useRef(new Animated.Value(0)).current;
-  const mapAnim = useRef(new Animated.Value(0)).current;
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    // Fade in animation
-    Animated.timing(fadeAnim, {
-      toValue: 1,
-      duration: 1000,
-      useNativeDriver: true,
-    }).start();
-
-    // Airplane 1 - flying across top
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(airplane1Anim, {
-          toValue: 1,
-          duration: 8000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.timing(airplane1Anim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Airplane 2 - flying across middle (delayed)
-    Animated.loop(
-      Animated.sequence([
-        Animated.delay(3000),
-        Animated.timing(airplane2Anim, {
-          toValue: 1,
-          duration: 10000,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.timing(airplane2Anim, {
-          toValue: 0,
-          duration: 0,
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Location pin - floating
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(locationAnim, {
-          toValue: 1,
-          duration: 3000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(locationAnim, {
-          toValue: 0,
-          duration: 3000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-
-    // Compass - rotating
-    Animated.loop(
-      Animated.timing(compassAnim, {
-        toValue: 1,
-        duration: 5000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-
-    // Map - subtle pulse
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(mapAnim, {
-          toValue: 1,
-          duration: 2000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-        Animated.timing(mapAnim, {
-          toValue: 0,
-          duration: 2000,
-          easing: Easing.inOut(Easing.ease),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
-  }, []);
-
-  const airplane1TranslateX = airplane1Anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-100, screenWidth + 100],
-  });
-
-  const airplane2TranslateX = airplane2Anim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-100, screenWidth + 100],
-  });
-
-  const locationTranslateY = locationAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -20],
-  });
-
-  const compassRotate = compassAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0deg', '360deg'],
-  });
-
-  const mapScale = mapAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.1],
-  });
-
-  const { theme, isDark } = useTheme();
-  const styles = getStyles(theme, isDark);
-
-  return (
-    <Animated.View style={[styles.animatedBackground, { opacity: fadeAnim }]} pointerEvents="none">
-      {/* Travel-themed decorative circles */}
-      <View style={[styles.decorativeCircle, styles.circle1]} />
-      <View style={[styles.decorativeCircle, styles.circle2]} />
-      <View style={[styles.decorativeCircle, styles.circle3]} />
-    </Animated.View>
-  );
 };
 
 interface ForgotPasswordFormValues {
@@ -267,8 +130,7 @@ export default function ForgotPasswordScreen() {
       colors={[theme.colors.gradient.dark[0], theme.colors.gradient.dark[1]]}
       style={styles.container}
     >
-      {/* Travel-themed animated background */}
-      <TravelAnimatedBackground />
+      <AuthAtmosphere />
       
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : isWeb ? undefined : 'height'}
@@ -290,9 +152,9 @@ export default function ForgotPasswordScreen() {
                 accessibilityLabel="Taatom Logo"
               />
             </View>
-            <Text style={styles.title}>Reset Password</Text>
+            <Text style={styles.title}>Reset password</Text>
             <Text style={styles.subtitle}>
-              Enter your email address and we'll send you instructions to reset your password.
+              Enter your email and we’ll send a code to help you choose a new password.
             </Text>
           </View>
 
@@ -334,10 +196,10 @@ export default function ForgotPasswordScreen() {
                     accessibilityLabel="Send reset email"
                   >
                     <LinearGradient
-                      colors={['#50C878', '#1C73B4']}
+                      colors={['#1C73B4', '#38BDF8']}
                       style={StyleSheet.absoluteFill}
                       start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 1 }}
+                      end={{ x: 1, y: 0 }}
                     />
                     <Text style={[styles.resetButtonText, { color: '#FFFFFF' }]}>
                       {isLoading ? 'Sending...' : 'Send Reset Email'}
@@ -382,7 +244,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: isTablet ? theme.spacing.xl : theme.spacing.lg,
     paddingVertical: isTablet ? theme.spacing.xxl + 8 : theme.spacing.xl + 4,
-    minHeight: isWeb ? screenHeight : screenHeight,
+    minHeight: isWeb ? screenHeight : undefined,
     backgroundColor: 'transparent',
     ...(isWeb && {
       maxWidth: 1200,
@@ -393,20 +255,20 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    marginBottom: isTablet ? theme.spacing.xxl * 1.5 : theme.spacing.xxl,
+    marginBottom: isTablet ? 36 : 28,
     width: '100%',
     zIndex: 2,
   },
   logoContainer: {
-    width: isTablet ? 120 : 100,
-    height: isTablet ? 120 : 100,
+    width: isTablet ? 84 : 72,
+    height: isTablet ? 84 : 72,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: theme.spacing.xs,
   },
   logo: {
-    width: isTablet ? 120 : 100,
-    height: isTablet ? 120 : 100,
+    width: isTablet ? 84 : 72,
+    height: isTablet ? 84 : 72,
     resizeMode: 'contain' as const,
     borderRadius: isTablet ? 24 : 20,
   },
@@ -425,24 +287,21 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     textAlign: 'center',
   },
   title: {
-    fontSize: isTablet ? 38 : 34,
+    fontSize: isTablet ? 34 : 30,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
     color: theme.colors.text,
     marginTop: theme.spacing.sm,
     textAlign: 'center',
-    letterSpacing: isIOS ? -1 : -0.8,
-    lineHeight: isTablet ? 52 : 46,
-    textShadowColor: 'rgba(0, 0, 0, 0.3)',
-    textShadowOffset: { width: 0, height: 2 },
-    textShadowRadius: 4,
+    letterSpacing: -0.6,
+    lineHeight: isTablet ? 42 : 38,
     ...(isWeb && {
       fontFamily: '"Poppins", -apple-system, BlinkMacSystemFont, sans-serif',
       fontWeight: '600',
     }),
   },
   subtitle: {
-    fontSize: isTablet ? 18 : 17,
+    fontSize: isTablet ? 16 : 15,
     fontFamily: getFontFamily('400'),
     color: theme.colors.textSecondary,
     marginTop: theme.spacing.sm,
@@ -454,18 +313,18 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     }),
   },
   formContainer: {
-    backgroundColor: isDark ? 'rgba(20, 20, 30, 0.7)' : 'rgba(255, 255, 255, 0.85)',
-    borderRadius: isTablet ? 32 : 28,
-    padding: isTablet ? theme.spacing.xl + 12 : theme.spacing.lg + 8,
+    backgroundColor: isDark ? 'rgba(10, 18, 32, 0.82)' : 'rgba(255, 255, 255, 0.92)',
+    borderRadius: 28,
+    padding: isTablet ? 32 : 22,
     width: '100%',
-    maxWidth: isWeb ? 460 : isTablet ? 580 : 500,
+    maxWidth: isWeb ? 440 : isTablet ? 520 : 440,
     alignSelf: 'center',
-    borderWidth: 1.5,
-    borderColor: isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.08)',
+    borderWidth: 1,
+    borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.06)',
     zIndex: 2,
     ...(isWeb && {
-      backdropFilter: 'blur(30px) saturate(180%)',
-      backgroundColor: isDark ? 'rgba(20, 20, 30, 0.75)' : 'rgba(255, 255, 255, 0.9)',
+      backdropFilter: 'blur(28px) saturate(160%)',
+      backgroundColor: isDark ? 'rgba(10, 18, 32, 0.86)' : 'rgba(255, 255, 255, 0.94)',
       boxShadow: isDark 
         ? '0 20px 60px 0 rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 0 0 1px rgba(255, 255, 255, 0.05)'
         : '0 20px 60px 0 rgba(0, 0, 0, 0.15), inset 0 1px 0 0 rgba(255, 255, 255, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.05)',
@@ -486,7 +345,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     ...(isWeb && {
       cursor: 'pointer',
       ['transition']: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      background: 'linear-gradient(135deg, #50C878 0%, #1C73B4 100%)',
+      background: 'linear-gradient(90deg, #1C73B4 0%, #38BDF8 100%)',
       boxShadow: isDark
         ? '0 8px 24px 0 rgba(0, 0, 0, 0.3), 0 2px 8px 0 rgba(0, 0, 0, 0.2), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)'
         : '0 8px 24px 0 rgba(0, 0, 0, 0.15), 0 2px 8px 0 rgba(0, 0, 0, 0.1), inset 0 1px 0 0 rgba(255, 255, 255, 0.2)',

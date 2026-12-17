@@ -185,7 +185,7 @@ router.post('/signup', authValidations.signup, endpointLimiters.signup, signup);
  *                 code: "AUTH_1004"
  *                 message: "Invalid or expired OTP"
  */
-router.post('/verify-otp', authValidations.verifyOtp, endpointLimiters.otp, verifyOTP);
+router.post('/verify-otp', authValidations.verifyOtp, endpointLimiters.otpVerify, verifyOTP);
 /**
  * @swagger
  * /api/v1/auth/check-username:

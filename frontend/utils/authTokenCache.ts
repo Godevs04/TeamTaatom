@@ -35,8 +35,17 @@ export const getCachedAuthToken = async (): Promise<string | null> => {
         cachedAuthToken = null;
         return null;
       } catch (error) {
-        cachedAuthToken = null;
-        return null;
+        // SecureStore throws on some Android devices/keystores. The write path
+        // already falls back to AsyncStorage, so read that before treating the
+        // session as missing — otherwise a logged-in user looks signed out.
+        try {
+          const fallback = await AsyncStorage.getItem('authToken');
+          cachedAuthToken = fallback;
+          return fallback;
+        } catch {
+          cachedAuthToken = null;
+          return null;
+        }
       }
     })().finally(() => {
       authTokenPromise = null;

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Tabs, usePathname, useRouter } from 'expo-router';
+import { Tabs, usePathname, useRouter, useSegments } from 'expo-router';
 import { Platform, BackHandler } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '../../context/ThemeContext';
@@ -17,6 +17,7 @@ const isTabPath = (p: string | null) => {
 export default function TabsLayout() {
   const { isDark, theme } = useTheme();
   const pathname = usePathname();
+  const segments = useSegments();
   const router = useRouter();
   const previousPathnameRef = useRef<string | null>(null);
   const isRestoredRef = useRef(false);
@@ -27,21 +28,32 @@ export default function TabsLayout() {
     if (Platform.OS !== 'android') return;
 
     const onBackPress = () => {
-      // 1. If we can go back in the general navigation history, do it
-      if (router.canGoBack()) {
-        router.back();
-        return true; // Intercepted
+      const isCurrentTabHome = pathname === '/(tabs)/home' || pathname === '/home' || pathname?.endsWith('/home');
+      const inTabsRoot = segments[0] === '(tabs)';
+
+      // Tab roots are not a stack. After login, Android can still report
+      // canGoBack() because Sign In remains under (tabs). Popping that
+      // history flashes the login button, then the root guard sends Home.
+      if (inTabsRoot) {
+        if (!isCurrentTabHome) {
+          logger.debug('[TabsLayout] Intercepted back press. Redirecting to home tab.');
+          router.replace('/(tabs)/home');
+          return true;
+        }
+        return false;
       }
 
-      // 2. If we are in tabs but not on the home tab, redirect to the home tab
-      const isCurrentTabHome = pathname === '/(tabs)/home' || pathname === '/home' || pathname?.endsWith('/home');
+      if (router.canGoBack()) {
+        router.back();
+        return true;
+      }
+
       if (!isCurrentTabHome) {
         logger.debug('[TabsLayout] Intercepted back press. Redirecting to home tab.');
         router.replace('/(tabs)/home');
-        return true; // Intercepted
+        return true;
       }
 
-      // 3. Otherwise, let default OS behavior take place (closes the app)
       return false;
     };
 
@@ -49,7 +61,7 @@ export default function TabsLayout() {
     return () => {
       subscription.remove();
     };
-  }, [pathname, router]);
+  }, [pathname, router, segments]);
 
   // Stop all audio when switching tabs (except when staying on home or shorts)
   // Use a flag to prevent multiple rapid calls

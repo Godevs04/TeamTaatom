@@ -235,19 +235,34 @@ export default function ShortsScreen(props: ShortsScreenProps = {}) {
   useEffect(() => {
     // Defer rendering of heavy components (FlatList, Video) until navigation transition completes
     // InteractionManager was removed in React Native 0.88; idle callback is its replacement.
+    let cancelled = false;
     const g = globalThis as any;
     const idleHandle =
       typeof g.requestIdleCallback === 'function'
-        ? g.requestIdleCallback(() => setIsTransitionFinished(true))
+        ? g.requestIdleCallback(() => {
+            if (!cancelled) setIsTransitionFinished(true);
+          })
+        : null;
+    const frame =
+      idleHandle == null
+        ? requestAnimationFrame(() => {
+            if (!cancelled) setIsTransitionFinished(true);
+          })
         : null;
 
     const fallbackTimer = setTimeout(() => {
-      setIsTransitionFinished(true);
+      if (!cancelled) {
+        setIsTransitionFinished(true);
+      }
     }, 500);
 
     return () => {
+      cancelled = true;
       if (idleHandle != null && typeof g.cancelIdleCallback === 'function') {
         g.cancelIdleCallback(idleHandle);
+      }
+      if (frame != null) {
+        cancelAnimationFrame(frame);
       }
       clearTimeout(fallbackTimer);
     };
@@ -2651,9 +2666,7 @@ export default function ShortsScreen(props: ShortsScreenProps = {}) {
           transform: [{ translateX: swipeAnimation }],
         }}
       >
-        <StatusBar 
-          barStyle="light-content" 
-        />
+        <StatusBar barStyle="light-content" />
 
       {/* Premium Top Bar Overlay */}
       {(() => {
