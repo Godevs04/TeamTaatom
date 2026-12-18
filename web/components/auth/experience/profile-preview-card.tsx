@@ -37,7 +37,7 @@ const SAMPLE = {
   /** A travel photo stands in for the sample profile picture. */
   avatar: "/auth/places/kirkjufell.jpg",
   username: "kavin_14_k",
-  email: "kavin@taatom.com",
+  email: "kavinkumar@taatom.com",
   stats: { posts: 128, followers: 2400, following: 312, tripScore: 860 },
 };
 
