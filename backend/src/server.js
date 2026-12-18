@@ -150,6 +150,13 @@ const gracefulShutdown = async (signal) => {
         });
       }
       
+      // Close the Better Auth MongoDB pool (no-op if it was never opened)
+      try {
+        await require('./modules/better-auth/auth.service').closeAuth();
+      } catch (error) {
+        logger.error('Error closing Better Auth MongoDB pool', error);
+      }
+
       // Close database connection
       try {
         const mongoose = require('mongoose');

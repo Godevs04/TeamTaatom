@@ -1,5 +1,7 @@
 "use client";
 
+import { Suspense } from "react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -238,7 +240,10 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Pick up where you left off.</p>
             </motion.div>
 
-            <form onSubmit={form.handleSubmit(onSubmit)} className="mt-8 grid gap-5">
+            <Suspense fallback={null}>
+              <GoogleSignInButton from="landing" next={nextUrl} className="mt-8" />
+            </Suspense>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="mt-5 grid gap-5">
               <div className="grid gap-2">
                 <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Email or username</label>
                 <Input

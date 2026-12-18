@@ -21,7 +21,7 @@ import { useAlert } from '../../context/AlertContext';
 import AuthInput from '../../components/AuthInput';
 import { signInSchema } from '../../utils/validation';
 import { signIn } from '../../services/auth';
-// import { signInWithGoogle } from '../../services/googleAuth'; // Hidden for now, will use later
+import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
 import { track } from '../../services/analytics';
 import Constants from 'expo-constants';
 import { LOGO_IMAGE } from '../../utils/config';
@@ -60,7 +60,6 @@ export default function SignInScreen() {
   const styles = getStyles(theme, isDark);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  // const [isGoogleLoading, setIsGoogleLoading] = useState(false); // Hidden for now
   const router = useRouter();
   const { showError, showSuccess, showConfirm } = useAlert();
   
@@ -148,36 +147,6 @@ export default function SignInScreen() {
     }
   };
 
-  // Hidden for now, will use later
-  // const handleGoogleSignIn = async () => {
-  //   setIsGoogleLoading(true);
-  //   try {
-  //     const response = await signInWithGoogle();
-  //     logger.debug('Google sign-in successful:', response.user);
-  //     
-  //     // Track login
-  //     track('user_login', {
-  //       method: 'google',
-  //       user_id: response.user?._id,
-  //     });
-  //     
-  //     // Check onboarding status immediately after signin
-  //     const onboardingCompleted = await AsyncStorage.getItem('onboarding_completed');
-  //     if (!onboardingCompleted) {
-  //       // New user - navigate to onboarding immediately
-  //       logger.debug('[SignIn] New user detected (Google), navigating to onboarding');
-  //       router.replace('/onboarding/welcome');
-  //     } else {
-  //       // Existing user - navigate to tabs
-  //       router.replace('/(tabs)/home');
-  //     }
-  //   } catch (error: any) {
-  //     logger.error('Google sign-in error:', error);
-  //     showError(error.message);
-  //   } finally {
-  //     setIsGoogleLoading(false);
-  //   }
-  // };
 
   return (
     <LinearGradient
@@ -296,25 +265,7 @@ export default function SignInScreen() {
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Google Auth Hidden - Will use later */}
-                  {/* 
-                  <View style={styles.divider}>
-                    <View style={styles.dividerLine} />
-                    <Text style={styles.dividerText}>OR</Text>
-                    <View style={styles.dividerLine} />
-                  </View>
-
-                  <TouchableOpacity
-                    style={[styles.googleButton]}
-                    onPress={() => {}}
-                    disabled={false}
-                  >
-                    <Ionicons name="logo-google" size={20} color="#4285F4" style={styles.googleIcon} />
-                    <Text style={styles.googleButtonText}>
-                      Continue with Google
-                    </Text>
-                  </TouchableOpacity>
-                  */}
+                  <GoogleSignInButton styles={styles} source="signin" />
                 </View>
               )}
             </Formik>

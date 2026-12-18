@@ -10,6 +10,7 @@ const { generateSignedUrl, resolveProfileImages } = require('../services/mediaSe
 const { getUserFollowCounts } = require('../utils/followCounts');
 const { TAATOM_OFFICIAL_USER_ID, TAATOM_OFFICIAL_USER } = require('../constants/taatomOfficial');
 const { normalizeAuthEmail, normalizeAuthUsername } = require('../utils/authEmail');
+const { revokeRequestSession: revokeBetterAuthSession } = require('../modules/better-auth/auth.service');
 
 const sendSignupOtp = async (email, otp, fullName) => {
   try {
@@ -662,6 +663,8 @@ const logout = async (req, res) => {
   try {
     // Always clear httpOnly cookie — works even when session/token is already expired
     clearAuthToken(res);
+    // Also revoke the Better Auth (Google) session, if this browser has one.
+    await revokeBetterAuthSession(req, res);
 
     return sendSuccess(res, 200, 'Logged out successfully');
   } catch (error) {

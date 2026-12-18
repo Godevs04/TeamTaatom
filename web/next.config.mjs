@@ -70,6 +70,13 @@ const nextConfig = {
         source: "/api/v1/:path*",
         destination: `${base}/api/v1/:path*`,
       },
+      // Better Auth (Google sign-in). Proxied through this origin so the OAuth
+      // state and session cookies are first-party on the web domain, and the
+      // Google callback is <web origin>/api/auth/callback/google.
+      {
+        source: "/api/auth/:path*",
+        destination: `${base}/api/auth/:path*`,
+      },
     ];
   },
 };

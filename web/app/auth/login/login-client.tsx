@@ -14,6 +14,8 @@ import { useAuth } from "@/context/auth-context";
 import { getFriendlyAuthErrorMessage, isVerifyRequiredError } from "@/lib/auth-errors";
 import { getPostSignInPath } from "@/lib/auth-routing";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
+import { Suspense } from "react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { Eye, EyeOff } from "lucide-react";
 import { useConfirm } from "@/context/confirm-context";
 
@@ -88,6 +90,9 @@ export default function LoginClient({ nextUrl, initialEmail }: { nextUrl?: strin
       cardTitle="Sign in to Taatom"
       cardSubtitle="Pick up where you left off."
     >
+      <Suspense fallback={null}>
+        <GoogleSignInButton from="login" next={nextUrl} className="mb-5" />
+      </Suspense>
       <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-5">
         <div className="grid gap-2">
           <label className="text-sm font-medium text-slate-600 dark:text-slate-300">Email or username</label>

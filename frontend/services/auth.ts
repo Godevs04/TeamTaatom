@@ -450,6 +450,14 @@ export const signOut = async (): Promise<void> => {
       // Continue even if socket disconnect fails
       logger.warn('Socket disconnect failed during signout:', error);
     }
+
+    // Forget the account chosen in the native Google picker (no-op if Google was not used)
+    try {
+      const { signOutGoogle } = await import('./googleAuth');
+      await signOutGoogle();
+    } catch (error) {
+      logger.warn('Google sign-out failed during signout:', error);
+    }
     
     // For web, call logout endpoint to clear httpOnly cookie
     if (isWeb) {

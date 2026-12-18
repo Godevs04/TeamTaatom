@@ -14,6 +14,8 @@ import { authSignUp, checkUsernameAvailability } from "@/lib/api";
 import { STORAGE_KEYS } from "@/lib/constants";
 import { getFriendlyAuthErrorMessage } from "@/lib/auth-errors";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
+import { Suspense } from "react";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { X, Eye, EyeOff } from "lucide-react";
 
 const TERMS_FULL_URL = "https://www.taatom.com/terms";
@@ -242,6 +244,9 @@ export default function RegisterClient() {
         cardTitle="Create your account"
         cardSubtitle="A few details and you’re ready to explore."
       >
+        <Suspense fallback={null}>
+          <GoogleSignInButton from="register" className="mb-5" />
+        </Suspense>
         <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4">
           <div className="grid gap-2">
             <label className="text-sm font-semibold text-slate-700">Full name</label>

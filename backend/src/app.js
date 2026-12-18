@@ -166,6 +166,12 @@ const { generalLimiter } = require('./middleware/rateLimit');
 // Apply general rate limiting
 app.use(generalLimiter);
 
+// Better Auth (web Google sign-in). Mounted before express.json(): the handler
+// reads the raw body itself (official Express integration). Its routes live
+// under /api/auth/* and do not overlap any existing route.
+const { mountBetterAuthHandler, bridgeRouter: betterAuthBridgeRouter } = require('./modules/better-auth/auth.routes');
+mountBetterAuthHandler(app);
+
 // Body parsing middleware with stricter limits per endpoint type
 // Default limits (can be overridden per route)
 app.use(express.json({
@@ -227,6 +233,9 @@ app.use((req, res, next) => {
       '/api/v1/auth/reset-password',
       '/api/v1/auth/google',
       '/api/v1/auth/check-username',
+      // Better Auth -> Taatom session bridge: protected by an Origin allow-list
+      // and the SameSite=Lax Better Auth session cookie instead (see auth.routes.js)
+      '/api/v1/auth/session/exchange',
       '/api/superadmin/login',
       '/api/superadmin/verify-2fa',
       '/api/superadmin/resend-2fa',
@@ -280,6 +289,9 @@ app.use((req, res, next) => {
   }
   next();
 });
+
+// Better Auth session bridge (GET providers, POST exchange)
+app.use('/api/v1/auth/session', betterAuthBridgeRouter);
 
 // API Versioning - Mount v1 routes
 const v1Routes = require('./routes/v1');
