@@ -97,6 +97,26 @@ export default function AboutPage() {
           </ul>
         </ArticleSection>
 
+        <ArticleSection heading="Who builds Taatom">
+          <p>
+            Taatom is built by Taatom Technologies for travelers and creators who care about craft.
+            Our public site at taatom.com hosts the product, policies, and an original editorial
+            library written by the team. We are reachable every day at{" "}
+            <a
+              href="mailto:contact@taatom.com"
+              className="font-medium text-sky-700 underline dark:text-sky-300"
+            >
+              contact@taatom.com
+            </a>
+            .
+          </p>
+          <p>
+            We publish on a steady cadence: product updates in the apps, and long-form guides on the
+            web that explain how to journal well, share safely, and host communities. That ongoing
+            work is intentional — a living site beats a launch landing page that never changes.
+          </p>
+        </ArticleSection>
+
         <ArticleSection heading="How we approach trust">
           <p>
             We publish clear{" "}
@@ -114,29 +134,29 @@ export default function AboutPage() {
             >
               Community Guidelines
             </Link>
-            , and{" "}
+            ,{" "}
             <Link
               href="/child-safety"
               className="font-medium text-sky-700 underline dark:text-sky-300"
             >
               Child Safety
-            </Link>{" "}
-            policies. Ads, when shown, appear only beside substantial publisher content and follow
-            Google Publisher Policies. We do not sell personal information.
-          </p>
-          <p>
-            Questions about the company or product are welcome at{" "}
-            <a
-              href="mailto:contact@taatom.com"
+            </Link>
+            , and{" "}
+            <Link
+              href="/editorial-standards"
               className="font-medium text-sky-700 underline dark:text-sky-300"
             >
-              contact@taatom.com
-            </a>{" "}
-            or via our{" "}
+              Editorial Standards
+            </Link>
+            . Ads, when shown, appear only beside substantial publisher content and follow Google
+            Publisher Policies. We do not sell personal information.
+          </p>
+          <p>
+            Questions about the company or product are welcome via our{" "}
             <Link href="/contact" className="font-medium text-sky-700 underline dark:text-sky-300">
               contact form
             </Link>
-            .
+            . Safety and copyright reports are prioritized.
           </p>
         </ArticleSection>
 
@@ -145,6 +165,10 @@ export default function AboutPage() {
             Explore our{" "}
             <Link href="/guides" className="font-medium text-sky-700 underline dark:text-sky-300">
               travel guides
+            </Link>{" "}
+            and{" "}
+            <Link href="/blog" className="font-medium text-sky-700 underline dark:text-sky-300">
+              blog
             </Link>{" "}
             for journaling workflows, privacy practices, Connect communities, and creator rules. For
             app installs, visit{" "}

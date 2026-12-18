@@ -34,6 +34,7 @@ const FOOTER_COLUMNS = [
     links: [
       { href: "/about", label: "About Taatom" },
       { href: "/help", label: "Help center" },
+      { href: "/editorial-standards", label: "Editorial standards" },
       { href: "/contact", label: "Contact us" },
     ],
   },

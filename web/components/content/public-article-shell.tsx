@@ -76,6 +76,13 @@ export function PublicArticleShell({
             Help center
           </Link>
           <span className="text-slate-300 dark:text-zinc-600">·</span>
+          <Link
+            href="/editorial-standards"
+            className="font-medium text-sky-700 hover:underline dark:text-sky-300"
+          >
+            Editorial standards
+          </Link>
+          <span className="text-slate-300 dark:text-zinc-600">·</span>
           <Link href="/contact" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
             Contact
           </Link>

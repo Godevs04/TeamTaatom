@@ -1,18 +1,18 @@
 /**
  * Google sign-in for the iOS / Android apps (Better Auth, native flow).
  *
- * 1. The platform's own Google account picker (Google Sign-In SDK) returns a
- *    Google ID token. No browser, redirect URI or client secret is involved.
- * 2. POST /api/v1/auth/session/google-native { idToken } — the backend has Better
- *    Auth verify the token (Google signature, expiry, audience = our client IDs),
- *    links it to an existing Taatom account with the same verified email or
- *    creates one, and returns the normal Taatom { token, user }.
- * 3. The token is stored exactly like an email/password sign-in.
+ * 1. Native Google Sign-In SDK returns a Google ID token (in-app account picker).
+ * 2. POST /api/v1/auth/session/google-native { idToken } — Better Auth verifies
+ *    the token and returns the normal Taatom { token, user }.
  *
- * Needs a development/production build (native module); not available in Expo Go
- * or on web (the website has its own Google sign-in).
+ * Requires a development or production build with
+ * `@react-native-google-signin/google-signin` linked. Expo Go cannot load that
+ * native module — use `eas build --profile development --platform ios`.
+ *
+ * Web has its own Google sign-in (Better Auth browser redirect).
  */
-import { Platform } from 'react-native';
+import { NativeModules, Platform, TurboModuleRegistry } from 'react-native';
+import Constants from 'expo-constants';
 import api from './api';
 import { UserType } from '../types/user';
 import { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_ID_IOS } from '../utils/config';
@@ -38,32 +38,59 @@ export class GoogleSignInCancelled extends Error {
 
 type GoogleSigninModule = typeof import('@react-native-google-signin/google-signin');
 let googleModule: GoogleSigninModule | null = null;
+let googleModuleUnavailable = false;
 let configured = false;
+
+/**
+ * Soft-check that RNGoogleSignin is in this binary BEFORE requiring the JS package.
+ * Requiring `@react-native-google-signin/google-signin` calls getEnforcing and crashes
+ * in Expo Go / binaries that were not rebuilt with the native module.
+ */
+function isNativeGoogleSigninLinked(): boolean {
+  if (Platform.OS === 'web' || Constants.appOwnership === 'expo') return false;
+  try {
+    if (TurboModuleRegistry.get?.('RNGoogleSignin')) return true;
+  } catch {
+    return false;
+  }
+  return !!NativeModules.RNGoogleSignin;
+}
 
 /** Loads the native module lazily so Expo Go / web do not crash on import. */
 function getGoogleModule(): GoogleSigninModule | null {
-  if (Platform.OS === 'web') return null;
-  if (!googleModule) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-var-requires
-      googleModule = require('@react-native-google-signin/google-signin');
-    } catch (error) {
-      logger.warn('Google Sign-In native module unavailable (Expo Go or missing build):', error);
-      return null;
-    }
+  if (Platform.OS === 'web' || googleModuleUnavailable) return null;
+  if (googleModule) return googleModule;
+  if (!isNativeGoogleSigninLinked()) {
+    googleModuleUnavailable = true;
+    return null;
   }
-  return googleModule;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    googleModule = require('@react-native-google-signin/google-signin');
+    return googleModule;
+  } catch (error) {
+    googleModuleUnavailable = true;
+    logger.warn('Google Sign-In native module unavailable (Expo Go or missing build):', error);
+    return null;
+  }
 }
 
-/** True when this build can show the native Google button. */
-export const isGoogleSignInAvailable = (): boolean =>
-  Platform.OS !== 'web' && !!GOOGLE_CLIENT_ID && !!getGoogleModule();
+/**
+ * Show the Google button when client IDs are configured.
+ * On Expo Go the button still appears; tapping explains that an iOS/Android
+ * development build is required for the native account picker.
+ */
+export const isGoogleSignInAvailable = (): boolean => Platform.OS !== 'web' && !!GOOGLE_CLIENT_ID;
+
+export const isNativeGoogleSignInReady = (): boolean =>
+  Platform.OS !== 'web' && !!GOOGLE_CLIENT_ID && isNativeGoogleSigninLinked() && !!getGoogleModule();
 
 function ensureConfigured(mod: GoogleSigninModule) {
   if (configured) return;
   mod.GoogleSignin.configure({
-    // The web client ID makes Google mint the ID token for our backend (aud = web client).
+    // Web client ID → ID token audience for our backend.
     webClientId: GOOGLE_CLIENT_ID,
+    // iOS OAuth client must match the iosUrlScheme in app.json / app.base.json.
     ...(Platform.OS === 'ios' && GOOGLE_CLIENT_ID_IOS ? { iosClientId: GOOGLE_CLIENT_ID_IOS } : {}),
     offlineAccess: false,
     scopes: ['openid', 'email', 'profile'],
@@ -94,11 +121,19 @@ function friendlyBackendError(error: any): string {
   return 'Google sign-in didn’t work. Please try again.';
 }
 
+const NATIVE_BUILD_REQUIRED =
+  'Google Sign-In on iOS needs the Taatom development build (native Google module). Expo Go cannot run it. From frontend/: eas build --profile development --platform ios';
+
 export const signInWithGoogle = async (): Promise<GoogleAuthResponse> => {
-  const mod = getGoogleModule();
-  if (!mod || !GOOGLE_CLIENT_ID) {
+  if (!GOOGLE_CLIENT_ID) {
     throw new Error('Google sign-in is not available in this version of the app.');
   }
+
+  const mod = getGoogleModule();
+  if (!mod) {
+    throw new Error(NATIVE_BUILD_REQUIRED);
+  }
+
   ensureConfigured(mod);
   const { GoogleSignin, isSuccessResponse, isCancelledResponse, isErrorWithCode, statusCodes } = mod;
 
@@ -126,7 +161,7 @@ export const signInWithGoogle = async (): Promise<GoogleAuthResponse> => {
   }
 
   if (!idToken) {
-    logger.error('Native Google sign-in returned no ID token (check webClientId configuration)');
+    logger.error('Native Google sign-in returned no ID token (check webClientId / iosClientId)');
     throw new Error('Google sign-in didn’t work. Please try again.');
   }
 
@@ -137,7 +172,6 @@ export const signInWithGoogle = async (): Promise<GoogleAuthResponse> => {
     if (user) await saveUserToStorage(user);
     return response.data as GoogleAuthResponse;
   } catch (error: any) {
-    // The account picker remembers the choice; clear it so a retry can pick another account.
     GoogleSignin.signOut().catch(() => {});
     logger.error('Google sign-in backend error:', {
       status: error?.response?.status ?? error?.originalError?.response?.status,
@@ -149,9 +183,10 @@ export const signInWithGoogle = async (): Promise<GoogleAuthResponse> => {
 
 /** Forget the Google account chosen in the native picker (call on app sign-out). */
 export const signOutGoogle = async (): Promise<void> => {
-  const mod = getGoogleModule();
+  if (!configured || !isNativeGoogleSigninLinked()) return;
   try {
-    if (mod && configured) await mod.GoogleSignin.signOut();
+    const mod = getGoogleModule();
+    if (mod) await mod.GoogleSignin.signOut();
   } catch (error) {
     logger.warn('Google signOut failed:', error);
   }
