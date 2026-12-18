@@ -8,37 +8,45 @@ import { getAdSenseClientId, isAdSenseEnabled } from "../../lib/adsense";
  * Pages allowed to load AdSense.
  *
  * Google Publisher Policies (inventory value) forbid ads on screens without
- * publisher content, under construction, or used only for navigation/alerts.
- * Do NOT load the script on the marketing homepage, auth, legal stubs, or
- * empty utility screens — that is a common "low-value content" review fail.
+ * substantial publisher content. Loading ads on feed/shorts/watch/discover
+ * (thin UGC shells) is a common "low-value content" review failure.
  *
- * Eligible inventory = editorial + public UGC detail pages + logged-in feeds
- * that actually render posts/videos as publisher content.
+ * Until AdSense site approval is stable, inventory is limited to long-form
+ * editorial pages we control. Re-enable UGC ads only via
+ * NEXT_PUBLIC_ADSENSE_UGC_ENABLED=true after approval.
  */
-const AD_ELIGIBLE_PATTERNS = [
-  // Long-form editorial (primary review surface)
+const EDITORIAL_AD_PATTERNS = [
   /^\/guides\/?$/,
   /^\/guides\/[^/]+\/?$/,
   /^\/blog\/?$/,
   /^\/blog\/[^/]+\/?$/,
   /^\/features\/?$/,
   /^\/about\/?$/,
-  // Public UGC that renders real place / trip / profile content
-  /^\/locale\/?$/,
+  /^\/help\/?$/,
+  /^\/editorial-standards\/?$/,
+  /^\/contact\/?$/,
+];
+
+const UGC_AD_PATTERNS = [
   /^\/locale\/[^/]+\/?$/,
   /^\/trip\/[^/]+\/?$/,
   /^\/profile\/[^/]+\/?$/,
   /^\/journeys\/[^/]+\/?$/,
-  /^\/hashtag\/[^/]+\/?$/,
-  // Authenticated product surfaces that show user posts / videos
   /^\/feed\/?$/,
   /^\/shorts\/?$/,
   /^\/watch(\/[^/]+)?\/?$/,
   /^\/discover\/?$/,
 ];
 
+function ugcAdsEnabled(): boolean {
+  const v = (process.env.NEXT_PUBLIC_ADSENSE_UGC_ENABLED || "").trim().toLowerCase();
+  return v === "true" || v === "1";
+}
+
 export function isAdEligiblePath(pathname: string | null | undefined): boolean {
-  return !!pathname && AD_ELIGIBLE_PATTERNS.some((re) => re.test(pathname));
+  if (!pathname) return false;
+  if (EDITORIAL_AD_PATTERNS.some((re) => re.test(pathname))) return true;
+  return ugcAdsEnabled() && UGC_AD_PATTERNS.some((re) => re.test(pathname));
 }
 
 const LOADER_ID = "adsense-loader";

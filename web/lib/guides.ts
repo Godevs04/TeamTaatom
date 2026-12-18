@@ -821,6 +821,151 @@ export const GUIDES: Guide[] = [
       },
     ],
   },
+  {
+    slug: "building-a-public-destination-page-readers-trust",
+    title: "Building a public destination page readers actually trust",
+    description:
+      "How to turn a Taatom locale into a useful destination page: accurate places, honest captions, seasonal notes, and updates that keep strangers coming back.",
+    publishedAt: "2026-12-10",
+    updatedAt: "2026-12-18",
+    readingMinutes: 7,
+    tags: ["places", "locales", "trust", "journaling"],
+    sections: [
+      {
+        heading: "A destination page is not a brochure",
+        paragraphs: [
+          "Many traveler pages fail because they read like marketing copy: adjectives, stock praise, and no practical detail. A trusted destination page on Taatom feels closer to a field notebook. It tells a visitor what the place looked like on a specific day, what surprised you, what cost money, and what you would do differently next time. That mix of observation and honesty is what keeps people reading after the first photo.",
+          "Public locale and place pages work best when they accumulate real traveler posts over time. One perfect post is less useful than a dozen ordinary ones that cover morning markets, evening transit, weather quirks, and quiet corners. Your job as a storyteller is to leave enough truth that a stranger can plan without needing a private message.",
+        ],
+      },
+      {
+        heading: "Lead with accurate places and times",
+        paragraphs: [
+          "Attach the correct place while you are still there. If GPS drifts indoors, correct the pin before publishing. Name the neighborhood or station when the exact café is private or fragile. Add the time of day in the caption, because a waterfront at sunrise and at Saturday noon are different destinations.",
+          "When you visit the same place twice, publish a second post instead of overwriting the first. Seasonal differences — monsoon puddles, festival crowds, winter closures — are valuable. Readers trust pages that show change over time rather than a single glossy moment.",
+        ],
+        bullets: [
+          "Correct the map pin before you leave the area.",
+          "Mention opening hours, queues, or closures when you notice them.",
+          "Separate visits into separate posts so chronology stays clear.",
+          "Prefer concrete names (street, line, dish) over vague praise.",
+        ],
+      },
+      {
+        heading: "Write captions that answer planning questions",
+        paragraphs: [
+          "Before you publish, imagine a traveler asking: How do I get there? What should I budget? Is it crowded? Is it suitable for children or for people with limited mobility? You will not answer every question every time, but answering one of them makes the post useful. “Take the blue line to Exit 3, then walk five minutes past the bookstall” beats “Hidden gem nearby.”",
+          "If you cannot share a precise address for privacy or conservation reasons, say so and offer the next-best public landmark. Transparency about what you are withholding builds more trust than a fake complete guide.",
+        ],
+      },
+      {
+        heading: "Curate, do not dump",
+        paragraphs: [
+          "A destination page becomes low-value when it is flooded with near-duplicate frames and empty check-ins. Choose two to five frames per stop. Delete or keep private the rest. Group related posts into a Journey so visitors can read a coherent day instead of scrolling a random feed.",
+          "Revisit older posts after you learn something new. Edit a caption if a trail closed, or change visibility if a quiet beach became overcrowded. Ongoing curation is part of publishing quality — search engines and readers both notice sites that maintain what they publish.",
+        ],
+      },
+      {
+        heading: "Invite community without losing standards",
+        paragraphs: [
+          "Connect pages and comments can deepen a destination story when moderated. Ask followers for transit tips, not spam links. Pin a short post that explains what kinds of contributions help. Remove low-effort replies that add no information. A smaller, careful conversation is more valuable than an unmoderated pile of emoji.",
+          "If you host an event at a place, document it with the same standards: public venue, clear time, and respectful photo rules. That consistency teaches readers that Taatom destination pages are maintained by people who care about the place, not by automated scrapers.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "rainy-day-travel-journaling-on-taatom",
+    title: "Rainy-day travel journaling: keeping the story when plans fall apart",
+    description:
+      "A practical Taatom workflow for delayed trains, storms, and rest days — so your journal still captures what mattered without forcing perfect photos.",
+    publishedAt: "2026-12-12",
+    updatedAt: "2026-12-18",
+    readingMinutes: 6,
+    tags: ["journaling", "weather", "trips", "captions"],
+    sections: [
+      {
+        heading: "Bad weather is still a travel day",
+        paragraphs: [
+          "Trips are remembered for what went wrong as much as what went right. A canceled ferry, a soaked market, or a long wait under a station roof can become the most vivid entry in your journal — if you record it. Rainy days feel empty while you live them because the scenic shots disappear. The story remains if you shift what you capture.",
+          "On Taatom, treat a disrupted day as a logistics chapter. Document the shelter you found, the reroute you took, the meal that saved the afternoon, and how you felt when plans changed. Future you will thank you for the honesty, and other travelers will learn what the destination is like when the weather is ordinary instead of postcard-perfect.",
+        ],
+      },
+      {
+        heading: "Capture indoors without filling the roll",
+        paragraphs: [
+          "Museums, cafés, bookshops, and transit halls are rain-day gold. Take fewer photos and write better captions. One clear frame of a ticket counter with the price and wait time is more useful than twenty blurry window shots. If indoor photography is restricted, respect the rule and write a text-forward private note you can keep for yourself.",
+          "Use Shorts sparingly for sound — rain on a tin roof, announcements in a language you are learning — and keep photo posts for still details. Attach the place accurately even if you stayed inside most of the day; the neighborhood still matters.",
+        ],
+        bullets: [
+          "Prefer one strong indoor frame over a burst of near-duplicates.",
+          "Note opening hours and whether staff allowed photos.",
+          "Record how you moved between shelters (bus, walk, taxi).",
+          "Keep visibility private if you are stuck in a residential area.",
+        ],
+      },
+      {
+        heading: "Write the emotional beat without oversharing",
+        paragraphs: [
+          "Frustration is part of travel. A short caption that says you waited two hours and then chose a simple noodle shop is enough. You do not need a dramatic essay. Pair the feeling with a fact: delay length, cost of the alternative, or the person who helped you. That balance keeps the entry useful and human.",
+          "If companions are in the story, ask before tagging them in a public post. Rainy days often include tired faces people may not want online. Use followers-only or private when the mood is personal.",
+        ],
+      },
+      {
+        heading: "Rebuild the journey when the sun returns",
+        paragraphs: [
+          "When weather clears, do not delete the rain chapter. Place it in order inside your Journey so the trip reads truthfully. Readers trust itineraries that include rest and disruption. If you later write a public guide-style post about the destination, mention seasonal rain patterns you experienced rather than copying a climate table from elsewhere.",
+          "Consistency beats perfection. Five honest rainy-day posts across a week teach more about a city than fifty sunny duplicates. Taatom is built for that kind of durable journaling.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "how-taatom-handles-ads-and-publisher-quality",
+    title: "How Taatom handles ads and publisher quality on the web",
+    description:
+      "What we show ads beside, what we refuse to monetize, and how our editorial library supports a trustworthy reading experience for travelers.",
+    publishedAt: "2026-12-15",
+    updatedAt: "2026-12-18",
+    readingMinutes: 6,
+    tags: ["trust", "ads", "editorial", "policies"],
+    sections: [
+      {
+        heading: "Why this page exists",
+        paragraphs: [
+          "Travelers and creators deserve to know when a page is meant to inform them and when advertising may appear. Taatom’s public website mixes product tools with original editorial writing. We treat that editorial writing as the primary publisher content for advertising, and we keep ads away from empty shells, login screens, and thin utility pages.",
+          "This guide explains our approach in plain language. It is written for readers, partners, and reviewers who need to understand how inventory value and user experience stay aligned.",
+        ],
+      },
+      {
+        heading: "Editorial first",
+        paragraphs: [
+          "Our Guides and Blog are original articles written by the Taatom team about journaling, privacy, communities, and product craft. Features, About, Help, and Editorial Standards expand that library with product context and policies. Those pages are designed to be complete enough to read without signing in.",
+          "We update articles when product behavior changes. Dates on each page show when the content was last reviewed. That ongoing maintenance is part of providing a consistent presence, not a one-time launch brochure.",
+        ],
+      },
+      {
+        heading: "Where ads may appear",
+        paragraphs: [
+          "On the web, Google AdSense may appear on substantial editorial pages such as guides and essays when configured. We avoid placing ads on authentication flows, settings, and incomplete screens. User-generated feeds and video surfaces are not the primary advertising surface while we grow the public editorial library.",
+          "When ads do appear inside a long article, they sit between sections of original writing so the page still offers clear value if the ad does not load. We do not create pages whose only purpose is to host an ad unit.",
+        ],
+      },
+      {
+        heading: "User-generated content still needs standards",
+        paragraphs: [
+          "Public trips, profiles, and place pages can be valuable when authors publish real media and captions. They can also be thin when empty. Our product and moderation tools encourage accurate places, meaningful captions, and privacy controls. Community Guidelines and Child Safety pages explain what we remove.",
+          "Advertising policy and community policy work together: low-effort spam and scraped material are not welcome, whether or not ads are involved.",
+        ],
+      },
+      {
+        heading: "How to learn more",
+        paragraphs: [
+          "Read Editorial Standards for how we research and update articles, Privacy for cookies and advertising disclosures, and Help for product questions. If you believe an ad appeared on an inappropriate screen, email contact@taatom.com with the URL and we will investigate.",
+        ],
+      },
+    ],
+  },
 ];
 
 export function getGuide(slug: string): Guide | undefined {

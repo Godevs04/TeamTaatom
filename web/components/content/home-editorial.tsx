@@ -54,6 +54,10 @@ export function HomeEditorial() {
               Download
             </Link>
             . Need policy detail?{" "}
+            <Link href="/editorial-standards" className="font-semibold text-sky-700 underline-offset-2 hover:underline dark:text-sky-300">
+              Editorial standards
+            </Link>
+            ,{" "}
             <Link href="/community-guidelines" className="font-semibold text-sky-700 underline-offset-2 hover:underline dark:text-sky-300">
               Community guidelines
             </Link>

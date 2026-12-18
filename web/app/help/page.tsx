@@ -51,7 +51,11 @@ const FAQS: { q: string; a: string }[] = [
   },
   {
     q: "Does Taatom show ads?",
-    a: "On the web, Google AdSense may appear on pages that contain real publisher content such as guides, blog posts, public place pages, and feeds of posts or videos. Ads are not placed on login, settings, or thin legal utility screens. See the Privacy Policy for cookie and advertising details.",
+    a: "On the web, Google AdSense may appear on substantial editorial pages such as Guides, Blog, Features, About, and Help. Ads are not placed on login, settings, or thin utility screens. User-generated feeds are not the primary ad surface. See Editorial Standards and the Privacy Policy for details.",
+  },
+  {
+    q: "How do you keep public articles high quality?",
+    a: "Our Editorial Standards explain that guides and essays are original Taatom writing, updated when the product changes, and never scraped destination filler. We publish dates on each article and welcome corrections at contact@taatom.com.",
   },
   {
     q: "How do I delete my account or request data help?",

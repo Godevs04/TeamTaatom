@@ -557,6 +557,135 @@ export const BLOG_POSTS: BlogPost[] = [
       },
     ],
   },
+  {
+    slug: "why-we-write-original-travel-guides-on-taatom",
+    title: "Why we write original travel guides on Taatom (and refuse scrapers)",
+    description:
+      "An essay on how the Taatom team approaches public writing: first-hand product knowledge, traveler craft, and why thin rewritten destination pages do not belong here.",
+    publishedAt: "2026-12-11",
+    updatedAt: "2026-12-18",
+    readingMinutes: 7,
+    tags: ["editorial", "guides", "quality", "trust"],
+    sections: [
+      {
+        heading: "The temptation of thin travel pages",
+        paragraphs: [
+          "The internet is full of destination pages that rearrange the same paragraphs about “must-see sights” and “best time to visit.” They look complete at a glance and collapse under scrutiny: no dates, no personal observation, no practical friction, and no reason to return. Those pages train both readers and algorithms to expect noise.",
+          "Taatom is a product for people who document real trips. Our public writing has to match that ambition. If our guides were scraped or spun from other sites, we would be asking travelers to trust a platform that does not practice the craft it promotes. We refuse that shortcut.",
+        ],
+      },
+      {
+        heading: "What “original” means for a product company",
+        paragraphs: [
+          "Original does not only mean literary flourish. It means the article could only have been written by people who ship and use the product. When we explain Journeys, TripScore, Connect, or Navigate, we describe behaviors that exist in Taatom today, including trade-offs and limitations. When we write about captions or geotagging, we speak from patterns we see in traveler stories and from our own field habits.",
+          "We also write about failure modes: rainy days, weak signal, privacy mistakes, and community events that go sideways. Those topics are less glamorous than sunset lists, and they are more useful. Usefulness is the standard we use when deciding whether a draft is ready to publish.",
+        ],
+      },
+      {
+        heading: "How an article earns a place on the site",
+        paragraphs: [
+          "Every public guide or essay must answer a traveler or creator question with enough depth that the reader does not need to open three other tabs to finish the thought. We require concrete steps, clear definitions, and links to related product pages when relevant. We avoid keyword-stuffed titles that promise a city guide we cannot honestly provide from first-hand work.",
+          "Before publishing, we ask whether the piece would still help someone if all ads and all branding were removed. If the answer is no, the draft is not ready. That test keeps the library aligned with publisher quality expectations and with our own conscience.",
+        ],
+        bullets: [
+          "Prefer product-specific craft over generic destination filler.",
+          "Update dates when behavior or advice changes.",
+          "Link to Privacy, Guidelines, and Help when topics touch safety.",
+          "Leave thin drafts unpublished rather than filling space.",
+        ],
+      },
+      {
+        heading: "Maintenance is part of the promise",
+        paragraphs: [
+          "A static brochure ages into low-value content. We revisit articles when features change, when we learn better privacy practices, or when community feedback shows confusion. The updated date on each page is not decoration; it is a signal that a human reviewed the text.",
+          "If you find an error, email contact@taatom.com. Corrections make the library stronger. A living editorial section is how a travel product site stays worth reviewing — by people and by advertising partners alike.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "a-week-of-mindful-geotags-experiment",
+    title: "A week of mindful geotags: what changed in our own trip posts",
+    description:
+      "A first-person experiment from the Taatom team: delaying public pins, using neighborhood tags, and measuring whether the stories got better.",
+    publishedAt: "2026-12-14",
+    updatedAt: "2026-12-18",
+    readingMinutes: 6,
+    tags: ["geotagging", "privacy", "experiment", "journaling"],
+    sections: [
+      {
+        heading: "The experiment",
+        paragraphs: [
+          "For one week of travel documentation, we followed three rules on Taatom. First, no live public pins while we were still in a residential or fragile area. Second, prefer neighborhood or landmark tags when a precise café address added little for readers. Third, write one practical sentence in every public caption. We wanted to know whether restraint would empty the journal or improve it.",
+          "The result surprised us. We published fewer posts, but each one carried more information. Friends who read the journey said they could actually follow the days. The map looked less dense and more intentional. That is the opposite of the anxiety that says you must geotag everything or the trip did not happen.",
+        ],
+      },
+      {
+        heading: "What we delayed — and what we did not",
+        paragraphs: [
+          "We still captured photos in the moment. Capture and publish are different jobs. Delaying the public pin by a day did not erase the memory; it simply kept strangers from knowing our live location. Museum interiors, transit hubs, and major viewpoints were tagged promptly when they were already public infrastructure.",
+          "We kept private posts for messy notes and for places local hosts asked us not to promote. Those private entries remain valuable to us even though they never entered a public feed. A complete journal does not require a complete broadcast.",
+        ],
+      },
+      {
+        heading: "Captions did more work than pins",
+        paragraphs: [
+          "When the pin was approximate, the caption had to be sharper. That discipline improved the writing. Instead of relying on the map to explain the story, we named the bus line, the waiting time, and the dish. Readers got more planning value, and we felt less pressure to expose exact coordinates.",
+          "This is consistent with what we teach in ethical geotagging: the combination of a careful place and a concrete caption beats a perfect pin with an empty sentence. Tools should make the careful choice easy. Taatom’s per-post visibility and place editing exist for that reason.",
+        ],
+      },
+      {
+        heading: "What we will keep doing",
+        paragraphs: [
+          "We will keep delaying public posts from sensitive stops, asking before tagging people, and updating captions when conditions change. We will also keep writing about the practice publicly, because travel platforms have a responsibility to model restraint, not only to enable sharing.",
+          "If you try a similar week, start with one rule only — for example, no live public pins — and notice how your captions change. Small experiments teach more than absolute rules. Share what you learn with your Connect community if you have one; collective habits protect places better than any single creator can.",
+        ],
+      },
+    ],
+  },
+  {
+    slug: "reading-list-for-travelers-who-journal-on-phones",
+    title: "A reading list for travelers who journal on phones",
+    description:
+      "Curated Taatom essays and guides to read before your next trip — ordered as a learning path from capture habits to privacy and community.",
+    publishedAt: "2026-12-16",
+    updatedAt: "2026-12-18",
+    readingMinutes: 5,
+    tags: ["reading-list", "journaling", "guides", "blog"],
+    sections: [
+      {
+        heading: "How to use this list",
+        paragraphs: [
+          "This is not a dump of links. It is a sequence. Read in order if you are new to phone-first journaling; skip ahead if you already have a habit and want privacy or community guidance. Every piece linked here is original Taatom writing meant to be useful offline in your head even if you never open the app that day.",
+          "We will refresh this list when new guides ship. Check the updated date above. If a link moves, the Guides and Blog indexes remain the canonical libraries.",
+        ],
+      },
+      {
+        heading: "Start with capture and memory",
+        paragraphs: [
+          "Begin with “How to keep a travel journal you will actually reread” for the mindset, then “How to document a trip on Taatom without losing the story” for the day-of workflow. Add “Writing captions that help other travelers” when your photos are strong but your text is thin. Together they replace the vague advice to “just take more pictures.”",
+        ],
+        bullets: [
+          "Journal mindset → Blog: travel journal you will reread",
+          "Day-of workflow → Guide: document a trip on Taatom",
+          "Caption craft → Blog: writing captions that help other travelers",
+        ],
+      },
+      {
+        heading: "Then protect people and places",
+        paragraphs: [
+          "Read “Privacy and location sharing” and “Ethical geotagging for fragile places” before you publish a busy trip publicly. If you travel alone, “Solo travel check-ins that respect privacy” offers patterns that keep friends informed without broadcasting your live path. These pieces exist because travel content can create real-world risk when handled carelessly.",
+        ],
+      },
+      {
+        heading: "Finally, communities and craft at scale",
+        paragraphs: [
+          "When you are ready to host others, read the Connect pages guide and the community event hosting guide. Creators exploring video earnings should read Creator Monetization explained so expectations stay realistic. For a transparent look at how we think about ads and quality on the website itself, read “How Taatom handles ads and publisher quality on the web.”",
+          "A good reading list ends with an invitation to practice. Open Create on your next walk, publish one careful post, and come back to the list when a new question appears. The library grows with the product, and with the travelers who use it thoughtfully.",
+        ],
+      },
+    ],
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {

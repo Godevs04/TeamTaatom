@@ -46,7 +46,7 @@
           "tel",
           "sms"
         ],
-        "NSPrivacyPolicyURL": "https://taatom.com/policies/privacy",
+        "NSPrivacyPolicyURL": "http://localhost:8081/policies/privacy",
         "UISupportedInterfaceOrientations": [
           "UIInterfaceOrientationPortrait",
           "UIInterfaceOrientationLandscapeLeft",
@@ -350,8 +350,8 @@
       "fallbackToCacheTimeout": 0
     },
     "extra": {
-      "API_BASE_URL": "https://api.taatom.com",
-      "WEB_SHARE_URL": "https://www.taatom.com",
+      "API_BASE_URL": "http://192.168.1.50:3000",
+      "WEB_SHARE_URL": "http://localhost:8081",
       "GOOGLE_MAPS_API_KEY": "AIzaSyDPPZ2YVRvuQXpn2mB_mjp1Z1s133gqNhU",
       "LOGO_IMAGE": "https://res.cloudinary.com/dcvdqhqzc/image/upload/v1766525159/aefbv7kr261jzp4sptel.png",
       "EXPO_PROJECT_ID": "c3b80b3d-23d8-4948-abfa-80963e4192d0",
@@ -359,9 +359,9 @@
       "GOOGLE_CLIENT_ID_IOS": "139138195988-8uhqvdg4rvct33nu4h6r2eur2h0m1vm1.apps.googleusercontent.com",
       "GOOGLE_CLIENT_ID_ANDROID": "139138195988-pqbjm9tkev69iu2h1369rifa98n7aaf9.apps.googleusercontent.com",
       "GOOGLE_REDIRECT_URI": "https://auth.expo.io/@taatom/taatom",
-      "PRIVACY_POLICY_URL": "https://taatom.com/policies/privacy",
-      "TERMS_OF_SERVICE_URL": "https://taatom.com/policies/terms",
-      "SUPPORT_URL": "https://taatom.com/support/contact",
+      "PRIVACY_POLICY_URL": "http://localhost:8081/policies/privacy",
+      "TERMS_OF_SERVICE_URL": "http://localhost:8081/policies/terms",
+      "SUPPORT_URL": "http://localhost:8081/support/contact",
       "router": {},
       "eas": {
         "projectId": "c3b80b3d-23d8-4948-abfa-80963e4192d0"

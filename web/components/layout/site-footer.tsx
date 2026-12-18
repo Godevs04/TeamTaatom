@@ -8,6 +8,7 @@ const FOOTER_LINKS = [
   { href: "/guides", label: "Guides" },
   { href: "/blog", label: "Blog" },
   { href: "/help", label: "Help" },
+  { href: "/editorial-standards", label: "Editorial standards" },
   { href: "/download", label: "Download" },
   { href: "/community-guidelines", label: "Guidelines" },
   { href: "/privacy", label: "Privacy Policy" },

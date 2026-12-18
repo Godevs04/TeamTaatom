@@ -188,19 +188,14 @@ appJson.expo.extra = {
     process.env.GOOGLE_WEB_CLIENT_ID ||
     existingExtra.GOOGLE_CLIENT_ID ||
     '',
+  // Prefer platform-specific IDs — never overwrite iOS/Android with the web client ID.
   GOOGLE_CLIENT_ID_IOS:
     process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID_IOS ||
-    process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
-    process.env.GOOGLE_WEB_CLIENT_ID ||
     existingExtra.GOOGLE_CLIENT_ID_IOS ||
-    existingExtra.GOOGLE_CLIENT_ID ||
     '',
   GOOGLE_CLIENT_ID_ANDROID:
     process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID_ANDROID ||
-    process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
-    process.env.GOOGLE_WEB_CLIENT_ID ||
     existingExtra.GOOGLE_CLIENT_ID_ANDROID ||
-    existingExtra.GOOGLE_CLIENT_ID ||
     '',
   // SECURITY: GOOGLE_CLIENT_SECRET is intentionally NOT included here
   // Client secrets should NEVER be exposed in the frontend bundle

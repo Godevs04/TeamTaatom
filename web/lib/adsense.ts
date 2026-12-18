@@ -49,8 +49,14 @@ export function getAdSenseFeedLayoutKey(): string {
  * - Without a slot: only in development, so localhost can verify the gate
  *   (real AdSense rarely fills on localhost anyway).
  */
+/** UGC video/feed ads — off by default until AdSense site approval is stable. */
+function ugcAdsEnabled(): boolean {
+  const v = (process.env.NEXT_PUBLIC_ADSENSE_UGC_ENABLED || "").trim().toLowerCase();
+  return v === "true" || v === "1";
+}
+
 export function canShowWatchAdBreak(): boolean {
-  if (!isAdSenseEnabled()) return false;
+  if (!isAdSenseEnabled() || !ugcAdsEnabled()) return false;
   if (getAdSenseWatchBreakSlot()) return true;
   return isDevAppEnv();
 }
@@ -65,7 +71,7 @@ export function shouldShowWatchAdPlaceholder(): boolean {
  * Production requires a feed slot; development shows placeholders without one.
  */
 export function canShowFeedAd(): boolean {
-  if (!isAdSenseEnabled()) return false;
+  if (!isAdSenseEnabled() || !ugcAdsEnabled()) return false;
   if (getAdSenseFeedSlot()) return true;
   return isDevAppEnv();
 }
