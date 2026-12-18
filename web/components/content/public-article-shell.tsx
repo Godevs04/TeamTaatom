@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
@@ -6,7 +7,7 @@ type PublicArticleShellProps = {
   title: string;
   description?: string;
   metaLine?: string;
-  children: React.ReactNode;
+  children: ReactNode;
   backHref?: string;
   backLabel?: string;
 };
@@ -97,7 +98,7 @@ export function ArticleSection({
   children,
 }: {
   heading: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-soft dark:border-zinc-800/80 dark:bg-zinc-900/95 md:p-8">

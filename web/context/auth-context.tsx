@@ -282,12 +282,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (meQuery.isLoading || meQuery.isFetching) return;
     if (user) return;
 
+    // Keep in sync with public marketing/content routes (AdSense + logged-out readers).
+    // Missing entries cause a client redirect to `/` after SSR — looks like “link goes home”.
     const guestAllowed =
       pathname === "/" ||
+      pathname.startsWith("/connect/page/") ||
       [
         "/about",
         "/help",
         "/guides",
+        "/blog",
+        "/features",
+        "/editorial-standards",
         "/download",
         "/privacy",
         "/terms",
