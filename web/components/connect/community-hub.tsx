@@ -1263,9 +1263,13 @@ export function CommunityHub({
       setEventEntriesLoading(false);
       setBoardLoading(false);
       const ev = eventsRef.current.find((e) => e._id === eventId);
+      // The event list embeds a bare showcase (rank/ids only). Only skip the fetch when we
+      // already hold a hydrated one (with user/post), otherwise winners render blank.
+      const isHydrated = (sc?: { entries?: Array<{ user?: unknown; post?: unknown }> } | null) =>
+        !!sc?.entries?.length && sc.entries.some((e) => !!e.user || !!e.post);
       const alreadyHaveShowcase =
-        !!ev?.competition?.showcase?.entries?.length ||
-        !!showcaseByEventRef.current[eventId]?.entries?.length;
+        isHydrated(ev?.competition?.showcase) ||
+        isHydrated(showcaseByEventRef.current[eventId]);
       if (!alreadyHaveShowcase) {
         try {
           const sc = await getCompetitionShowcase(eventId);
@@ -1278,7 +1282,9 @@ export function CommunityHub({
       }
     } catch (e) {
       if (!isCurrent()) return;
-      toast.error(getFriendlyErrorMessage(e));
+      // Events without a competition (meetups, treks) answer 404 here — that is expected, not an error.
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      if (status !== 404) toast.error(getFriendlyErrorMessage(e));
       setLeaderboard([]);
       setEventEntries([]);
       setEventEntriesHasMore(false);
@@ -1385,7 +1391,7 @@ export function CommunityHub({
       {!entriesScreen ? (
       <div className="flex items-start justify-between gap-3 border-b border-slate-100/80 px-4 py-4 dark:border-zinc-800/80 sm:px-5">
         <div className="min-w-0 pr-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary">Event</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-primary">Community</p>
           <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
             Spaces
           </h2>
@@ -1567,7 +1573,7 @@ export function CommunityHub({
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
                         {PRIVACY_LABEL[g.privacy] || g.privacy}
-                        {g.requireJoinProof ? " · proof" : ""} · {g.memberCount || 0} members
+                        {g.requireJoinProof ? " · proof" : ""} · {g.memberCount || 0} {(g.memberCount || 0) === 1 ? "member" : "members"}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -5283,9 +5289,11 @@ export function CommunityHub({
                                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/80 to-transparent px-2.5 pb-2.5 pt-8">
                                       <p className="text-[10px] font-bold text-amber-300">
                                         #{entry.rank ?? idx + 1} · {kind}
-                                        {entry.totalPoints != null || entry.metric != null
-                                          ? ` · ${Math.round(Number(entry.totalPoints ?? entry.metric))} pts`
-                                          : ""}
+                                        {Number(entry.totalPoints) > 0
+                                          ? ` · ${Math.round(Number(entry.totalPoints))} pts`
+                                          : entry.metric != null && Number.isFinite(Number(entry.metric))
+                                            ? ` · Score ${Number.isInteger(Number(entry.metric)) ? Number(entry.metric) : Number(entry.metric).toFixed(1)}`
+                                            : ""}
                                       </p>
                                       <p className="truncate text-xs font-semibold text-white">
                                         {name}

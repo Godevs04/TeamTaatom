@@ -12,6 +12,10 @@ const { sendNotificationToUser } = require('../utils/sendNotification');
 const { findOrCreateUserChat } = require('../utils/findOrCreateDmChat');
 const { readClientRequestId } = require('../utils/clientRequestId');
 
+// 1:1 conversations only. Community group / event / announcement / team chats can also contain
+// exactly these two users, so a plain `$ne: 'connect_page'` lookup could open the wrong chat.
+const DIRECT_CHAT_TYPES = ['user_chat', 'admin_support', null];
+
 /**
  * Block open/send when the linked Connect community was archived/removed.
  * Applies to connect_page and community_* rooms that carry connectPageId.
@@ -483,7 +487,7 @@ exports.getChat = async (req, res) => {
       // Regular user chat - exclude connect_page chats
       chat = await Chat.findOne({
         participants: { $all: [userIdObj, otherUserIdObj] },
-        type: { $ne: 'connect_page' }
+        type: { $in: DIRECT_CHAT_TYPES }
       })
         .populate('participants', 'fullName username profilePic profilePicStorageKey')
         .select('+messages')
@@ -1207,7 +1211,7 @@ exports.getMessages = async (req, res) => {
       // Regular user chat - exclude connect_page chats
       chat = await Chat.findOne({
         participants: { $all: [userIdObj, otherUserIdObj] },
-        type: { $ne: 'connect_page' }
+        type: { $in: DIRECT_CHAT_TYPES }
       })
         .select('messages type participants')
         .lean();
@@ -1447,7 +1451,7 @@ exports.sendMessage = async (req, res) => {
       // Regular user chat - find by participants AND type (exclude connect_page chats)
       chat = await Chat.findOne({
         participants: { $all: [userIdObj, otherUserIdObj] },
-        type: { $ne: 'connect_page' }
+        type: { $in: DIRECT_CHAT_TYPES }
       });
     }
     
@@ -1797,7 +1801,7 @@ exports.markMessageSeen = async (chatId, messageId, userId) => {
 exports.markAllMessagesSeen = async (req, res) => {
   const userId = req.user._id;
   const { otherUserId } = req.params;
-  const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $ne: 'connect_page' } });
+  const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $in: DIRECT_CHAT_TYPES } });
   if (!chat) return sendSuccess(res, 200, 'No chat found', { message: 'No messages to mark' });
   const seenMessageIds = [];
   const now = new Date();
@@ -1934,7 +1938,7 @@ exports.clearChat = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Invalid user');
     }
     
-    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $ne: 'connect_page' } });
+    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $in: DIRECT_CHAT_TYPES } });
     if (!chat) {
       return sendError(res, 'RES_3001', 'Chat not found');
     }
@@ -2009,7 +2013,7 @@ exports.toggleMuteChat = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Invalid user');
     }
     
-    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $ne: 'connect_page' } });
+    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $in: DIRECT_CHAT_TYPES } });
     if (!chat) {
       return sendError(res, 'RES_3001', 'Chat not found');
     }
@@ -2046,7 +2050,7 @@ exports.getMuteStatus = async (req, res) => {
       return sendError(res, 'VAL_2001', 'Invalid user');
     }
     
-    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $ne: 'connect_page' } });
+    const chat = await Chat.findOne({ participants: { $all: [userId, otherUserId] }, type: { $in: DIRECT_CHAT_TYPES } });
     if (!chat) {
       // No 1:1 chat exists yet — default to not muted
       return sendSuccess(res, 200, 'Mute status fetched successfully', { muted: false });
@@ -2313,7 +2317,7 @@ exports.sharePost = async (req, res) => {
 
       chat = await Chat.findOne({
         participants: { $all: [userIdObj, otherUserIdObj] },
-        type: { $ne: 'connect_page' }
+        type: { $in: DIRECT_CHAT_TYPES }
       });
 
       if (!chat) {

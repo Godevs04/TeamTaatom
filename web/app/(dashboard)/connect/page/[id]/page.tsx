@@ -516,7 +516,7 @@ export default function ConnectPageDetailPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-28 lg:pb-10">
       <Link href="/connect" className="text-sm font-medium text-primary hover:underline">
-        ← {isCommunityPage ? "Event" : "Connect"}
+        ← Connect
       </Link>
 
       <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-premium dark:border-zinc-800 dark:bg-zinc-900/70">
@@ -527,8 +527,9 @@ export default function ConnectPageDetailPage() {
           ) : null}
         </div>
         <div className="relative px-5 pb-6 pt-0 md:px-8">
-          <div className="-mt-14 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="flex items-end gap-4">
+          <div className="-mt-14 flex flex-col gap-4">
+            {/* Avatar overlaps the banner; name/details start below it so long names never sit on the photo. */}
+            <div className="flex items-start gap-4">
               <div className="h-28 w-28 shrink-0 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-lg dark:border-zinc-900 dark:bg-zinc-900">
                 {page.profileImage ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
@@ -539,8 +540,8 @@ export default function ConnectPageDetailPage() {
                   </div>
                 )}
               </div>
-              <div className="mb-1 min-w-0">
-                <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 dark:text-white md:text-3xl">
+              <div className="min-w-0 pt-16">
+                <h1 className="font-display text-2xl font-bold leading-tight tracking-tight text-slate-900 dark:text-white md:text-3xl">
                   {page.name}
                 </h1>
                 {ownerUser && (
@@ -559,7 +560,7 @@ export default function ConnectPageDetailPage() {
                     Members
                   </button>
                   )}
-                  <span>{page.viewCount ?? 0} views</span>
+                  <span>{page.viewCount ?? 0} {(page.viewCount ?? 0) === 1 ? "view" : "views"}</span>
                   {hasPrice && priceApproved && (
                     <span className="font-semibold text-primary">
                       {(page.subscriptionCurrency || "INR") + " " + (page.subscriptionPrice ?? "")}/mo
@@ -568,7 +569,7 @@ export default function ConnectPageDetailPage() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2 md:justify-end">
+            <div className="flex flex-wrap gap-2">
               {isOwner ? (
                 <>
                   <Button asChild variant="outline" size="sm">

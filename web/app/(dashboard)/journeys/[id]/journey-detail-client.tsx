@@ -21,6 +21,13 @@ function getWaypointThumbnail(post: JourneyWaypointPost): string | null {
   return null;
 }
 
+function formatJourneyTime(value?: string | null): string {
+  if (!value) return "—";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
 export default function JourneyDetailClient({ id }: { id: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -183,7 +190,7 @@ export default function JourneyDetailClient({ id }: { id: string }) {
             <dl className="space-y-2 text-sm">
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Status</dt>
-                <dd className="font-medium text-slate-900 dark:text-white">{journey.status ?? "—"}</dd>
+                <dd className="font-medium text-slate-900 dark:text-white">{journey.status ? journey.status.charAt(0).toUpperCase() + journey.status.slice(1) : "—"}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Distance</dt>
@@ -199,11 +206,11 @@ export default function JourneyDetailClient({ id }: { id: string }) {
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Started</dt>
-                <dd className="font-medium text-slate-900 dark:text-white">{journey.startedAt ?? "—"}</dd>
+                <dd className="font-medium text-slate-900 dark:text-white">{formatJourneyTime(journey.startedAt)}</dd>
               </div>
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Completed</dt>
-                <dd className="font-medium text-slate-900 dark:text-white">{journey.completedAt ?? "—"}</dd>
+                <dd className="font-medium text-slate-900 dark:text-white">{formatJourneyTime(journey.completedAt)}</dd>
               </div>
             </dl>
           </div>

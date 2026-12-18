@@ -30,6 +30,6 @@ keys/google-play.json
 keys/
 ios/
 android/
-
+credentials.json
 # Build output - local only
-dist/
+dist/ 

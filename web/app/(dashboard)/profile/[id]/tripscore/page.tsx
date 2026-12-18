@@ -94,7 +94,7 @@ export default async function ProfileTripScorePage({
           </div>
           <div>
             <p className="text-sm font-medium text-slate-700 dark:text-zinc-300">Total places</p>
-            <p className="text-xs text-slate-500 dark:text-zinc-400">{continentsWithScore.length} continents</p>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">{continentsWithScore.length} {continentsWithScore.length === 1 ? "continent" : "continents"}</p>
           </div>
         </div>
       </div>

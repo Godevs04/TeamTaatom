@@ -1,0 +1,15 @@
+{
+  "md": "../Taatom-Community-Connect-Events.md",
+  "out": "../Taatom-Community-Connect-Events.pdf",
+  "runningTitle": "Taatom Communities & Events",
+  "eyebrow": "Taatom · Communities & Events",
+  "coverTitle": "Travel together,<br><em>celebrate together.</em>",
+  "coverSub": "A complete guide to building communities, running events and competitions, and celebrating winners on Taatom Connect.",
+  "coverShots": [
+    "screenshots/cover/cover-community.jpg",
+    "screenshots/community/c25-winners.jpg"
+  ],
+  "tocIntro": "Fifteen chapters cover Connect from first search to final showcase, told through Kavin Kumar K's community, Himalayan Trekkers Circle.",
+  "frontLabel": "Introduction",
+  "parts": {}
+}

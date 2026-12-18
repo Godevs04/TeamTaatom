@@ -1,0 +1,17 @@
+{
+  "name": "taatom-guide-pdf",
+  "private": true,
+  "description": "Builds the Taatom user guide PDFs from the Markdown in docs/user-guide",
+  "scripts": {
+    "build:guide": "node build-guide.js guide.json",
+    "build:community": "node build-guide.js community.json",
+    "build": "npm run build:guide && npm run build:community"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "^5",
+    "@fontsource-variable/inter": "^5",
+    "marked": "^18",
+    "pagedjs": "^0.4",
+    "playwright-core": "^1"
+  }
+}

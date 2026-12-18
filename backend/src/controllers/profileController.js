@@ -1288,7 +1288,7 @@ const getFollowersList = async (req, res) => {
     
     // Populate the paginated followers users
     const followers = await User.find({ _id: { $in: paginatedFollowersIds } })
-      .select('fullName profilePic profilePicStorageKey email followersCount followingCount totalLikes isVerified followRequests settings.privacy');
+      .select('fullName username profilePic profilePicStorageKey followersCount followingCount totalLikes isVerified followRequests settings.privacy');
 
     const currentUserId = req.user ? req.user._id.toString() : null;
 
@@ -1321,7 +1321,7 @@ const getFollowersList = async (req, res) => {
       return {
         _id: f._id,
         fullName: f.fullName,
-        email: f.email,
+        username: f.username,
         profilePic: profilePicUrl,
         totalLikes: Math.max(0, f.totalLikes || 0),
         isVerified: f.isVerified,
@@ -1385,7 +1385,7 @@ const getFollowingList = async (req, res) => {
     
     // Populate the paginated following users
     const following = await User.find({ _id: { $in: paginatedFollowingIds } })
-      .select('fullName profilePic profilePicStorageKey email followersCount followingCount totalLikes isVerified followRequests settings.privacy');
+      .select('fullName username profilePic profilePicStorageKey followersCount followingCount totalLikes isVerified followRequests settings.privacy');
 
     const currentUserId = req.user ? req.user._id.toString() : null;
 
@@ -1418,7 +1418,7 @@ const getFollowingList = async (req, res) => {
       return {
         _id: f._id,
         fullName: f.fullName,
-        email: f.email,
+        username: f.username,
         profilePic: profilePicUrl,
         totalLikes: Math.max(0, f.totalLikes || 0),
         isVerified: f.isVerified,

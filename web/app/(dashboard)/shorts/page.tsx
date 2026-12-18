@@ -1182,7 +1182,7 @@ function ShortsFeed() {
                 <X className="h-5 w-5" />
               </Button>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="dark min-h-0 flex-1 overflow-y-auto p-4 text-zinc-100">
               <TripComments postId={commentsShort._id} />
             </div>
           </motion.div>

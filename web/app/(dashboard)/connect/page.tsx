@@ -88,7 +88,7 @@ function PageCard({ p }: { p: ConnectPage }) {
             <img src={p.bannerImage} alt="" className="h-full w-full object-cover" />
           ) : null}
         </div>
-        <CardContent className="relative pt-10">
+        <CardContent className="relative pt-10 sm:pt-10">
           <div className="absolute -top-8 left-4 h-16 w-16 overflow-hidden rounded-2xl border-2 border-white bg-white shadow-md dark:border-zinc-800 dark:bg-zinc-900">
             {p.profileImage ? (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -364,34 +364,34 @@ export default function ConnectHubPage() {
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Link
           href="/connect/payouts"
           className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
         >
-          <Wallet className="h-8 w-8 text-primary" />
-          <span className="font-medium text-slate-900 dark:text-white">Payouts</span>
+          <Wallet className="h-6 w-6 shrink-0 text-primary" />
+          <span className="min-w-0 truncate font-medium text-slate-900 dark:text-white">Payouts</span>
         </Link>
         <Link
           href="/connect/following"
           className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
         >
-          <Bookmark className="h-8 w-8 text-primary" />
-          <span className="font-medium text-slate-900 dark:text-white">Following</span>
+          <Bookmark className="h-6 w-6 shrink-0 text-primary" />
+          <span className="min-w-0 truncate font-medium text-slate-900 dark:text-white">Following</span>
         </Link>
         <Link
           href="/connect/archived"
           className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
         >
-          <Archive className="h-8 w-8 text-primary" />
-          <span className="font-medium text-slate-900 dark:text-white">Archived</span>
+          <Archive className="h-6 w-6 shrink-0 text-primary" />
+          <span className="min-w-0 truncate font-medium text-slate-900 dark:text-white">Archived</span>
         </Link>
         <Link
           href="/connect/my-subscriptions"
           className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-sm transition hover:border-primary/30 hover:shadow-md dark:border-zinc-800 dark:bg-zinc-900/70"
         >
-          <CreditCard className="h-8 w-8 text-primary" />
-          <span className="font-medium text-slate-900 dark:text-white">Subscriptions</span>
+          <CreditCard className="h-6 w-6 shrink-0 text-primary" />
+          <span className="min-w-0 truncate font-medium text-slate-900 dark:text-white">Subscriptions</span>
         </Link>
       </div>
 

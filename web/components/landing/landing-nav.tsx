@@ -76,7 +76,7 @@ export function LandingNav() {
         </Link>
 
         <nav
-          className="absolute left-1/2 top-1/2 z-10 hidden -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 md:flex"
+          className="relative z-10 hidden min-w-0 flex-1 items-center justify-center gap-0.5 md:flex"
           aria-label="Sections"
         >
           {SECTIONS.map((s) => {
@@ -103,28 +103,28 @@ export function LandingNav() {
           })}
         </nav>
 
-        <div className="relative z-10 flex items-center gap-2 pr-0.5">
+        <div className="relative z-10 flex shrink-0 items-center gap-0.5 pr-0.5">
           <Link
             href="/features"
-            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
+            className="hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
           >
             Features
           </Link>
           <Link
             href="/guides"
-            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
+            className="hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
           >
             Guides
           </Link>
           <Link
             href="/blog"
-            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
+            className="hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] lg:inline"
           >
             Blog
           </Link>
           <Link
             href="/auth/login"
-            className="hidden text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] sm:inline"
+            className="mr-1.5 hidden rounded-lg px-2.5 py-2 text-[13px] font-medium text-[var(--landing-muted)] transition-colors hover:text-[var(--landing-ink)] sm:inline"
           >
             Log in
           </Link>

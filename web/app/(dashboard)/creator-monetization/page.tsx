@@ -294,7 +294,7 @@ export default function CreatorMonetizationPage() {
             ) : null}
           </section>
 
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.75fr)]">
+          <div className="grid items-start gap-6 2xl:grid-cols-[minmax(0,1.35fr)_minmax(320px,0.75fr)]">
             <div className="space-y-6">
               <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
                 <h2 className="text-lg font-semibold">Progress to qualify</h2>
@@ -525,7 +525,7 @@ export default function CreatorMonetizationPage() {
                 </p>
               </div>
             </div>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               <Rule icon={<Eye className="h-4 w-4" />} tint="bg-emerald-50 text-emerald-600" title="Eligible views" body="A view counts only if it comes from a logged-in TAATOM account that is not the video owner, is verified, watched at least one second, and has not already counted for that video. Logged-out traffic, repeats, and your own views do not earn." />
               <Rule icon={<Play className="h-4 w-4" />} tint="bg-violet-50 text-violet-600" title="Eligible content" body="Your own shorts and long videos that are active and not hidden, archived, flagged, or removed are eligible. Photos do not earn. YouTube imports do not earn unless TAATOM marks that video eligible." />
               <Rule icon={<ShieldCheck className="h-4 w-4" />} tint="bg-orange-50 text-orange-600" title="Original content" body="Content must be original, follow the community guidelines, and not infringe copyright." />
@@ -560,7 +560,7 @@ function Qualify({
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3">
             <p className="font-semibold">{label}</p>
-            <p className={`text-sm font-semibold ${gate.met ? "text-emerald-600" : "text-blue-600"}`}>
+            <p className={`shrink-0 whitespace-nowrap text-sm font-semibold ${gate.met ? "text-emerald-600" : "text-blue-600"}`}>
               {count(gate.current)} / {count(gate.required)}
             </p>
           </div>

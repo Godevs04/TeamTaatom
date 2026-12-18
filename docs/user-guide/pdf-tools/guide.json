@@ -1,0 +1,46 @@
+{
+  "md": "../Taatom-User-Guide.md",
+  "out": "../Taatom-User-Guide.pdf",
+  "runningTitle": "Taatom User Guide",
+  "eyebrow": "Taatom · User Guide",
+  "coverTitle": "Every trip,<br><em>kept as a story.</em>",
+  "coverSub": "The complete guide to Taatom, from your first sign-in to sharing journeys, exploring remarkable places and running a community event.",
+  "coverShots": [
+    "screenshots/cover/cover-profile.jpg",
+    "screenshots/cover/cover-locale.jpg"
+  ],
+  "tocIntro": "Seven parts take you from creating an account to running a community. Each chapter explains what a feature is for, then walks through it with screenshots from Kavin Kumar K's account.",
+  "frontLabel": "Introduction",
+  "parts": {
+    "01": {
+      "blurb": "Create your account, tell Taatom a little about yourself and learn the layout you'll use every day.",
+      "shot": "screenshots/app/g01-landing.jpg"
+    },
+    "02": {
+      "blurb": "Your feed, photo posts, Shorts and long travel films: how to share them, and how others respond.",
+      "shot": "screenshots/app/g20-feed.jpg"
+    },
+    "03": {
+      "blurb": "Find travellers, trending trips and remarkable places, then record your own route as you travel.",
+      "shot": "screenshots/app/g32-locale-detail.jpg"
+    },
+    "04": {
+      "blurb": "Your profile, the places counted in your TripScore, your travel map and the collections you curate.",
+      "shot": "screenshots/app/g39-tripscore.jpg"
+    },
+    "05": {
+      "blurb": "Private messages, community group chats and the notifications that keep you in the loop.",
+      "shot": "screenshots/app/g45-chat-thread.jpg"
+    },
+    "06": {
+      "shot": "screenshots/community/c07-community-owner.jpg"
+    },
+    "07": {
+      "blurb": "Privacy, notifications, sessions and appearance, plus creator earnings and where to get help.",
+      "shot": "screenshots/app/g48-settings.jpg"
+    },
+    "A": {
+      "blurb": "Quick answers: where to find each feature, the limits that apply and the terms used in this guide."
+    }
+  }
+}
