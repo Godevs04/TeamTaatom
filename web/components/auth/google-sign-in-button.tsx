@@ -23,10 +23,13 @@ export function GoogleSignInButton({
   next,
   from,
   className = "",
+  compact = false,
 }: {
   next?: string | null;
   from: "login" | "register" | "landing";
   className?: string;
+  /** One-line consent note, for tight layouts. */
+  compact?: boolean;
 }) {
   const searchParams = useSearchParams();
   const [available, setAvailable] = React.useState<boolean | null>(null);
@@ -93,11 +96,19 @@ export function GoogleSignInButton({
         )}
         {pending ? "Connecting to Google…" : "Continue with Google"}
       </button>
-      <p className="text-center text-xs text-slate-500">
-        New to Taatom? Continuing with Google creates your account and means you agree to our{" "}
-        <a href="/terms" className="font-medium underline hover:text-primary">Terms</a> and{" "}
-        <a href="/privacy" className="font-medium underline hover:text-primary">Privacy Policy</a>.
-      </p>
+      {compact ? (
+        <p className="text-center text-[11px] text-slate-500">
+          Continuing with Google means you agree to our{" "}
+          <a href="/terms" className="font-medium underline hover:text-primary">Terms</a> and{" "}
+          <a href="/privacy" className="font-medium underline hover:text-primary">Privacy Policy</a>.
+        </p>
+      ) : (
+        <p className="text-center text-xs text-slate-500">
+          New to Taatom? Continuing with Google creates your account and means you agree to our{" "}
+          <a href="/terms" className="font-medium underline hover:text-primary">Terms</a> and{" "}
+          <a href="/privacy" className="font-medium underline hover:text-primary">Privacy Policy</a>.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-center text-sm text-red-600">
           {error}
