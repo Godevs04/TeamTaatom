@@ -396,7 +396,7 @@ export function ShowcasePanel({
             </motion.div>
             {mode === "signup" ? (
               <motion.p
-                className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-white/85"
+                className="mt-5 inline-flex items-center text-xs font-medium text-white/85"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.7 }}
