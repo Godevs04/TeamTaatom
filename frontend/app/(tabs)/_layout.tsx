@@ -7,7 +7,7 @@ import { audioManager } from '../../utils/audioManager';
 import logger from '../../utils/logger';
 import FloatingTabBar from '../../components/ui/FloatingTabBar';
 
-const TAB_NAMES = new Set(['home', 'shorts', 'post', 'locale', 'profile']);
+const TAB_NAMES = new Set(['home', 'shorts', 'post', 'locale', 'connect', 'profile']);
 const isTabPath = (p: string | null) => {
   if (!p) return false;
   const segment = p.split('/').pop() || '';
@@ -149,6 +149,13 @@ export default function TabsLayout() {
         options={{
           title: 'Locale',
           tabBarAccessibilityLabel: 'Locale tab',
+        }}
+      />
+      <Tabs.Screen
+        name="connect"
+        options={{
+          title: 'Connect',
+          tabBarAccessibilityLabel: 'Connect tab',
         }}
       />
       <Tabs.Screen

@@ -79,10 +79,10 @@ export default function ConnectEventPage() {
     !!error && /members only|join the community|permission|insufficient/i.test(error);
 
   return (
-    <div className="relative mx-auto w-full max-w-3xl px-3 pb-12 pt-3 sm:px-4">
+    <div className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-3xl border border-emerald-500/15 bg-white px-3 pb-12 pt-3 text-slate-900 shadow-sm dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100 sm:px-4">
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-sky-500/10 via-amber-500/5 to-transparent dark:from-sky-400/10 dark:via-amber-400/5"
+        className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-emerald-500/15 via-emerald-500/5 to-transparent"
       />
       <div className="relative mb-5 flex items-start gap-3">
         <Button
@@ -116,8 +116,8 @@ export default function ConnectEventPage() {
           );
         })()}
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-primary">
-            Event entries
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-400">
+            Event details
           </p>
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
             {title}

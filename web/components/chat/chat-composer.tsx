@@ -11,6 +11,8 @@ import {
   formatFileSize,
   validateChatFiles,
 } from "../../lib/chat-attachments";
+import { firstChatUrl } from "../../lib/chat-links";
+import { ChatLinkPreviewCard } from "./chat-link-preview";
 
 /**
  * Message composer shared by the 1:1 and room chat pages, which are otherwise
@@ -132,6 +134,13 @@ export function ChatComposer({
       {previews.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2">
           {previews.map((p, i) => (
+      {composerPreviewUrl && dismissedPreviewUrl !== composerPreviewUrl ? (
+        <ChatLinkPreviewCard
+          url={composerPreviewUrl}
+          compact
+          onDismiss={() => setDismissedPreviewUrl(composerPreviewUrl)}
+        />
+      ) : null}
             <li
               key={`${p.file.name}-${i}`}
               className="relative flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pr-8 dark:border-zinc-700 dark:bg-zinc-800/60"

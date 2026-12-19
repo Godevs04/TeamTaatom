@@ -159,7 +159,7 @@ export function FindUsersPanel({ pageId }: FindUsersPanelProps) {
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium text-slate-700 dark:text-zinc-300">
-              People from country (optional)
+              Nationality of the users you are searching for
             </span>
             <select
               value={targetCountry}
@@ -176,7 +176,7 @@ export function FindUsersPanel({ pageId }: FindUsersPanelProps) {
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium text-slate-700 dark:text-zinc-300">
-              Currently in country (optional)
+              Current Location of the users you are searching for
             </span>
             <select
               value={currentCountry}
@@ -193,7 +193,7 @@ export function FindUsersPanel({ pageId }: FindUsersPanelProps) {
           </label>
           <label className="grid gap-1.5 text-sm">
             <span className="font-medium text-slate-700 dark:text-zinc-300">
-              Language (required)
+              Language the users you are searching for should know
             </span>
             <select
               value={language}

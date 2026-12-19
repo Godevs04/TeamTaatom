@@ -75,7 +75,7 @@ export default function CloudChatCommandHeader({
         <CloudSearchDock
           value={search}
           onChangeText={onSearchChange}
-          placeholder="Search conversations"
+          placeholder="Search followers, following, or chats"
           style={styles.searchInDock}
         />
       </View>

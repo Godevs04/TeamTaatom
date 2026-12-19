@@ -37,3 +37,14 @@ export function connectPagePath(
   const qs = params.toString();
   return qs ? `${base}?${qs}` : base;
 }
+
+/** Quiz-taking screen for a quiz event (participants start/finish within the event window). */
+export function connectEventQuizPath(
+  eventId: string,
+  opts?: { pageId?: string | null }
+): string {
+  const params = new URLSearchParams();
+  if (opts?.pageId) params.set('pageId', String(opts.pageId));
+  const qs = params.toString();
+  return qs ? `/connect/event/${eventId}/quiz?${qs}` : `/connect/event/${eventId}/quiz`;
+}

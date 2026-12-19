@@ -5,7 +5,6 @@ import {
   StyleSheet,
   TouchableOpacity,
   ScrollView,
-  Share,
   SafeAreaView,
   Dimensions,
   Platform,
@@ -25,6 +24,7 @@ import PremiumMapMarker from '../../components/PremiumMapMarker';
 import SafeMarker from '../../components/SafeMarker';
 import { useMapStyle } from '../../hooks/useMapStyle';
 import NavBar from '../../components/NavBar';
+import ShareModal from '../../components/ShareModal';
 import { Image as ExpoImage } from 'expo-image';
 import { getApiUrl } from '../../utils/config';
 
@@ -105,6 +105,7 @@ export default function CompleteScreen() {
 
   const [mapReady, setMapReady] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
   const [loadedImages, setLoadedImages] = useState<Record<string, boolean>>({});
 
   // Ensure we have a journey to display
@@ -151,20 +152,8 @@ export default function CompleteScreen() {
     return `${seconds}s`;
   };
 
-  const handleShare = async () => {
-    try {
-      setIsSharing(true);
-      const shareText = `I just completed a journey of ${formatDistance()} in ${formatDuration()}! ${journey?.title ? `"${journey.title}"` : ''}`;
-
-      await Share.share({
-        message: shareText,
-        title: 'My Journey',
-      });
-    } catch (err: any) {
-      showAlert('Share failed', err.message);
-    } finally {
-      setIsSharing(false);
-    }
+  const handleShare = () => {
+    setShowShareModal(true);
   };
 
   if (!journey) {
@@ -469,6 +458,18 @@ function initMap(){
           </TouchableOpacity>
         </View>
       </ScrollView>
+      <ShareModal
+        visible={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        journey={journey ? {
+          _id: journey._id,
+          title: journey.title,
+          distanceTraveled: journey.distanceTraveled ?? journey.distance,
+          startedAt: journey.startedAt || journey.startTime,
+          completedAt: journey.completedAt || journey.completedTime,
+          status: journey.status,
+        } : undefined}
+      />
     </View>
   );
 }

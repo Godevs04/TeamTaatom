@@ -12,15 +12,16 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useTheme } from '../../../context/ThemeContext';
+import { EVENT_ACCENT } from '../../../components/connect/event/eventUi';
 import CommunityHub from '../../../components/connect/CommunityHub';
 import { getCommunityEvent, type CommunityEvent } from '../../../services/community';
 import { connectPagePath } from '../../../utils/connectRoutes';
 import { optimizeMediaUrl } from '../../../utils/optimizeMediaUrl';
+import { useTheme } from '../../../context/ThemeContext';
 
 /**
  * Standalone event screen — opened from Connect Event feed and Entries CTAs.
- * Shows that event’s entries/ops alone (not nested in the community Events list).
+ * Uses the app light/dark theme with emerald accents so it matches Connect hub.
  */
 export default function ConnectEventScreen() {
   const { theme, isDark } = useTheme();
@@ -78,7 +79,7 @@ export default function ConnectEventScreen() {
     event?.joinRequestPending ||
     event?.visibility === 'public'
   );
-  const accent = isDark ? '#38BDF8' : '#1C73B4';
+  const accent = EVENT_ACCENT.green;
   const muted = theme.colors.textSecondary;
   const ink = theme.colors.text;
   // Prefer the event's own cover; fall back to community profile (API or route hint).
@@ -130,7 +131,7 @@ export default function ConnectEventScreen() {
           style={[
             styles.gateIcon,
             {
-              backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.1)',
+              backgroundColor: 'rgba(80,200,120,0.16)',
             },
           ]}
         >
@@ -145,7 +146,7 @@ export default function ConnectEventScreen() {
           style={styles.gatePrimaryWrap}
         >
           <LinearGradient
-            colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
+            colors={['#50C878', '#0F766E']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.gatePrimary}
@@ -168,8 +169,8 @@ export default function ConnectEventScreen() {
       <LinearGradient
         colors={
           isDark
-            ? ['rgba(56,189,248,0.14)', 'rgba(15,23,42,0)', 'transparent']
-            : ['rgba(28,115,180,0.1)', 'rgba(255,255,255,0)', 'transparent']
+            ? ['rgba(80,200,120,0.18)', 'rgba(0,0,0,0)', 'transparent']
+            : ['rgba(80,200,120,0.14)', 'rgba(255,255,255,0)', 'transparent']
         }
         locations={[0, 0.55, 1]}
         style={styles.heroWash}
@@ -194,7 +195,7 @@ export default function ConnectEventScreen() {
           style={[
             styles.headerAvatar,
             {
-              backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(28,115,180,0.12)',
+              backgroundColor: 'rgba(80,200,120,0.18)',
               borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
             },
           ]}
@@ -209,7 +210,7 @@ export default function ConnectEventScreen() {
           )}
         </View>
         <View style={{ flex: 1, minWidth: 0, paddingHorizontal: 2 }}>
-          <Text style={[styles.eyebrow, { color: accent }]}>EVENT ENTRIES</Text>
+          <Text style={[styles.eyebrow, { color: accent }]}>EVENT DETAILS</Text>
           <Text style={[styles.title, { color: theme.colors.text }]} numberOfLines={2}>
             {title}
           </Text>
@@ -226,8 +227,8 @@ export default function ConnectEventScreen() {
             style={[
               styles.communityChip,
               {
-                backgroundColor: isDark ? 'rgba(56,189,248,0.12)' : 'rgba(28,115,180,0.08)',
-                borderColor: isDark ? 'rgba(56,189,248,0.28)' : 'rgba(28,115,180,0.18)',
+                backgroundColor: 'rgba(80,200,120,0.14)',
+                borderColor: 'rgba(80,200,120,0.32)',
               },
             ]}
           >

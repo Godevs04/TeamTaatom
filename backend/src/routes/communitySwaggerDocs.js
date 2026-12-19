@@ -404,7 +404,7 @@
  *         application/json:
  *           schema:
  *             type: object
- *             required: [title, startsAt]
+ *             required: [title, startsAt, endsAt]
  *             properties:
  *               title:
  *                 type: string
@@ -931,8 +931,37 @@
  *                 maximum: 100
  *               scoringSystem:
  *                 type: string
- *                 enum: [legacy, points_table]
+ *                 enum: [legacy, points_table, quiz]
  *                 default: legacy
+ *                 description: |
+ *                   Use `quiz` when allowedMedia is quiz-only (correct answers + fastest time).
+ *                   Others-only media forces rankMode=judges and judgeScoreMode=free.
+ *               judgeScoreMode:
+ *                 type: string
+ *                 enum: [scale_1_10, free]
+ *                 default: scale_1_10
+ *                 description: free = any number ≥ 0 (Others / live judge scoring)
+ *               rulesEnabled:
+ *                 type: boolean
+ *               rulesText:
+ *                 type: string
+ *                 maxLength: 4000
+ *               prizesEnabled:
+ *                 type: boolean
+ *                 description: Display-only prize purse (no payouts in v1)
+ *               prizeCurrency:
+ *                 type: string
+ *                 example: INR
+ *               prizePlaces:
+ *                 type: array
+ *                 description: After create, places cannot shrink and amounts can only increase
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     place:
+ *                       type: integer
+ *                     amount:
+ *                       type: number
  *               entryQuotaMode:
  *                 type: string
  *                 enum: [total, per_type]
@@ -948,6 +977,10 @@
  *                   short:
  *                     type: integer
  *                   long_video:
+ *                     type: integer
+ *                   other:
+ *                     type: integer
+ *                   quiz:
  *                     type: integer
  *               pointsConfig:
  *                 type: object
@@ -1005,7 +1038,7 @@
  *               allowedMedia:
  *                 oneOf:
  *                   - type: string
- *                     enum: [post, short, long_video, both, all]
+ *                     enum: [post, short, long_video, other, quiz, both, all]
  *                   - type: array
  *                     items:
  *                       type: string
@@ -1312,7 +1345,10 @@
  * /api/v1/connect/events/{eventId}/competition/submissions/{submissionId}/score:
  *   put:
  *     summary: Judge scores a competition submission
- *     description: Hosts and competition judgeIds may set a 1–10 score. Upserts per judge.
+ *     description: |
+ *       Hosts and competition judgeIds may score. Classic competitions use 1–10.
+ *       When judgeScoreMode=free (Others-only), any number from 0–1000000 is allowed and
+ *       may be updated live while the competition is running.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []
@@ -1337,11 +1373,137 @@
  *             properties:
  *               score:
  *                 type: number
- *                 minimum: 1
- *                 maximum: 10
+ *                 minimum: 0
+ *                 maximum: 1000000
  *     responses:
  *       200:
  *         description: Score saved
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/quiz/questions:
+ *   get:
+ *     summary: List quiz questions for an event
+ *     description: Hosts receive correctKey; participants do not.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Quiz questions
+ *   put:
+ *     summary: Replace quiz questions (before event start)
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [questions]
+ *             properties:
+ *               questions:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   required: [prompt, options, correctKey, imageUrl]
+ *                   properties:
+ *                     prompt:
+ *                       type: string
+ *                     imageUrl:
+ *                       type: string
+ *                       description: Uploaded storage key or legacy https URL. Required.
+ *                     imageKey:
+ *                       type: string
+ *                       description: Preferred storage key from quiz image upload.
+ *                     options:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           key:
+ *                             type: string
+ *                           text:
+ *                             type: string
+ *                     correctKey:
+ *                       type: string
+ *     responses:
+ *       200:
+ *         description: Questions saved
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/quiz/start:
+ *   post:
+ *     summary: Start or resume a quiz attempt
+ *     description: |
+ *       Registered participants may start anytime after startsAt and before endsAt.
+ *       Returns questions without correctKey.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Quiz started (or already completed)
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/quiz/submit:
+ *   post:
+ *     summary: Submit quiz answers and finalize score
+ *     description: |
+ *       Scoring — correct=1, incorrect=0. Leaderboard ranks by correctCount then
+ *       shortest durationMs.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               answers:
+ *                 type: array
+ *                 items:
+ *                   type: object
+ *                   properties:
+ *                     questionId:
+ *                       type: string
+ *                     selectedKey:
+ *                       type: string
+ *     responses:
+ *       200:
+ *         description: Quiz submitted
  */
 
 /**

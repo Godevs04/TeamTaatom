@@ -8,18 +8,23 @@ import {
 import toast from 'react-hot-toast'
 import { api } from '../services/api'
 import SafeComponent from '../components/SafeComponent'
+import {
+  EMPTY_MAINTENANCE_SCHEDULE,
+  formatMaintenanceDate,
+  formatMaintenanceDuration,
+  getDowntimeWindow,
+  getMaintenanceDurationMinutes,
+  todayInputValue,
+  toMaintenancePayload,
+  validateMaintenanceSchedule,
+} from '../utils/maintenanceWindow'
 
 const ScheduledDowntime = () => {
   const [downtimes, setDowntimes] = useState([])
   const [isLoading, setIsLoading] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [selectedDowntime, setSelectedDowntime] = useState(null)
-  const [schedule, setSchedule] = useState({
-    reason: '',
-    scheduledDate: '',
-    scheduledTime: '',
-    duration: 30
-  })
+  const [schedule, setSchedule] = useState(EMPTY_MAINTENANCE_SCHEDULE)
 
   const fetchDowntimes = async () => {
     setIsLoading(true)
@@ -42,17 +47,18 @@ const ScheduledDowntime = () => {
   }, [])
 
   const handleScheduleDowntime = async () => {
-    if (!schedule.reason || !schedule.scheduledDate || !schedule.scheduledTime || !schedule.duration) {
-      toast.error('Please fill all fields')
+    const validationError = validateMaintenanceSchedule(schedule)
+    if (validationError) {
+      toast.error(validationError)
       return
     }
 
     setIsLoading(true)
     try {
-      await api.post('/api/v1/superadmin/schedule-downtime', schedule)
+      await api.post('/api/v1/superadmin/schedule-downtime', toMaintenancePayload(schedule))
       toast.success('Downtime scheduled and notifications sent to all users')
       setShowModal(false)
-      setSchedule({ reason: '', scheduledDate: '', scheduledTime: '', duration: 30 })
+      setSchedule(EMPTY_MAINTENANCE_SCHEDULE)
       await fetchDowntimes()
     } catch (error) {
       const logger = (await import('../utils/logger')).default
@@ -224,18 +230,22 @@ const ScheduledDowntime = () => {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 mt-3 sm:mt-4">
                         <div>
-                          <p className="text-sm text-gray-600">Scheduled Date</p>
+                          <p className="text-sm text-gray-600">Start</p>
                           <p className="text-sm font-medium text-gray-900">
-                            {new Date(downtime.scheduledDate).toLocaleDateString()}
+                            {getDowntimeWindow(downtime).startDate}
+                            {getDowntimeWindow(downtime).startTime ? `, ${getDowntimeWindow(downtime).startTime}` : ''}
                           </p>
                         </div>
                         <div>
-                          <p className="text-sm text-gray-600">Time</p>
-                          <p className="text-sm font-medium text-gray-900">{downtime.scheduledTime}</p>
+                          <p className="text-sm text-gray-600">End</p>
+                          <p className="text-sm font-medium text-gray-900">
+                            {getDowntimeWindow(downtime).endDate}
+                            {getDowntimeWindow(downtime).endTime ? `, ${getDowntimeWindow(downtime).endTime}` : ''}
+                          </p>
                         </div>
                         <div>
                           <p className="text-sm text-gray-600">Duration</p>
-                          <p className="text-sm font-medium text-gray-900">{downtime.duration} minutes</p>
+                          <p className="text-sm font-medium text-gray-900">{getDowntimeWindow(downtime).durationLabel}</p>
                         </div>
                         <div>
                           <p className="text-sm text-gray-600">Status</p>
@@ -318,57 +328,81 @@ const ScheduledDowntime = () => {
                 </p>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Scheduled Date <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="date"
-                  className="input w-full"
-                  value={schedule.scheduledDate}
-                  onChange={(e) => setSchedule({ ...schedule, scheduledDate: e.target.value })}
-                  min={new Date().toISOString().split('T')[0]}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Start Date <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    className="input w-full"
+                    value={schedule.startDate}
+                    onChange={(e) => {
+                      const startDate = e.target.value
+                      setSchedule({
+                        ...schedule,
+                        startDate,
+                        endDate: !schedule.endDate || schedule.endDate < startDate ? startDate : schedule.endDate,
+                      })
+                    }}
+                    min={todayInputValue()}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Start Time <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="time"
+                    className="input w-full"
+                    value={schedule.startTime}
+                    onChange={(e) => setSchedule({ ...schedule, startTime: e.target.value })}
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Scheduled Time <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="time"
-                  className="input w-full"
-                  value={schedule.scheduledTime}
-                  onChange={(e) => setSchedule({ ...schedule, scheduledTime: e.target.value })}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Duration (minutes) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  className="input w-full"
-                  min="1"
-                  max="1440"
-                  value={schedule.duration}
-                  onChange={(e) => setSchedule({ ...schedule, duration: parseInt(e.target.value) })}
-                  placeholder="e.g., 30"
-                />
-                <p className="text-xs text-gray-500 mt-1">Duration in minutes (1-1440)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    End Date <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    className="input w-full"
+                    value={schedule.endDate}
+                    onChange={(e) => setSchedule({ ...schedule, endDate: e.target.value })}
+                    min={schedule.startDate || todayInputValue()}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    End Time <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="time"
+                    className="input w-full"
+                    value={schedule.endTime}
+                    onChange={(e) => setSchedule({ ...schedule, endTime: e.target.value })}
+                  />
+                </div>
               </div>
 
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
                 <p className="text-sm text-blue-800">
                   <strong>Preview:</strong> {schedule.reason && `"${schedule.reason}"`}<br />
-                  {schedule.scheduledDate && `Scheduled for ${new Date(schedule.scheduledDate).toLocaleDateString('en-US', {
-                    year: 'numeric',
-                    month: 'long',
-                    day: 'numeric'
-                  })}`}
-                  {schedule.scheduledTime && ` at ${schedule.scheduledTime}`}
-                  {schedule.duration && ` for ${schedule.duration} minutes`}
+                  {schedule.startDate && schedule.startTime && `Starts ${formatMaintenanceDate(schedule.startDate)} at ${schedule.startTime}`}
+                  {schedule.endDate && schedule.endTime && (
+                    <>
+                      <br />
+                      {`Ends ${formatMaintenanceDate(schedule.endDate)} at ${schedule.endTime}`}
+                    </>
+                  )}
+                  {getMaintenanceDurationMinutes(schedule) > 0 && (
+                    <>
+                      <br />
+                      {`Duration ${formatMaintenanceDuration(getMaintenanceDurationMinutes(schedule))}`}
+                    </>
+                  )}
                 </p>
               </div>
             </div>
@@ -377,7 +411,7 @@ const ScheduledDowntime = () => {
             <button
               onClick={() => {
                 setShowModal(false)
-                setSchedule({ reason: '', scheduledDate: '', scheduledTime: '', duration: 30 })
+                setSchedule(EMPTY_MAINTENANCE_SCHEDULE)
               }}
               className="px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-semibold transition-all duration-200"
             >

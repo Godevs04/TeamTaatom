@@ -1,5 +1,6 @@
 const Chat = require('../models/Chat');
 const User = require('../models/User');
+const Follow = require('../models/Follow');
 const Post = require('../models/Post');
 const ConnectPage = require('../models/ConnectPage');
 const mongoose = require('mongoose');
@@ -402,6 +403,99 @@ exports.listChats = async (req, res) => {
   } catch (error) {
     logger.error('Error in listChats:', error);
     return sendError(res, 'SRV_6001', 'Failed to fetch chats');
+  }
+};
+
+/**
+ * People the current user can start/search in chat:
+ * followers ∪ following ∪ existing 1:1 chat partners, minus blocks and self.
+ * Optional `q` matches fullName or username.
+ */
+exports.searchChatContacts = async (req, res) => {
+  try {
+    const userId = req.user._id;
+    const userIdStr = userId.toString();
+    const q = String(req.query.q || '').trim();
+    const requestedLimit = parseInt(req.query.limit, 10);
+    const defaultLimit = q ? 40 : 300;
+    const maxLimit = q ? 80 : 500;
+    const limit = Math.min(Math.max(Number.isFinite(requestedLimit) ? requestedLimit : defaultLimit, 1), maxLimit);
+
+    const [currentUserDoc, whoBlockedMe, followingDocs, followerDocs, dmChats] = await Promise.all([
+      User.findById(userId).select('blockedUsers').lean(),
+      User.find({ blockedUsers: userId }).select('_id').lean(),
+      Follow.find({ follower: userId }).select('following').lean(),
+      Follow.find({ following: userId }).select('follower').lean(),
+      Chat.find({
+        participants: userId,
+        type: { $in: DIRECT_CHAT_TYPES },
+      })
+        .select('participants')
+        .lean(),
+    ]);
+
+    const blocked = new Set([
+      userIdStr,
+      ...(currentUserDoc?.blockedUsers || []).map((b) => b.toString()),
+      ...whoBlockedMe.map((u) => u._id.toString()),
+    ]);
+
+    const eligible = new Set();
+    const addEligible = (raw) => {
+      const id = raw ? raw.toString() : '';
+      if (id && !blocked.has(id)) eligible.add(id);
+    };
+    followingDocs.forEach((doc) => addEligible(doc.following));
+    followerDocs.forEach((doc) => addEligible(doc.follower));
+    dmChats.forEach((chat) => {
+      (chat.participants || []).forEach((p) => addEligible(p));
+    });
+
+    if (eligible.size === 0) {
+      return sendSuccess(res, 200, 'Chat contacts fetched', { users: [] });
+    }
+
+    const filter = {
+      _id: { $in: Array.from(eligible).map((id) => new mongoose.Types.ObjectId(id)) },
+    };
+    if (q) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.$or = [
+        { fullName: { $regex: escaped, $options: 'i' } },
+        { username: { $regex: escaped, $options: 'i' } },
+      ];
+    }
+
+    const found = await User.find(filter)
+      .select('fullName username profilePic profilePicStorageKey isVerified')
+      .limit(limit)
+      .lean();
+
+    const officialId = TAATOM_OFFICIAL_USER_ID ? TAATOM_OFFICIAL_USER_ID.toString() : '000000000000000000000001';
+    const users = await Promise.all(
+      found.map(async (u) => {
+        const id = u._id.toString();
+        const isOfficial = id === officialId;
+        return {
+          _id: u._id,
+          fullName: isOfficial ? u.fullName || TAATOM_OFFICIAL_USER.fullName : u.fullName,
+          username: u.username,
+          profilePic: isOfficial ? TAATOM_OFFICIAL_USER.profilePic : await resolveProfilePic(u),
+          isVerified: isOfficial ? true : !!u.isVerified,
+        };
+      })
+    );
+
+    users.sort((a, b) =>
+      String(a.fullName || a.username || '').localeCompare(String(b.fullName || b.username || ''), undefined, {
+        sensitivity: 'base',
+      })
+    );
+
+    return sendSuccess(res, 200, 'Chat contacts fetched', { users });
+  } catch (error) {
+    logger.error('Error in searchChatContacts:', error);
+    return sendError(res, 'SRV_6001', 'Failed to search chat contacts');
   }
 };
 

@@ -29,14 +29,20 @@ export type CommunityGroupChat = {
   canManage?: boolean;
 };
 
-export type AllowedEntryMedia = 'post' | 'short' | 'long_video' | 'other';
+export type AllowedEntryMedia = 'post' | 'short' | 'long_video' | 'other' | 'quiz';
 
 export type EventTemplateKey =
   | 'best_short'
   | 'photo_dump'
   | 'long_story'
   | 'open_media'
-  | 'team_challenge';
+  | 'team_challenge'
+  | 'quiz';
+
+export type JudgeScoreMode = 'scale_1_10' | 'free';
+
+/** Display-only prize for one finishing place. */
+export type EventPrizePlace = { place: number; amount: number };
 
 export type CommunityEvent = {
   _id: string;
@@ -69,6 +75,16 @@ export type CommunityEvent = {
   maxEntriesTotal?: number;
   maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   templateKey?: EventTemplateKey | null;
+  /** Display-only prize purse (no payouts in v1). */
+  prizesEnabled?: boolean;
+  prizeCurrency?: string;
+  prizePlaces?: EventPrizePlace[];
+  /** Server-computed sum of prizePlaces amounts. */
+  prizeTotal?: number;
+  rulesEnabled?: boolean;
+  rulesText?: string;
+  /** Server-computed: allowedEntryMedia is quiz-only. */
+  isQuizEvent?: boolean;
   hostIds?: string[];
   registrationOpen?: boolean;
   participantCount?: number;
@@ -166,7 +182,13 @@ export type CommunityCompetition = {
   rankBy: 'likes' | 'views';
   rankMode?: 'engagement' | 'judges' | 'hybrid';
   judgeWeight?: number;
-  scoringSystem?: 'legacy' | 'points_table';
+  scoringSystem?: 'legacy' | 'points_table' | 'quiz';
+  /** free = any non-negative number (Others-only events). */
+  judgeScoreMode?: JudgeScoreMode;
+  prizesEnabled?: boolean;
+  prizeCurrency?: string;
+  prizePlaces?: EventPrizePlace[];
+  rulesEnabled?: boolean;
   pointsConfig?: CompetitionPointsConfig;
   judgeIds?: string[];
   allowedMedia?: AllowedEntryMedia[] | AllowedEntryMedia | 'all' | 'both';
@@ -217,7 +239,8 @@ export type LeaderboardEntryThumb = {
 };
 
 export type LeaderboardRow = {
-  rank: number;
+  /** Competitive place among finishers only; null while awaiting. */
+  rank: number | null;
   mode: 'individual' | 'team';
   metric: number;
   likes: number;
@@ -247,6 +270,13 @@ export type LeaderboardRow = {
   onBoard?: boolean;
   /** Host / community staff label when this competitor also runs the event */
   boardRole?: 'host' | 'owner' | 'admin' | 'moderator' | null;
+  /** Quiz mode */
+  correctCount?: number;
+  totalQuestions?: number;
+  durationMs?: number | null;
+  quizDurationLabel?: string | null;
+  /** Viewer is this competitor (server may set on quiz boards). */
+  isMine?: boolean;
 };
 
 export const searchCommunityMembers = (pageId: string, q = '', limit = 20) =>
@@ -353,7 +383,7 @@ export const leaveCommunityEvent = (eventId: string) =>
 
 export const createEventTeam = (
   eventId: string,
-  body: { name: string; expectedSize: number; memberIds?: string[] }
+  body: { name: string; expectedSize: number; memberIds?: string[]; logo?: string }
 ) => unwrap<{ team: any }>(api.post(`/api/v1/connect/events/${eventId}/teams`, body));
 
 export const acceptEventTeamInvite = (teamId: string) =>
@@ -498,7 +528,7 @@ export const getCompetitionLeaderboard = (eventId: string, limit = 100) =>
     rankBy: 'likes' | 'views';
     rankMode?: 'engagement' | 'judges' | 'hybrid';
     judgeWeight?: number;
-    scoringSystem?: 'legacy' | 'points_table';
+    scoringSystem?: 'legacy' | 'points_table' | 'quiz';
     pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
     totalCompetitors?: number;
@@ -559,4 +589,86 @@ export const publishCompetitionShowcase = (eventId: string, limit = 5) =>
 export const getCompetitionShowcase = (eventId: string) =>
   unwrap<{ showcase: NonNullable<CommunityCompetition['showcase']> }>(
     api.get(`/api/v1/connect/events/${eventId}/competition/showcase`)
+  );
+
+export type QuizOption = { key: string; text: string };
+
+export type QuizQuestionInput = {
+  _id?: string;
+  prompt: string;
+  imageUrl?: string;
+  imageKey?: string;
+  options: QuizOption[];
+  correctKey: string;
+};
+
+export type QuizQuestion = {
+  _id?: string;
+  order?: number;
+  prompt: string;
+  imageUrl?: string;
+  /** Raw storage key or legacy URL. Hosts use this when saving. */
+  imageKey?: string;
+  options: QuizOption[];
+  /** Only returned to hosts. */
+  correctKey?: string;
+};
+
+export type QuizAttemptSummary = {
+  _id?: string;
+  status: 'in_progress' | 'completed';
+  startedAt?: string;
+  completedAt?: string;
+  answeredCount?: number;
+  correctCount?: number;
+  totalQuestions?: number;
+  durationMs?: number | null;
+};
+
+export const listQuizQuestions = (eventId: string) =>
+  unwrap<{
+    questions: QuizQuestion[];
+    canEdit?: boolean;
+    canEditCorrectAnswers?: boolean;
+  }>(
+    api.get(`/api/v1/connect/events/${eventId}/quiz/questions`)
+  );
+
+export const upsertQuizQuestions = (eventId: string, questions: QuizQuestionInput[]) =>
+  unwrap<{ count: number; questions: QuizQuestion[] }>(
+    api.put(`/api/v1/connect/events/${eventId}/quiz/questions`, { questions })
+  );
+
+export const uploadQuizImage = async (
+  eventId: string,
+  imageUri: string
+): Promise<{ storageKey: string; signedUrl: string }> => {
+  const formData = new FormData();
+  formData.append('image', {
+    uri: imageUri,
+    type: 'image/jpeg',
+    name: `quiz_${Date.now()}.jpg`,
+  } as any);
+  return unwrap<{ storageKey: string; signedUrl: string }>(
+    api.post(`/api/v1/connect/events/${eventId}/quiz/image`, formData, {
+      timeout: 120000,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  );
+};
+
+export const startQuizAttempt = (eventId: string) =>
+  unwrap<{
+    attempt: QuizAttemptSummary;
+    questions: QuizQuestion[];
+    alreadyCompleted?: boolean;
+    hint?: string;
+  }>(api.post(`/api/v1/connect/events/${eventId}/quiz/start`));
+
+export const submitQuizAttempt = (
+  eventId: string,
+  answers: Array<{ questionId: string; selectedKey: string }>
+) =>
+  unwrap<{ attempt: QuizAttemptSummary }>(
+    api.post(`/api/v1/connect/events/${eventId}/quiz/submit`, { answers })
   );

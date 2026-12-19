@@ -207,21 +207,27 @@ export default function FindTravelersPanel({ pageId }: Props) {
             : 'Discover travelers who speak your language'}
         </Text>
 
-        <Text style={[styles.label, { color: theme.colors.text }]}>Nationality</Text>
+        <Text style={[styles.label, { color: theme.colors.text }]}>
+          Nationality of the users you are searching for
+        </Text>
         <FieldButton
           icon="flag-outline"
           label={labelFor(countries, selectedCountry, 'Select country (optional)')}
           onPress={() => setPicker('country')}
         />
 
-        <Text style={[styles.label, { color: theme.colors.text }]}>Current Location / Residence</Text>
+        <Text style={[styles.label, { color: theme.colors.text }]}>
+          Current Location of the users you are searching for
+        </Text>
         <FieldButton
           icon="location-outline"
           label={labelFor(countries, selectedCurrentCountry, 'Select country (optional)')}
           onPress={() => setPicker('currentCountry')}
         />
 
-        <Text style={[styles.label, { color: theme.colors.text }]}>Language (required)</Text>
+        <Text style={[styles.label, { color: theme.colors.text }]}>
+          Language the users you are searching for should know
+        </Text>
         <FieldButton
           icon="language-outline"
           label={labelFor(languages, selectedLanguage, 'Select language')}

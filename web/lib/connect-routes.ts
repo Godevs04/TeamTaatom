@@ -15,6 +15,15 @@ export function connectEventPath(
   return qs ? `/connect/event/${eventId}?${qs}` : `/connect/event/${eventId}`;
 }
 
+/** Quiz-taking screen for a quiz event. */
+export function connectEventQuizPath(
+  eventId: string,
+  opts?: { pageId?: string | null }
+): string {
+  const base = `/connect/event/${eventId}/quiz`;
+  return opts?.pageId ? `${base}?pageId=${encodeURIComponent(String(opts.pageId))}` : base;
+}
+
 /** Deep-link into a community page, optionally opening a specific event or Members. */
 export function connectPagePath(
   pageId: string | null | undefined,

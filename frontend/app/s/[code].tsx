@@ -1,12 +1,18 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import LoadingGlobe from '../../components/LoadingGlobe';
 import { useTheme } from '../../context/ThemeContext';
 import { resolveShortCode } from '../../services/shortUrl';
+import { consumeShortLinkIntent } from '../../utils/shortLinkIntent';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('ShortLink');
+
+/** In-memory resolve cache so a remount / Back onto this screen is instant. */
+const resolvedPathByCode = new Map<string, string>();
+/** Codes that already navigated away once — a revisit means Back landed here. */
+const navigatedAwayCodes = new Set<string>();
 
 /**
  * Universal Link landing for https://taatom.com/s/:code
@@ -16,6 +22,8 @@ const logger = createLogger('ShortLink');
 export default function ShortLinkResolver() {
   const { code } = useLocalSearchParams<{ code?: string | string[] }>();
   const router = useRouter();
+  const routerRef = useRef(router);
+  routerRef.current = router;
   const { theme } = useTheme();
   const [error, setError] = useState<string | null>(null);
 
@@ -24,21 +32,66 @@ export default function ShortLinkResolver() {
   useEffect(() => {
     let cancelled = false;
 
+    const go = (path: string) => {
+      const normalized = path.startsWith('/') ? path : `/${path}`;
+      if (shortCode) {
+        resolvedPathByCode.set(shortCode, normalized);
+        navigatedAwayCodes.add(shortCode);
+      }
+      routerRef.current.replace(normalized as any);
+    };
+
+    const leaveResolver = () => {
+      if (routerRef.current.canGoBack?.()) {
+        routerRef.current.back();
+        return;
+      }
+      routerRef.current.replace('/(tabs)/home' as any);
+    };
+
     const run = async () => {
       if (!shortCode) {
         setError('Invalid link');
         return;
       }
+
+      // User pressed Back onto this resolver after we already opened the target.
+      // A new WhatsApp/link tap marks intent so we open again; Back has no intent.
+      if (navigatedAwayCodes.has(shortCode)) {
+        if (!consumeShortLinkIntent(shortCode)) {
+          // Linking can arrive a beat after this screen remounts.
+          await new Promise((r) => setTimeout(r, 350));
+          if (cancelled) return;
+          if (!consumeShortLinkIntent(shortCode)) {
+            leaveResolver();
+            return;
+          }
+        }
+      } else {
+        consumeShortLinkIntent(shortCode);
+      }
+
+      const cached = resolvedPathByCode.get(shortCode);
+      if (cached) {
+        go(cached);
+        return;
+      }
+
       try {
-        const resolved = await resolveShortCode(shortCode);
+        const resolved = await Promise.race([
+          resolveShortCode(shortCode),
+          new Promise<never>((_, reject) => {
+            setTimeout(() => reject(new Error('This link is taking too long. Try again.')), 12000);
+          }),
+        ]);
         if (cancelled) return;
         const path = resolved.path.startsWith('/') ? resolved.path : `/${resolved.path}`;
         logger.info('Resolved short link', { shortCode, path });
-        router.replace(path as any);
+        go(path);
       } catch (e: any) {
         logger.error('Failed to resolve short link', e);
         if (!cancelled) {
-          setError(e?.message || 'This link is invalid or expired.');
+          setError(e?.userMessage || e?.message || 'This link is invalid or expired.');
         }
       }
     };
@@ -47,7 +100,7 @@ export default function ShortLinkResolver() {
     return () => {
       cancelled = true;
     };
-  }, [shortCode, router]);
+  }, [shortCode]);
 
   if (error) {
     return (

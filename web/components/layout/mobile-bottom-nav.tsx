@@ -30,6 +30,7 @@ const mainNav = [
   { href: "/shorts", label: "Shorts", icon: PlayCircle },
   { href: "/create", label: "Create", icon: PlusSquare },
   { href: "/chat", label: "Chat", icon: MessageCircle },
+  { href: "/connect", label: "Connect", icon: Link2 },
   { href: "/profile", label: "Profile", icon: User2 },
 ];
 
@@ -38,7 +39,6 @@ const moreNav = [
   { href: "/locale", label: "Locale", icon: MapPinned },
   { href: "/search", label: "Search", icon: Search },
   { href: "/discover", label: "Discover", icon: Compass },
-  { href: "/connect", label: "Connect", icon: Link2 },
   { href: "/journeys", label: "Journeys", icon: Footprints },
   { href: "/navigate", label: "Navigate", icon: Navigation },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -55,7 +55,7 @@ export function MobileBottomNav() {
     <>
       {/* Bottom nav — visible only when sidebar is hidden (lg:hidden in shell) */}
       <nav
-        className="fixed bottom-4 left-4 right-4 z-30 grid grid-cols-6 border border-white/25 bg-white/55 px-1 py-1.5 rounded-2xl shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] backdrop-blur-lg dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)] lg:hidden"
+        className="fixed bottom-4 left-4 right-4 z-30 grid grid-cols-7 border border-white/25 bg-white/55 px-1 py-1.5 rounded-2xl shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] backdrop-blur-lg dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)] lg:hidden"
         aria-label="Main navigation"
       >
         {mainNav.map((item) => {

@@ -1,0 +1,128 @@
+
+===== PAGE 1 =====
+Shorts
+Videos
+Others
+Quiz
+post
+Not compulsory
+
+
+===== PAGE 2 =====
+Prize Option
+If the organiser enables the Prize Option, they must specify:
+The number of prize positions (e.g., 1st, 2nd, 3rd).
+The prize amount allocated to each position.
+Editing Prize Details
+Once the event has been created, the organiser cannot
+decrease or modify the existing prize amounts.
+If they wish to update the prize amounts after creating the
+event, they can only increase the amount allocated to each
+position.
+The number of prize positions and the existing prize
+structure cannot be reduced after event creation.
+Add this opption, where it will fit
+
+
+===== PAGE 3 =====
+add quiz here
+if they selet quize 
+then they can not select any
+other option like posts, shorts,
+videos and others, and only
+individual allowed and team
+and both should be disabled
+if they select quiz , then here it should show, 
+partiscipant can start and finish the quiz any time
+( after start time and before end time)
+
+
+===== PAGE 4 =====
+If they select
+others
+in ranking they should have
+only ranked by judge score
+allowed others should be
+disabled 
+
+
+===== PAGE 5 =====
+keep a rules
+colum here
+with enable
+button, if they
+enable the
+rules opption,
+then they type
+their rules
+
+
+===== PAGE 6 =====
+If they select
+others
+in ranking they should have
+only ranked by judge score
+allowed others should be
+disabled and the judges
+can add how ever score
+they want (example : 1,2, 3,
+10 or any number they
+want) and they can do live
+update when the
+competion is on going 
+
+
+===== PAGE 7 =====
+If they select
+quiz
+the entier ranking system should
+change and it will show 
+Scoring System:
+Each correct answer = 1 point.
+Incorrect answers = 0 points.
+Participants are ranked
+primarily by the total number
+of correct answers.
+If two or more participants
+achieve the same score, the
+participant who completes the
+entire quiz in the shortest time
+will receive the higher rank.
+if they select quiz , then here it should show, 
+1. add questions now
+2.add question after creating event and before
+event starts 
+
+
+===== PAGE 8 =====
+and all rankings should be
+live update when the
+competion is on going
+
+
+===== PAGE 9 =====
+Show the details like the example image 
+
+
+===== PAGE 10 =====
+points table should be like this with their profile photo
+and make the point table like the example image. and if
+quiz, then show the entier quiz answered timing on the
+side of each and every participants 
+
+
+===== PAGE 11 =====
+Once the quiz starts their
+should be banner ads down
+like this and the banner ad
+should change new new
+banner ads for every 10 sec
+with out refreshing the page  
+
+
+===== PAGE 12 =====
+i want to change the name to
+nationality - Nationality of the users you are searching for 
+Current Location / Residence - Current Location of the users you are
+searching for
+Language - Language the users you are searching for should know

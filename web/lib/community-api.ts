@@ -48,14 +48,20 @@ export type CommunityJoinRequest = {
   } | null;
 };
 
-export type AllowedEntryMedia = "post" | "short" | "long_video" | "other";
+export type AllowedEntryMedia = "post" | "short" | "long_video" | "other" | "quiz";
 
 export type EventTemplateKey =
   | "best_short"
   | "photo_dump"
   | "long_story"
   | "open_media"
-  | "team_challenge";
+  | "team_challenge"
+  | "quiz";
+
+export type JudgeScoreMode = "scale_1_10" | "free";
+
+/** Display-only prize for one finishing place. */
+export type EventPrizePlace = { place: number; amount: number };
 
 export type PointsAxisMethod = "absolute" | "ratio";
 
@@ -90,7 +96,13 @@ export type CommunityCompetition = {
   rankBy?: "likes" | "views" | string;
   rankMode?: "engagement" | "judges" | "hybrid";
   judgeWeight?: number;
-  scoringSystem?: "legacy" | "points_table";
+  scoringSystem?: "legacy" | "points_table" | "quiz";
+  /** free = any non-negative number (Others-only events). */
+  judgeScoreMode?: JudgeScoreMode;
+  prizesEnabled?: boolean;
+  prizeCurrency?: string;
+  prizePlaces?: EventPrizePlace[];
+  rulesEnabled?: boolean;
   pointsConfig?: CompetitionPointsConfig;
   rulesText?: string;
   judgeIds?: string[];
@@ -138,7 +150,8 @@ export type LeaderboardEntryThumb = {
 };
 
 export type LeaderboardRow = {
-  rank: number;
+  /** Competitive place among finishers only; null while awaiting. */
+  rank: number | null;
   metric?: number | string;
   submissionId?: string;
   postId?: string;
@@ -157,7 +170,7 @@ export type LeaderboardRow = {
   totalPoints?: number;
   user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
   userId?: string | null;
-  team?: { _id?: string; name?: string } | null;
+  team?: { _id?: string; name?: string; logo?: string } | null;
   post?: {
     _id?: string;
     type?: string;
@@ -173,6 +186,12 @@ export type LeaderboardRow = {
   onBoard?: boolean;
   /** Host / community staff label when this competitor also runs the event */
   boardRole?: "host" | "owner" | "admin" | "moderator" | null;
+  /** Quiz mode */
+  correctCount?: number;
+  totalQuestions?: number;
+  durationMs?: number | null;
+  quizDurationLabel?: string | null;
+  isMine?: boolean;
 };
 
 export type CommunityGroupChat = {
@@ -213,6 +232,16 @@ export type CommunityEvent = {
   maxEntriesTotal?: number;
   maxEntriesByType?: Partial<Record<AllowedEntryMedia, number>>;
   templateKey?: EventTemplateKey | null;
+  /** Display-only prize purse (no payouts in v1). */
+  prizesEnabled?: boolean;
+  prizeCurrency?: string;
+  prizePlaces?: EventPrizePlace[];
+  /** Server-computed sum of prizePlaces amounts. */
+  prizeTotal?: number;
+  rulesEnabled?: boolean;
+  rulesText?: string;
+  /** Server-computed: allowedEntryMedia is quiz-only. */
+  isQuizEvent?: boolean;
   waitlistCount?: number;
   isRegistered?: boolean;
   isWaitlisted?: boolean;
@@ -426,7 +455,7 @@ export async function leaveCommunityEvent(eventId: string) {
 
 export async function createEventTeam(
   eventId: string,
-  body: { name: string; expectedSize: number; memberIds?: string[] }
+  body: { name: string; expectedSize: number; memberIds?: string[]; logo?: string }
 ) {
   const res = await api.post(`/connect/events/${eventId}/teams`, body);
   return unwrap<Record<string, unknown>>(res);
@@ -587,7 +616,7 @@ export async function getCompetitionLeaderboard(eventId: string, limit = 100) {
     rankBy: "likes" | "views";
     rankMode?: "engagement" | "judges" | "hybrid";
     judgeWeight?: number;
-    scoringSystem?: "legacy" | "points_table";
+    scoringSystem?: "legacy" | "points_table" | "quiz";
     pointsConfig?: CompetitionPointsConfig;
     frozen: boolean;
     totalCompetitors?: number;
@@ -648,4 +677,79 @@ export async function publishCompetitionShowcase(eventId: string, limit = 5) {
 export async function getCompetitionShowcase(eventId: string) {
   const res = await api.get(`/connect/events/${eventId}/competition/showcase`);
   return unwrap<{ showcase: NonNullable<CommunityCompetition["showcase"]> }>(res);
+}
+
+export type QuizOption = { key: string; text: string };
+
+export type QuizQuestionInput = {
+  _id?: string;
+  prompt: string;
+  imageUrl?: string;
+  imageKey?: string;
+  options: QuizOption[];
+  correctKey: string;
+};
+
+export type QuizQuestion = {
+  _id?: string;
+  order?: number;
+  prompt: string;
+  imageUrl?: string;
+  /** Raw storage key or legacy URL. Hosts use this when saving. */
+  imageKey?: string;
+  options: QuizOption[];
+  /** Only returned to hosts. */
+  correctKey?: string;
+};
+
+export type QuizAttemptSummary = {
+  _id?: string;
+  status: "in_progress" | "completed";
+  startedAt?: string;
+  completedAt?: string;
+  answeredCount?: number;
+  correctCount?: number;
+  totalQuestions?: number;
+  durationMs?: number | null;
+};
+
+export async function listQuizQuestions(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/quiz/questions`);
+  return unwrap<{
+    questions: QuizQuestion[];
+    canEdit?: boolean;
+    canEditCorrectAnswers?: boolean;
+  }>(res);
+}
+
+export async function upsertQuizQuestions(eventId: string, questions: QuizQuestionInput[]) {
+  const res = await api.put(`/connect/events/${eventId}/quiz/questions`, { questions });
+  return unwrap<{ count: number; questions: QuizQuestion[] }>(res);
+}
+
+export async function uploadQuizImage(eventId: string, file: File) {
+  const form = new FormData();
+  form.append("image", file);
+  const res = await api.post(`/connect/events/${eventId}/quiz/image`, form, {
+    headers: { "Content-Type": undefined } as unknown as Record<string, string>,
+  });
+  return unwrap<{ storageKey: string; signedUrl: string }>(res);
+}
+
+export async function startQuizAttempt(eventId: string) {
+  const res = await api.post(`/connect/events/${eventId}/quiz/start`);
+  return unwrap<{
+    attempt: QuizAttemptSummary;
+    questions: QuizQuestion[];
+    alreadyCompleted?: boolean;
+    hint?: string;
+  }>(res);
+}
+
+export async function submitQuizAttempt(
+  eventId: string,
+  answers: Array<{ questionId: string; selectedKey: string }>
+) {
+  const res = await api.post(`/connect/events/${eventId}/quiz/submit`, { answers });
+  return unwrap<{ attempt: QuizAttemptSummary }>(res);
 }

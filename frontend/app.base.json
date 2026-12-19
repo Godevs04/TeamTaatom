@@ -49,7 +49,15 @@
         "LSApplicationQueriesSchemes": [
           "mailto",
           "tel",
-          "sms"
+          "sms",
+          "instagram",
+          "instagram-stories",
+          "whatsapp",
+          "whatsapp-business",
+          "fb",
+          "fb-messenger",
+          "twitter",
+          "tg"
         ],
         "NSPrivacyPolicyURL": "https://taatom.com/policies/privacy",
         "UISupportedInterfaceOrientations": [

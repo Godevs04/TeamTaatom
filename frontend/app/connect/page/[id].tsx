@@ -15,7 +15,6 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Pressable,
-  Share,
 } from 'react-native';
 import LoadingGlobe from '../../../components/LoadingGlobe';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -26,6 +25,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '../../../context/ThemeContext';
 import GradientText from '../../../components/ui/GradientText';
 import CommunityHub from '../../../components/connect/CommunityHub';
+import ShareModal from '../../../components/ShareModal';
 import { useAlert } from '../../../context/AlertContext';
 import { theme as themeConstants } from '../../../constants/theme';
 import {
@@ -195,6 +195,13 @@ export default function ConnectPageDetailScreen() {
   const { showSuccess } = useAlert();
   const { updateSubscriptionStatus } = useSubscription();
   const router = useRouter();
+  const goBackSafe = useCallback(() => {
+    if (router.canGoBack?.()) {
+      router.back();
+      return;
+    }
+    router.replace('/(tabs)/home' as any);
+  }, [router]);
   const {
     id,
     optimistic_subscribed,
@@ -221,6 +228,8 @@ export default function ConnectPageDetailScreen() {
     members === '1' || members === 'true' || (Array.isArray(members) && members[0] === '1');
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState<ConnectPageType | null>(null);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [pageShareUrl, setPageShareUrl] = useState('');
   const [isOwner, setIsOwner] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   const [followRequestPending, setFollowRequestPending] = useState(false);
@@ -783,27 +792,8 @@ export default function ConnectPageDetailScreen() {
       // Fall back to long Universal Link if shortener is unavailable
       shareUrl = longUrl;
     }
-    const label = isCommunity ? 'community' : 'group';
-    try {
-      await Share.share({
-        // iOS appends `url` after `message` — omit URL from message to avoid duplicates.
-        message:
-          Platform.OS === 'ios'
-            ? `Check out ${page.name} on Taatom`
-            : `Check out ${page.name} on Taatom\n${shareUrl}`,
-        title: `Share ${page.name}`,
-        ...(Platform.OS === 'ios' ? { url: shareUrl } : {}),
-      });
-    } catch (error: any) {
-      if (error?.message === 'User did not share') return;
-      logger.error(`Error sharing ${label}:`, error);
-      try {
-        await Clipboard.setStringAsync(shareUrl);
-        showSuccess('Link copied to clipboard');
-      } catch {
-        Alert.alert('Error', `Failed to share ${label} link.`);
-      }
-    }
+    setPageShareUrl(shareUrl);
+    setShowShareModal(true);
   };
 
   const handleToggleMute = async () => {
@@ -1272,7 +1262,7 @@ export default function ConnectPageDetailScreen() {
             ]}
           />
           <View style={styles.headerInner}>
-            <TouchableOpacity style={styles.backButton} onPress={() => router.back()} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.backButton} onPress={goBackSafe} activeOpacity={0.7}>
               <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
             </TouchableOpacity>
             <GradientText text="Connect Page" style={styles.headerTitle} />
@@ -1377,7 +1367,7 @@ export default function ConnectPageDetailScreen() {
         <View style={styles.headerInner}>
           <TouchableOpacity
             style={styles.backButton}
-            onPress={() => router.back()}
+            onPress={goBackSafe}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
             activeOpacity={0.7}
           >
@@ -3184,6 +3174,11 @@ export default function ConnectPageDetailScreen() {
         </View>
       </Modal>
       )}{/* end !SUBSCRIPTION_COMING_SOON modal guard */}
+      <ShareModal
+        visible={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        shareUrl={pageShareUrl}
+      />
     </View>
   );
 }

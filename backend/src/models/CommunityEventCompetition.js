@@ -38,11 +38,33 @@ const CommunityEventCompetitionSchema = new Schema(
     /**
      * legacy = rankBy/rankMode/judges as before.
      * points_table = multi-axis place points (views + likes + creative).
+     * quiz = correct answers + fastest completion time.
      */
     scoringSystem: {
       type: String,
-      enum: ['legacy', 'points_table'],
+      enum: ['legacy', 'points_table', 'quiz'],
       default: 'legacy',
+    },
+    /**
+     * scale_1_10 = classic judge scores.
+     * free = any non-negative number (Others / live judge scoring).
+     */
+    judgeScoreMode: {
+      type: String,
+      enum: ['scale_1_10', 'free'],
+      default: 'scale_1_10',
+    },
+    rulesEnabled: { type: Boolean, default: false },
+    prizesEnabled: { type: Boolean, default: false },
+    prizeCurrency: { type: String, trim: true, maxlength: 8, default: 'INR' },
+    prizePlaces: {
+      type: [
+        {
+          place: { type: Number, min: 1, max: 50 },
+          amount: { type: Number, min: 0 },
+        },
+      ],
+      default: () => [],
     },
     pointsConfig: {
       places: { type: Number, default: 3, min: 3, max: 20 },
@@ -73,7 +95,7 @@ const CommunityEventCompetitionSchema = new Schema(
     /** Extra judges beyond event hosts (hosts always can score). */
     judgeIds: [{ type: Types.ObjectId, ref: 'User' }],
     allowedMedia: {
-      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other'] }],
+      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other', 'quiz'] }],
       default: () => ['post', 'short', 'long_video'],
     },
     entryQuotaMode: {
@@ -87,8 +109,11 @@ const CommunityEventCompetitionSchema = new Schema(
       short: { type: Number, default: 1, min: 1, max: 20 },
       long_video: { type: Number, default: 1, min: 1, max: 20 },
       other: { type: Number, default: 1, min: 1, max: 20 },
+      quiz: { type: Number, default: 1, min: 1, max: 1 },
     },
     rulesText: { type: String, trim: true, maxlength: 4000, default: '' },
+    /** When true, questions may still be added until startsAt. */
+    quizQuestionsLocked: { type: Boolean, default: false },
     submissionsOpen: { type: Boolean, default: true },
     startsAt: { type: Date, default: null },
     endsAt: { type: Date, default: null },

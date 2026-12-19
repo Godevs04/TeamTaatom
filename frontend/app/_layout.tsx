@@ -54,6 +54,7 @@ import { testAPIConnectivity } from '../utils/connectivity';
 import Constants from 'expo-constants';
 import { runStartupDiagnostics } from '../utils/startupDiagnostics';
 import { getCachedAuthToken } from '../utils/authTokenCache';
+import { markShortLinkIntent, shortCodeFromPath } from '../utils/shortLinkIntent';
 
 const extra = Constants.expoConfig?.extra || {};
 const parseSampleRate = (value: unknown, fallback: number) => {
@@ -258,8 +259,27 @@ function RootLayoutInner() {
   // so targets are queued in pendingDeepLinkRef for that redirect to use instead.
   const startupNavDoneRef = useRef(false);
   const handledNotificationIdsRef = useRef<Set<string>>(new Set());
+  /** Dedupe Linking.useURL + url listener delivering the same Universal Link twice. */
+  const lastHandledDeepLinkRef = useRef<{ url: string; at: number } | null>(null);
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+
+  const isShortLinkPath = (path: string) => {
+    const bare = path.split('?')[0];
+    return bare === '/s' || bare.startsWith('/s/');
+  };
 
   const openOrQueueRoute = useCallback((target: string) => {
+    const current = pathnameRef.current || '';
+    // Expo Router already opens Universal Links on app/s/[code]. Pushing again
+    // stacks a second "Opening…" screen that Back returns to.
+    if (isShortLinkPath(target) && isShortLinkPath(current)) {
+      logger.debug('[DeepLinking] Already on short-link route, skip duplicate push', {
+        current,
+        target,
+      });
+      return;
+    }
     if (startupNavDoneRef.current) {
       router.push(target as any);
     } else {
@@ -425,6 +445,18 @@ function RootLayoutInner() {
         targetPath = `${targetPath}?${queryString}`;
       }
 
+      const shortCode = shortCodeFromPath(targetPath);
+      if (shortCode) markShortLinkIntent(shortCode);
+
+      // Drop exact duplicate deliveries (cold-boot useURL + foreground listener).
+      const now = Date.now();
+      const last = lastHandledDeepLinkRef.current;
+      if (last && last.url === trimmed && now - last.at < 2500) {
+        logger.debug('[DeepLinking] Ignoring duplicate deep link:', trimmed);
+        return;
+      }
+      lastHandledDeepLinkRef.current = { url: trimmed, at: now };
+
       // /s/:code is handled by app/s/[code].tsx (resolves via API)
       logger.debug('[DeepLinking] Parsed deep link target:', targetPath);
       openOrQueueRoute(targetPath);
@@ -478,10 +510,10 @@ function RootLayoutInner() {
 
     // Only handle navigation OUT of tabs (not tab-to-tab navigation)
     // Be more specific to avoid false matches
-    const isCurrentTab = pathname === '/(tabs)/home' || pathname === '/(tabs)/shorts' || pathname === '/(tabs)/post' || pathname === '/(tabs)/locale' || pathname === '/(tabs)/profile' ||
-                        pathname?.startsWith('/(tabs)/') || pathname?.endsWith('/home') || pathname?.endsWith('/shorts') || pathname?.endsWith('/post') || pathname?.endsWith('/locale') || pathname?.endsWith('/profile');
-    const wasTab = previousPath === '/(tabs)/home' || previousPath === '/(tabs)/shorts' || previousPath === '/(tabs)/post' || previousPath === '/(tabs)/locale' || previousPath === '/(tabs)/profile' ||
-                   previousPath?.startsWith('/(tabs)/') || previousPath?.endsWith('/home') || previousPath?.endsWith('/shorts') || previousPath?.endsWith('/post') || previousPath?.endsWith('/locale') || previousPath?.endsWith('/profile');
+    const isCurrentTab = pathname === '/(tabs)/home' || pathname === '/(tabs)/shorts' || pathname === '/(tabs)/post' || pathname === '/(tabs)/locale' || pathname === '/(tabs)/connect' || pathname === '/(tabs)/profile' ||
+                        pathname?.startsWith('/(tabs)/') || pathname?.endsWith('/home') || pathname?.endsWith('/shorts') || pathname?.endsWith('/post') || pathname?.endsWith('/locale') || pathname === '/connect' || pathname?.endsWith('/profile');
+    const wasTab = previousPath === '/(tabs)/home' || previousPath === '/(tabs)/shorts' || previousPath === '/(tabs)/post' || previousPath === '/(tabs)/locale' || previousPath === '/(tabs)/connect' || previousPath === '/(tabs)/profile' ||
+                   previousPath?.startsWith('/(tabs)/') || previousPath?.endsWith('/home') || previousPath?.endsWith('/shorts') || previousPath?.endsWith('/post') || previousPath?.endsWith('/locale') || previousPath === '/connect' || previousPath?.endsWith('/profile');
     
     // Only handle navigation from tabs to non-tabs (not tab-to-tab)
     if (wasTab && !isCurrentTab) {
@@ -1026,7 +1058,18 @@ function RootLayoutInner() {
           if (pendingDeepLinkRef.current) {
             const target = pendingDeepLinkRef.current;
             pendingDeepLinkRef.current = null;
-            router.push(target as any);
+            // Universal Link already landed on /s/:code — never stack another Opening screen.
+            if (
+              isShortLinkPath(target) &&
+              (isShortLinkPath(currentPath) || segments[0] === 's')
+            ) {
+              logger.debug('[Navigation] Short link already open, skip pending push', {
+                currentPath,
+                target,
+              });
+            } else {
+              router.push(target as any);
+            }
           }
           return;
         }
@@ -1056,6 +1099,7 @@ function RootLayoutInner() {
             logger.debug('[Navigation] User authenticated, redirecting to pending deep link:', target);
             // Home goes underneath so Back from the opened screen doesn't exit the app.
             router.replace('/(tabs)/home');
+            // Short links resolve on /s/:code then replace themselves — still push once.
             router.push(target as any);
           } else {
             logger.debug('[Navigation] User authenticated, navigating to home', { currentPath, segments, isOnValidRoute });

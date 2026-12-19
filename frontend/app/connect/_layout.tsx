@@ -12,9 +12,9 @@ export default function ConnectLayout() {
         presentation: 'card',
       }}
     >
-      <Stack.Screen name="index" />
       <Stack.Screen name="page/[id]" />
       <Stack.Screen name="event/[eventId]" />
+      <Stack.Screen name="event/[eventId]/quiz" options={{ gestureEnabled: false }} />
       <Stack.Screen name="create" />
       <Stack.Screen name="search" />
       <Stack.Screen name="editContent" />

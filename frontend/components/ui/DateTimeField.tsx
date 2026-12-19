@@ -26,6 +26,7 @@ type Props = {
   minimumDate?: Date;
   maximumDate?: Date;
   placeholder?: string;
+  disabled?: boolean;
 };
 
 function formatDisplay(value: Date | null, mode: Mode): string {
@@ -62,6 +63,7 @@ export default function DateTimeField({
   minimumDate,
   maximumDate,
   placeholder,
+  disabled = false,
 }: Props) {
   const { theme, isDark } = useTheme();
   const ink = theme.colors.text;
@@ -115,6 +117,7 @@ export default function DateTimeField({
   };
 
   const openPicker = () => {
+    if (disabled) return;
     if (Platform.OS === 'android') {
       openAndroid();
       return;
@@ -135,7 +138,7 @@ export default function DateTimeField({
     <View style={styles.wrap}>
       <View style={styles.labelRow}>
         <Text style={[styles.label, { color: muted }]}>{label}</Text>
-        {optional && value ? (
+        {optional && value && !disabled ? (
           <TouchableOpacity onPress={() => onChange(null)} hitSlop={8}>
             <Text style={{ color: accent, fontSize: 12, fontWeight: '700' }}>Clear</Text>
           </TouchableOpacity>
@@ -143,12 +146,14 @@ export default function DateTimeField({
       </View>
       <TouchableOpacity
         onPress={openPicker}
-        activeOpacity={0.85}
+        activeOpacity={disabled ? 1 : 0.85}
+        disabled={disabled}
         style={[
           styles.field,
           {
             borderColor: hairline,
             backgroundColor: surface,
+            opacity: disabled ? 0.65 : 1,
           },
         ]}
       >

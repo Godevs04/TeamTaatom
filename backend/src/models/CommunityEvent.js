@@ -22,7 +22,8 @@ const CommunityEventSchema = new Schema(
       default: '',
     },
     startsAt: { type: Date, required: true, index: true },
-    endsAt: { type: Date, default: null },
+    /** Required on create/update via API validation (legacy rows may still be null). */
+    endsAt: { type: Date, default: null, index: true },
     /**
      * IANA timezone for wall-clock display (e.g. Asia/Kolkata).
      * startsAt/endsAt remain UTC instants; clients format with this zone.
@@ -58,11 +59,26 @@ const CommunityEventSchema = new Schema(
       enum: ['individual', 'group', 'both'],
       default: 'individual',
     },
-    /** What entrants may submit when competition is on (multi-select) */
+    /** What entrants may submit when competition is on (multi-select). Quiz is exclusive. */
     allowedEntryMedia: {
-      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other'] }],
+      type: [{ type: String, enum: ['post', 'short', 'long_video', 'other', 'quiz'] }],
       default: () => ['post', 'short', 'long_video'],
     },
+    /** Optional display-only prize purse (no payouts in v1). */
+    prizesEnabled: { type: Boolean, default: false },
+    prizeCurrency: { type: String, trim: true, maxlength: 8, default: 'INR' },
+    prizePlaces: {
+      type: [
+        {
+          place: { type: Number, min: 1, max: 50 },
+          amount: { type: Number, min: 0 },
+        },
+      ],
+      default: () => [],
+    },
+    /** Host-authored rules shown on event detail when enabled. */
+    rulesEnabled: { type: Boolean, default: false },
+    rulesText: { type: String, trim: true, maxlength: 4000, default: '' },
     /**
      * Entry quota for competition uploads.
      * total = one shared cap across allowed types; per_type = cap per media kind.
@@ -80,11 +96,12 @@ const CommunityEventSchema = new Schema(
       short: { type: Number, default: 1, min: 1, max: 20 },
       long_video: { type: Number, default: 1, min: 1, max: 20 },
       other: { type: Number, default: 1, min: 1, max: 20 },
+      quiz: { type: Number, default: 1, min: 1, max: 1 },
     },
     /** Challenge template key applied at create (analytics / UI presets). */
     templateKey: {
       type: String,
-      enum: ['best_short', 'photo_dump', 'long_story', 'open_media', 'team_challenge'],
+      enum: ['best_short', 'photo_dump', 'long_story', 'open_media', 'team_challenge', 'quiz'],
       default: undefined,
     },
     hostIds: [{ type: Types.ObjectId, ref: 'User' }],

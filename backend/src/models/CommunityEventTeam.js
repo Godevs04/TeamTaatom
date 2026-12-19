@@ -21,6 +21,13 @@ const CommunityEventTeamSchema = new Schema(
       trim: true,
       maxlength: 80,
     },
+    /** Optional team crest / profile image (storage key or https URL). */
+    logo: {
+      type: String,
+      default: '',
+      trim: true,
+      maxlength: 2000,
+    },
     captainId: {
       type: Types.ObjectId,
       ref: 'User',

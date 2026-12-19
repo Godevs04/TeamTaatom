@@ -2651,16 +2651,22 @@ router.patch('/feature-flags/:id', authenticateSuperAdmin, async (req, res) => {
  *           schema:
  *             type: object
  *             required:
+ *               - startDate
  *               - startTime
+ *               - endDate
  *               - endTime
  *               - reason
  *             properties:
+ *               startDate:
+ *                 type: string
+ *                 format: date
  *               startTime:
  *                 type: string
- *                 format: date-time
+ *               endDate:
+ *                 type: string
+ *                 format: date
  *               endTime:
  *                 type: string
- *                 format: date-time
  *               reason:
  *                 type: string
  *               notifyUsers:
@@ -2675,18 +2681,22 @@ router.post('/schedule-downtime', authenticateSuperAdmin, async (req, res) => {
     const User = require('../models/User')
     const { sendDowntimeNotificationEmail } = require('../utils/sendDowntimeEmail')
     
-    const { reason, scheduledDate, scheduledTime, duration } = req.body
-    
-    if (!reason || !scheduledDate || !scheduledTime || !duration) {
-      return sendError(res, 'VAL_2001', 'All fields are required')
+    const { resolveMaintenanceWindow, presentDowntime } = require('../utils/maintenanceWindow')
+    const reason = String(req.body.reason || '').trim()
+    const window = resolveMaintenanceWindow(req.body)
+
+    if (!reason || window.error) {
+      return sendError(res, 'VAL_2001', window.error || 'Reason is required')
     }
     
     // Create downtime record
     const downtime = new ScheduledDowntime({
       reason,
-      scheduledDate: new Date(scheduledDate),
-      scheduledTime,
-      duration,
+      scheduledDate: window.scheduledDate,
+      scheduledTime: window.scheduledTime,
+      endDate: window.endDate,
+      endTime: window.endTime,
+      duration: window.duration,
       createdBy: req.superAdmin._id
     })
     await downtime.save()
@@ -2698,10 +2708,14 @@ router.post('/schedule-downtime', authenticateSuperAdmin, async (req, res) => {
         await sendDowntimeNotificationEmail(
           user.email,
           user.fullName || 'User',
-          new Date(scheduledDate).toLocaleDateString(),
-          scheduledTime,
-          duration,
-          reason
+          {
+            startDate: window.startDateLabel,
+            startTime: window.startTimeLabel,
+            endDate: window.endDateLabel,
+            endTime: window.endTimeLabel,
+            duration: window.duration,
+            reason,
+          }
         )
       } catch (error) {
         logger.error(`Failed to send email to ${user.email}:`, error)
@@ -2722,7 +2736,7 @@ router.post('/schedule-downtime', authenticateSuperAdmin, async (req, res) => {
     )
     
     return sendSuccess(res, 201, 'Downtime scheduled and notifications sent to all users', {
-      downtime
+      downtime: presentDowntime(downtime)
     })
   } catch (error) {
     logger.error('Schedule downtime error:', error)
@@ -2812,13 +2826,14 @@ router.get('/scheduled-downtimes', authenticateSuperAdmin, async (req, res) => {
   try {
     const ScheduledDowntime = require('../models/ScheduledDowntime')
     
+    const { presentDowntime } = require('../utils/maintenanceWindow')
     const downtimes = await ScheduledDowntime.find()
       .populate('createdBy', 'email')
       .populate('completedBy', 'email')
       .sort({ scheduledDate: -1 })
     
     return sendSuccess(res, 200, 'Scheduled downtimes fetched successfully', {
-      downtimes
+      downtimes: downtimes.map(presentDowntime)
     })
   } catch (error) {
     logger.error('Get scheduled downtimes error:', error)
