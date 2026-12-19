@@ -16,7 +16,7 @@ import { getFriendlyErrorMessage } from "../../../lib/auth-errors";
 import { useAuth } from "../../../context/auth-context";
 import { subscribeSocket, unsubscribeSocket } from "../../../lib/socket";
 import type { Chat, ChatParticipant, ConnectPageRef } from "../../../types/chat";
-import { MessageCircle, Trash2, User, Users } from "lucide-react";
+import { MessageCircle, Search, Trash2, User, Users } from "lucide-react";
 import { Skeleton } from "../../../components/ui/skeleton";
 import { toast } from "sonner";
 

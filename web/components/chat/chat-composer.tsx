@@ -44,13 +44,16 @@ export function ChatComposer({
 }) {
   const [input, setInput] = React.useState(initialText);
   const [files, setFiles] = React.useState<File[]>([]);
+  const [dismissedPreviewUrl, setDismissedPreviewUrl] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const composerPreviewUrl = firstChatUrl(input);
 
   const lastTypingEmitRef = React.useRef<number>(0);
   const stopTypingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setInput(initialText);
+    setDismissedPreviewUrl(null);
   }, [initialText]);
 
   const handleInputChange = (val: string) => {
@@ -124,6 +127,7 @@ export function ChatComposer({
       await onSend(input.trim(), files);
       setInput("");
       setFiles([]);
+      setDismissedPreviewUrl(null);
     } catch {
       // Keep the draft; the caller's mutation reports the failure.
     }
@@ -134,13 +138,6 @@ export function ChatComposer({
       {previews.length > 0 && (
         <ul className="mb-3 flex flex-wrap gap-2">
           {previews.map((p, i) => (
-      {composerPreviewUrl && dismissedPreviewUrl !== composerPreviewUrl ? (
-        <ChatLinkPreviewCard
-          url={composerPreviewUrl}
-          compact
-          onDismiss={() => setDismissedPreviewUrl(composerPreviewUrl)}
-        />
-      ) : null}
             <li
               key={`${p.file.name}-${i}`}
               className="relative flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2 pr-8 dark:border-zinc-700 dark:bg-zinc-800/60"
@@ -174,6 +171,14 @@ export function ChatComposer({
           ))}
         </ul>
       )}
+
+      {composerPreviewUrl && dismissedPreviewUrl !== composerPreviewUrl ? (
+        <ChatLinkPreviewCard
+          url={composerPreviewUrl}
+          compact
+          onDismiss={() => setDismissedPreviewUrl(composerPreviewUrl)}
+        />
+      ) : null}
 
       <div className="flex gap-2">
         <input

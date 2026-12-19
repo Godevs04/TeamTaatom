@@ -168,7 +168,7 @@ export type LeaderboardRow = {
   customColumnPoints?: number;
   customBreakdown?: CompetitionCustomBreakdown[];
   totalPoints?: number;
-  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string } | null;
+  user?: { _id?: string; fullName?: string; username?: string; profilePic?: string; avatar?: string } | null;
   userId?: string | null;
   team?: { _id?: string; name?: string; logo?: string } | null;
   post?: {
