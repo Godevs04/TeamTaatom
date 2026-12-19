@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   Alert,
   Linking,
-  Share,
   Platform,
   Dimensions,
   Image,
@@ -25,6 +24,7 @@ import { getNativeBuildNumber } from '../../utils/buildInfo';
 import logger from '../../utils/logger';
 import { theme } from '../../constants/theme';
 import AboutPolicies from '../../components/AboutPolicies';
+import ShareModal from '../../components/ShareModal';
 
 // Responsive dimensions
 const { width: screenWidth } = Dimensions.get('window');
@@ -47,6 +47,7 @@ export default function AboutSettingsScreen() {
   
   // Determine if dark mode
   const isDark = mode === 'dark' || (mode === 'auto' && (theme.colors.background === '#000000' || theme.colors.background === '#111114'));
+  const [showShareModal, setShowShareModal] = useState(false);
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertConfig, setAlertConfig] = useState({
     title: '',
@@ -248,27 +249,8 @@ export default function AboutSettingsScreen() {
     }
   };
 
-  const handleShareApp = async () => {
-    try {
-      const downloadUrl = 'https://taatom.com/download';
-      const result = await Share.share({
-        message:
-          Platform.OS === 'ios'
-            ? 'Check out Taatom - Share your moments with the world!'
-            : `Check out Taatom - Share your moments with the world!\n\nDownload now: ${downloadUrl}`,
-        title: 'Share Taatom',
-        ...(Platform.OS === 'ios' ? { url: downloadUrl } : {}),
-      });
-
-      if (result.action === Share.sharedAction) {
-        showSuccess('Thank you for sharing Taatom!');
-      }
-    } catch (error: any) {
-      logger.error('Error sharing app:', error);
-      if (error.message !== 'User did not share') {
-        showError('Failed to share app');
-      }
-    }
+  const handleShareApp = () => {
+    setShowShareModal(true);
   };
 
   if (loading) {
@@ -546,6 +528,11 @@ export default function AboutSettingsScreen() {
         confirmText={alertConfig.confirmText}
         onConfirm={alertConfig.onConfirm}
         onClose={() => setAlertVisible(false)}
+      />
+      <ShareModal
+        visible={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        shareUrl="https://taatom.com/download"
       />
     </View>
   );

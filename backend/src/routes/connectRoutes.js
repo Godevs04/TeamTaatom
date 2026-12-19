@@ -367,4 +367,37 @@ router.get(
   communityController.getCompetitionShowcase
 );
 
+router.get(
+  '/events/:eventId/quiz/questions',
+  validateEventId,
+  authMiddleware,
+  communityController.listQuizQuestions
+);
+router.post(
+  '/events/:eventId/quiz/image',
+  validateEventId,
+  authMiddleware,
+  upload.single('image'),
+  validateImageUploads,
+  communityController.uploadQuizImage
+);
+router.put(
+  '/events/:eventId/quiz/questions',
+  validateEventId,
+  authMiddleware,
+  communityController.upsertQuizQuestions
+);
+router.post(
+  '/events/:eventId/quiz/start',
+  validateEventId,
+  authMiddleware,
+  communityController.startQuizAttempt
+);
+router.post(
+  '/events/:eventId/quiz/submit',
+  validateEventId,
+  authMiddleware,
+  communityController.submitQuizAttempt
+);
+
 module.exports = router;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "framer-motion";
-import { Search, PlusSquare, User2, Bell, LogOut, MessageCircle } from "lucide-react";
+import { Search, PlusSquare, User2, Bell, LogOut, MessageCircle, Link2 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";
 import { useAuth } from "../../context/auth-context";
@@ -119,6 +119,16 @@ export function SiteHeader() {
               <Link href="/search">
                 <Button variant="ghost" size="icon" aria-label="Search">
                   <Search className="h-5 w-5" />
+                </Button>
+              </Link>
+              <Link href="/connect">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Connect"
+                  className={pathname?.startsWith("/connect") ? "text-foreground" : undefined}
+                >
+                  <Link2 className="h-5 w-5" />
                 </Button>
               </Link>
               <Link href={user?._id ? `/profile/${user._id}` : "/"}>

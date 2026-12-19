@@ -9,7 +9,8 @@ const {
   evaluateEntryQuotaGate,
 } = require('./communityLimits');
 
-const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video', 'other'];
+const ENTRY_MEDIA_KINDS = ['post', 'short', 'long_video', 'other', 'quiz'];
+/** Default non-quiz media when host leaves the picker empty / "all". */
 const ALL_ENTRY_MEDIA = ['post', 'short', 'long_video', 'other'];
 const MAX_ENTRY_QUOTA = 20;
 
@@ -27,13 +28,27 @@ function normalizeAllowedMedia(value) {
     const set = new Set(
       value.filter((v) => typeof v === 'string' && ENTRY_MEDIA_KINDS.includes(v))
     );
-    const resolved = ENTRY_MEDIA_KINDS.filter((k) => set.has(k));
+    // Quiz is exclusive — cannot mix with content entry types.
+    if (set.has('quiz')) {
+      return ['quiz'];
+    }
+    const resolved = ENTRY_MEDIA_KINDS.filter((k) => k !== 'quiz' && set.has(k));
     return resolved.length ? resolved : [...ALL_ENTRY_MEDIA];
   }
   if (typeof value === 'string' && ENTRY_MEDIA_KINDS.includes(value)) {
-    return [value];
+    return value === 'quiz' ? ['quiz'] : [value];
   }
   return [...ALL_ENTRY_MEDIA];
+}
+
+function isQuizOnlyMedia(media) {
+  const m = normalizeAllowedMedia(media);
+  return m.length === 1 && m[0] === 'quiz';
+}
+
+function isOthersOnlyMedia(media) {
+  const m = normalizeAllowedMedia(media);
+  return m.length === 1 && m[0] === 'other';
 }
 
 function clampEntryQuota(n, fallback = 1) {
@@ -58,10 +73,12 @@ function normalizeEntryQuota(raw = {}, allowedMediaInput) {
     short: clampEntryQuota(src.short, 1),
     long_video: clampEntryQuota(src.long_video, 1),
     other: clampEntryQuota(src.other, 1),
+    quiz: 1,
   };
   // Ensure every currently allowed type has a usable cap
   for (const kind of allowed) {
-    maxEntriesByType[kind] = clampEntryQuota(maxEntriesByType[kind], 1);
+    maxEntriesByType[kind] =
+      kind === 'quiz' ? 1 : clampEntryQuota(maxEntriesByType[kind], 1);
   }
   return { entryQuotaMode, maxEntriesTotal, maxEntriesByType };
 }
@@ -78,7 +95,9 @@ function formatEntryQuotaLabel(quota, allowedMedia) {
             ? 'shorts'
             : k === 'other'
               ? 'other'
-              : 'posts';
+              : k === 'quiz'
+                ? 'quiz'
+                : 'posts';
       return `${q.maxEntriesByType[k]} ${label}`;
     });
     return parts.join(', ');
@@ -329,6 +348,14 @@ async function checkEventEntryEligibility(eventId, userId) {
       kinds[kind] = { ok: false, reason: 'This entry type is not allowed for this event' };
       continue;
     }
+    if (kind === 'quiz') {
+      kinds[kind] = {
+        ok: true,
+        reason: null,
+        viaQuizPlayer: true,
+      };
+      continue;
+    }
     const gate = evaluateEntryQuotaGate(quota, existingKinds, kind);
     kinds[kind] = { ok: gate.ok, reason: gate.ok ? null : gate.reason };
   }
@@ -353,6 +380,13 @@ async function resolveEventCompetitionUploadContext(eventId, userId, mediaKind) 
   }
   if (!ENTRY_MEDIA_KINDS.includes(mediaKind)) {
     return { ok: false, error: ['VAL_2001', 'Invalid media kind for event entry'] };
+  }
+  // Quiz is taken via /quiz/start + /quiz/submit — not media upload.
+  if (mediaKind === 'quiz') {
+    return {
+      ok: false,
+      error: ['VAL_2001', 'Quiz events use the quiz player, not media uploads'],
+    };
   }
 
   const CommunityEvent = require('../models/CommunityEvent');
@@ -532,6 +566,8 @@ module.exports = {
   ALL_ENTRY_MEDIA,
   MAX_ENTRY_QUOTA,
   normalizeAllowedMedia,
+  isQuizOnlyMedia,
+  isOthersOnlyMedia,
   normalizeEntryQuota,
   formatEntryQuotaLabel,
   clampEntryQuota,

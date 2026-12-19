@@ -14,11 +14,17 @@ const scheduledDowntimeSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  endDate: {
+    type: Date
+  },
+  endTime: {
+    type: String
+  },
   duration: {
     type: Number,
     required: true,
     min: 1,
-    max: 1440 // Maximum 24 hours
+    max: 43200
   },
   notificationSent: {
     type: Boolean,
@@ -40,10 +46,8 @@ const scheduledDowntimeSchema = new mongoose.Schema({
   timestamps: true
 });
 
-// Indexes
 scheduledDowntimeSchema.index({ scheduledDate: 1 });
 scheduledDowntimeSchema.index({ completed: 1 });
 scheduledDowntimeSchema.index({ createdAt: -1 });
 
 module.exports = mongoose.model('ScheduledDowntime', scheduledDowntimeSchema);
-

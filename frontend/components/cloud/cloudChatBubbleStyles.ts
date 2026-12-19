@@ -4,6 +4,7 @@ import { cloudDesign } from '../../constants/cloudDesign';
 const { width: SCREEN_W } = Dimensions.get('window');
 export const CHAT_BUBBLE_MAX_WIDTH = Math.min(SCREEN_W * 0.68, 280);
 export const CHAT_MEDIA_MAX_WIDTH = Math.min(SCREEN_W * 0.58, 240);
+export const CHAT_LINK_PREVIEW_MAX_WIDTH = Math.min(SCREEN_W * 0.78, 300);
 
 export function isAppDarkMode(mode: string, background: string) {
   return (

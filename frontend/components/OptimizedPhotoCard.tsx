@@ -6,7 +6,6 @@ import {
   StyleSheet,
   Alert,
   Modal,
-  Share,
   Animated,
   TextInput,
   Platform,
@@ -26,8 +25,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { savedEvents } from '../utils/savedEvents';
 import { audioManager } from '../utils/audioManager';
 import { realtimePostsService } from '../services/realtimePosts';
-import * as Sharing from 'expo-sharing';
-import * as FileSystem from 'expo-file-system/legacy';
 import { trackEngagement, trackPostView, trackFeatureUsage } from '../services/analytics';
 import { triggerLikeHaptic, triggerCommentHaptic } from '../utils/hapticFeedback';
 import ShareModal from './ShareModal';
@@ -39,7 +36,6 @@ import PostLikesCount from './post/PostLikesCount';
 import PostCaption from './post/PostCaption';
 import { createLogger } from '../utils/logger';
 import { sanitizeErrorForDisplay } from '../utils/errorSanitizer';
-import { shouldBlockDownload } from '../utils/networkUtils';
 import { useSettings } from '../context/SettingsContext';
 import { createReport } from '../services/report';
 import ReportReasonModal, { ReportReasonType } from './ReportReasonModal';
@@ -765,69 +761,6 @@ function PhotoCard({
     setShowShareModal(true);
   }, []);
 
-  const handleShare = useCallback(async () => {
-    try {
-      const blocked = await shouldBlockDownload(settings?.account?.wifiOnlyDownloads ?? false);
-      if (blocked) {
-        showCustomAlertMessage('Wi-Fi Required', 'Wi-Fi only downloads is enabled. Please connect to Wi-Fi to share content.', 'error');
-        return;
-      }
-
-      // Show loading alert
-      showCustomAlertMessage('Sharing', 'Preparing post for sharing...', 'info');
-
-      // Try expo-sharing first
-      if (imageUri && await Sharing.isAvailableAsync()) {
-        try {
-          // Download the image to local storage
-          const filename = `post_${post._id}_${Date.now()}.jpg`;
-          const localUri = `${FileSystem.cacheDirectory}${filename}`;
-
-          const downloadResult = await FileSystem.downloadAsync(imageUri, localUri);
-          
-          if (downloadResult.status === 200) {
-            // Share the local file
-            await Sharing.shareAsync(downloadResult.uri, {
-              mimeType: 'image/jpeg',
-              dialogTitle: 'Share this post',
-            });
-            
-            showCustomAlertMessage('Success', 'Post shared successfully!', 'success');
-            
-            // Clean up the temporary file
-            try {
-              await FileSystem.deleteAsync(downloadResult.uri);
-            } catch (cleanupError) {
-              logger.warn('Failed to clean up temporary file', cleanupError);
-            }
-            return;
-          }
-        } catch (expoError) {
-          logger.warn('Expo sharing failed, trying fallback', expoError);
-        }
-      }
-
-      // Fallback to React Native Share API
-      const shareContent = {
-        title: `Post by ${postUser.fullName || 'Unknown User'}`,
-        message: post.caption ? `${post.caption}\n\n${imageUri || ''}` : (imageUri || ''),
-        url: imageUri || undefined,
-      };
-
-      const result = await Share.share(shareContent);
-      
-      if (result.action === Share.sharedAction) {
-        showCustomAlertMessage('Success', 'Post shared successfully!', 'success');
-      } else if (result.action === Share.dismissedAction) {
-        // User dismissed the share dialog
-        logger.debug('Share dialog dismissed');
-      }
-    } catch (error) {
-      logger.error('Error sharing post', error);
-      showCustomAlertMessage('Error', 'Failed to share post. Please try again.', 'error');
-    }
-  }, [post._id, post.caption, imageUri, postUser.fullName, settings?.account?.wifiOnlyDownloads, showCustomAlertMessage]);
-
   const handleSave = useCallback(() => {
     // Store previous state for revert
     const previousSaveState = isSavedRef.current;
@@ -1372,7 +1305,7 @@ function PhotoCard({
                   style={[styles.menuItem, { borderBottomColor: theme.colors.border }]}
                   onPress={() => {
                     setShowMenu(false);
-                    handleShare();
+                    handleShareClick();
                   }}
                   disabled={isMenuLoading}
                 >

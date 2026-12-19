@@ -112,8 +112,22 @@ const KEEP_COLLECTIONS = [
   'scheduleddowntimes',
 ];
 
-const SEVALLA_WIPE_PREFIXES = ['posts/', 'profiles/', 'chats/', 'shorts/', 'misc/'];
-if (WIPE_SONGS) SEVALLA_WIPE_PREFIXES.push('songs/');
+const SEVALLA_WIPE_PREFIXES = [
+  'posts/',
+  'profiles/',
+  'chats/',
+  'shorts/',
+  'long_videos/',
+  'quizzes/',
+  'connect/',
+  'connect_content/',
+  'brand_campaigns/',
+  'misc/',
+];
+if (WIPE_SONGS) {
+  SEVALLA_WIPE_PREFIXES.push('songs/');
+  SEVALLA_WIPE_PREFIXES.push('song_images/');
+}
 
 const summary = {
   mode: APPLY ? 'APPLY' : 'DRY_RUN',

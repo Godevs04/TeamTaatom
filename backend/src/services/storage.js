@@ -10,7 +10,7 @@
  * - Delete: Backend handles deletion directly
  */
 
-const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } = require('@aws-sdk/client-s3');
+const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadObjectCommand, CopyObjectCommand, CreateMultipartUploadCommand, UploadPartCommand, CompleteMultipartUploadCommand, AbortMultipartUploadCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { v4: uuidv4 } = require('uuid');
 const logger = require('../utils/logger');
@@ -39,13 +39,38 @@ if (!BUCKET_NAME || !process.env.SEVALLA_STORAGE_ENDPOINT || !process.env.SEVALL
 /**
  * Build a deterministic storage key for a file
  * @param {Object} params - Key parameters
- * @param {string} params.type - Media type: 'post', 'profile', 'song', 'locale', 'short'
+ * @param {string} params.type - Media type. Each known type maps to its own top-level folder.
  * @param {string} params.userId - User ID (optional, for user-specific content)
+ * @param {string} params.entityId - Event/page/campaign ID (optional, for nested folders)
  * @param {string} params.filename - Original filename (optional)
  * @param {string} params.extension - File extension (optional)
  * @returns {string} Storage key/path
  */
-const buildMediaKey = ({ type, userId, filename, extension }) => {
+const MEDIA_FOLDERS = {
+  post: 'posts',
+  short: 'posts',
+  long_video: 'long_videos',
+  profile: 'profiles',
+  song: 'songs',
+  'song-image': 'song_images',
+  locale: 'locales',
+  chat: 'chats',
+  quiz: 'quizzes',
+  'quiz-question': 'quizzes',
+  connect: 'connect',
+  'connect-content': 'connect_content',
+  superadmin: 'superadmin',
+  'brand-campaign': 'brand_campaigns',
+};
+
+const safePathSegment = (value, fallback = 'unknown') => {
+  const cleaned = String(value || '')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_');
+  return cleaned || fallback;
+};
+
+const buildMediaKey = ({ type, userId, entityId, filename, extension }) => {
   const timestamp = Date.now();
   const uniqueId = uuidv4().split('-')[0]; // Short unique ID
   
@@ -57,32 +82,54 @@ const buildMediaKey = ({ type, userId, filename, extension }) => {
   
   // Determine extension
   const ext = extension || (filename ? filename.split('.').pop() : 'jpg');
+  const stamp = `${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+  const owner = safePathSegment(userId);
+  const entity = safePathSegment(entityId);
   
-  // Build path based on type
+  // Build path based on type. Known types never share the misc/ prefix,
+  // so a later folder migration can move one media family at a time.
   let basePath = '';
   switch (type) {
     case 'post':
     case 'short':
-      // Organize posts by user ID for better organization and management
-      basePath = `posts/${userId || 'unknown'}/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `posts/${userId || 'unknown'}/${stamp}`;
       break;
     case 'long_video':
-      basePath = `long_videos/${userId || 'unknown'}/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `long_videos/${userId || 'unknown'}/${stamp}`;
       break;
     case 'profile':
       basePath = `profiles/${userId || 'unknown'}/${timestamp}-${uniqueId}`;
       break;
     case 'song':
-      basePath = `songs/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `songs/${stamp}`;
+      break;
+    case 'song-image':
+      basePath = `song_images/${stamp}`;
       break;
     case 'locale':
-      basePath = `locales/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `locales/${stamp}`;
       break;
     case 'chat':
-      basePath = `chats/${userId || 'unknown'}/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `chats/${userId || 'unknown'}/${stamp}`;
+      break;
+    case 'quiz':
+    case 'quiz-question':
+      basePath = `quizzes/${entity}/${owner}/${stamp}`;
+      break;
+    case 'connect':
+      basePath = `connect/${owner}/${stamp}`;
+      break;
+    case 'connect-content':
+      basePath = `connect_content/${owner}/${stamp}`;
+      break;
+    case 'superadmin':
+      basePath = `superadmin/${owner}/${stamp}`;
+      break;
+    case 'brand-campaign':
+      basePath = `brand_campaigns/${owner}/${stamp}`;
       break;
     default:
-      basePath = `misc/${timestamp}-${uniqueId}${sanitizedFilename ? `-${sanitizedFilename}` : ''}`;
+      basePath = `misc/${stamp}`;
   }
   
   return `${basePath}.${ext}`;
@@ -335,6 +382,33 @@ const uploadObject = async (buffer, key, contentType) => {
  * @param {string} key - Storage key
  * @returns {Promise<void>}
  */
+const copyObject = async (fromKey, toKey) => {
+  try {
+    if (!BUCKET_NAME) {
+      throw new Error('SEVALLA_STORAGE_BUCKET is not configured');
+    }
+    if (!fromKey || !toKey) {
+      throw new Error('copyObject requires fromKey and toKey');
+    }
+
+    const command = new CopyObjectCommand({
+      Bucket: BUCKET_NAME,
+      CopySource: encodeURI(`${BUCKET_NAME}/${fromKey}`),
+      Key: toKey,
+    });
+
+    await s3Client.send(command);
+    logger.debug('Copied object:', { fromKey, toKey });
+  } catch (error) {
+    logger.error('Error copying object:', {
+      error: error.message || error,
+      fromKey,
+      toKey,
+    });
+    throw error;
+  }
+};
+
 const deleteObject = async (key) => {
   try {
     if (!BUCKET_NAME) {
@@ -409,10 +483,12 @@ const getPublicUrl = (key, baseUrl = null) => {
 };
 
 module.exports = {
+  MEDIA_FOLDERS,
   buildMediaKey,
   getUploadUrl,
   getDownloadUrl,
   uploadObject,
+  copyObject,
   deleteObject,
   objectExists,
   getPublicUrl,

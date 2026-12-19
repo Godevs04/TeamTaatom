@@ -25,6 +25,9 @@ import { getPostById } from '../../services/posts';
 import ChatAttachmentPicker from '../../components/chat/ChatAttachmentPicker';
 import ChatAttachmentPreview from '../../components/chat/ChatAttachmentPreview';
 import MessageAttachment from '../../components/chat/MessageAttachment';
+import ChatMessageText from '../../components/chat/ChatMessageText';
+import ChatLinkPreview from '../../components/chat/ChatLinkPreview';
+import { firstChatUrl } from '../../utils/chatLinks';
 import ChatMediaViewer from '../../components/chat/ChatMediaViewer';
 import {
   CloudSkyBackground,
@@ -37,6 +40,7 @@ import {
   createCloudChatBubbleStyles,
   CHAT_BUBBLE_MAX_WIDTH,
   CHAT_MEDIA_MAX_WIDTH,
+  CHAT_LINK_PREVIEW_MAX_WIDTH,
 } from '../../components/cloud/cloudChatBubbleStyles';
 import { cloudDesign } from '../../constants/cloudDesign';
 import { isChatDarkMode } from '../../utils/chatTheme';
@@ -206,6 +210,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
     [isDark, theme]
   );
   const [input, setInput] = useState('');
+  const [dismissedComposerPreviewUrl, setDismissedComposerPreviewUrl] = useState<string | null>(null);
   const sendingRef = useRef(false);
   const [isTyping, setIsTyping] = useState(false);
   const [isOnline, setIsOnline] = useState(false);
@@ -1079,6 +1084,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
 
     onSendMessage(optimisticMessage);
     setInput('');
+    setDismissedComposerPreviewUrl(null);
     setPendingAttachments([]);
     
     setTimeout(() => {
@@ -1765,7 +1771,8 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
               if (isGroupChat && item.isSystem) {
                 return (
                   <View style={{ alignItems: 'center', paddingVertical: 8, paddingHorizontal: 24 }}>
-                    <Text
+                    <ChatMessageText
+                      text={String(item.text || '')}
                       style={{
                         fontSize: 12,
                         color: theme.colors.textSecondary,
@@ -1776,9 +1783,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                         borderRadius: 12,
                         overflow: 'hidden',
                       }}
-                    >
-                      {String(item.text || '')}
-                    </Text>
+                    />
                   </View>
                 );
               }
@@ -1797,6 +1802,8 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
               const messageTextStr = String(item.text || '');
               const postShare = parsePostShare(messageTextStr);
               const journeyShare = !postShare ? parseJourneyShare(messageTextStr) : null;
+              const linkPreviewUrl = !postShare && !journeyShare ? firstChatUrl(messageTextStr) : null;
+              const bubbleMaxWidth = linkPreviewUrl ? CHAT_LINK_PREVIEW_MAX_WIDTH : CHAT_BUBBLE_MAX_WIDTH;
 
               const isSeenByAll = (() => {
                 if (!isOwn) return false;
@@ -1819,7 +1826,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                     style={[
                       bubbleStyles.bubbleOut,
                       {
-                        maxWidth: CHAT_BUBBLE_MAX_WIDTH,
+                        maxWidth: bubbleMaxWidth,
                         alignSelf: 'flex-end',
                         flexGrow: 0,
                         flexShrink: 1,
@@ -1842,7 +1849,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                     style={[
                       bubbleStyles.bubbleIn,
                       {
-                        maxWidth: CHAT_BUBBLE_MAX_WIDTH,
+                        maxWidth: bubbleMaxWidth,
                         alignSelf: 'flex-start',
                         flexGrow: 0,
                         flexShrink: 1,
@@ -2092,12 +2099,15 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                         )}
                         {(item.text || (!item.text && (!item.attachments || item.attachments.length === 0))) ? (
                           <BubbleWrapper>
+                            {linkPreviewUrl ? (
+                              <ChatLinkPreview url={linkPreviewUrl} isOwn={isOwn} />
+                            ) : null}
                             {item.text ? (
-                              <Text
+                              <ChatMessageText
+                                text={String(item.text).trimEnd()}
+                                isOwn={isOwn}
                                 style={isOwn ? bubbleStyles.textOut : bubbleStyles.textIn}
-                              >
-                                {String(item.text).trimEnd()}
-                              </Text>
+                              />
                             ) : null}
                             <View style={{
                               flexDirection: 'row',
@@ -2181,6 +2191,18 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
             }}
           />
         )}
+
+        {(() => {
+          const composerUrl = firstChatUrl(input);
+          if (!composerUrl || dismissedComposerPreviewUrl === composerUrl) return null;
+          return (
+            <ChatLinkPreview
+              url={composerUrl}
+              compact
+              onDismiss={() => setDismissedComposerPreviewUrl(composerUrl)}
+            />
+          );
+        })()}
 
         {isRoomBasedChat(chatType) && !canSendMessages ? (
           <View

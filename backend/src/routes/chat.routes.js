@@ -3,6 +3,8 @@ const router = express.Router();
 const multer = require('multer');
 const chatController = require('../controllers/chat.controller');
 const { authMiddleware } = require('../middleware/authMiddleware');
+const { endpointLimiters } = require('../middleware/rateLimit');
+const linkPreviewController = require('../controllers/linkPreviewController');
 
 // Multer configuration for chat attachments
 const storage = multer.memoryStorage();
@@ -45,6 +47,8 @@ const chatUpload = multer({
  *         description: Chat thread list
  */
 router.get('/', authMiddleware, chatController.listChats);
+router.get('/contacts', authMiddleware, chatController.searchChatContacts);
+router.get('/link-preview', authMiddleware, endpointLimiters.linkPreview, linkPreviewController.getChatLinkPreview);
 
 /**
  * @swagger

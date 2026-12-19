@@ -11,6 +11,8 @@ import {
   formatFileSize,
   validateChatFiles,
 } from "../../lib/chat-attachments";
+import { firstChatUrl } from "../../lib/chat-links";
+import { ChatLinkPreviewCard } from "./chat-link-preview";
 
 /**
  * Message composer shared by the 1:1 and room chat pages, which are otherwise
@@ -42,13 +44,16 @@ export function ChatComposer({
 }) {
   const [input, setInput] = React.useState(initialText);
   const [files, setFiles] = React.useState<File[]>([]);
+  const [dismissedPreviewUrl, setDismissedPreviewUrl] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const composerPreviewUrl = firstChatUrl(input);
 
   const lastTypingEmitRef = React.useRef<number>(0);
   const stopTypingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
 
   React.useEffect(() => {
     setInput(initialText);
+    setDismissedPreviewUrl(null);
   }, [initialText]);
 
   const handleInputChange = (val: string) => {
@@ -122,6 +127,7 @@ export function ChatComposer({
       await onSend(input.trim(), files);
       setInput("");
       setFiles([]);
+      setDismissedPreviewUrl(null);
     } catch {
       // Keep the draft; the caller's mutation reports the failure.
     }
@@ -165,6 +171,14 @@ export function ChatComposer({
           ))}
         </ul>
       )}
+
+      {composerPreviewUrl && dismissedPreviewUrl !== composerPreviewUrl ? (
+        <ChatLinkPreviewCard
+          url={composerPreviewUrl}
+          compact
+          onDismiss={() => setDismissedPreviewUrl(composerPreviewUrl)}
+        />
+      ) : null}
 
       <div className="flex gap-2">
         <input

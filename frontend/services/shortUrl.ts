@@ -194,13 +194,22 @@ export type ResolvedShortUrl = {
  * Resolve a short code to an in-app path (public API).
  * Used when Universal Links open https://taatom.com/s/:code inside the app.
  */
+const resolveCache = new Map<string, { value: ResolvedShortUrl; timestamp: number }>();
+
 export const resolveShortCode = async (shortCode: string): Promise<ResolvedShortUrl> => {
   const code = String(shortCode || '').trim();
   if (!/^[A-Za-z0-9]{4,16}$/.test(code)) {
     throw new Error('Invalid short code');
   }
 
-  const response = await api.get(`/api/v1/short-url/resolve/${encodeURIComponent(code)}`);
+  const cached = resolveCache.get(code);
+  if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
+    return cached.value;
+  }
+
+  const response = await api.get(`/api/v1/short-url/resolve/${encodeURIComponent(code)}`, {
+    timeout: 10000,
+  });
   const body = response.data as {
     success?: boolean;
     data?: ResolvedShortUrl;
@@ -213,5 +222,6 @@ export const resolveShortCode = async (shortCode: string): Promise<ResolvedShort
   if (!payload?.path) {
     throw new Error('Failed to resolve short URL');
   }
+  resolveCache.set(code, { value: payload, timestamp: Date.now() });
   return payload;
 };

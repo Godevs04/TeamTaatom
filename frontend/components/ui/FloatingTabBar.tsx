@@ -71,7 +71,7 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
   const activeIndex = state.index;
   const activeRoute = state.routes[activeIndex];
 
-  const ALLOWED_TABS = ['home', 'shorts', 'post', 'locale', 'profile'];
+  const ALLOWED_TABS = ['home', 'shorts', 'post', 'locale', 'connect', 'profile'];
   const routesWithIndex = state.routes.map((route, index) => ({ route, index }));
 
   const leftRoutes = routesWithIndex.slice(0, activeIndex).filter(item => ALLOWED_TABS.includes(item.route.name));
@@ -112,6 +112,9 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
         break;
       case 'locale':
         iconName = 'location-outline';
+        break;
+      case 'connect':
+        iconName = 'people-outline';
         break;
       case 'profile':
         iconName = 'person-outline';
@@ -161,6 +164,9 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
         break;
       case 'locale':
         iconName = 'location';
+        break;
+      case 'connect':
+        iconName = 'people';
         break;
       case 'profile':
         iconName = 'person';
@@ -214,7 +220,7 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
       }}
     >
       {leftRoutes.length > 0 && (
-        <View style={[styles.shadowWrapper, tabShadowStyle, { width: leftRoutes.length * 42, marginRight: 6 }]}>
+        <View style={[styles.shadowWrapper, tabShadowStyle, { width: leftRoutes.length * 38, marginRight: 6 }]}>
           <BlurView
             intensity={95}
             tint={isDark ? 'dark' : 'light'}
@@ -232,7 +238,7 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
       {renderActiveTab(activeRoute, activeIndex)}
 
       {rightRoutes.length > 0 && (
-        <View style={[styles.shadowWrapper, tabShadowStyle, { width: rightRoutes.length * 42, marginLeft: 6 }]}>
+        <View style={[styles.shadowWrapper, tabShadowStyle, { width: rightRoutes.length * 38, marginLeft: 6 }]}>
           <BlurView
             intensity={95}
             tint={isDark ? 'dark' : 'light'}

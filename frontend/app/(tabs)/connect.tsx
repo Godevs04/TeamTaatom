@@ -1254,7 +1254,7 @@ export default function ConnectHubScreen() {
           );
         }}
         keyExtractor={(item: ConnectPageType) => item._id}
-        contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 8 } as any}
+        contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 8, paddingBottom: 180 } as any}
         onEndReached={handleLoadMoreCommunities}
         onEndReachedThreshold={0.4}
         ListFooterComponent={
@@ -1450,7 +1450,7 @@ export default function ConnectHubScreen() {
         )}
 
         <Text style={[styles.filterFieldLabel, { color: isDark ? '#FFFFFF' : theme.colors.text }]}>
-          Nationality
+          Nationality of the users you are searching for
         </Text>
         <TouchableOpacity
           style={[styles.filterSelect, {
@@ -1468,7 +1468,7 @@ export default function ConnectHubScreen() {
         </TouchableOpacity>
 
         <Text style={[styles.filterFieldLabel, { color: isDark ? '#FFFFFF' : theme.colors.text }]}>
-          Current Location / Residence
+          Current Location of the users you are searching for
         </Text>
         <TouchableOpacity
           style={[styles.filterSelect, {
@@ -1597,7 +1597,7 @@ export default function ConnectHubScreen() {
 
         {/* Language Picker */}
         <Text style={[styles.filterFieldLabel, { color: isDark ? '#FFFFFF' : theme.colors.text }]}>
-          Language (required)
+          Language the users you are searching for should know
         </Text>
         <TouchableOpacity
           style={[styles.filterSelect, {
@@ -1775,7 +1775,7 @@ export default function ConnectHubScreen() {
         data={feedEvents}
         renderItem={renderFeedEventItem}
         keyExtractor={(item: CommunityEvent) => item._id}
-        contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 12 } as any}
+        contentContainerStyle={{ padding: isTablet ? themeConstants.spacing.md : 12, paddingBottom: 180 } as any}
         onEndReached={handleLoadMore}
         onEndReachedThreshold={0.5}
         ListFooterComponent={
@@ -1833,12 +1833,7 @@ export default function ConnectHubScreen() {
           style={StyleSheet.absoluteFill}
         />
         <View style={styles.topBarContent}>
-          <PremiumIconButton
-            icon="arrow-back"
-            onPress={() => router.back()}
-            accessibilityLabel="Back"
-            color={isDark ? '#38BDF8' : '#1C73B4'}
-          />
+          <View style={styles.topBarSide} />
           <GradientText text="Connect" style={styles.topBarTitle} />
           <PremiumIconButton
             icon="search"
@@ -1872,7 +1867,7 @@ export default function ConnectHubScreen() {
           style={{
             position: 'absolute',
             right: isTablet ? 32 : 20,
-            bottom: isTablet ? 32 : 20,
+            bottom: (isTablet ? 32 : 20) + 88 + (insets.bottom || 0),
             width: isTablet ? 60 : 56,
             height: isTablet ? 60 : 56,
             shadowColor: theme.colors.glowBlue || '#32A8FF',
@@ -2007,7 +2002,7 @@ const styles = StyleSheet.create({
   },
   findContent: {
     padding: isTablet ? themeConstants.spacing.xl : themeConstants.spacing.md,
-    paddingBottom: 80,
+    paddingBottom: 180,
   },
   filterCard: {
     borderRadius: 30,
@@ -2316,6 +2311,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: isTablet ? themeConstants.spacing.xl : themeConstants.spacing.md,
+  },
+  topBarSide: {
+    width: 40,
+    height: 40,
   },
   topBarTitle: {
     fontSize: isTablet ? 22 : 18,

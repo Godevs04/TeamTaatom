@@ -15,6 +15,7 @@ import {
   ScrollView,
   Dimensions,
   Animated,
+  Keyboard,
 } from 'react-native';
 import LoadingGlobe from '../components/LoadingGlobe';
 import { Ionicons } from '@expo/vector-icons';
@@ -34,6 +35,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { showGlobalAlert } from '../utils/globalAlertHandler';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Sharing from 'expo-sharing';
+import { openShareTarget, presentNativeShare } from '../utils/shareTargets';
 
 interface ShareModalProps {
   visible: boolean;
@@ -103,9 +105,24 @@ export default function ShareModal({
   const [mostInteracted, setMostInteracted] = useState<RecipientItem[]>([]);
   const [otherRecipients, setOtherRecipients] = useState<RecipientItem[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string>('');
+  const [modalVisible, setModalVisible] = useState(visible);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const closedRef = useRef(false);
+  const closeSeqRef = useRef(0);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeChatsRef = useRef<any[]>([]);
+  const loadGenerationRef = useRef(0);
+  const chatsReadyRef = useRef(false);
 
   useEffect(() => {
+    setModalVisible(visible);
     if (visible) {
+      closeSeqRef.current += 1;
+      closedRef.current = false;
+      if (closeTimeoutRef.current) {
+        clearTimeout(closeTimeoutRef.current);
+        closeTimeoutRef.current = null;
+      }
       translateY.setValue(screenHeight);
       opacity.setValue(0);
       scale.setValue(0.95);
@@ -131,7 +148,19 @@ export default function ShareModal({
     }
   }, [visible, translateY, opacity, scale, screenHeight]);
 
+  const finishClose = useCallback(() => {
+    if (closedRef.current) return;
+    closedRef.current = true;
+    if (closeTimeoutRef.current) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+    setModalVisible(false);
+    onClose();
+  }, [onClose]);
+
   const handleClose = () => {
+    const seq = ++closeSeqRef.current;
     Animated.parallel([
       Animated.timing(translateY, {
         toValue: screenHeight,
@@ -149,9 +178,43 @@ export default function ShareModal({
         useNativeDriver: true,
       }),
     ]).start(() => {
-      onClose();
+      if (closeSeqRef.current === seq) finishClose();
     });
+    // App switches and interrupted animations can skip the callback and leave
+    // an invisible Modal blocking scroll. Always dismiss.
+    closeTimeoutRef.current = setTimeout(() => {
+      if (closeSeqRef.current === seq) finishClose();
+    }, 350);
   };
+
+  const dismissImmediately = useCallback(() => {
+    finishClose();
+  }, [finishClose]);
+
+  const waitForSheetDismiss = () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        setTimeout(resolve, Platform.OS === 'ios' ? 120 : 50);
+      });
+    });
+
+  useEffect(() => {
+    if (!visible) {
+      setKeyboardHeight(0);
+      Keyboard.dismiss();
+      return;
+    }
+    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = Keyboard.addListener(showEvt, (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const onHide = Keyboard.addListener(hideEvt, () => setKeyboardHeight(0));
+    return () => {
+      onShow.remove();
+      onHide.remove();
+    };
+  }, [visible]);
 
   // Fetch short URL when modal opens (non-blocking)
   useEffect(() => {
@@ -247,15 +310,17 @@ export default function ShareModal({
         ? journey?.title || 'Check out my journey on Taatom'
         : post?.caption || 'Check out this post on Taatom';
       const shareUrl = getShareUrl();
-      const result = await Share.share({
-        message: getShareText(Platform.OS !== 'ios'),
+      const shareText = getShareText(true);
+      dismissImmediately();
+      await waitForSheetDismiss();
+      const result = await presentNativeShare({
         title: shareTitle,
-        ...(Platform.OS === 'ios' ? { url: shareUrl } : {}),
+        text: shareText,
+        url: shareUrl,
       });
 
       if (result.action === Share.sharedAction) {
         await trackShare();
-        handleClose();
       }
     } catch (error: any) {
       logger.error('Error sharing:', error);
@@ -280,28 +345,32 @@ export default function ShareModal({
         finalImageUrl = downloadResult.uri;
       }
 
+      dismissImmediately();
+      await waitForSheetDismiss();
       if (Platform.OS === 'android') {
-        // On Android, route the media asset through FileProvider via Sharing.shareAsync
-        // which grants FLAG_GRANT_READ_URI_PERMISSION so Instagram can read it.
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(finalImageUrl, {
             mimeType: 'image/jpeg',
             dialogTitle: 'Share to Instagram',
           });
         } else {
-          await Linking.openURL('https://www.instagram.com/');
+          const opened = await openShareTarget('instagram', {
+            url: getShareUrl(),
+            message: getShareText(true),
+          });
+          if (!opened) throw new Error('Instagram could not be opened');
         }
       } else {
-        const hasInstagram = await Linking.canOpenURL('instagram://');
-        if (hasInstagram) {
-          const url = `instagram://library?AssetPath=${encodeURIComponent(finalImageUrl)}`;
-          await Linking.openURL(url);
-        } else {
-          await Linking.openURL('https://www.instagram.com/');
+        const opened = await openShareTarget('instagram', {
+          url: getShareUrl(),
+          message: getShareText(true),
+        });
+        if (!opened) {
+          const assetUrl = `instagram://library?AssetPath=${encodeURIComponent(finalImageUrl)}`;
+          await Linking.openURL(assetUrl);
         }
       }
       await trackShare();
-      handleClose();
     } catch (error: any) {
       logger.error('Error sharing to Instagram:', error);
       showGlobalAlert({
@@ -318,28 +387,26 @@ export default function ShareModal({
       const url = getShareUrl();
       const message = `Check this out: ${url}`;
       
-      // Copy link to clipboard so they can paste it easily
       await Clipboard.setStringAsync(url);
-      
-      const hasInstagram = await Linking.canOpenURL('instagram://');
-      if (hasInstagram) {
-        // Try opening direct messages sharesheet
-        const directUrl = 'instagram://direct-inbox';
-        const canOpenDirect = await Linking.canOpenURL(directUrl);
-        if (canOpenDirect) {
-          await Linking.openURL(directUrl);
-        } else {
-          await Linking.openURL('instagram://sharesheet?text=' + encodeURIComponent(message));
-        }
-      } else {
-        // Fallback to web direct
-        await Linking.openURL('https://www.instagram.com/direct/inbox/');
+      dismissImmediately();
+      await waitForSheetDismiss();
+      const opened = await openShareTarget('instagram', { url, message });
+      if (!opened) {
+        showGlobalAlert({
+          title: 'Instagram unavailable',
+          message: 'Instagram could not be opened. The link is copied so you can paste it.',
+          type: 'error',
+        });
+        return;
       }
       await trackShare();
-      handleClose();
     } catch (error: any) {
       logger.error('Error sharing to Instagram direct chat:', error);
-      handleNativeShare();
+      showGlobalAlert({
+        title: 'Share Error',
+        message: error.message || 'Failed to open Instagram. Please try again.',
+        type: 'error',
+      });
     }
   };
 
@@ -347,9 +414,10 @@ export default function ShareModal({
   const handleFacebookShare = async () => {
     try {
       const url = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(getShareUrl())}`;
+      dismissImmediately();
+      await waitForSheetDismiss();
       await Linking.openURL(url);
       await trackShare();
-      handleClose();
     } catch (error: any) {
       logger.error('Error sharing to Facebook:', error);
       showGlobalAlert({
@@ -365,9 +433,10 @@ export default function ShareModal({
     try {
       const text = post?.caption ? encodeURIComponent(post.caption.substring(0, 200)) : '';
       const url = `https://twitter.com/intent/tweet?text=${text}&url=${encodeURIComponent(getShareUrl())}`;
+      dismissImmediately();
+      await waitForSheetDismiss();
       await Linking.openURL(url);
       await trackShare();
-      handleClose();
     } catch (error: any) {
       logger.error('Error sharing to Twitter:', error);
       showGlobalAlert({
@@ -383,11 +452,26 @@ export default function ShareModal({
     try {
       const url = getShareUrl();
       const message = `Check this out: ${url}`;
-      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
+      await Clipboard.setStringAsync(url);
+      dismissImmediately();
+      await waitForSheetDismiss();
+      const opened = await openShareTarget('whatsapp', { url, message });
+      if (!opened) {
+        showGlobalAlert({
+          title: 'WhatsApp unavailable',
+          message: 'WhatsApp could not be opened. The link is copied so you can paste it.',
+          type: 'error',
+        });
+        return;
+      }
       await trackShare();
-      handleClose();
-    } catch {
-      handleNativeShare();
+    } catch (error: any) {
+      logger.error('Error sharing to WhatsApp:', error);
+      showGlobalAlert({
+        title: 'Share Error',
+        message: error.message || 'Failed to open WhatsApp. Please try again.',
+        type: 'error',
+      });
     }
   };
 
@@ -396,11 +480,26 @@ export default function ShareModal({
     try {
       const url = getShareUrl();
       const message = `Check this out: ${url}`;
-      await Linking.openURL(`whatsapp://send?text=${encodeURIComponent(message)}`);
+      await Clipboard.setStringAsync(url);
+      dismissImmediately();
+      await waitForSheetDismiss();
+      const opened = await openShareTarget('whatsappStatus', { url, message });
+      if (!opened) {
+        showGlobalAlert({
+          title: 'WhatsApp unavailable',
+          message: 'WhatsApp could not be opened. The link is copied so you can paste it.',
+          type: 'error',
+        });
+        return;
+      }
       await trackShare();
-      handleClose();
-    } catch {
-      handleNativeShare();
+    } catch (error: any) {
+      logger.error('Error sharing to WhatsApp Status:', error);
+      showGlobalAlert({
+        title: 'Share Error',
+        message: error.message || 'Failed to open WhatsApp. Please try again.',
+        type: 'error',
+      });
     }
   };
 
@@ -414,26 +513,11 @@ export default function ShareModal({
     setSelectedUsers([]);
   };
 
-  // Cleanup when modal closes
-  useEffect(() => {
-    if (!showUserPicker) {
-      setSearchQuery('');
-      setRecipients([]);
-      setMostInteracted([]);
-      setOtherRecipients([]);
-      setSelectedUsers([]);
-      setActiveChats([]);
-      if (searchTimeoutRef.current) {
-        clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = null;
-      }
-    }
-  }, [showUserPicker]);
-
   // Load recipients - merges active group chats with suggested/searched users
   const loadUsers = async (query: string = '', chats?: any[]) => {
+    const generation = ++loadGenerationRef.current;
     setIsLoadingUsers(true);
-    const effectiveChats = chats !== undefined ? chats : activeChats;
+    const effectiveChats = chats !== undefined ? chats : activeChatsRef.current;
     try {
       const trimmedQuery = query.trim().toLowerCase();
 
@@ -445,10 +529,13 @@ export default function ShareModal({
           const parsed = await getUserFromStorage();
           if (parsed) {
             myId = parsed._id || '';
-            setCurrentUserId(myId);
+            if (generation === loadGenerationRef.current) {
+              setCurrentUserId(myId);
+            }
           }
         } catch {}
       }
+      if (generation !== loadGenerationRef.current) return;
 
       // Build active chat recipients
       const activeRecipients: RecipientItem[] = [];
@@ -498,6 +585,7 @@ export default function ShareModal({
         } catch (searchErr) {
           logger.warn('ShareModal searchUsers error:', searchErr);
         }
+        if (generation !== loadGenerationRef.current) return;
 
         const combinedResults = [...matchingActive];
         const existingIds = new Set(matchingActive.map(m => m._id));
@@ -514,26 +602,44 @@ export default function ShareModal({
       } else {
         // No search query: display ONLY the user's actual direct messaging history (Recent Chats)
         // This guarantees zero cross-contamination with un-scoped/stranger users.
+        if (generation !== loadGenerationRef.current) return;
         setMostInteracted(activeRecipients.slice(0, 4));
         setOtherRecipients(activeRecipients);
         setRecipients([]);
       }
     } catch (error: any) {
+      if (generation !== loadGenerationRef.current) return;
       logger.error('Error loading recipients:', error);
       setRecipients([]);
       setMostInteracted([]);
       setOtherRecipients([]);
     } finally {
-      setIsLoadingUsers(false);
+      if (generation === loadGenerationRef.current) {
+        setIsLoadingUsers(false);
+      }
     }
   };
 
-  // Debounced search when query changes
+  // Debounced search when the query changes. The initial empty list is loaded
+  // by the chats init effect — a 300ms refresh with stale [] was wiping contacts.
   useEffect(() => {
     if (!visible) return;
+
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+        searchTimeoutRef.current = null;
+      }
+      if (chatsReadyRef.current) {
+        loadUsers('', activeChatsRef.current);
+      }
+      return;
+    }
+
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
     searchTimeoutRef.current = setTimeout(() => {
-      loadUsers(searchQuery, activeChats);
+      loadUsers(trimmed, activeChatsRef.current);
     }, 300);
     return () => {
       if (searchTimeoutRef.current) {
@@ -545,24 +651,41 @@ export default function ShareModal({
   // Fetch chats + load initial recipients when modal opens
   useEffect(() => {
     if (!visible) {
+      chatsReadyRef.current = false;
+      activeChatsRef.current = [];
+      loadGenerationRef.current += 1;
       setSearchQuery('');
       setRecipients([]);
       setMostInteracted([]);
       setOtherRecipients([]);
       setSelectedUsers([]);
       setActiveChats([]);
+      setShowUserPicker(false);
+      setIsLoadingUsers(false);
+      if (searchTimeoutRef.current) {
+        clearTimeout(searchTimeoutRef.current);
+        searchTimeoutRef.current = null;
+      }
       return;
     }
+    setIsLoadingUsers(true);
     let cancelled = false;
     const init = async () => {
       try {
         const chatResponse = await listChats();
         if (cancelled) return;
-        const chats = chatResponse.chats || [];
+        const chats = Array.isArray(chatResponse?.chats) ? chatResponse.chats : [];
+        activeChatsRef.current = chats;
         setActiveChats(chats);
+        chatsReadyRef.current = true;
         await loadUsers('', chats);
       } catch {
-        if (!cancelled) await loadUsers('', []);
+        if (!cancelled) {
+          activeChatsRef.current = [];
+          setActiveChats([]);
+          chatsReadyRef.current = true;
+          await loadUsers('', []);
+        }
       }
     };
     init();
@@ -662,7 +785,7 @@ export default function ShareModal({
 
       setTimeout(async () => {
         await trackShare();
-        handleClose();
+        dismissImmediately();
         setTimeout(() => {
           Alert.alert(
             'Sent!',
@@ -702,10 +825,8 @@ export default function ShareModal({
         try {
           await Clipboard.setStringAsync(url);
         } catch (expoClipboardError) {
-          await Share.share({
-            message: url,
-            title: 'Copy Link',
-          });
+          logger.warn('Clipboard unavailable while copying share link', expoClipboardError);
+          throw expoClipboardError;
         }
       }
       await trackShare();
@@ -789,16 +910,21 @@ export default function ShareModal({
   };
 
   const allUsers = searchQuery.trim().length > 0 ? recipients : otherRecipients;
+  const keyboardOpen = keyboardHeight > 0;
+  const sheetMaxHeight = keyboardOpen
+    ? Math.max(280, screenHeight - keyboardHeight - 12)
+    : screenHeight * 0.9;
+  const sheetHeight = keyboardOpen ? sheetMaxHeight : undefined;
 
   return (
     <Modal
-      visible={visible}
+      visible={modalVisible}
       transparent
       animationType="none"
       onRequestClose={handleClose}
       statusBarTranslucent
     >
-      <Animated.View style={[styles.overlay, { opacity }]}>
+      <Animated.View style={[styles.overlay, { opacity, paddingBottom: keyboardHeight }]}>
         <TouchableOpacity
           style={styles.overlayTouchable}
           activeOpacity={1}
@@ -814,6 +940,10 @@ export default function ShareModal({
               backgroundColor: theme.colors.surface,
               transform: [{ translateY }, { scale }],
               opacity,
+              maxHeight: sheetMaxHeight,
+              minHeight: keyboardOpen ? 0 : 450,
+              height: sheetHeight,
+              paddingBottom: keyboardOpen ? 8 : (Platform.OS === 'ios' ? 20 : 12),
             },
           ]}
         >
@@ -840,6 +970,9 @@ export default function ShareModal({
                 placeholderTextColor={theme.colors.textSecondary}
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                returnKeyType="search"
+                autoCorrect={false}
+                autoCapitalize="none"
               />
               {searchQuery.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchQuery('')}>
@@ -927,6 +1060,8 @@ export default function ShareModal({
                 </View>
               }
               style={styles.gridScroll}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               contentContainerStyle={{ paddingBottom: selectedUsers.length > 0 ? 100 : 20 }}
             />
           )}
@@ -956,7 +1091,7 @@ export default function ShareModal({
                 </>
               )}
             </TouchableOpacity>
-          ) : (
+          ) : keyboardOpen ? null : (
             <View style={[styles.bottomRailContainer, { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.08)' }]}>
               <ScrollView
                 horizontal
@@ -1004,7 +1139,7 @@ export default function ShareModal({
                     <Ionicons name="share-social-outline" size={24} color={theme.colors.text} />
                   </View>
                   <Text style={[styles.bottomRailText, { color: theme.colors.text }]} numberOfLines={2}>
-                    Share
+                    More
                   </Text>
                 </TouchableOpacity>
               </ScrollView>

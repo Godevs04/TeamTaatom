@@ -153,6 +153,7 @@ export default function ChatModal() {
   // Restore local state for conversations
   const [search, setSearch] = useState('');
   const [users, setUsers] = useState<any[]>([]);
+  const [remoteSearchUsers, setRemoteSearchUsers] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const conversationsRef = useRef<any[]>(conversations);
   useEffect(() => {
@@ -433,22 +434,49 @@ export default function ChatModal() {
           const myUserId = user?._id || '';
           if (!myUserId) return;
 
-          const [followingRes, followersRes] = await Promise.all([
-            api.get(`/api/v1/profile/${myUserId}/following`),
-            api.get(`/api/v1/profile/${myUserId}/followers`)
-          ]);
-
-          const followingList = followingRes.data?.users || [];
-          const followersList = followersRes.data?.users || [];
-
-          // Merge lists and deduplicate by _id
-          const combined = [...followingList, ...followersList];
           const uniqueUsersMap = new Map();
-          combined.forEach((u: any) => {
-            if (u && u._id) {
-              uniqueUsersMap.set(u._id.toString(), u);
-            }
-          });
+          const addUsers = (list: any[]) => {
+            (list || []).forEach((u: any) => {
+              const id = u?._id ? u._id.toString() : '';
+              if (id && id !== myUserId) uniqueUsersMap.set(id, u);
+            });
+          };
+
+          try {
+            const contactsRes = await api.get('/api/v1/chat/contacts', { params: { limit: 500 } });
+            addUsers(Array.isArray(contactsRes.data?.users) ? contactsRes.data.users : []);
+          } catch (contactsErr: any) {
+            logger.warn('Chat contacts endpoint unavailable, falling back to follow lists:', contactsErr?.message || contactsErr);
+          }
+
+          if (uniqueUsersMap.size === 0) {
+            const fetchAllFollowPages = async (kind: 'followers' | 'following') => {
+              const collected: any[] = [];
+              let page = 1;
+              let hasNext = true;
+              while (hasNext && page <= 40) {
+                const res = await api.get(`/api/v1/profile/${myUserId}/${kind}`, {
+                  params: { page, limit: 50 },
+                });
+                const batch = Array.isArray(res.data?.users)
+                  ? res.data.users
+                  : Array.isArray(res.data?.data?.users)
+                    ? res.data.data.users
+                    : [];
+                collected.push(...batch);
+                hasNext = !!res.data?.pagination?.hasNextPage;
+                if (!batch.length) break;
+                page += 1;
+              }
+              return collected;
+            };
+
+            const [followingList, followersList] = await Promise.all([
+              fetchAllFollowPages('following'),
+              fetchAllFollowPages('followers'),
+            ]);
+            addUsers([...followingList, ...followersList]);
+          }
 
           setUsers(Array.from(uniqueUsersMap.values()));
         } catch (err: any) {
@@ -460,6 +488,30 @@ export default function ChatModal() {
       loadFollowers();
     }, [applyOptimisticReadState])
   );
+
+  useEffect(() => {
+    const q = search.trim();
+    if (!q) {
+      setRemoteSearchUsers([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      api
+        .get('/api/v1/chat/contacts', { params: { q, limit: 50 } })
+        .then((res) => {
+          if (cancelled) return;
+          setRemoteSearchUsers(Array.isArray(res.data?.users) ? res.data.users : []);
+        })
+        .catch(() => {
+          if (!cancelled) setRemoteSearchUsers([]);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [search]);
 
   // Subscribe to real-time chat:update to refresh conversation list items
   useEffect(() => {
@@ -645,35 +697,48 @@ export default function ChatModal() {
   
   const searchQ = search.trim().toLowerCase();
 
+  const nameMatches = (value: unknown) =>
+    String(value || '')
+      .toLowerCase()
+      .includes(searchQ);
+
   const filtered = sortedConversations.filter(c => {
     if (!searchQ) return true;
     if ((c as any).type === 'connect_page' && (c as any).connectPageId?.name) {
-      return (c as any).connectPageId.name.toLowerCase().includes(searchQ);
+      return nameMatches((c as any).connectPageId.name);
     }
-    const other = c.participants.find((u: any) => normalizeId(u._id || u) !== normalizeId(c.me));
-    return (
-      other?.fullName?.toLowerCase().includes(searchQ) ||
-      other?.username?.toLowerCase().includes(searchQ)
-    );
+    const other = (c.participants || []).find((u: any) => normalizeId(u._id || u) !== normalizeId(c.me));
+    return nameMatches(other?.fullName) || nameMatches(other?.username);
   });
 
-  const existingParticipantIds = new Set<string>();
+  const existingDirectIds = new Set<string>();
   sortedConversations.forEach(c => {
-    c.participants?.forEach((u: any) => {
-      const pId = normalizeId(u._id || u);
-      if (pId) existingParticipantIds.add(pId);
-    });
+    if ((c as any).type === 'connect_page') return;
+    const other = (c.participants || []).find((u: any) => normalizeId(u._id || u) !== normalizeId(c.me));
+    const pId = other ? normalizeId(other._id || other) : null;
+    if (pId) existingDirectIds.add(pId);
   });
 
+  const contactPoolMap = new Map<string, any>();
+  [...users, ...remoteSearchUsers].forEach((u) => {
+    const id = normalizeId(u?._id);
+    if (id) contactPoolMap.set(id, u);
+  });
+  sortedConversations.forEach((c) => {
+    if ((c as any).type === 'connect_page') return;
+    const other = (c.participants || []).find((u: any) => normalizeId(u._id || u) !== normalizeId(c.me));
+    const id = other ? normalizeId(other._id || other) : null;
+    if (id && other && typeof other === 'object') contactPoolMap.set(id, other);
+  });
+  const contactPool = Array.from(contactPoolMap.values());
+
+  // Followers + following + existing chat partners who do not already have a listed thread.
   const matchingContacts = searchQ
-    ? users
+    ? contactPool
         .filter(u => {
           const uId = normalizeId(u._id);
-          if (!uId || existingParticipantIds.has(uId)) return false;
-          return (
-            u.fullName?.toLowerCase().includes(searchQ) ||
-            u.username?.toLowerCase().includes(searchQ)
-          );
+          if (!uId || existingDirectIds.has(uId)) return false;
+          return nameMatches(u.fullName) || nameMatches(u.username);
         })
         .map(u => ({
           _id: `contact_${u._id}`,
@@ -1057,9 +1122,13 @@ export default function ChatModal() {
             <View style={styles.emptyIcon}>
               <Ionicons name="chatbubbles-outline" size={40} color={theme.colors.primary} />
             </View>
-            <Text style={styles.emptyTitle}>No conversations yet</Text>
+            <Text style={styles.emptyTitle}>
+              {searchQ ? 'No people found' : 'No conversations yet'}
+            </Text>
             <Text style={styles.emptyMessage}>
-              Tap compose to start a new message with someone on Taatom
+              {searchQ
+                ? 'Search finds people you follow, people who follow you, and anyone you already chat with.'
+                : 'Tap compose to start a new message with someone on Taatom'}
             </Text>
           </View>
         ) : (
@@ -1301,7 +1370,7 @@ export default function ChatModal() {
               <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
               <TextInput
                 style={styles.searchInput}
-                placeholder="Search followers..."
+                placeholder="Search followers, following, or chats..."
                 placeholderTextColor={theme.colors.textSecondary}
                 value={search}
                 onChangeText={setSearch}
@@ -1311,7 +1380,17 @@ export default function ChatModal() {
           
           <View style={{ flex: 1, paddingHorizontal: 16 }}>
             <FlatList
-              data={search.trim() ? users.filter(u => u.fullName.toLowerCase().includes(search.trim().toLowerCase())) : users}
+              data={
+                search.trim()
+                  ? contactPool.filter((u) => {
+                      const q = search.trim().toLowerCase();
+                      return (
+                        String(u.fullName || '').toLowerCase().includes(q) ||
+                        String(u.username || '').toLowerCase().includes(q)
+                      );
+                    })
+                  : contactPool
+              }
               keyExtractor={item => item._id}
               removeClippedSubviews={true}
               initialNumToRender={15}
@@ -1330,7 +1409,7 @@ export default function ChatModal() {
                     <Ionicons name="person-circle" size={48} color={theme.colors.textSecondary} style={{ marginRight: 16 }} />
                   )}
                   <Text style={styles.userName} numberOfLines={1} ellipsizeMode="tail">
-                    {String(item.fullName || '')}
+                    {String(item.fullName || item.username || 'User')}
                   </Text>
                 </TouchableOpacity>
               )}

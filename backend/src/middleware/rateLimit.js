@@ -253,6 +253,7 @@ const endpointLimiters = {
   
   // Chat endpoints
   sendMessage: createUserLimiter(100, 15 * 60 * 1000), // 100 messages per 15 minutes per user
+  linkPreview: createUserLimiter(60, 60 * 1000), // 60 link previews per minute per user
   
   // Analytics endpoints
   trackEvents: createUserLimiter(100, 60 * 1000), // 100 events per minute per user

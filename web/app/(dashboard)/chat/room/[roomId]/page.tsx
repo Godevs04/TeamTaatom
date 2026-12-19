@@ -31,6 +31,9 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import { ChatComposer } from "../../../../../components/chat/chat-composer";
 import { MessageAttachments } from "../../../../../components/chat/message-attachments";
+import { ChatMessageText } from "../../../../../components/chat/chat-message-text";
+import { ChatLinkPreviewCard } from "../../../../../components/chat/chat-link-preview";
+import { firstChatUrl } from "../../../../../lib/chat-links";
 import {
   MessageStatusTicks,
   getGroupMessageReceiptStatus,
@@ -707,7 +710,7 @@ export default function GroupChatRoomPage() {
                   )
                 )}
                 <div
-                  className={`max-w-[min(80%,360px)] rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 ${
+                  className={`${firstChatUrl(text) && !postShare && !journeyShare ? "max-w-[min(86%,380px)]" : "max-w-[min(80%,360px)]"} rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 ${
                     isDeleted
                       ? "border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-slate-400 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-500"
                       : tightPadding
@@ -754,10 +757,13 @@ export default function GroupChatRoomPage() {
                   ) : (
                     <>
                       <MessageAttachments attachments={msg.attachments} isMe={isMe} />
+                      {firstChatUrl(text) ? <ChatLinkPreviewCard url={firstChatUrl(text)!} isMe={isMe} /> : null}
                       {text ? (
-                        <p className={`text-[15px] leading-snug${hasAttachments ? " mt-2 px-1" : ""}`}>
-                          {text}
-                        </p>
+                        <ChatMessageText
+                          text={text}
+                          isMe={isMe}
+                          className={`text-[15px] leading-snug${hasAttachments ? " mt-2 px-1" : ""}`}
+                        />
                       ) : null}
                     </>
                   )}

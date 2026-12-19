@@ -862,6 +862,39 @@ export async function listChats() {
   return res.data as { chats: Chat[] };
 }
 
+export async function searchChatContacts(q = "", limit = 50) {
+  const res = await api.get("/chat/contacts", {
+    params: { ...(q.trim() ? { q: q.trim() } : {}), limit },
+  });
+  return res.data as { users: ProfileListUser[] };
+}
+
+export type ChatLinkPreview = {
+  url: string;
+  title: string;
+  description: string;
+  image: string;
+  siteName: string;
+};
+
+const chatLinkPreviewCache = new Map<string, ChatLinkPreview>();
+
+export async function getChatLinkPreview(url: string): Promise<ChatLinkPreview | null> {
+  const key = String(url || "").trim();
+  if (!key) return null;
+  const cached = chatLinkPreviewCache.get(key);
+  if (cached) return cached;
+  try {
+    const res = await api.get("/chat/link-preview", { params: { url: key } });
+    const preview = (res.data as { preview?: ChatLinkPreview }).preview;
+    if (!preview?.url) return null;
+    chatLinkPreviewCache.set(key, preview);
+    return preview;
+  } catch {
+    return null;
+  }
+}
+
 export async function getChat(otherUserId: string) {
   const res = await api.get(`/chat/${otherUserId}`);
   return res.data as { chat: Chat };

@@ -44,7 +44,15 @@
         "LSApplicationQueriesSchemes": [
           "mailto",
           "tel",
-          "sms"
+          "sms",
+          "instagram",
+          "instagram-stories",
+          "whatsapp",
+          "whatsapp-business",
+          "fb",
+          "fb-messenger",
+          "twitter",
+          "tg"
         ],
         "NSPrivacyPolicyURL": "http://localhost:8081/policies/privacy",
         "UISupportedInterfaceOrientations": [

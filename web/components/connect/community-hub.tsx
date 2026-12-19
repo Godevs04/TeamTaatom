@@ -32,6 +32,7 @@ import {
   BarChart3,
   Archive,
   CheckCheck,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -86,9 +87,22 @@ import {
   type EventListScope,
   getCompetitionEntryEligibility,
   type LeaderboardRow,
+  type JudgeScoreMode,
 } from "../../lib/community-api";
 import { contentHref } from "../../lib/content-routes";
-import { connectEventPath, connectPagePath } from "../../lib/connect-routes";
+import { connectEventPath, connectEventQuizPath, connectPagePath } from "../../lib/connect-routes";
+import { EventHero } from "./event/event-hero";
+import {
+  EventPodium,
+  RowAvatar,
+  competitorCrestFor,
+  isQuizAttemptComplete,
+  rowAvatarUri,
+  rowDurationLabel,
+} from "./event/event-podium";
+import { PrizeRulesEditor } from "./event/prize-rules-editor";
+import { QuizQuestionEditor } from "./event/quiz-question-editor";
+import { isQuizEventLike, resolvePrizePlaces } from "./event/event-ui";
 import { connectUploadContentImage } from "../../lib/connect-api";
 import { searchUsers } from "../../lib/api";
 import { useConfirm } from "@/context/confirm-context";
@@ -108,7 +122,10 @@ import {
 } from "../../lib/time-zones";
 type Tab = "chats" | "events" | "find";
 
+/** Classic entry kinds (quiz is a separate, exclusive mode). */
 const ALL_ENTRY_MEDIA: AllowedEntryMedia[] = ["post", "short", "long_video", "other"];
+/** Live leaderboard refresh cadence while an event is running. */
+const LIVE_BOARD_POLL_MS = 8000;
 /** New events default to Others only — host opts into posts/shorts/videos. */
 const DEFAULT_ALLOWED_ENTRY_MEDIA: AllowedEntryMedia[] = ["other"];
 const MAX_CUSTOM_COLUMNS = 8;
@@ -229,7 +246,10 @@ function normalizeAllowedMedia(
   if (value == null || value === "" || value === "all" || value === "both") {
     return [...ALL_ENTRY_MEDIA];
   }
+  if (value === "quiz") return ["quiz"];
   if (Array.isArray(value)) {
+    // Quiz is exclusive: any selection containing it collapses to quiz-only.
+    if (value.includes("quiz" as AllowedEntryMedia)) return ["quiz"];
     if (
       value.length === 0 ||
       value.every((v) => v === "both" || v === "all" || v == null || v === "")
@@ -276,6 +296,15 @@ function mediaThumbUri(media: {
   return raw ? optimizeMediaUrl(raw, { width: 480, quality: 75 }) : "";
 }
 
+function isQuizMedia(allowed: AllowedEntryMedia[]): boolean {
+  return allowed.length === 1 && allowed[0] === "quiz";
+}
+
+/** Others-only events are judge-ranked with free (any number) scoring. */
+function isOthersOnlyMedia(allowed: AllowedEntryMedia[]): boolean {
+  return allowed.length === 1 && allowed[0] === "other";
+}
+
 function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
   if (allowed.length === ALL_ENTRY_MEDIA.length) return "All";
   if (!allowed.length) return "None";
@@ -284,6 +313,7 @@ function formatAllowedMediaLabel(allowed: AllowedEntryMedia[]): string {
     short: "Shorts",
     long_video: "Videos",
     other: "Others",
+    quiz: "Quiz",
   };
   return allowed.map((k) => labels[k]).join(" · ");
 }
@@ -299,7 +329,7 @@ function entryKindOf(entry: {
   post?: { type?: string | null } | null;
 }): AllowedEntryMedia {
   const k = entry.entryMediaKind;
-  if (k === "post" || k === "short" || k === "long_video" || k === "other") return k;
+  if (k === "post" || k === "short" || k === "long_video" || k === "other" || k === "quiz") return k;
   return entryKindFromPostType(entry.post?.type);
 }
 
@@ -314,6 +344,7 @@ function formatEventQuotaLabel(
       ? "per_type"
       : "total";
   const allowed = normalizeAllowedMedia(ev?.competition?.allowedMedia || ev?.allowedEntryMedia);
+  if (allowed.length === 1 && allowed[0] === "quiz") return "1 quiz attempt";
   if (mode === "per_type") {
     const byType = ev?.competition?.maxEntriesByType || ev?.maxEntriesByType || {};
     return allowed
@@ -411,44 +442,6 @@ function eventSubmissionGateMessage(
   }
 }
 
-const COMPETITOR_CRESTS = [
-  { emoji: "⚽", bg: "bg-orange-800", text: "text-orange-50" },
-  { emoji: "🏀", bg: "bg-orange-600", text: "text-orange-50" },
-  { emoji: "🏆", bg: "bg-amber-700", text: "text-amber-50" },
-  { emoji: "⚡", bg: "bg-blue-700", text: "text-blue-50" },
-  { emoji: "🔥", bg: "bg-red-700", text: "text-red-50" },
-  { emoji: "🚀", bg: "bg-violet-700", text: "text-violet-50" },
-  { emoji: "💎", bg: "bg-teal-700", text: "text-teal-50" },
-  { emoji: "⭐", bg: "bg-pink-700", text: "text-pink-50" },
-  { emoji: "🛡️", bg: "bg-indigo-800", text: "text-indigo-50" },
-  { emoji: "🌿", bg: "bg-green-800", text: "text-green-50" },
-  { emoji: "🎵", bg: "bg-rose-800", text: "text-rose-50" },
-  { emoji: "🎯", bg: "bg-cyan-800", text: "text-cyan-50" },
-] as const;
-
-function hashIdToIndex(id: string, mod: number): number {
-  let h = 0;
-  const s = String(id || "x");
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return mod ? h % mod : 0;
-}
-
-function competitorCrestFor(row: {
-  mode?: string;
-  team?: { _id?: string; name?: string } | null;
-  user?: { _id?: string } | null;
-  userId?: string | null;
-  submissionId?: string;
-}) {
-  if (row.mode === "team") {
-    const id = String(row.team?._id || row.team?.name || "team");
-    const crest = COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
-    return { ...crest, emoji: "🛡️" };
-  }
-  const id = String(row.user?._id || row.userId || row.submissionId || "user");
-  return COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
-}
-
 type StandingsColumn = {
   key: string;
   label: string;
@@ -457,10 +450,33 @@ type StandingsColumn = {
 
 function buildStandingsColumns(opts: {
   isPoints: boolean;
+  isQuiz?: boolean;
   pointsConfig?: CompetitionPointsConfig | null;
   rankMode?: string | null;
 }): StandingsColumn[] {
   const cols: StandingsColumn[] = [];
+  if (opts.isQuiz) {
+    cols.push({
+      key: "correct",
+      label: "Correct",
+      value: (row) => {
+        const correct = Number(row.correctCount) || 0;
+        const total = Number(row.totalQuestions) || 0;
+        return total ? `${correct}/${total}` : correct;
+      },
+    });
+    cols.push({
+      key: "time",
+      label: "Time",
+      value: (row) => rowDurationLabel(row) || "—",
+    });
+    cols.push({
+      key: "pts",
+      label: "Pts",
+      value: (row) => Math.round(Number(row.totalPoints ?? row.metric) || 0),
+    });
+    return cols;
+  }
   if (opts.isPoints) {
     const cfg = opts.pointsConfig;
     if (cfg?.views?.enabled) {
@@ -607,6 +623,62 @@ function PrivacyIcon({ privacy, isDefault }: { privacy: string; isDefault?: bool
   return <Globe2 className="h-4 w-4" />;
 }
 
+/** Judge score input for Others-only events — accepts any non-negative number. */
+function FreeScoreInput({
+  initial,
+  onSubmit,
+}: {
+  initial?: number | null;
+  onSubmit: (score: number) => void | Promise<void>;
+}) {
+  const [text, setText] = React.useState(initial != null ? String(initial) : "");
+  const [busy, setBusy] = React.useState(false);
+  const submit = async () => {
+    const n = Number(text.trim());
+    if (!text.trim() || !Number.isFinite(n) || n < 0 || n > 1_000_000) {
+      toast.error("Enter a score between 0 and 1,000,000");
+      return;
+    }
+    setBusy(true);
+    try {
+      await onSubmit(Math.round(n * 100) / 100);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        step="any"
+        value={text}
+        placeholder="Score (any number)"
+        aria-label="Judge score"
+        className="h-7 w-36 px-1.5 text-xs"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            void submit();
+          }
+        }}
+      />
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="h-7 rounded-md px-2 text-xs"
+        disabled={busy}
+        onClick={() => void submit()}
+      >
+        {busy ? "Saving…" : "Set"}
+      </Button>
+    </span>
+  );
+}
+
 export function CommunityHub({
   pageId,
   canManage,
@@ -672,7 +744,26 @@ export function CommunityHub({
   const [eventQuotaMode, setEventQuotaMode] = React.useState<"total" | "per_type">("per_type");
   const [eventMaxEntriesByType, setEventMaxEntriesByType] = React.useState<
     Record<AllowedEntryMedia, string>
-  >({ post: "1", short: "1", long_video: "1", other: "1" });
+  >({ post: "1", short: "1", long_video: "1", other: "1", quiz: "1" });
+  const [eventRulesEnabled, setEventRulesEnabled] = React.useState(false);
+  const [eventRulesText, setEventRulesText] = React.useState("");
+  const [eventPrizesEnabled, setEventPrizesEnabled] = React.useState(false);
+  const [eventPrizeCurrency, setEventPrizeCurrency] = React.useState("INR");
+  const [eventPrizeAmounts, setEventPrizeAmounts] = React.useState<string[]>(["", "", ""]);
+  /** Amounts saved on the server — places/amounts may only increase after create. */
+  const [prizeLockedAmounts, setPrizeLockedAmounts] = React.useState<number[]>([]);
+  const [quizEditorEvent, setQuizEditorEvent] = React.useState<{ id: string; title: string } | null>(
+    null
+  );
+  const [boardJudgeScoreMode, setBoardJudgeScoreMode] = React.useState<JudgeScoreMode>("scale_1_10");
+  const resetPrizeRulesState = () => {
+    setEventRulesEnabled(false);
+    setEventRulesText("");
+    setEventPrizesEnabled(false);
+    setEventPrizeCurrency("INR");
+    setEventPrizeAmounts(["", "", ""]);
+    setPrizeLockedAmounts([]);
+  };
   const [eventRegistrationOpen, setEventRegistrationOpen] = React.useState(true);
   const [eventCompetitionEnabled, setEventCompetitionEnabled] = React.useState(true);
   const [eventLegacyRankBy, setEventLegacyRankBy] = React.useState<"likes" | "views" | "judges">("judges");
@@ -696,6 +787,9 @@ export function CommunityHub({
   const [teamQ, setTeamQ] = React.useState("");
   const [teamCandidates, setTeamCandidates] = React.useState<CommunityMember[]>([]);
   const [teamInviteBusy, setTeamInviteBusy] = React.useState(false);
+  const [teamLogoStorageKey, setTeamLogoStorageKey] = React.useState<string | null>(null);
+  const [teamLogoPreviewUri, setTeamLogoPreviewUri] = React.useState("");
+  const [teamLogoUploading, setTeamLogoUploading] = React.useState(false);
   const [joiningCompetitionTeamId, setJoiningCompetitionTeamId] = React.useState<string | null>(
     null
   );
@@ -724,9 +818,9 @@ export function CommunityHub({
   const [boardLoading, setBoardLoading] = React.useState(false);
   const [registeringEventId, setRegisteringEventId] = React.useState<string | null>(null);
   const competitionLoadGen = React.useRef(0);
-  const [boardScoringSystem, setBoardScoringSystem] = React.useState<"legacy" | "points_table">(
-    "legacy"
-  );
+  const [boardScoringSystem, setBoardScoringSystem] = React.useState<
+    "legacy" | "points_table" | "quiz"
+  >("legacy");
   const [boardRankMode, setBoardRankMode] = React.useState<"engagement" | "judges" | "hybrid">(
     "engagement"
   );
@@ -823,14 +917,38 @@ export function CommunityHub({
     void load();
   }, [load]);
 
-  /** Reload events and, when this event's entries panel is open, its quota snapshot too. */
+  /** Reload events and, when this event's entries panel is open, quota + points table too. */
   const refreshAfterEventChange = async (eventId: string) => {
     await load();
     if (activeEventId === eventId) {
-      const entriesRes = await getCompetitionEntries(eventId, 1, 40).catch(() => null);
+      const [entriesRes, boardRes] = await Promise.all([
+        getCompetitionEntries(eventId, 1, 40).catch(() => null),
+        getCompetitionLeaderboard(eventId).catch(() => null),
+      ]);
       if (entriesRes) {
         setEventEntries(entriesRes.entries || []);
         setMyEntryEligibility(entriesRes.myEligibility ?? null);
+      }
+      if (boardRes) {
+        setLeaderboard(boardRes.leaderboard || []);
+        setBoardScoringSystem(
+          boardRes.scoringSystem === "points_table"
+            ? "points_table"
+            : boardRes.scoringSystem === "quiz"
+              ? "quiz"
+              : "legacy"
+        );
+        setBoardJudgeScoreMode(
+          boardRes.competition?.judgeScoreMode === "free" ? "free" : "scale_1_10"
+        );
+        setBoardRankMode(
+          boardRes.rankMode === "judges" || boardRes.rankMode === "hybrid"
+            ? boardRes.rankMode
+            : "engagement"
+        );
+        setBoardPointsConfig(
+          boardRes.pointsConfig ? normalizePointsConfig(boardRes.pointsConfig) : null
+        );
       }
     }
   };
@@ -862,6 +980,9 @@ export function CommunityHub({
     setTeamMemberIds([]);
     setTeamQ("");
     setTeamCandidates([]);
+    setTeamLogoStorageKey(null);
+    setTeamLogoPreviewUri("");
+    setTeamLogoUploading(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -1217,6 +1338,26 @@ export function CommunityHub({
     );
   };
 
+  /** Sync the leaderboard + scoring metadata from one API response. */
+  const applyBoardResponse = React.useCallback(
+    (res: Awaited<ReturnType<typeof getCompetitionLeaderboard>>) => {
+      setLeaderboard(res.leaderboard || []);
+      setBoardScoringSystem(
+        res.scoringSystem === "points_table"
+          ? "points_table"
+          : res.scoringSystem === "quiz"
+            ? "quiz"
+            : "legacy"
+      );
+      setBoardJudgeScoreMode(res.competition?.judgeScoreMode === "free" ? "free" : "scale_1_10");
+      setBoardRankMode(
+        res.rankMode === "judges" || res.rankMode === "hybrid" ? res.rankMode : "engagement"
+      );
+      setBoardPointsConfig(res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null);
+    },
+    []
+  );
+
   const openEventCompetition = React.useCallback(async (eventId: string) => {
     if (!entriesScreen) {
       const ev = eventsRef.current.find((e) => String(e._id) === String(eventId));
@@ -1250,12 +1391,7 @@ export function CommunityHub({
         getCompetitionEntries(eventId, 1, 40).catch(() => null),
       ]);
       if (!isCurrent()) return;
-      setLeaderboard(res.leaderboard || []);
-      setBoardScoringSystem(res.scoringSystem === "points_table" ? "points_table" : "legacy");
-      setBoardRankMode(
-        res.rankMode === "judges" || res.rankMode === "hybrid" ? res.rankMode : "engagement"
-      );
-      setBoardPointsConfig(res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null);
+      applyBoardResponse(res);
       setEventEntries(entriesRes?.entries || []);
       setMyEntryEligibility(entriesRes?.myEligibility ?? null);
       setEventEntriesPage(entriesRes?.pageNumber ?? 1);
@@ -1294,7 +1430,39 @@ export function CommunityHub({
         setEventEntriesLoading(false);
       }
     }
-  }, [entriesScreen, pageId, router, communityProfileImage]);
+  }, [entriesScreen, pageId, router, communityProfileImage, applyBoardResponse]);
+
+  // Live board: refresh every ~8s while the event window is running (tab visible).
+  React.useEffect(() => {
+    if (!entriesScreen || !activeEventId) return undefined;
+    const ev = events.find((e) => e._id === activeEventId);
+    if (!ev || ev.status === "cancelled") return undefined;
+    const startMs = ev.startsAt ? new Date(ev.startsAt).getTime() : NaN;
+    const endMs = ev.endsAt ? new Date(ev.endsAt).getTime() : NaN;
+    const id = setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const now = Date.now();
+      const running =
+        (!Number.isFinite(startMs) || now >= startMs) && (!Number.isFinite(endMs) || now <= endMs);
+      if (!running) return;
+      void getCompetitionLeaderboard(activeEventId)
+        .then((res) => applyBoardResponse(res))
+        .catch(() => {
+          /* keep the last good board */
+        });
+    }, LIVE_BOARD_POLL_MS);
+    return () => clearInterval(id);
+  }, [entriesScreen, activeEventId, events, applyBoardResponse]);
+
+  const activeIsQuiz = React.useMemo(() => {
+    const ev = activeEventId ? events.find((e) => e._id === activeEventId) : undefined;
+    return boardScoringSystem === "quiz" || isQuizEventLike(ev);
+  }, [activeEventId, events, boardScoringSystem]);
+
+  // Quiz events have no media entries — land on the points table.
+  React.useEffect(() => {
+    if (activeIsQuiz && entriesBoardTab !== "standings") setEntriesBoardTab("standings");
+  }, [activeIsQuiz, entriesBoardTab]);
 
   const startEntryUpload = React.useCallback(
     async (eventId: string, kind: AllowedEntryMedia, href: string) => {
@@ -1370,6 +1538,18 @@ export function CommunityHub({
   if (!enabled) return null;
 
   const manageEvent = manageEventId ? events.find((e) => e._id === manageEventId) : undefined;
+  const editingEvent = editingEventId
+    ? events.find((e) => e._id === editingEventId)
+    : undefined;
+  /** After start: schedule + participation shape are frozen (matches backend). */
+  const editAfterStartLocked = !!(
+    editingEvent?.startsAt && new Date(editingEvent.startsAt).getTime() <= Date.now()
+  );
+  const manageAllowedMedia = normalizeAllowedMedia(
+    manageEvent?.allowedEntryMedia || manageEvent?.competition?.allowedMedia
+  );
+  const manageQuiz = isQuizMedia(manageAllowedMedia);
+  const manageOthersOnly = isOthersOnlyMedia(manageAllowedMedia);
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = eventsFocus
     ? [{ key: "events", label: "Events", icon: <Calendar className="h-3.5 w-3.5" /> }]
@@ -1428,7 +1608,8 @@ export function CommunityHub({
                   setEventCoverCleared(false);
                   setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                   setEventQuotaMode("per_type");
-                  setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                  setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1", quiz: "1" });
+                  resetPrizeRulesState();
                   setEventCompetitionEnabled(true);
                   setEventLegacyRankBy("judges");
                   setEventSubmissionsOpen(true);
@@ -1945,6 +2126,11 @@ export function CommunityHub({
                       className="bg-white dark:bg-zinc-900"
                     />
                   </label>
+                  {editAfterStartLocked ? (
+                    <p className="sm:col-span-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
+                      Start and end times are locked — the event has already started.
+                    </p>
+                  ) : null}
                   <label className="block">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Starts
@@ -1953,18 +2139,20 @@ export function CommunityHub({
                       type="datetime-local"
                       value={eventStarts}
                       onChange={(e) => setEventStarts(e.target.value)}
-                      className="bg-white dark:bg-zinc-900"
+                      disabled={editAfterStartLocked}
+                      className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                     />
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                      Ends (optional)
+                      Ends
                     </span>
                     <Input
                       type="datetime-local"
                       value={eventEnds}
                       onChange={(e) => setEventEnds(e.target.value)}
-                      className="bg-white dark:bg-zinc-900"
+                      disabled={editAfterStartLocked}
+                      className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                     />
                   </label>
                   <div className="block sm:col-span-2">
@@ -1981,8 +2169,9 @@ export function CommunityHub({
                       </p>
                     ) : null}
                     <p className="mt-1.5 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
-                      Search any city or country (Lisbon, Romania, IST…). Defaults to your device
-                      zone — host/admin can change anytime; it stays labeled on the event card.
+                      {editAfterStartLocked
+                        ? "Schedule is fixed after the event starts. Timezone label still shows on the card."
+                        : "Search any city or country (Lisbon, Romania, IST…). You can reschedule until the event starts."}
                     </p>
                   </div>
                   <label className="block">
@@ -2041,18 +2230,33 @@ export function CommunityHub({
                       Who can join
                     </span>
                     <select
-                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm dark:border-zinc-700 dark:bg-zinc-900"
-                      value={eventMode}
+                      className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900"
+                      value={isQuizMedia(eventAllowedMedia) ? "individual" : eventMode}
+                      disabled={editAfterStartLocked || isQuizMedia(eventAllowedMedia)}
                       onChange={(e) =>
                         setEventMode(e.target.value as "individual" | "group" | "both")
                       }
                     >
                       <option value="individual">Individual — community members, solo</option>
-                      <option value="group">Team — community members in teams only</option>
-                      <option value="both">Both — solo or team</option>
+                      <option value="group" disabled={isQuizMedia(eventAllowedMedia)}>
+                        Team — community members in teams only
+                      </option>
+                      <option value="both" disabled={isQuizMedia(eventAllowedMedia)}>
+                        Both — solo or team
+                      </option>
                     </select>
+                    {editAfterStartLocked ? (
+                      <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                        Who can join is locked after the event starts.
+                      </p>
+                    ) : isQuizMedia(eventAllowedMedia) ? (
+                      <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                        Quiz events are individual only. Participants can start and finish the quiz
+                        anytime between the event start and end.
+                      </p>
+                    ) : null}
                   </label>
-                  {eventMode === "group" || eventMode === "both" ? (
+                  {!isQuizMedia(eventAllowedMedia) && (eventMode === "group" || eventMode === "both") ? (
                     <label className="block sm:col-span-2">
                       <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                         Members per team
@@ -2063,7 +2267,8 @@ export function CommunityHub({
                         max={50}
                         value={eventTeamSize}
                         onChange={(e) => setEventTeamSize(e.target.value)}
-                        className="bg-white dark:bg-zinc-900"
+                        disabled={editAfterStartLocked}
+                        className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                       />
                       {(() => {
                         const size = Math.max(2, Number(eventTeamSize) || 2);
@@ -2098,16 +2303,18 @@ export function CommunityHub({
                       Allowed entries
                     </span>
                     <p className="mb-2 text-xs text-slate-500">
-                      Defaults to Others. Select types, then set how many of each a member can
-                      upload.
+                      {editAfterStartLocked
+                        ? "Entry types are locked after the event starts."
+                        : "Defaults to Others. Select types, then set how many of each a member can upload. Quiz replaces all other types."}
                     </p>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                       {(
                         [
                           { key: "post" as const, label: "Posts", hint: "Feed photos" },
                           { key: "short" as const, label: "Shorts", hint: "Short videos" },
                           { key: "long_video" as const, label: "Videos", hint: "Long videos" },
                           { key: "other" as const, label: "Others", hint: "Score cards, etc." },
+                          { key: "quiz" as const, label: "Quiz", hint: "Timed MCQ — exclusive" },
                         ] as const
                       ).map((opt) => {
                         const active = eventAllowedMedia.includes(opt.key);
@@ -2120,6 +2327,7 @@ export function CommunityHub({
                             key={opt.key}
                             className={cn(
                               "relative rounded-2xl border px-3 py-3 text-left transition",
+                              editAfterStartLocked && "opacity-60",
                               active
                                 ? "border-emerald-400/70 bg-emerald-50 text-emerald-900 dark:border-emerald-500/50 dark:bg-emerald-950/30 dark:text-emerald-100"
                                 : "border-slate-200 bg-white text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
@@ -2128,13 +2336,26 @@ export function CommunityHub({
                             <button
                               type="button"
                               className="w-full text-left"
+                              disabled={editAfterStartLocked}
                               onClick={() => {
+                                if (editAfterStartLocked) return;
+                                if (opt.key === "quiz") {
+                                  // Quiz is exclusive: clears the others and forces Individual.
+                                  if (isQuizMedia(eventAllowedMedia)) {
+                                    setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
+                                  } else {
+                                    setEventAllowedMedia(["quiz"]);
+                                    setEventMode("individual");
+                                  }
+                                  return;
+                                }
                                 setEventAllowedMedia((prev) => {
-                                  if (prev.includes(opt.key)) {
-                                    return prev.filter((k) => k !== opt.key);
+                                  const classic: AllowedEntryMedia[] = prev.filter((k) => k !== "quiz");
+                                  if (classic.includes(opt.key)) {
+                                    return classic.filter((k) => k !== opt.key);
                                   }
                                   return ALL_ENTRY_MEDIA.filter(
-                                    (k) => k === opt.key || prev.includes(k)
+                                    (k) => k === opt.key || classic.includes(k)
                                   );
                                 });
                               }}
@@ -2156,7 +2377,7 @@ export function CommunityHub({
                                 {opt.hint}
                               </span>
                             </button>
-                            {active ? (
+                            {active && opt.key !== "quiz" && !editAfterStartLocked ? (
                               <div className="mt-2 flex items-center justify-center gap-2">
                                 <button
                                   type="button"
@@ -2244,29 +2465,51 @@ export function CommunityHub({
                           ))}
                         </div>
                         )}
-                        {scoringSystemDraft === "legacy" ? (
-                          <div className="flex flex-wrap gap-2">
-                            {(
-                              [
-                                { key: "judges" as const, label: "Rank by judge scores" },
-                                { key: "likes" as const, label: "Rank by likes" },
-                                { key: "views" as const, label: "Rank by views" },
-                              ] as const
-                            ).map((opt) => (
-                              <button
-                                key={opt.key}
-                                type="button"
-                                onClick={() => setEventLegacyRankBy(opt.key)}
-                                className={cn(
-                                  "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                                  eventLegacyRankBy === opt.key
-                                    ? "border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-300"
-                                    : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
-                                )}
-                              >
-                                {opt.label}
-                              </button>
-                            ))}
+                        {isQuizMedia(eventAllowedMedia) ? (
+                          <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900 dark:border-emerald-700/50 dark:bg-emerald-950/30 dark:text-emerald-200">
+                            <p className="font-bold">Quiz scoring</p>
+                            Each correct answer is 1 point. Ties are broken by the fastest
+                            completion time. The leaderboard shows correct answers and duration.
+                          </div>
+                        ) : scoringSystemDraft === "legacy" ? (
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap gap-2">
+                              {(
+                                [
+                                  { key: "judges" as const, label: "Rank by judge scores" },
+                                  { key: "likes" as const, label: "Rank by likes" },
+                                  { key: "views" as const, label: "Rank by views" },
+                                ] as const
+                              ).map((opt) => {
+                                const onlyOthers = isOthersOnlyMedia(eventAllowedMedia);
+                                const disabled = onlyOthers && opt.key !== "judges";
+                                const selected = onlyOthers
+                                  ? opt.key === "judges"
+                                  : eventLegacyRankBy === opt.key;
+                                return (
+                                  <button
+                                    key={opt.key}
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => setEventLegacyRankBy(opt.key)}
+                                    className={cn(
+                                      "rounded-full border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40",
+                                      selected
+                                        ? "border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-300"
+                                        : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
+                                    )}
+                                  >
+                                    {opt.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {isOthersOnlyMedia(eventAllowedMedia) ? (
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                Others-only events are ranked by judge scores. Judges can enter any
+                                number as a score (not limited to 1–10).
+                              </p>
+                            ) : null}
                           </div>
                         ) : (
                           <div className="space-y-3 rounded-lg border border-slate-200 p-3 dark:border-zinc-700">
@@ -2556,6 +2799,31 @@ export function CommunityHub({
                     ) : null}
                   </div>
                   ) : null}
+                  {createEventStep === 2 ? (
+                    <div className="space-y-3 rounded-2xl border border-slate-200/70 bg-white/80 p-4 shadow-sm sm:col-span-2 dark:border-zinc-700 dark:bg-zinc-900/50">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          Rules &amp; prizes
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
+                          Shown on the event page under the Prizes | Rules tabs.
+                        </p>
+                      </div>
+                      <PrizeRulesEditor
+                        rulesEnabled={eventRulesEnabled}
+                        onRulesEnabled={setEventRulesEnabled}
+                        rulesText={eventRulesText}
+                        onRulesText={setEventRulesText}
+                        prizesEnabled={eventPrizesEnabled}
+                        onPrizesEnabled={setEventPrizesEnabled}
+                        prizeCurrency={eventPrizeCurrency}
+                        onPrizeCurrency={setEventPrizeCurrency}
+                        prizeAmounts={eventPrizeAmounts}
+                        onPrizeAmounts={setEventPrizeAmounts}
+                        lockedAmounts={prizeLockedAmounts}
+                      />
+                    </div>
+                  ) : null}
                   </div>
                 </div>
 
@@ -2599,21 +2867,78 @@ export function CommunityHub({
                         setSavingEvent(true);
                         try {
                           if (!eventStarts.trim()) throw new Error("Pick a start date and time");
+                          if (!eventEnds.trim()) throw new Error("Pick an end date and time");
                           const tz = normalizeTimeZone(eventTimeZone);
                           const startsAt = datetimeLocalToUtc(eventStarts, tz);
                           if (Number.isNaN(startsAt.getTime())) throw new Error("Invalid start time");
-                          const endsRaw = eventEnds.trim();
-                          const endsAt = endsRaw ? datetimeLocalToUtc(endsRaw, tz) : null;
-                          if (endsRaw && (!endsAt || Number.isNaN(endsAt.getTime()))) {
+                          const endsAt = datetimeLocalToUtc(eventEnds.trim(), tz);
+                          if (!endsAt || Number.isNaN(endsAt.getTime())) {
                             throw new Error("Invalid end time");
                           }
-                          if (endsAt && endsAt.getTime() < startsAt.getTime()) {
+                          if (endsAt.getTime() <= startsAt.getTime()) {
                             throw new Error("End time must be after the start time");
+                          }
+                          const editingStarted =
+                            !!editingEventId &&
+                            !!editingEvent?.startsAt &&
+                            new Date(editingEvent.startsAt).getTime() <= Date.now();
+                          if (!editingEventId && startsAt.getTime() < Date.now() - 60_000) {
+                            throw new Error("Start time must be in the future");
                           }
                           if (eventAllowedMedia.length === 0) {
                             throw new Error("Select at least one allowed entry type");
                           }
-                          const needsTeam = eventMode === "group" || eventMode === "both";
+                          const quizEvent = isQuizMedia(eventAllowedMedia);
+                          const othersOnly = isOthersOnlyMedia(eventAllowedMedia);
+                          // Quiz is individual-only.
+                          const effectiveMode: "individual" | "group" | "both" = quizEvent
+                            ? "individual"
+                            : eventMode;
+                          if (eventRulesEnabled && !eventRulesText.trim()) {
+                            setCreateEventStep(2);
+                            throw new Error("Type your rules or turn the Rules option off.");
+                          }
+                          const prizeAmountsNum = eventPrizeAmounts.map((v) => Number(v));
+                          if (eventPrizesEnabled) {
+                            if (
+                              !prizeAmountsNum.length ||
+                              eventPrizeAmounts.some((v) => v.trim() === "") ||
+                              prizeAmountsNum.some((n) => !Number.isFinite(n) || n < 0)
+                            ) {
+                              setCreateEventStep(2);
+                              throw new Error("Enter a prize amount for every place (0 or more).");
+                            }
+                            if (prizeLockedAmounts.length) {
+                              if (prizeAmountsNum.length < prizeLockedAmounts.length) {
+                                setCreateEventStep(2);
+                                throw new Error(
+                                  "You can’t reduce the number of prize places after creating the event."
+                                );
+                              }
+                              const lowered = prizeLockedAmounts.findIndex(
+                                (min, i) => prizeAmountsNum[i] < min
+                              );
+                              if (lowered >= 0) {
+                                setCreateEventStep(2);
+                                throw new Error(
+                                  `Prize for place ${lowered + 1} can only be increased (currently ${prizeLockedAmounts[lowered]}).`
+                                );
+                              }
+                            }
+                          }
+                          const prizeRules = {
+                            prizesEnabled: eventPrizesEnabled,
+                            prizeCurrency: eventPrizeCurrency || "INR",
+                            prizePlaces: eventPrizesEnabled
+                              ? prizeAmountsNum.map((amount, i) => ({
+                                  place: i + 1,
+                                  amount: Number.isFinite(amount) ? amount : 0,
+                                }))
+                              : [],
+                            rulesEnabled: eventRulesEnabled,
+                            rulesText: eventRulesEnabled ? eventRulesText.trim() : "",
+                          };
+                          const needsTeam = effectiveMode === "group" || effectiveMode === "both";
                           const teamSizeNum = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
                           const maxNum = eventMax.trim() ? Number(eventMax.trim()) : null;
                           if (needsTeam && maxNum != null) {
@@ -2645,6 +2970,7 @@ export function CommunityHub({
                               1,
                               Math.min(20, Number(eventMaxEntriesByType.other) || 1)
                             ),
+                            quiz: 1,
                           };
                           const quota = {
                             entryQuotaMode: "per_type" as const,
@@ -2660,18 +2986,23 @@ export function CommunityHub({
                           const payload: Record<string, unknown> = {
                             title: eventTitle.trim(),
                             description: eventDescription.trim(),
-                            startsAt: startsAt.toISOString(),
-                            endsAt: endsAt ? endsAt.toISOString() : null,
                             timezone: tz,
                             location: { address: eventLocation.trim() },
                             maxParticipants: maxNum,
-                            teamSize: needsTeam ? teamSizeNum : null,
                             visibility: eventVisibility,
-                            participationMode: eventMode,
-                            allowedEntryMedia: eventAllowedMedia,
-                            ...quota,
+                            ...prizeRules,
                             registrationOpen: eventRegistrationOpen,
                           };
+                          if (editingStarted) {
+                            // Schedule + participation shape locked after start — omit so we don't trip the API.
+                          } else {
+                            payload.startsAt = startsAt.toISOString();
+                            payload.endsAt = endsAt.toISOString();
+                            payload.teamSize = needsTeam ? teamSizeNum : null;
+                            payload.participationMode = effectiveMode;
+                            payload.allowedEntryMedia = eventAllowedMedia;
+                            Object.assign(payload, quota);
+                          }
                           if (!editingEventId) {
                             payload.idempotencyKey = eventIdempotencyKeyRef.current;
                           }
@@ -2682,6 +3013,8 @@ export function CommunityHub({
                           }
                           let savedEventId = editingEventId;
                           let reconcileNote: string | null = null;
+                          let createdQuizEventId: string | null = null;
+                          const createdQuizTitle = eventTitle.trim();
                           if (editingEventId) {
                             const updated = await updateCommunityEvent(editingEventId, payload);
                             savedEventId = updated?.event?._id || editingEventId;
@@ -2694,14 +3027,14 @@ export function CommunityHub({
                                 "Registration closed. Pending team invites were cleared and engaged members were notified.";
                             } else if (
                               r?.modeChanged &&
-                              eventMode === "individual" &&
+                              effectiveMode === "individual" &&
                               (r.teamsWithdrawn || 0) > 0
                             ) {
                               reconcileNote =
                                 "Event is now individual only. Existing teams were cleared and teammates were notified.";
                             } else if (
                               r?.modeChanged &&
-                              eventMode === "group" &&
+                              effectiveMode === "group" &&
                               (r.individualRegsCleared || 0) > 0
                             ) {
                               reconcileNote =
@@ -2716,6 +3049,7 @@ export function CommunityHub({
                           } else {
                             const created = await createCommunityEvent(pageId, payload);
                             savedEventId = created?.event?._id || null;
+                            if (quizEvent && savedEventId) createdQuizEventId = savedEventId;
                           }
                           if (savedEventId) {
                             const eventId = savedEventId;
@@ -2730,7 +3064,9 @@ export function CommunityHub({
                                           ? "videos"
                                           : k === "short"
                                             ? "shorts"
-                                            : "posts";
+                                            : k === "quiz"
+                                              ? "quiz attempt"
+                                              : "posts";
                                       return `${n} ${label}`;
                                     })
                                     .join(", ")
@@ -2742,7 +3078,23 @@ export function CommunityHub({
                                 enabled: false,
                                 allowedMedia,
                                 ...quota,
+                                ...prizeRules,
                                 submissionsOpen: false,
+                              });
+                            } else if (quizEvent) {
+                              await upsertEventCompetition(eventId, {
+                                enabled: true,
+                                scoringSystem: "quiz",
+                                rankBy: "likes",
+                                rankMode: "engagement",
+                                judgeScoreMode: "scale_1_10",
+                                allowedMedia,
+                                ...quota,
+                                ...prizeRules,
+                                submissionsOpen: eventSubmissionsOpen,
+                                rulesText: prizeRules.rulesEnabled
+                                  ? prizeRules.rulesText
+                                  : "Quiz · each correct answer = 1 point. Ties broken by fastest completion time.",
                               });
                             } else if (false && scoringSystemDraft === "points_table") {
                               // NEXT RELEASE: restore Points table save path (remove `false &&`).
@@ -2771,20 +3123,27 @@ export function CommunityHub({
                                 rulesText: `Points table · ${cfg.places} places. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
                               });
                             } else {
-                              const rankByJudges = eventLegacyRankBy === "judges";
+                              // Others-only events are judge-ranked with free (any number) scoring.
+                              const rankByJudges = othersOnly || eventLegacyRankBy === "judges";
                               const rankBy = eventLegacyRankBy === "views" ? "views" : "likes";
                               await upsertEventCompetition(eventId, {
                                 enabled: true,
                                 scoringSystem: "legacy",
                                 rankBy,
                                 rankMode: rankByJudges ? "judges" : "engagement",
+                                judgeScoreMode: othersOnly ? "free" : "scale_1_10",
                                 judgeWeight: 50,
                                 allowedMedia,
                                 ...quota,
+                                ...prizeRules,
                                 submissionsOpen: eventSubmissionsOpen,
-                                rulesText: rankByJudges
-                                  ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`
-                                  : `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
+                                rulesText: prizeRules.rulesEnabled
+                                  ? prizeRules.rulesText
+                                  : othersOnly
+                                    ? `Ranked by judge scores (any number). Allowed: ${formatAllowedMediaLabel(allowedMedia)}.`
+                                    : rankByJudges
+                                      ? `Ranked by judge scores (1–10). Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`
+                                      : `Ranked by ${rankBy}. Allowed: ${formatAllowedMediaLabel(allowedMedia)}. Quota: ${quotaHint}.`,
                               });
                             }
                           }
@@ -2806,7 +3165,8 @@ export function CommunityHub({
                           setEventMode("individual");
                           setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                           setEventQuotaMode("per_type");
-                          setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                          setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1", quiz: "1" });
+                          resetPrizeRulesState();
                           setEventRegistrationOpen(true);
                           setEventCompetitionEnabled(true);
                           setEventLegacyRankBy("judges");
@@ -2819,6 +3179,18 @@ export function CommunityHub({
                           setShowCreateEvent(false);
                           eventIdempotencyKeyRef.current = newEventIdempotencyKey();
                           await load();
+                          if (createdQuizEventId) {
+                            const addNow = await confirm({
+                              title: "Quiz created",
+                              description:
+                                "Add your questions now, or add them any time before the event starts from Manage event.",
+                              confirmText: "Add questions now",
+                              cancelText: "Add later",
+                            });
+                            if (addNow) {
+                              setQuizEditorEvent({ id: createdQuizEventId, title: createdQuizTitle });
+                            }
+                          }
                         } catch (e) {
                           toast.error(getFriendlyErrorMessage(e));
                         } finally {
@@ -2851,7 +3223,8 @@ export function CommunityHub({
                         setCreateEventStep(0);
                         setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                         setEventQuotaMode("per_type");
-                        setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1" });
+                        setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1", quiz: "1" });
+                        resetPrizeRulesState();
                         setEventCompetitionEnabled(true);
                         setEventLegacyRankBy("judges");
                         setEventSubmissionsOpen(true);
@@ -3610,7 +3983,9 @@ export function CommunityHub({
                             {
                               label: "Scoring",
                               value:
-                                wizEv.competition?.scoringSystem === "points_table"
+                                isQuizEventLike(wizEv)
+                                  ? "Quiz — correct answers, fastest time breaks ties"
+                                  : wizEv.competition?.scoringSystem === "points_table"
                                   ? "Points table"
                                   : wizEv.competition?.rankMode === "judges"
                                     ? "Judges"
@@ -3820,25 +4195,93 @@ export function CommunityHub({
                   );
                 })()}
                 {teamInviteMode === "create" ? (
-                  <div className="mb-2 grid gap-2 sm:grid-cols-2">
-                    <Input
-                      value={teamName}
-                      onChange={(e) => setTeamName(e.target.value)}
-                      placeholder="Enter Group Name"
-                      autoFocus
-                    />
-                    {(() => {
-                      const teamEv = events.find((e) => e._id === teamEventId);
-                      const locked = teamEv?.teamSize != null;
-                      return (
-                        <Input
-                          value={locked ? String(teamEv!.teamSize) : teamSize}
-                          onChange={(e) => !locked && setTeamSize(e.target.value)}
-                          readOnly={locked}
-                          placeholder="Members per team"
+                  <div className="mb-2 space-y-2">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Input
+                        value={teamName}
+                        onChange={(e) => setTeamName(e.target.value)}
+                        placeholder="Enter Group Name"
+                        autoFocus
+                      />
+                      {(() => {
+                        const teamEv = events.find((e) => e._id === teamEventId);
+                        const locked = teamEv?.teamSize != null;
+                        return (
+                          <Input
+                            value={locked ? String(teamEv!.teamSize) : teamSize}
+                            onChange={(e) => !locked && setTeamSize(e.target.value)}
+                            readOnly={locked}
+                            placeholder="Members per team"
+                          />
+                        );
+                      })()}
+                    </div>
+                    <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 dark:border-zinc-700 dark:bg-zinc-800/50">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-emerald-500/15 ring-1 ring-emerald-500/25">
+                        {teamLogoPreviewUri ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={optimizeMediaUrl(teamLogoPreviewUri, { width: 96, quality: 75 })}
+                            alt=""
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-lg" aria-hidden>
+                            🛡️
+                          </span>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-700 dark:text-zinc-200">
+                          Team profile (optional)
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                          Shown on the points table. Skip for a random crest.
+                        </p>
+                      </div>
+                      <label className="cursor-pointer">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          disabled={teamLogoUploading || teamInviteBusy}
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = "";
+                            if (!file || !pageId) return;
+                            setTeamLogoUploading(true);
+                            setTeamLogoPreviewUri(URL.createObjectURL(file));
+                            try {
+                              const up = await connectUploadContentImage(pageId, file);
+                              if (!up.storageKey) throw new Error("Upload failed");
+                              setTeamLogoStorageKey(up.storageKey);
+                              if (up.signedUrl) setTeamLogoPreviewUri(up.signedUrl);
+                            } catch (err) {
+                              setTeamLogoStorageKey(null);
+                              setTeamLogoPreviewUri("");
+                              toast.error(getFriendlyErrorMessage(err));
+                            } finally {
+                              setTeamLogoUploading(false);
+                            }
+                          }}
                         />
-                      );
-                    })()}
+                        <span className="inline-flex h-8 items-center rounded-full bg-[#50C878] px-3 text-xs font-bold text-white">
+                          {teamLogoUploading ? "Uploading…" : teamLogoPreviewUri ? "Change" : "Upload"}
+                        </span>
+                      </label>
+                      {teamLogoPreviewUri || teamLogoStorageKey ? (
+                        <button
+                          type="button"
+                          className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                          onClick={() => {
+                            setTeamLogoStorageKey(null);
+                            setTeamLogoPreviewUri("");
+                          }}
+                        >
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 ) : (
                   <p className="mb-2 text-xs font-medium text-slate-600 dark:text-zinc-300">
@@ -3951,6 +4394,7 @@ export function CommunityHub({
                           name: trimmedName,
                           expectedSize: size,
                           memberIds: teamMemberIds,
+                          ...(teamLogoStorageKey ? { logo: teamLogoStorageKey } : {}),
                         });
                         toast.success(
                           `Team “${trimmedName}” created — invites sent. Tap Join Competition once everyone has joined.`
@@ -3959,6 +4403,8 @@ export function CommunityHub({
                       setTeamEventId(null);
                       setTeamInviteMode("create");
                       setTeamName("");
+                      setTeamLogoStorageKey(null);
+                      setTeamLogoPreviewUri("");
                       await load();
                     } catch (e) {
                       toast.error(getFriendlyErrorMessage(e));
@@ -4038,7 +4484,25 @@ export function CommunityHub({
                               Math.max(1, Math.min(20, Number(byType.long_video) || 1))
                             ),
                             other: String(Math.max(1, Math.min(20, Number(byType.other) || 1))),
+                            quiz: "1",
                           });
+                        }
+                        {
+                          const rulesText = String(ev.rulesText || ev.competition?.rulesText || "");
+                          const rulesOn = !!(ev.rulesEnabled ?? ev.competition?.rulesEnabled);
+                          setEventRulesEnabled(rulesOn);
+                          setEventRulesText(rulesOn ? rulesText : "");
+                          const savedPrizes = resolvePrizePlaces(ev);
+                          const prizesOn = !!(ev.prizesEnabled ?? ev.competition?.prizesEnabled);
+                          setEventPrizesEnabled(prizesOn);
+                          setEventPrizeCurrency(
+                            ev.prizeCurrency || ev.competition?.prizeCurrency || "INR"
+                          );
+                          const amounts = savedPrizes.map((p) => Number(p.amount) || 0);
+                          setEventPrizeAmounts(
+                            amounts.length ? amounts.map((n) => String(n)) : ["", "", ""]
+                          );
+                          setPrizeLockedAmounts(prizesOn ? amounts : []);
                         }
                         setEventRegistrationOpen(ev.registrationOpen !== false);
                         setEventCompetitionEnabled(!!ev.competition?.enabled);
@@ -4119,7 +4583,59 @@ export function CommunityHub({
                     </div>
                     )}
 
-                    {scoringSystemDraft === "legacy" ? (
+                    {manageQuiz ? (
+                      <div className="space-y-2.5 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 dark:border-emerald-700/50 dark:bg-emerald-950/30">
+                        <p className="text-xs leading-5 text-emerald-900 dark:text-emerald-200">
+                          <span className="font-bold">Quiz scoring</span> — each correct answer is 1
+                          point; ties go to the fastest completion time.
+                          {manageEvent?.competition?.enabled ? "" : " Turn scoring on to open the quiz."}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            className="rounded-full bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                            onClick={() =>
+                              manageEventId &&
+                              setQuizEditorEvent({
+                                id: manageEventId,
+                                title: manageEvent?.title || "Quiz",
+                              })
+                            }
+                          >
+                            <HelpCircle className="mr-1 h-3.5 w-3.5" />
+                            {new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
+                              ? "Add / edit quiz questions"
+                              : "View quiz questions"}
+                          </Button>
+                          {manageEvent?.competition?.enabled ? null : (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-full text-xs"
+                              onClick={async () => {
+                                try {
+                                  await upsertEventCompetition(manageEventId, {
+                                    enabled: true,
+                                    scoringSystem: "quiz",
+                                    rankBy: "likes",
+                                    rankMode: "engagement",
+                                    judgeScoreMode: "scale_1_10",
+                                    allowedMedia: ["quiz"],
+                                    submissionsOpen: true,
+                                  });
+                                  toast.success("Quiz scoring on");
+                                  await load();
+                                } catch (e) {
+                                  toast.error(getFriendlyErrorMessage(e));
+                                }
+                              }}
+                            >
+                              Turn on quiz scoring
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ) : scoringSystemDraft === "legacy" ? (
                       <div className="flex flex-wrap gap-2">
                         <Button
                           size="sm"
@@ -4136,6 +4652,7 @@ export function CommunityHub({
                                 scoringSystem: "legacy",
                                 rankBy: "likes",
                                 rankMode: "judges",
+                                judgeScoreMode: manageOthersOnly ? "free" : "scale_1_10",
                                 judgeWeight: 50,
                                 allowedMedia,
                                 submissionsOpen: true,
@@ -4149,6 +4666,14 @@ export function CommunityHub({
                         >
                           Rank by judges
                         </Button>
+                        {manageOthersOnly ? (
+                          <p className="w-full text-[11px] text-slate-500 dark:text-zinc-400">
+                            Others-only events are ranked by judge scores — judges can enter any
+                            number.
+                          </p>
+                        ) : null}
+                        {manageOthersOnly ? null : (
+                        <>
                         <Button
                           size="sm"
                           variant="outline"
@@ -4205,6 +4730,8 @@ export function CommunityHub({
                         >
                           Rank by views
                         </Button>
+                        </>
+                        )}
                       </div>
                     ) : (
                       <div className="space-y-3 rounded-xl border border-slate-200 p-3 dark:border-zinc-700">
@@ -4588,7 +5115,12 @@ export function CommunityHub({
                           publishingShowcaseRef.current = true;
                           setPublishingShowcase(true);
                           try {
-                            const res = await publishCompetitionShowcase(manageEventId, 5);
+                            const manageEv = events.find((e) => e._id === manageEventId);
+                            const prizeN = resolvePrizePlaces(manageEv).length;
+                            const res = await publishCompetitionShowcase(
+                              manageEventId,
+                              prizeN > 0 ? prizeN : 5
+                            );
                           if (res?.showcase) {
                             setShowcaseByEvent((prev) => ({
                               ...prev,
@@ -4781,7 +5313,7 @@ export function CommunityHub({
               <div
                 className={cn(
                   entriesScreen
-                    ? "overflow-hidden rounded-[1.35rem] border border-sky-100/80 bg-white shadow-[0_10px_40px_rgba(28,115,180,0.08)] dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none"
+                    ? "overflow-hidden rounded-[1.35rem] border border-emerald-500/20 bg-white text-slate-900 shadow-none dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100"
                     : "rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.07)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5"
                 )}
               >
@@ -4822,11 +5354,16 @@ export function CommunityHub({
                     ? formatEventDateTime(activeEv.startsAt, activeTz)
                     : null;
                   const tzShort = `${timeZoneCityLabel(activeTz)} · ${getTimeZoneShortName(activeTz)}`;
-                  const rankingLabel =
-                    boardScoringSystem === "points_table" ||
-                    activeEv?.competition?.scoringSystem === "points_table"
+                  const detailIsQuiz = isQuizMedia(allowed) || isQuizEventLike(activeEv);
+                  const detailOthersOnly = isOthersOnlyMedia(allowed);
+                  const rankingLabel = detailIsQuiz
+                    ? "Quiz · correct answers, then fastest time"
+                    : boardScoringSystem === "points_table" ||
+                        activeEv?.competition?.scoringSystem === "points_table"
                       ? "Points table"
-                      : String(activeEv?.competition?.rankMode || "engagement").replace(/_/g, " ");
+                      : detailOthersOnly
+                        ? "Judge scores"
+                        : String(activeEv?.competition?.rankMode || "engagement").replace(/_/g, " ");
                   const showcase =
                     (activeEventId && showcaseByEvent[activeEventId]) ||
                     activeEv?.competition?.showcase ||
@@ -4931,68 +5468,148 @@ export function CommunityHub({
                     },
                     { icon: BarChart3, label: "Ranking", value: rankingLabel },
                   ] as const;
+                  const myQuizRow =
+                    detailIsQuiz && authUser?._id
+                      ? leaderboard.find(
+                          (r) => String(r.userId || r.user?._id || "") === String(authUser._id)
+                        )
+                      : undefined;
+                  const myQuizDone = isQuizAttemptComplete(myQuizRow);
+                  const heroNone = () => {};
+                  const heroCta: {
+                    label: string;
+                    disabled: boolean;
+                    hint: string | null;
+                    onCta: () => void;
+                  } = ((): {
+                    label: string;
+                    disabled: boolean;
+                    hint: string | null;
+                    onCta: () => void;
+                  } => {
+                    if (!activeEv) {
+                      return { label: "Loading…", disabled: true, hint: null, onCta: heroNone };
+                    }
+                    if (activeEv.status === "cancelled") {
+                      return { label: "Event cancelled", disabled: true, hint: null, onCta: heroNone };
+                    }
+                    if (isParticipant) {
+                      if (detailIsQuiz) {
+                        if (myQuizDone && myQuizRow) {
+                          const dur = rowDurationLabel(myQuizRow);
+                          return {
+                            label: "Quiz completed",
+                            disabled: true,
+                            hint: `You scored ${Number(myQuizRow.correctCount) || 0}/${Number(myQuizRow.totalQuestions) || 0}${dur ? ` in ${dur}` : ""}.`,
+                            onCta: heroNone,
+                          };
+                        }
+                        if (submissionGate === "open") {
+                          return {
+                            label: "Start Quiz",
+                            disabled: false,
+                            hint: "Start and finish any time before the event ends — the timer decides tie-breaks.",
+                            onCta: () =>
+                              router.push(connectEventQuizPath(activeEv._id, { pageId })),
+                          };
+                        }
+                        return {
+                          label: submissionGate === "not_started" ? "Registered" : "Quiz closed",
+                          disabled: true,
+                          hint:
+                            submissionGate === "not_started"
+                              ? "You’re in. The quiz opens at the start time."
+                              : eventSubmissionGateMessage(submissionGate),
+                          onCta: heroNone,
+                        };
+                      }
+                      return {
+                        label: "Registered",
+                        disabled: true,
+                        hint: uploadsOpen
+                          ? "Upload your entry below."
+                          : "You’re registered. Uploads unlock at the start time.",
+                        onCta: heroNone,
+                      };
+                    }
+                    if (activeEv.isWaitlisted) {
+                      return { label: "On waitlist", disabled: true, hint: null, onCta: heroNone };
+                    }
+                    if (activeEv.joinRequestPending) {
+                      return {
+                        label: "Request pending",
+                        disabled: true,
+                        hint: "Waiting for host approval.",
+                        onCta: heroNone,
+                      };
+                    }
+                    if (detailTeamForming || activeEv.myTeam) {
+                      return {
+                        label: "Team in progress",
+                        disabled: true,
+                        hint: "Finish your team roster in the registration card below.",
+                        onCta: heroNone,
+                      };
+                    }
+                    if (!regWindowOpen) {
+                      return {
+                        label: "Registration closed",
+                        disabled: true,
+                        hint: "Registration closes when the event starts.",
+                        onCta: heroNone,
+                      };
+                    }
+                    if (!detailMemberForEvent) {
+                      return {
+                        label: "Join community to register",
+                        disabled: false,
+                        hint: null,
+                        onCta: () => router.push(connectPagePath(pageId)),
+                      };
+                    }
+                    if (activeEv.registrationOpen === false) {
+                      return { label: "Registration paused", disabled: true, hint: null, onCta: heroNone };
+                    }
+                    if (detailCanRegisterSolo || detailCanCreateTeam) {
+                      return {
+                        label: activeEv.visibility === "private"
+                          ? "Request to join"
+                          : activeEv.isFull
+                            ? "Join waitlist"
+                            : "Join Event",
+                        disabled: false,
+                        hint: "Registration closes at the start time.",
+                        onCta: () => openRegWizard(activeEv),
+                      };
+                    }
+                    return { label: "Not available", disabled: true, hint: null, onCta: heroNone };
+                  })();
                   return (
                     <>
-                      {entriesScreen ? (
-                        <div className="bg-gradient-to-br from-amber-50 via-sky-50 to-white px-4 pb-4 pt-5 dark:from-amber-950/25 dark:via-sky-950/20 dark:to-zinc-900 sm:px-5">
-                          <div className="flex items-start gap-3">
-                            {(() => {
-                              // Event cover first; community profile as fallback (same as event cards).
-                              const rawUri = String(
-                                activeEv?.coverImage ||
-                                  activeEv?.page?.profileImage ||
-                                  communityProfileImage ||
-                                  ""
-                              ).trim();
-                              const profileUri = /^https?:\/\//i.test(rawUri)
-                                ? optimizeMediaUrl(rawUri, { width: 160, height: 160 })
-                                : "";
-                              const initial = (
-                                activeEv?.title ||
-                                communityName ||
-                                "?"
-                              )
-                                .trim()
-                                .charAt(0)
-                                .toUpperCase();
-                              return (
-                                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-sky-500/10 dark:border-zinc-700 dark:bg-sky-500/15">
-                                  {profileUri ? (
-                                    // eslint-disable-next-line @next/next/no-img-element
-                                    <img
-                                      src={profileUri}
-                                      alt=""
-                                      className="h-full w-full object-cover"
-                                    />
-                                  ) : (
-                                    <div className="flex h-full w-full items-center justify-center text-xl font-extrabold text-primary">
-                                      {initial}
-                                    </div>
-                                  )}
-                                  <span className="absolute bottom-1 right-1 flex h-5 w-5 items-center justify-center rounded-md border-2 border-white bg-amber-500 text-white shadow-sm dark:border-zinc-900">
-                                    <Trophy className="h-2.5 w-2.5" />
-                                  </span>
-                                </div>
-                              );
-                            })()}
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-400">
-                                Competition
-                              </p>
-                              <p className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
-                                {activeEv?.title || "Event entries"}
-                              </p>
-                              <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
-                                Browse everyone’s media and upload a fresh entry below.
-                              </p>
-                            </div>
-                          </div>
+                      {entriesScreen && activeEv ? (
+                        <div className="px-3 pt-3 sm:px-4">
+                          <EventHero
+                            event={activeEv}
+                            communityName={communityName}
+                            scheduleLabel={scheduleLabel}
+                            tzLabel={tzShort}
+                            allowedLabel={detailIsQuiz ? "Quiz" : formatAllowedMediaLabel(allowed)}
+                            rankingLabel={rankingLabel}
+                            ctaLabel={heroCta.label}
+                            ctaDisabled={heroCta.disabled}
+                            ctaBusy={registeringEventId === activeEv._id}
+                            onCta={heroCta.onCta}
+                            ctaHint={heroCta.hint}
+                          />
                         </div>
                       ) : null}
 
                       <div className={cn(entriesScreen ? "px-4 pb-4 sm:px-5" : "")}>
                         {entriesScreen ? (
-                          <div className="mb-4 divide-y divide-slate-100 dark:divide-zinc-800">
+                          <div className="mb-4 divide-y divide-slate-100 dark:divide-white/10">
+                            <p className="pb-1 pt-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-500">
+                              Event details
+                            </p>
                             {metaRows.map((row) => {
                               const Icon = row.icon;
                               return (
@@ -5054,6 +5671,7 @@ export function CommunityHub({
                           </>
                         )}
 
+                      {detailIsQuiz ? null : (
                       <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-zinc-400">
                         Only a{" "}
                         <span className="font-semibold text-slate-700 dark:text-zinc-200">
@@ -5061,6 +5679,7 @@ export function CommunityHub({
                         </span>{" "}
                         for this event counts — likes/views start fresh.
                       </p>
+                      )}
                       {regWindowOpen && activeEv ? (
                         <div
                           className={cn(
@@ -5126,7 +5745,18 @@ export function CommunityHub({
                             : null}
                         </div>
                       ) : null}
-                      {gateMessage ? (
+                      {detailIsQuiz ? (
+                        <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-3 text-sm font-medium text-emerald-100">
+                          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-400/20 text-emerald-300">
+                            <HelpCircle className="h-3.5 w-3.5" />
+                          </span>
+                          <span>
+                            This is a quiz — one attempt per person. Start and finish any time
+                            between the event start and end; correct answers decide the rank and
+                            the fastest time breaks ties.
+                          </span>
+                        </div>
+                      ) : gateMessage ? (
                         <div className="mb-3 flex items-start gap-2.5 rounded-2xl border border-sky-100 bg-sky-50 px-3.5 py-3 text-sm font-medium text-sky-950 dark:border-sky-900/40 dark:bg-sky-950/30 dark:text-sky-100">
                           <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-700 dark:text-sky-300">
                             <Clock className="h-3.5 w-3.5" />
@@ -5332,7 +5962,9 @@ export function CommunityHub({
                           label: "Points table",
                         },
                       ] as const
-                    ).map((t) => {
+                    )
+                      .filter((t) => !(activeIsQuiz && t.key === "entries"))
+                      .map((t) => {
                       const active = entriesBoardTab === t.key;
                       return (
                         <button
@@ -5548,18 +6180,7 @@ export function CommunityHub({
                         if (!activeEventId || boardLoading) return;
                         try {
                           const res = await getCompetitionLeaderboard(activeEventId);
-                          setLeaderboard(res.leaderboard || []);
-                          setBoardScoringSystem(
-                            res.scoringSystem === "points_table" ? "points_table" : "legacy"
-                          );
-                          setBoardRankMode(
-                            res.rankMode === "judges" || res.rankMode === "hybrid"
-                              ? res.rankMode
-                              : "engagement"
-                          );
-                          setBoardPointsConfig(
-                            res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
-                          );
+                          applyBoardResponse(res);
                         } catch (e) {
                           toast.error(getFriendlyErrorMessage(e));
                         }
@@ -5588,8 +6209,17 @@ export function CommunityHub({
                       (activeEv?.competition?.pointsConfig
                         ? normalizePointsConfig(activeEv.competition.pointsConfig)
                         : null);
+                    const isQuizBoard =
+                      boardScoringSystem === "quiz" || isQuizEventLike(activeEv);
+                    const freeScore = boardJudgeScoreMode === "free";
+                    const prizeList = resolvePrizePlaces(activeEv);
+                    const prizeCurrency =
+                      activeEv?.prizeCurrency || activeEv?.competition?.prizeCurrency || "INR";
+                    const prizeByPlace: Record<number, number | undefined> = {};
+                    for (const pz of prizeList) prizeByPlace[Number(pz.place)] = Number(pz.amount);
                     const columns = buildStandingsColumns({
                       isPoints,
+                      isQuiz: isQuizBoard,
                       pointsConfig: pointsCfg,
                       rankMode: boardRankMode || activeEv?.competition?.rankMode,
                     });
@@ -5605,21 +6235,23 @@ export function CommunityHub({
                     const refreshBoard = async () => {
                       if (!activeEventId) return;
                       const res = await getCompetitionLeaderboard(activeEventId);
-                      setLeaderboard(res.leaderboard || []);
-                      setBoardScoringSystem(
-                        res.scoringSystem === "points_table" ? "points_table" : "legacy"
-                      );
-                      setBoardRankMode(
-                        res.rankMode === "judges" || res.rankMode === "hybrid"
-                          ? res.rankMode
-                          : "engagement"
-                      );
-                      setBoardPointsConfig(
-                        res.pointsConfig ? normalizePointsConfig(res.pointsConfig) : null
-                      );
+                      applyBoardResponse(res);
                     };
                     return (
-                      <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-zinc-800">
+                      <>
+                      <EventPodium
+                        rows={leaderboard}
+                        isQuiz={isQuizBoard}
+                        prizeByPlace={prizeByPlace}
+                        currency={prizeCurrency}
+                        myUserId={authUser?._id ? String(authUser._id) : null}
+                        placeCount={
+                          resolvePrizePlaces(activeEv).length ||
+                          Object.keys(prizeByPlace || {}).length ||
+                          3
+                        }
+                      />
+                      <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-white/10">
                         <table className="min-w-full border-collapse text-sm">
                           <thead>
                             <tr className="border-b border-slate-100 bg-slate-50 text-left text-[11px] font-extrabold uppercase tracking-wide text-slate-600 dark:border-zinc-800 dark:bg-zinc-800/60 dark:text-zinc-300">
@@ -5630,7 +6262,7 @@ export function CommunityHub({
                                   {col.label}
                                 </th>
                               ))}
-                              <th className="px-3 py-2.5">Entries</th>
+                              {isQuizBoard ? null : <th className="px-3 py-2.5">Entries</th>}
                             </tr>
                           </thead>
                           <tbody>
@@ -5646,28 +6278,47 @@ export function CommunityHub({
                               const thumbs = standingsEntryThumbs(row);
                               return (
                                 <React.Fragment
-                                  key={`${row.rank}-${row.submissionId || row.team?._id || row.userId}`}
+                                  key={`${row.rank ?? "a"}-${row.submissionId || row.team?._id || row.userId}`}
                                 >
                                   <tr className="border-b border-slate-100 last:border-0 dark:border-zinc-800">
                                     <td className="px-3 py-2.5 font-extrabold tabular-nums text-slate-800 dark:text-zinc-100">
-                                      {row.rank}
+                                      {row.rank != null ? row.rank : "—"}
                                     </td>
                                     <td className="px-3 py-2.5">
                                       <div className="flex min-w-[11rem] items-center gap-2.5">
-                                        <span
-                                          className={cn(
-                                            "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm",
-                                            crest.bg,
-                                            crest.text
-                                          )}
-                                          aria-hidden
-                                        >
-                                          {crest.emoji}
-                                        </span>
+                                        {rowAvatarUri(row) ? (
+                                          <RowAvatar
+                                            row={row}
+                                            size={32}
+                                            ringClass={
+                                              authUser?._id &&
+                                              String(row.userId || row.user?._id || "") ===
+                                                String(authUser._id)
+                                                ? "ring-[#50C878]"
+                                                : "ring-transparent"
+                                            }
+                                          />
+                                        ) : (
+                                          <span
+                                            className={cn(
+                                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm",
+                                              crest.bg,
+                                              crest.text
+                                            )}
+                                            aria-hidden
+                                          >
+                                            {crest.emoji}
+                                          </span>
+                                        )}
                                         <span className="min-w-0 flex-1">
                                           <span className="flex items-center gap-2">
                                             <span className="min-w-0 truncate font-semibold text-slate-900 dark:text-zinc-50">
                                               {name}
+                                              {authUser?._id &&
+                                              String(row.userId || row.user?._id || "") ===
+                                                String(authUser._id)
+                                                ? " (Me)"
+                                                : ""}
                                             </span>
                                             {canScore && canModerate && row.submissionId && activeEventId ? (
                                               <button
@@ -5725,17 +6376,21 @@ export function CommunityHub({
                                             ) : null}
                                           </span>
                                           <span className="block text-[10px] text-slate-500">
-                                            {row.mode === "team"
-                                              ? "Team"
-                                              : row.boardRole === "host"
-                                                ? "Host"
-                                                : row.boardRole === "owner"
-                                                  ? "Owner"
-                                                  : row.boardRole === "admin"
-                                                    ? "Admin"
-                                                    : row.boardRole === "moderator"
-                                                      ? "Moderator"
-                                                      : "Individual"}
+                                            {row.awaitingEntry || row.rank == null
+                                              ? "Awaiting"
+                                              : isQuizBoard && rowDurationLabel(row)
+                                                ? `Finished in ${rowDurationLabel(row)}`
+                                                : row.mode === "team"
+                                                  ? "Team"
+                                                  : row.boardRole === "host"
+                                                    ? "Host"
+                                                    : row.boardRole === "owner"
+                                                      ? "Owner"
+                                                      : row.boardRole === "admin"
+                                                        ? "Admin"
+                                                        : row.boardRole === "moderator"
+                                                          ? "Moderator"
+                                                          : "Individual"}
                                           </span>
                                         </span>
                                       </div>
@@ -5753,6 +6408,7 @@ export function CommunityHub({
                                         {col.value(row)}
                                       </td>
                                     ))}
+                                    {isQuizBoard ? null : (
                                     <td className="px-3 py-2.5">
                                       <div className="flex items-center gap-1.5">
                                         {thumbs.length === 0 || row.awaitingEntry ? (
@@ -5804,8 +6460,9 @@ export function CommunityHub({
                                         )}
                                       </div>
                                     </td>
+                                    )}
                                   </tr>
-                                  {canScore ? (
+                                  {canScore && !isQuizBoard ? (
                                     <tr className="border-b border-slate-100 last:border-0 dark:border-zinc-800">
                                       <td />
                                       <td
@@ -5907,7 +6564,36 @@ export function CommunityHub({
                                               })}
                                             </>
                                           ) : null}
-                                          {!isPoints ? (
+                                          {!isPoints && freeScore ? (
+                                            <FreeScoreInput
+                                              key={`${row.submissionId}-${row.judgeScore ?? ""}`}
+                                              initial={row.judgeScore}
+                                              onSubmit={async (score) => {
+                                                const sid = row.submissionId;
+                                                if (!activeEventId || !sid) return;
+                                                try {
+                                                  setLeaderboard((prev) =>
+                                                    prev.map((r) =>
+                                                      r.submissionId === sid
+                                                        ? { ...r, judgeScore: score, metric: score }
+                                                        : r
+                                                    )
+                                                  );
+                                                  setBoardRankMode("judges");
+                                                  await scoreCompetitionSubmission(
+                                                    activeEventId,
+                                                    sid,
+                                                    score
+                                                  );
+                                                  await refreshBoard();
+                                                  toast.success(`Scored ${score}`);
+                                                } catch (err) {
+                                                  await refreshBoard();
+                                                  toast.error(getFriendlyErrorMessage(err));
+                                                }
+                                              }}
+                                            />
+                                          ) : !isPoints ? (
                                             <select
                                               className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-900"
                                               defaultValue=""
@@ -5962,6 +6648,7 @@ export function CommunityHub({
                           </tbody>
                         </table>
                       </div>
+                      </>
                     );
                   })()
                 )}
@@ -6152,6 +6839,13 @@ export function CommunityHub({
           </div>
         ) : null}
       </div>
+      <QuizQuestionEditor
+        open={!!quizEditorEvent}
+        eventId={quizEditorEvent?.id ?? null}
+        eventTitle={quizEditorEvent?.title}
+        onClose={() => setQuizEditorEvent(null)}
+        onSaved={() => void load()}
+      />
     </section>
   );
 }

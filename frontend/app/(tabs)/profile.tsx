@@ -2029,7 +2029,6 @@ export default function ProfileScreen() {
                   const name = user?.fullName || profileData?.fullName || user?.username || '';
                   router.push(`/journeys?userId=${user?._id}&userName=${encodeURIComponent(name)}`);
                 }}
-                onOpenConnect={() => router.push('/connect')}
                 followingCount={profileData.followingCount || 0}
                 onOpenFollowers={() => {
                   if (profileData?._id) {

@@ -27,12 +27,15 @@ const CommunityEventJudgeScoreSchema = new Schema(
       required: true,
       index: true,
     },
-    /** 1–10 */
+    /**
+     * Classic competitions: 1–10.
+     * Others / free mode: any finite number >= 0 (validated in controller).
+     */
     score: {
       type: Number,
       required: true,
-      min: 1,
-      max: 10,
+      min: 0,
+      max: 1_000_000,
     },
   },
   { timestamps: true }

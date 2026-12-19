@@ -1,6 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Users } from "lucide-react";
 import { API_V1_ABS } from "../../../../lib/constants";
 import { fetchWithAuth } from "../../../../lib/server-fetch";
 import { Card } from "../../../../components/ui/card";
@@ -33,7 +31,7 @@ function parseTab(raw: string | string[] | undefined): ProfileTab {
 
 /**
  * Profile — mirrors mobile app/(tabs)/profile.tsx (own) and app/profile/[id].tsx
- * (other users): header card, rotating globe, Connect (own only), Posts/Shorts/Saved tabs.
+ * (other users): header card, rotating globe, Posts/Shorts/Saved tabs.
  */
 export default async function ProfilePage({
   params,
@@ -67,18 +65,6 @@ export default async function ProfilePage({
       {canViewLocations ? (
         <div className="flex justify-center">
           <RotatingGlobe href={`/profile/${params.id}/travel-map`} size={isOwnProfile ? 160 : 140} />
-        </div>
-      ) : null}
-
-      {isOwnProfile ? (
-        <div className="flex justify-center">
-          <Link
-            href="/connect"
-            className="inline-flex items-center gap-1.5 rounded-[30px] bg-gradient-to-r from-taatom-ocean to-taatom-emerald px-8 py-3.5 text-base font-bold tracking-[0.3px] text-white hover:opacity-90"
-          >
-            <Users className="h-[18px] w-[18px]" />
-            Connect
-          </Link>
         </div>
       ) : null}
 

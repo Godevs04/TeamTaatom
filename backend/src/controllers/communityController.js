@@ -25,13 +25,18 @@ const {
 } = require('../utils/communityRoles');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
+const { uploadObject, buildMediaKey } = require('../services/storage');
 const {
   normalizeEntryQuota,
   ENTRY_MEDIA_KINDS,
   ALL_ENTRY_MEDIA,
   normalizeAllowedMedia: normalizeAllowedMediaShared,
+  isQuizOnlyMedia,
+  isOthersOnlyMedia,
   checkEventEntryEligibility,
 } = require('../utils/communityEventUpload');
+const CommunityEventQuizQuestion = require('../models/CommunityEventQuizQuestion');
+const CommunityEventQuizAttempt = require('../models/CommunityEventQuizAttempt');
 const { coerceViewsAtLeastLikes } = require('../utils/engagementCounts');
 const { notifyUsersOnce } = require('../utils/notifyOnce');
 const {
@@ -247,7 +252,62 @@ const EVENT_TEMPLATE_KEYS = [
   'long_story',
   'open_media',
   'team_challenge',
+  'quiz',
 ];
+
+/**
+ * Normalize display-only prize places. amounts >= 0.
+ * @returns {{ ok: true, value: { prizesEnabled, prizeCurrency, prizePlaces } } | { ok: false, error: string }}
+ */
+function sanitizePrizeInput(body = {}, previous = null) {
+  const prizesEnabled = !!body.prizesEnabled;
+  const prizeCurrency = String(body.prizeCurrency || previous?.prizeCurrency || 'INR')
+    .trim()
+    .slice(0, 8) || 'INR';
+  if (!prizesEnabled) {
+    return {
+      ok: true,
+      value: {
+        prizesEnabled: false,
+        prizeCurrency,
+        prizePlaces: previous?.prizePlaces?.length ? previous.prizePlaces : [],
+      },
+    };
+  }
+  const rawPlaces = Array.isArray(body.prizePlaces) ? body.prizePlaces : [];
+  if (!rawPlaces.length) {
+    return { ok: false, error: 'Enable prizes requires at least one prize place with an amount' };
+  }
+  const prizePlaces = rawPlaces
+    .map((p, i) => ({
+      place: Math.max(1, Math.round(Number(p?.place) || i + 1)),
+      amount: Number(p?.amount),
+    }))
+    .filter((p) => Number.isFinite(p.amount) && p.amount >= 0)
+    .slice(0, 50);
+  if (!prizePlaces.length) {
+    return { ok: false, error: 'Prize amounts must be numbers >= 0' };
+  }
+  if (previous?.prizesEnabled && Array.isArray(previous.prizePlaces) && previous.prizePlaces.length) {
+    if (prizePlaces.length < previous.prizePlaces.length) {
+      return {
+        ok: false,
+        error: 'Cannot reduce the number of prize places after the event is created',
+      };
+    }
+    for (let i = 0; i < previous.prizePlaces.length; i += 1) {
+      const prevAmt = Number(previous.prizePlaces[i]?.amount) || 0;
+      const nextAmt = Number(prizePlaces[i]?.amount) || 0;
+      if (nextAmt < prevAmt) {
+        return {
+          ok: false,
+          error: `Prize for place ${i + 1} can only be increased (was ${prevAmt})`,
+        };
+      }
+    }
+  }
+  return { ok: true, value: { prizesEnabled: true, prizeCurrency, prizePlaces } };
+}
 
 const { normalizeTimeZone } = require('../utils/timeZones');
 
@@ -388,6 +448,15 @@ function serializeEvent(doc, extras = {}) {
     chatId: o.chatId,
     announcementChatId: o.announcementChatId,
     status: o.status,
+    prizesEnabled: !!o.prizesEnabled,
+    prizeCurrency: o.prizeCurrency || 'INR',
+    prizePlaces: Array.isArray(o.prizePlaces) ? o.prizePlaces : [],
+    prizeTotal: Array.isArray(o.prizePlaces)
+      ? o.prizePlaces.reduce((sum, p) => sum + (Number(p?.amount) || 0), 0)
+      : 0,
+    rulesEnabled: !!o.rulesEnabled,
+    rulesText: o.rulesText || '',
+    isQuizEvent: isQuizOnlyMedia(o.allowedEntryMedia),
     createdAt: o.createdAt,
     updatedAt: o.updatedAt,
     ...extras,
@@ -633,6 +702,7 @@ function serializeMyTeam(
     _id: team._id,
     chatId: team.teamChatId || team.chatId || null,
     name: team.name || 'Team',
+    logo: team.logo || '',
     captainId,
     isCaptain: !!(viewer && captainId && viewer === captainId),
     isMember: isMember || !!(viewer && captainId && viewer === captainId),
@@ -2043,10 +2113,91 @@ function annotateLeaderboardBoardRoles(leaderboard, event, page) {
   return leaderboard;
 }
 
+/** True when the competitor has actually finished (quiz attempt or media entry). */
+function isLeaderboardFinisher(row, scoringSystem) {
+  if (!row) return false;
+  if (scoringSystem === 'quiz') {
+    if (row.awaitingEntry) return false;
+    return (
+      row.durationMs != null ||
+      (row.correctCount != null && Number(row.totalQuestions) > 0 && !row.awaitingEntry)
+    );
+  }
+  return !!((row.entries && row.entries.length) || row.submissionId);
+}
+
+function leaderboardDisplayName(row) {
+  return row?.mode === 'team'
+    ? row.team?.name || ''
+    : row?.user?.fullName || row?.user?.username || '';
+}
+
+/**
+ * Finishers first (competitive order), then awaiting roster.
+ * Competitive `rank` only on finishers — awaiting rows get `rank: null`.
+ */
+function assignFinisherRanks(rows, scoringSystem) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (scoringSystem === 'quiz') {
+    list.sort((a, b) => {
+      const aDone = isLeaderboardFinisher(a, 'quiz') ? 1 : 0;
+      const bDone = isLeaderboardFinisher(b, 'quiz') ? 1 : 0;
+      if (bDone !== aDone) return bDone - aDone;
+      if (!aDone && !bDone) {
+        return String(leaderboardDisplayName(a)).localeCompare(String(leaderboardDisplayName(b)));
+      }
+      const ac = Number(a.correctCount ?? a.metric) || 0;
+      const bc = Number(b.correctCount ?? b.metric) || 0;
+      if (bc !== ac) return bc - ac;
+      const ad = a.durationMs != null ? Number(a.durationMs) : Number.POSITIVE_INFINITY;
+      const bd = b.durationMs != null ? Number(b.durationMs) : Number.POSITIVE_INFINITY;
+      if (ad !== bd) return ad - bd;
+      return String(leaderboardDisplayName(a)).localeCompare(String(leaderboardDisplayName(b)));
+    });
+  } else {
+    list.sort((a, b) => {
+      const aDone = isLeaderboardFinisher(a, scoringSystem) ? 1 : 0;
+      const bDone = isLeaderboardFinisher(b, scoringSystem) ? 1 : 0;
+      if (bDone !== aDone) return bDone - aDone;
+      if (!aDone && !bDone) {
+        return String(leaderboardDisplayName(a)).localeCompare(String(leaderboardDisplayName(b)));
+      }
+      if (b.metric !== a.metric) return b.metric - a.metric;
+      if ((b.engagement || 0) !== (a.engagement || 0)) {
+        return (b.engagement || 0) - (a.engagement || 0);
+      }
+      return String(leaderboardDisplayName(a)).localeCompare(String(leaderboardDisplayName(b)));
+    });
+  }
+
+  let place = 0;
+  for (const row of list) {
+    row.onBoard = true;
+    const done = isLeaderboardFinisher(row, scoringSystem);
+    if (scoringSystem === 'quiz') {
+      row.awaitingEntry = !done;
+      if (row.awaitingEntry && row.correctCount == null) {
+        row.correctCount = 0;
+        row.metric = 0;
+      }
+    } else {
+      row.awaitingEntry = !done;
+    }
+    if (done) {
+      place += 1;
+      row.rank = place;
+    } else {
+      row.rank = null;
+    }
+  }
+  return list;
+}
+
 /**
  * Put registered individuals + completed teams on the standings table even before
  * they upload an entry — so names appear as soon as they join / the team fills.
  * Hosts appear only when they have an active registration (same as everyone else).
+ * Competitive ranks are assigned only to finishers (see assignFinisherRanks).
  */
 function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] }, scoringSystem) {
   const rows = Array.isArray(leaderboard) ? [...leaderboard] : [];
@@ -2075,6 +2226,7 @@ function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] 
       team: {
         _id: team._id,
         name: team.name,
+        logo: team.logo || '',
         memberIds: team.memberIds,
         captainId: team.captainId,
         isComplete: true,
@@ -2097,30 +2249,7 @@ function mergeRosterIntoLeaderboard(leaderboard, { individuals = [], teams = [] 
     byUser.add(uid);
   }
 
-  rows.sort((a, b) => {
-    const aHas = (a.entries && a.entries.length) || a.submissionId ? 1 : 0;
-    const bHas = (b.entries && b.entries.length) || b.submissionId ? 1 : 0;
-    if (b.metric !== a.metric) return b.metric - a.metric;
-    if (bHas !== aHas) return bHas - aHas;
-    if ((b.engagement || 0) !== (a.engagement || 0)) {
-      return (b.engagement || 0) - (a.engagement || 0);
-    }
-    const aName =
-      a.mode === 'team'
-        ? a.team?.name || ''
-        : a.user?.fullName || a.user?.username || '';
-    const bName =
-      b.mode === 'team'
-        ? b.team?.name || ''
-        : b.user?.fullName || b.user?.username || '';
-    return String(aName).localeCompare(String(bName));
-  });
-  rows.forEach((row, idx) => {
-    row.rank = idx + 1;
-    row.onBoard = true;
-    row.awaitingEntry = !((row.entries && row.entries.length) || row.submissionId);
-  });
-  return rows;
+  return assignFinisherRanks(rows, scoringSystem);
 }
 
 /** Coerce legacy string allowedMedia ('both'|'all'|'post'|…) before mongoose array enum validation. */
@@ -2136,8 +2265,11 @@ function sanitizeCompetitionDoc(competition) {
   if (competition.judgeWeight == null || Number.isNaN(Number(competition.judgeWeight))) {
     competition.judgeWeight = 50;
   }
-  if (!['legacy', 'points_table'].includes(competition.scoringSystem)) {
+  if (!['legacy', 'points_table', 'quiz'].includes(competition.scoringSystem)) {
     competition.scoringSystem = 'legacy';
+  }
+  if (!['scale_1_10', 'free'].includes(competition.judgeScoreMode)) {
+    competition.judgeScoreMode = 'scale_1_10';
   }
   const pts = sanitizePointsConfigInput(competition.pointsConfig);
   competition.pointsConfig = pts.value;
@@ -3207,14 +3339,31 @@ const createEvent = async (req, res) => {
       templateKey = null,
       hostIds = [],
       registrationOpen = true,
+      prizesEnabled = false,
+      prizeCurrency = 'INR',
+      prizePlaces = [],
+      rulesEnabled = false,
+      rulesText = '',
       idempotencyKey: idempotencyKeyRaw,
     } = req.body;
     const createIdempotencyKey = normalizeCreateIdempotencyKey(
       idempotencyKeyRaw || req.get('Idempotency-Key')
     );
 
-    if (!title || !startsAt) {
-      return sendError(res, 'VALIDATION_FAILED', 'title and startsAt are required');
+    if (!title || !startsAt || !endsAt) {
+      return sendError(res, 'VALIDATION_FAILED', 'title, startsAt, and endsAt are required');
+    }
+    const startsAtDate = new Date(startsAt);
+    const endsAtDate = new Date(endsAt);
+    if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
+      return sendError(res, 'VALIDATION_FAILED', 'startsAt and endsAt must be valid dates');
+    }
+    if (endsAtDate.getTime() <= startsAtDate.getTime()) {
+      return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
+    }
+    // Allow a small clock-skew grace; don't create events that are already "started".
+    if (startsAtDate.getTime() < Date.now() - 60_000) {
+      return sendError(res, 'VALIDATION_FAILED', 'startsAt must be in the future');
     }
     if (!['individual', 'group', 'both'].includes(participationMode)) {
       return sendError(res, 'VALIDATION_FAILED', 'Invalid participationMode');
@@ -3222,11 +3371,27 @@ const createEvent = async (req, res) => {
     if (!['public', 'members', 'private'].includes(visibility)) {
       return sendError(res, 'VALIDATION_FAILED', 'Invalid visibility');
     }
+    if (!isValidAllowedMediaInput(allowedEntryMedia)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'allowedEntryMedia must be a non-empty list of post, short, long_video, other, and/or quiz'
+      );
+    }
+    const resolvedEntryMedia = normalizeAllowedMedia(allowedEntryMedia);
+    if (resolvedEntryMedia.length === 0) {
+      return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
+    }
+    const quizOnly = isQuizOnlyMedia(resolvedEntryMedia);
+    const resolvedParticipationMode = quizOnly ? 'individual' : participationMode;
+    if (quizOnly && participationMode !== 'individual') {
+      // Forced individually — soft coerce rather than hard fail so clients can send stale mode.
+    }
     const teamCapacityError = validateTeamCapacity({
-      participationMode,
+      participationMode: resolvedParticipationMode,
       maxParticipants,
       teamSize:
-        participationMode === 'individual'
+        resolvedParticipationMode === 'individual'
           ? null
           : teamSize != null && teamSize !== ''
             ? teamSize
@@ -3238,21 +3403,24 @@ const createEvent = async (req, res) => {
     if (templateKey && !EVENT_TEMPLATE_KEYS.includes(templateKey)) {
       return sendError(res, 'VALIDATION_FAILED', 'Invalid templateKey');
     }
-    if (!isValidAllowedMediaInput(allowedEntryMedia)) {
-      return sendError(
-        res,
-        'VALIDATION_FAILED',
-        'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
-      );
-    }
-    const resolvedEntryMedia = normalizeAllowedMedia(allowedEntryMedia);
-    if (resolvedEntryMedia.length === 0) {
-      return sendError(res, 'VALIDATION_FAILED', 'Select at least one allowed entry type');
-    }
     const resolvedQuota = normalizeEntryQuota(
       { entryQuotaMode, maxEntriesTotal, maxEntriesByType },
       resolvedEntryMedia
     );
+    const prizeSanitized = sanitizePrizeInput(
+      { prizesEnabled, prizeCurrency, prizePlaces },
+      null
+    );
+    if (!prizeSanitized.ok) {
+      return sendError(res, 'VALIDATION_FAILED', prizeSanitized.error);
+    }
+    const nextRulesEnabled = !!rulesEnabled;
+    const nextRulesText = nextRulesEnabled
+      ? String(rulesText || '').trim().slice(0, 4000)
+      : '';
+    if (nextRulesEnabled && !nextRulesText) {
+      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    }
 
     const ownerId = ownerIdOf(page);
     const hosts = [
@@ -3301,8 +3469,8 @@ const createEvent = async (req, res) => {
         connectPageId: pageId,
         title: String(title).trim().slice(0, 120),
         description: String(description || '').slice(0, 5000),
-        startsAt: new Date(startsAt),
-        endsAt: endsAt ? new Date(endsAt) : null,
+        startsAt: startsAtDate,
+        endsAt: endsAtDate,
         timezone: normalizeTimeZone(timezone || 'UTC'),
         location: {
           address: location?.address || '',
@@ -3314,16 +3482,21 @@ const createEvent = async (req, res) => {
         coverImage: normalizeCoverImageInput(coverImage) || '',
         maxParticipants: maxParticipants ? Number(maxParticipants) : null,
         teamSize:
-          participationMode === 'individual'
+          resolvedParticipationMode === 'individual'
             ? null
             : Math.max(2, Math.min(50, Number(teamSize) || 2)),
         visibility,
-        participationMode,
+        participationMode: resolvedParticipationMode,
         allowedEntryMedia: resolvedEntryMedia,
         entryQuotaMode: resolvedQuota.entryQuotaMode,
         maxEntriesTotal: resolvedQuota.maxEntriesTotal,
         maxEntriesByType: resolvedQuota.maxEntriesByType,
-        templateKey: templateKey || undefined,
+        templateKey: quizOnly ? 'quiz' : templateKey || undefined,
+        prizesEnabled: prizeSanitized.value.prizesEnabled,
+        prizeCurrency: prizeSanitized.value.prizeCurrency,
+        prizePlaces: prizeSanitized.value.prizePlaces,
+        rulesEnabled: nextRulesEnabled,
+        rulesText: nextRulesText,
         hostIds: hosts,
         createdBy: req.user._id,
         createIdempotencyKey: createIdempotencyKey || undefined,
@@ -3537,6 +3710,76 @@ const updateEvent = async (req, res) => {
     const previousVisibility = event.visibility;
     const previousRegistrationOpen = event.registrationOpen !== false;
     const previousStatus = event.status;
+    const originalStartsMs = event.startsAt ? new Date(event.startsAt).getTime() : NaN;
+    const originalEndsMs = event.endsAt ? new Date(event.endsAt).getTime() : NaN;
+    const eventHasStarted =
+      Number.isFinite(originalStartsMs) && Date.now() >= originalStartsMs;
+    const sameInstant = (aMs, bMs) =>
+      Number.isFinite(aMs) && Number.isFinite(bMs) && Math.abs(aMs - bMs) < 1000;
+
+    // After start: schedule + participation shape are frozen (registration/quiz/uploads key off them).
+    if (eventHasStarted) {
+      if (req.body.startsAt !== undefined) {
+        const next = req.body.startsAt ? new Date(req.body.startsAt).getTime() : NaN;
+        if (!sameInstant(next, originalStartsMs)) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'Start and end times can’t be changed after the event has started'
+          );
+        }
+      }
+      if (req.body.endsAt !== undefined) {
+        const next = req.body.endsAt ? new Date(req.body.endsAt).getTime() : NaN;
+        if (!sameInstant(next, originalEndsMs)) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'Start and end times can’t be changed after the event has started'
+          );
+        }
+      }
+      if (req.body.participationMode !== undefined) {
+        const nextMode = req.body.participationMode || 'individual';
+        if (nextMode !== previousMode) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'Participation mode can’t be changed after the event has started'
+          );
+        }
+      }
+      if (req.body.teamSize !== undefined) {
+        const nextSize = req.body.teamSize ? Number(req.body.teamSize) : null;
+        const prevSize = previousTeamSize != null ? Number(previousTeamSize) : null;
+        if (nextSize !== prevSize) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'Team size can’t be changed after the event has started'
+          );
+        }
+      }
+      if (req.body.allowedEntryMedia !== undefined) {
+        if (!isValidAllowedMediaInput(req.body.allowedEntryMedia)) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'allowedEntryMedia must be a non-empty list of post, short, long_video, other, and/or quiz'
+          );
+        }
+        const nextMedia = normalizeAllowedMedia(req.body.allowedEntryMedia).slice().sort().join(',');
+        const prevMedia = normalizeAllowedMedia(event.allowedEntryMedia).slice().sort().join(',');
+        if (nextMedia !== prevMedia) {
+          return sendError(
+            res,
+            'VALIDATION_FAILED',
+            'Entry types can’t be changed after the event has started'
+          );
+        }
+      }
+    }
+
     const fields = [
       'title',
       'description',
@@ -3555,11 +3798,25 @@ const updateEvent = async (req, res) => {
       'templateKey',
       'registrationOpen',
       'status',
+      'rulesEnabled',
+      'rulesText',
     ];
     for (const key of fields) {
       if (req.body[key] !== undefined) {
         if (key === 'startsAt' || key === 'endsAt') {
-          event[key] = req.body[key] ? new Date(req.body[key]) : null;
+          if (eventHasStarted) {
+            // Keep originals — already validated as unchanged above.
+            continue;
+          }
+          if (!req.body[key]) {
+            event[key] = null;
+          } else {
+            const parsed = new Date(req.body[key]);
+            if (Number.isNaN(parsed.getTime())) {
+              return sendError(res, 'VALIDATION_FAILED', `${key} must be a valid date`);
+            }
+            event[key] = parsed;
+          }
         } else if (key === 'timezone') {
           event.timezone = normalizeTimeZone(req.body.timezone || event.timezone || 'UTC');
         } else if (key === 'allowedEntryMedia') {
@@ -3567,7 +3824,7 @@ const updateEvent = async (req, res) => {
             return sendError(
               res,
               'VALIDATION_FAILED',
-              'allowedEntryMedia must be a non-empty list of post, short, long_video, and/or other'
+              'allowedEntryMedia must be a non-empty list of post, short, long_video, other, and/or quiz'
             );
           }
           const resolved = normalizeAllowedMedia(req.body[key]);
@@ -3589,6 +3846,10 @@ const updateEvent = async (req, res) => {
         } else if (key === 'coverImage') {
           const nextCover = normalizeCoverImageInput(req.body.coverImage);
           if (nextCover !== undefined) event.coverImage = nextCover;
+        } else if (key === 'rulesEnabled') {
+          event.rulesEnabled = !!req.body.rulesEnabled;
+        } else if (key === 'rulesText') {
+          event.rulesText = String(req.body.rulesText || '').slice(0, 4000);
         } else if (
           key === 'entryQuotaMode' ||
           key === 'maxEntriesTotal' ||
@@ -3602,10 +3863,60 @@ const updateEvent = async (req, res) => {
     }
     if (req.body.location) event.location = req.body.location;
 
-    if (event.participationMode === 'individual') {
+    if (
+      req.body.prizesEnabled !== undefined ||
+      req.body.prizePlaces !== undefined ||
+      req.body.prizeCurrency !== undefined
+    ) {
+      const prizeSanitized = sanitizePrizeInput(
+        {
+          prizesEnabled:
+            req.body.prizesEnabled !== undefined
+              ? req.body.prizesEnabled
+              : event.prizesEnabled,
+          prizeCurrency:
+            req.body.prizeCurrency !== undefined
+              ? req.body.prizeCurrency
+              : event.prizeCurrency,
+          prizePlaces:
+            req.body.prizePlaces !== undefined ? req.body.prizePlaces : event.prizePlaces,
+        },
+        {
+          prizesEnabled: event.prizesEnabled,
+          prizeCurrency: event.prizeCurrency,
+          prizePlaces: event.prizePlaces,
+        }
+      );
+      if (!prizeSanitized.ok) {
+        return sendError(res, 'VALIDATION_FAILED', prizeSanitized.error);
+      }
+      event.prizesEnabled = prizeSanitized.value.prizesEnabled;
+      event.prizeCurrency = prizeSanitized.value.prizeCurrency;
+      event.prizePlaces = prizeSanitized.value.prizePlaces;
+    }
+
+    if (isQuizOnlyMedia(event.allowedEntryMedia)) {
+      event.participationMode = 'individual';
+      event.teamSize = null;
+      event.templateKey = 'quiz';
+    } else if (event.participationMode === 'individual') {
       event.teamSize = null;
     } else if (!event.teamSize) {
       event.teamSize = 2;
+    }
+
+    if (event.rulesEnabled && !String(event.rulesText || '').trim()) {
+      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    }
+    if (!event.rulesEnabled) {
+      event.rulesText = event.rulesText || '';
+    }
+
+    if (!event.startsAt || !event.endsAt) {
+      return sendError(res, 'VALIDATION_FAILED', 'startsAt and endsAt are required');
+    }
+    if (new Date(event.endsAt).getTime() <= new Date(event.startsAt).getTime()) {
+      return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
     }
 
     const teamCapacityError = validateTeamCapacity({
@@ -3665,6 +3976,20 @@ const updateEvent = async (req, res) => {
           },
         }
       );
+    }
+
+    // Pre-start schedule edits: drop competition overlay windows so they follow the event.
+    if (!eventHasStarted) {
+      const nextStartsMs = event.startsAt ? new Date(event.startsAt).getTime() : NaN;
+      const nextEndsMs = event.endsAt ? new Date(event.endsAt).getTime() : NaN;
+      const scheduleChanged =
+        !sameInstant(nextStartsMs, originalStartsMs) || !sameInstant(nextEndsMs, originalEndsMs);
+      if (scheduleChanged) {
+        await CommunityEventCompetition.updateOne(
+          { eventId: event._id },
+          { $set: { startsAt: null, endsAt: null } }
+        );
+      }
     }
 
     let participationReconcile = null;
@@ -3994,7 +4319,13 @@ const leaveEvent = async (req, res) => {
 const createEventTeam = async (req, res) => {
   try {
     const { eventId } = req.params;
-    const { name, expectedSize, memberIds = [] } = req.body;
+    const { name, expectedSize, memberIds = [], logo = '' } = req.body;
+    const teamLogo =
+      typeof logo === 'string' && logo.trim() && !/^https?:\/\//i.test(logo.trim())
+        ? logo.trim().slice(0, 2000)
+        : typeof logo === 'string' && /^https?:\/\//i.test(logo.trim())
+          ? logo.trim().slice(0, 2000)
+          : '';
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
     if (isEventRegistrationClosed(event)) {
@@ -4126,6 +4457,7 @@ const createEventTeam = async (req, res) => {
       eventId,
       connectPageId: event.connectPageId,
       name: teamName,
+      logo: teamLogo,
       captainId: req.user._id,
       memberIds: [req.user._id],
       expectedSize: size,
@@ -5033,23 +5365,52 @@ const upsertCompetition = async (req, res) => {
     const previousSubmissionsOpen = competition ? competition.submissionsOpen !== false : true;
     const previousEnabled = competition ? !!competition.enabled : false;
 
-    const nextRankBy = hasField('rankBy')
+    const mediaPreviewInput = hasField('allowedMedia')
+      ? body.allowedMedia
+      : competition?.allowedMedia || event.allowedEntryMedia || ALL_ENTRY_MEDIA;
+    const mediaPreview = normalizeAllowedMedia(mediaPreviewInput);
+    const quizOnlyPreview = isQuizOnlyMedia(mediaPreview);
+    const othersOnlyPreview = isOthersOnlyMedia(mediaPreview);
+
+    let nextRankBy = hasField('rankBy')
       ? body.rankBy
       : competition?.rankBy || 'likes';
-    const nextRankMode = hasField('rankMode')
+    let nextRankMode = hasField('rankMode')
       ? body.rankMode
       : competition?.rankMode || 'engagement';
-    const nextScoringSystem = hasField('scoringSystem')
+    let nextScoringSystem = hasField('scoringSystem')
       ? body.scoringSystem
       : competition?.scoringSystem || 'legacy';
+    let nextJudgeScoreMode = hasField('judgeScoreMode')
+      ? body.judgeScoreMode
+      : competition?.judgeScoreMode || 'scale_1_10';
+
+    if (quizOnlyPreview) {
+      nextScoringSystem = 'quiz';
+      nextRankMode = 'engagement';
+      nextRankBy = 'likes';
+      nextJudgeScoreMode = 'scale_1_10';
+    } else if (othersOnlyPreview) {
+      nextRankMode = 'judges';
+      nextJudgeScoreMode = 'free';
+      if (nextScoringSystem === 'quiz') nextScoringSystem = 'legacy';
+    }
+
     if (!['likes', 'views'].includes(nextRankBy)) {
       return sendError(res, 'VALIDATION_FAILED', 'rankBy must be likes or views');
     }
     if (!['engagement', 'judges', 'hybrid'].includes(nextRankMode)) {
       return sendError(res, 'VALIDATION_FAILED', 'rankMode must be engagement, judges, or hybrid');
     }
-    if (!['legacy', 'points_table'].includes(nextScoringSystem)) {
-      return sendError(res, 'VALIDATION_FAILED', 'scoringSystem must be legacy or points_table');
+    if (!['legacy', 'points_table', 'quiz'].includes(nextScoringSystem)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'scoringSystem must be legacy, points_table, or quiz'
+      );
+    }
+    if (!['scale_1_10', 'free'].includes(nextJudgeScoreMode)) {
+      return sendError(res, 'VALIDATION_FAILED', 'judgeScoreMode must be scale_1_10 or free');
     }
 
     const nextJudgeWeight = hasField('judgeWeight')
@@ -5081,7 +5442,7 @@ const upsertCompetition = async (req, res) => {
         return sendError(
           res,
           'VALIDATION_FAILED',
-          'allowedMedia must be a non-empty list of post, short, long_video, and/or other'
+          'allowedMedia must be a non-empty list of post, short, long_video, other, and/or quiz'
         );
       }
     }
@@ -5127,9 +5488,40 @@ const upsertCompetition = async (req, res) => {
       : competition
         ? competition.submissionsOpen !== false
         : true;
+    const nextRulesEnabled = hasField('rulesEnabled')
+      ? !!body.rulesEnabled
+      : competition
+        ? !!competition.rulesEnabled
+        : !!event.rulesEnabled;
     const nextRulesText = hasField('rulesText')
       ? String(body.rulesText || '').slice(0, 4000)
-      : competition?.rulesText || '';
+      : competition?.rulesText || event.rulesText || '';
+    if (nextRulesEnabled && !String(nextRulesText || '').trim()) {
+      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    }
+
+    const prizeSource = {
+      prizesEnabled: hasField('prizesEnabled')
+        ? body.prizesEnabled
+        : competition?.prizesEnabled ?? event.prizesEnabled,
+      prizeCurrency: hasField('prizeCurrency')
+        ? body.prizeCurrency
+        : competition?.prizeCurrency || event.prizeCurrency,
+      prizePlaces: hasField('prizePlaces')
+        ? body.prizePlaces
+        : competition?.prizePlaces || event.prizePlaces,
+    };
+    const prizeSanitized = sanitizePrizeInput(prizeSource, {
+      prizesEnabled: competition?.prizesEnabled ?? event.prizesEnabled,
+      prizeCurrency: competition?.prizeCurrency || event.prizeCurrency,
+      prizePlaces: competition?.prizePlaces?.length
+        ? competition.prizePlaces
+        : event.prizePlaces,
+    });
+    if (!prizeSanitized.ok) {
+      return sendError(res, 'VALIDATION_FAILED', prizeSanitized.error);
+    }
+
     const nextStartsAt = hasField('startsAt')
       ? body.startsAt
         ? new Date(body.startsAt)
@@ -5151,13 +5543,18 @@ const upsertCompetition = async (req, res) => {
         rankMode: nextRankMode,
         judgeWeight: nextJudgeWeight,
         scoringSystem: nextScoringSystem,
+        judgeScoreMode: nextJudgeScoreMode,
         pointsConfig: nextPointsConfig,
         judgeIds: resolvedJudgeIds || [],
         allowedMedia: resolvedMedia,
         entryQuotaMode: resolvedQuota.entryQuotaMode,
         maxEntriesTotal: resolvedQuota.maxEntriesTotal,
         maxEntriesByType: resolvedQuota.maxEntriesByType,
-        rulesText: nextRulesText,
+        rulesEnabled: nextRulesEnabled,
+        rulesText: nextRulesEnabled ? nextRulesText : '',
+        prizesEnabled: prizeSanitized.value.prizesEnabled,
+        prizeCurrency: prizeSanitized.value.prizeCurrency,
+        prizePlaces: prizeSanitized.value.prizePlaces,
         submissionsOpen: nextSubmissionsOpen,
         startsAt: nextStartsAt,
         endsAt: nextEndsAt,
@@ -5166,10 +5563,11 @@ const upsertCompetition = async (req, res) => {
       });
     } else {
       if (hasField('enabled')) competition.enabled = nextEnabled;
-      if (hasField('rankBy')) competition.rankBy = nextRankBy;
-      if (hasField('rankMode')) competition.rankMode = nextRankMode;
+      competition.rankBy = nextRankBy;
+      competition.rankMode = nextRankMode;
       if (hasField('judgeWeight')) competition.judgeWeight = nextJudgeWeight;
-      if (hasField('scoringSystem')) competition.scoringSystem = nextScoringSystem;
+      competition.scoringSystem = nextScoringSystem;
+      competition.judgeScoreMode = nextJudgeScoreMode;
       if (hasField('pointsConfig') || (hasField('scoringSystem') && nextScoringSystem === 'points_table')) {
         competition.pointsConfig = nextPointsConfig;
       }
@@ -5180,7 +5578,11 @@ const upsertCompetition = async (req, res) => {
         competition.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
         competition.maxEntriesByType = resolvedQuota.maxEntriesByType;
       }
-      if (hasField('rulesText')) competition.rulesText = nextRulesText;
+      competition.rulesEnabled = nextRulesEnabled;
+      competition.rulesText = nextRulesEnabled ? nextRulesText : competition.rulesText || '';
+      competition.prizesEnabled = prizeSanitized.value.prizesEnabled;
+      competition.prizeCurrency = prizeSanitized.value.prizeCurrency;
+      competition.prizePlaces = prizeSanitized.value.prizePlaces;
       if (hasField('submissionsOpen')) competition.submissionsOpen = nextSubmissionsOpen;
       if (hasField('startsAt')) competition.startsAt = nextStartsAt;
       if (hasField('endsAt')) competition.endsAt = nextEndsAt;
@@ -5189,14 +5591,28 @@ const upsertCompetition = async (req, res) => {
       await competition.save();
     }
 
-    // Keep event quota fields aligned when media/quota were part of this save
+    // Keep event fields aligned
+    let eventDirty = false;
     if (mediaTouched && resolvedQuota) {
       event.allowedEntryMedia = resolvedMedia;
       event.entryQuotaMode = resolvedQuota.entryQuotaMode;
       event.maxEntriesTotal = resolvedQuota.maxEntriesTotal;
       event.maxEntriesByType = resolvedQuota.maxEntriesByType;
-      await event.save();
+      eventDirty = true;
     }
+    if (isQuizOnlyMedia(event.allowedEntryMedia)) {
+      event.participationMode = 'individual';
+      event.teamSize = null;
+      event.templateKey = 'quiz';
+      eventDirty = true;
+    }
+    event.rulesEnabled = nextRulesEnabled;
+    event.rulesText = nextRulesEnabled ? nextRulesText : event.rulesText || '';
+    event.prizesEnabled = prizeSanitized.value.prizesEnabled;
+    event.prizeCurrency = prizeSanitized.value.prizeCurrency;
+    event.prizePlaces = prizeSanitized.value.prizePlaces;
+    eventDirty = true;
+    if (eventDirty) await event.save();
 
     if (competition.frozen) {
       // Re-saving settings must not overwrite the numbers captured at freeze time.
@@ -5543,6 +5959,90 @@ const getCompetitionLeaderboard = async (req, res) => {
       return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
     }
 
+    if ((competition.scoringSystem || 'legacy') === 'quiz') {
+      const event = await CommunityEvent.findById(eventId).lean();
+      const page = event?.connectPageId ? await loadPage(event.connectPageId) : null;
+      const attempts = await CommunityEventQuizAttempt.find({
+        eventId,
+        status: 'completed',
+      })
+        .sort({ correctCount: -1, durationMs: 1, completedAt: 1 })
+        .populate('userId', 'username fullName profilePic')
+        .lean();
+      let leaderboard = attempts.map((a, idx) => ({
+        rank: idx + 1,
+        userId: a.userId?._id || a.userId,
+        user: a.userId && typeof a.userId === 'object'
+          ? {
+              _id: a.userId._id,
+              username: a.userId.username,
+              fullName: a.userId.fullName,
+              profilePic: a.userId.profilePic || '',
+            }
+          : a.userId,
+        correctCount: a.correctCount || 0,
+        totalQuestions: a.totalQuestions || 0,
+        durationMs: a.durationMs || null,
+        quizDurationLabel:
+          a.durationMs != null
+            ? `${Math.floor(a.durationMs / 60000)}:${String(
+                Math.floor((a.durationMs % 60000) / 1000)
+              ).padStart(2, '0')}`
+            : null,
+        metric: a.correctCount || 0,
+        mode: 'individual',
+        entries: [],
+        awaitingEntry: false,
+      }));
+
+      // Show registered individuals (and complete teams) even before they finish the quiz.
+      const [activeRegs, eventTeams] = await Promise.all([
+        CommunityEventRegistration.find({ eventId, status: 'active' })
+          .populate('userId', 'fullName username profilePic')
+          .lean(),
+        CommunityEventTeam.find({
+          eventId,
+          status: { $in: ['forming', 'active'] },
+        })
+          .select('name logo memberIds captainId isComplete expectedSize pendingInviteIds status')
+          .lean(),
+      ]);
+      const completeTeams = eventTeams.filter((t) => computeTeamComplete(t));
+      const individualUsers = individualsFromActiveRegistrations(activeRegs);
+      leaderboard = mergeRosterIntoLeaderboard(
+        leaderboard,
+        { individuals: individualUsers, teams: completeTeams },
+        'quiz'
+      );
+      // mergeRosterAlready assigns finisher-only ranks via assignFinisherRanks('quiz').
+      annotateLeaderboardBoardRoles(leaderboard, event, page);
+
+      const myUid = req.user._id.toString();
+      leaderboard.forEach((row) => {
+        const uid = String(row.userId?._id || row.userId || row.user?._id || row.user || '');
+        if (uid === myUid) row.isMine = true;
+      });
+
+      return sendSuccess(res, 200, 'Leaderboard', {
+        competition: {
+          ...(competition.toObject?.() || competition),
+          scoringSystem: 'quiz',
+          prizesEnabled: competition.prizesEnabled ?? event?.prizesEnabled,
+          prizeCurrency: competition.prizeCurrency || event?.prizeCurrency || 'INR',
+          prizePlaces: competition.prizePlaces?.length
+            ? competition.prizePlaces
+            : event?.prizePlaces || [],
+          rulesEnabled: competition.rulesEnabled ?? event?.rulesEnabled,
+          rulesText: competition.rulesText || event?.rulesText || '',
+        },
+        leaderboard,
+        totalCompetitors: leaderboard.length,
+        truncated: false,
+        scoringSystem: 'quiz',
+        frozen: !!competition.frozen,
+      });
+    }
+
     // Auto-freeze after competition endsAt so display stays but metrics stop changing
     if (
       !competition.frozen &&
@@ -5642,7 +6142,7 @@ const getCompetitionLeaderboard = async (req, res) => {
         eventId,
         status: { $in: ['forming', 'active'] },
       })
-        .select('name memberIds captainId isComplete expectedSize pendingInviteIds status')
+        .select('name logo memberIds captainId isComplete expectedSize pendingInviteIds status')
         .lean(),
     ]);
     const completeTeams = eventTeams.filter((t) => computeTeamComplete(t));
@@ -5721,14 +6221,26 @@ const scoreCompetitionSubmission = async (req, res) => {
   try {
     const { eventId, submissionId } = req.params;
     const score = Number(req.body.score);
-    if (!Number.isFinite(score) || score < 1 || score > 10) {
-      return sendError(res, 'VALIDATION_FAILED', 'score must be between 1 and 10');
-    }
 
     const event = await CommunityEvent.findById(eventId);
     if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
     const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
     if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
+
+    const freeMode =
+      competition.judgeScoreMode === 'free' || isOthersOnlyMedia(competition.allowedMedia);
+    if (freeMode) {
+      if (!Number.isFinite(score) || score < 0 || score > 1_000_000) {
+        return sendError(
+          res,
+          'VALIDATION_FAILED',
+          'score must be a number between 0 and 1000000'
+        );
+      }
+    } else if (!Number.isFinite(score) || score < 1 || score > 10) {
+      return sendError(res, 'VALIDATION_FAILED', 'score must be between 1 and 10');
+    }
+
     const page = await loadPage(event.connectPageId);
     if (!canJudgeCompetition(event, competition, req.user._id, page)) {
       return sendError(
@@ -5925,29 +6437,69 @@ const publishCompetitionShowcase = async (req, res) => {
     const competition = await CommunityEventCompetition.findOne({ eventId, enabled: true });
     if (!competition) return sendError(res, 'RESOURCE_NOT_FOUND', 'Competition not found');
 
-    const activeCount = await CommunityEventSubmission.countDocuments({
-      competitionId: competition._id,
-      status: 'active',
-    });
-    if (!activeCount) {
-      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No active submissions to showcase');
-    }
+    const isQuiz = (competition.scoringSystem || 'legacy') === 'quiz';
+    let top = [];
 
-    // Freezing without snapshots made the points table read 0 likes/views afterwards.
-    await snapshotSubmissionMetrics(competition._id, { onlyMissing: !!competition.frozen });
-    if (!competition.frozen) {
-      competition.frozen = true;
-      competition.submissionsOpen = false;
-    }
+    if (isQuiz) {
+      const attempts = await CommunityEventQuizAttempt.find({
+        eventId,
+        status: 'completed',
+      })
+        .sort({ correctCount: -1, durationMs: 1, completedAt: 1 })
+        .populate('userId', 'username fullName profilePic')
+        .lean();
+      if (!attempts.length) {
+        return sendError(
+          res,
+          'BUSINESS_INVALID_OPERATION',
+          'No completed quiz attempts to showcase'
+        );
+      }
+      if (!competition.frozen) {
+        competition.frozen = true;
+        competition.submissionsOpen = false;
+      }
+      top = attempts.slice(0, limit).map((a, idx) => ({
+        submissionId: null,
+        postId: null,
+        userId: a.userId?._id || a.userId || null,
+        rank: idx + 1,
+        metric: a.correctCount || 0,
+        correctCount: a.correctCount || 0,
+        totalQuestions: a.totalQuestions || 0,
+        durationMs: a.durationMs ?? null,
+        viewPoints: 0,
+        likePoints: 0,
+        creativePoints: 0,
+        customColumnPoints: 0,
+        customBreakdown: [],
+        totalPoints: a.correctCount || 0,
+      }));
+    } else {
+      const activeCount = await CommunityEventSubmission.countDocuments({
+        competitionId: competition._id,
+        status: 'active',
+      });
+      if (!activeCount) {
+        return sendError(res, 'BUSINESS_INVALID_OPERATION', 'No active submissions to showcase');
+      }
 
-    const { ranked } = await computeCompetitionRanking(competition);
-    const top = ranked.slice(0, limit).map((r, idx) => ({
-      submissionId: r.submissionId,
-      postId: r.postId,
-      userId: r.userId || r.user?._id || r.user || null,
-      rank: idx + 1,
-      ...showcaseScoreFields(r),
-    }));
+      // Freezing without snapshots made the points table read 0 likes/views afterwards.
+      await snapshotSubmissionMetrics(competition._id, { onlyMissing: !!competition.frozen });
+      if (!competition.frozen) {
+        competition.frozen = true;
+        competition.submissionsOpen = false;
+      }
+
+      const { ranked } = await computeCompetitionRanking(competition);
+      top = ranked.slice(0, limit).map((r, idx) => ({
+        submissionId: r.submissionId,
+        postId: r.postId,
+        userId: r.userId || r.user?._id || r.user || null,
+        rank: idx + 1,
+        ...showcaseScoreFields(r),
+      }));
+    }
 
     competition.showcase = {
       publishedAt: new Date(),
@@ -6016,6 +6568,393 @@ const publishCompetitionShowcase = async (req, res) => {
   } catch (error) {
     logger.error('publishCompetitionShowcase error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to publish showcase');
+  }
+};
+
+async function resolveQuizImageUrl(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (/^https?:\/\//i.test(value)) return value;
+  try {
+    const signed = await generateSignedUrl(value, 'IMAGE');
+    return signed && /^https?:\/\//i.test(signed) ? signed : '';
+  } catch (error) {
+    logger.warn('resolveQuizImageUrl failed:', error?.message);
+    return '';
+  }
+}
+
+/** Persist a storage key or legacy https URL; never overwrite a key with a signed display URL. */
+function resolveIncomingQuizImage(q, prior) {
+  const imageKey = String(q?.imageKey || '').trim().slice(0, 2000);
+  const imageUrl = String(q?.imageUrl || '').trim().slice(0, 2000);
+  const candidate = imageKey || imageUrl;
+  if (!candidate) return '';
+  const candidateIsHttp = /^https?:\/\//i.test(candidate);
+  const priorValue = String(prior?.imageUrl || '').trim();
+  if (
+    candidateIsHttp &&
+    priorValue &&
+    !/^https?:\/\//i.test(priorValue) &&
+    (!imageKey || /^https?:\/\//i.test(imageKey))
+  ) {
+    return priorValue;
+  }
+  return candidate;
+}
+
+async function mapQuizQuestion(q, { includeCorrectKey = false, includeImageKey = false } = {}) {
+  const imageKey = String(q.imageUrl || '').trim();
+  return {
+    _id: q._id,
+    order: q.order,
+    prompt: q.prompt,
+    imageUrl: await resolveQuizImageUrl(imageKey),
+    ...(includeImageKey ? { imageKey } : {}),
+    options: q.options || [],
+    ...(includeCorrectKey ? { correctKey: q.correctKey } : {}),
+  };
+}
+
+/** Host: upload a quiz question image (before event start). */
+const uploadQuizImage = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!isQuizOnlyMedia(event.allowedEntryMedia)) {
+      return sendError(res, 'VALIDATION_FAILED', 'This event is not a quiz event');
+    }
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can upload quiz images');
+    }
+    if (new Date(event.startsAt).getTime() <= Date.now()) {
+      return sendError(res, 'VALIDATION_FAILED', 'Cannot edit questions after the event has started');
+    }
+    const file = req.file;
+    if (!file) {
+      return sendError(res, 'VALIDATION_FAILED', 'No image file provided');
+    }
+    const extension = file.originalname?.split('.').pop() || 'jpg';
+    const storageKey = buildMediaKey({
+      type: 'quiz-question',
+      userId: req.user._id.toString(),
+      entityId: String(eventId),
+      filename: file.originalname || 'quiz.jpg',
+      extension,
+    });
+    await uploadObject(file.buffer, storageKey, file.mimetype);
+    const signedUrl = await generateSignedUrl(storageKey, 'IMAGE');
+    return sendSuccess(res, 200, 'Quiz image uploaded', {
+      storageKey,
+      signedUrl: signedUrl || '',
+    });
+  } catch (error) {
+    logger.error('uploadQuizImage error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to upload quiz image');
+  }
+};
+
+/** Host: list quiz questions (includes correctKey). */
+const listQuizQuestions = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    const isHost =
+      page &&
+      (canManageCommunity(page, req.user._id) || isEventHost(event, req.user._id));
+    const questions = await CommunityEventQuizQuestion.find({ eventId })
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
+    const mapped = await Promise.all(
+      questions.map((q) =>
+        mapQuizQuestion(q, { includeCorrectKey: !!isHost, includeImageKey: !!isHost })
+      )
+    );
+    const beforeStart = new Date(event.startsAt).getTime() > Date.now();
+    return sendSuccess(res, 200, 'Quiz questions', {
+      questions: mapped,
+      canEdit: !!isHost && beforeStart,
+      canEditCorrectAnswers: !!isHost && beforeStart,
+    });
+  } catch (error) {
+    logger.error('listQuizQuestions error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load quiz questions');
+  }
+};
+
+/** Host: replace/set quiz questions (before event start). */
+const upsertQuizQuestions = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!isQuizOnlyMedia(event.allowedEntryMedia)) {
+      return sendError(res, 'VALIDATION_FAILED', 'This event is not a quiz event');
+    }
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can edit quiz questions');
+    }
+    if (new Date(event.startsAt).getTime() <= Date.now()) {
+      return sendError(res, 'VALIDATION_FAILED', 'Cannot edit questions after the event has started');
+    }
+    const raw = Array.isArray(req.body?.questions) ? req.body.questions : [];
+    if (!raw.length) {
+      return sendError(res, 'VALIDATION_FAILED', 'Add at least one quiz question');
+    }
+    const existing = await CommunityEventQuizQuestion.find({ eventId })
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
+    const existingById = new Map(existing.map((q) => [String(q._id), q]));
+    const keepIds = new Set();
+    const saved = [];
+    for (let i = 0; i < raw.length; i += 1) {
+      const q = raw[i] || {};
+      const prompt = String(q.prompt || '').trim().slice(0, 2000);
+      const options = Array.isArray(q.options)
+        ? q.options
+            .map((o, oi) => ({
+              key: String(o?.key || String.fromCharCode(65 + oi))
+                .trim()
+                .slice(0, 8),
+              text: String(o?.text || '').trim().slice(0, 500),
+            }))
+            .filter((o) => o.key && o.text)
+        : [];
+      const correctKey = String(q.correctKey || '').trim().slice(0, 8);
+      // Editable until event start (gated above). Preserve docs by id when possible.
+      const incomingId = q._id || q.id ? String(q._id || q.id) : '';
+      const prior = incomingId ? existingById.get(incomingId) : null;
+      if (incomingId && !prior) {
+        return sendError(
+          res,
+          'VALIDATION_FAILED',
+          `Question ${i + 1}: unknown question id — reload and try again`
+        );
+      }
+      if (!prompt || options.length < 2 || !options.some((o) => o.key === correctKey)) {
+        return sendError(
+          res,
+          'VALIDATION_FAILED',
+          `Question ${i + 1} needs a prompt, 2+ options, and a valid correctKey`
+        );
+      }
+      const imageUrl = resolveIncomingQuizImage(q, prior);
+      if (!imageUrl) {
+        return sendError(res, 'VALIDATION_FAILED', `Question ${i + 1} needs an image`);
+      }
+      let doc;
+      if (prior) {
+        doc = await CommunityEventQuizQuestion.findByIdAndUpdate(
+          prior._id,
+          {
+            $set: {
+              order: i,
+              prompt,
+              imageUrl,
+              options,
+              correctKey,
+            },
+          },
+          { new: true }
+        ).lean();
+        keepIds.add(String(prior._id));
+      } else {
+        doc = await CommunityEventQuizQuestion.create({
+          eventId: event._id,
+          connectPageId: event.connectPageId,
+          order: i,
+          prompt,
+          imageUrl,
+          options,
+          correctKey,
+          createdBy: req.user._id,
+        });
+        doc = doc.toObject ? doc.toObject() : doc;
+        keepIds.add(String(doc._id));
+      }
+      saved.push(doc);
+    }
+    const staleIds = existing.map((q) => q._id).filter((id) => !keepIds.has(String(id)));
+    if (staleIds.length) {
+      await CommunityEventQuizQuestion.deleteMany({ _id: { $in: staleIds } });
+    }
+    const competition = await CommunityEventCompetition.findOne({ eventId });
+    if (competition) {
+      competition.scoringSystem = 'quiz';
+      competition.allowedMedia = ['quiz'];
+      await competition.save();
+    }
+    return sendSuccess(res, 200, 'Quiz questions saved', {
+      count: saved.length,
+      questions: await Promise.all(
+        saved.map((q, i) =>
+          mapQuizQuestion({ ...q, order: i }, { includeCorrectKey: true, includeImageKey: true })
+        )
+      ),
+    });
+  } catch (error) {
+    logger.error('upsertQuizQuestions error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to save quiz questions');
+  }
+};
+
+/** Participant: start or resume quiz (questions without correctKey). */
+const startQuizAttempt = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!isQuizOnlyMedia(event.allowedEntryMedia)) {
+      return sendError(res, 'VALIDATION_FAILED', 'This event is not a quiz event');
+    }
+    const now = Date.now();
+    const start = new Date(event.startsAt).getTime();
+    const end = event.endsAt ? new Date(event.endsAt).getTime() : null;
+    if (!Number.isFinite(start) || now < start) {
+      return sendError(res, 'VALIDATION_FAILED', 'Quiz is not open yet');
+    }
+    if (end != null && now > end) {
+      return sendError(res, 'VALIDATION_FAILED', 'Quiz window has ended');
+    }
+    const reg = await CommunityEventRegistration.findOne({
+      eventId,
+      userId: req.user._id,
+      status: 'active',
+    });
+    if (!reg) {
+      return sendError(res, 'BUSINESS_RULE_VIOLATION', 'Register for the event before taking the quiz');
+    }
+    const questions = await CommunityEventQuizQuestion.find({ eventId })
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
+    if (!questions.length) {
+      return sendError(res, 'VALIDATION_FAILED', 'Quiz questions are not ready yet');
+    }
+    let attempt = await CommunityEventQuizAttempt.findOne({
+      eventId,
+      userId: req.user._id,
+    });
+    if (attempt?.status === 'completed') {
+      return sendSuccess(res, 200, 'Quiz already completed', {
+        attempt: {
+          status: 'completed',
+          correctCount: attempt.correctCount,
+          totalQuestions: attempt.totalQuestions,
+          durationMs: attempt.durationMs,
+          completedAt: attempt.completedAt,
+        },
+        questions: [],
+        alreadyCompleted: true,
+      });
+    }
+    if (!attempt) {
+      attempt = await CommunityEventQuizAttempt.create({
+        eventId,
+        connectPageId: event.connectPageId,
+        userId: req.user._id,
+        registrationId: reg._id,
+        status: 'in_progress',
+        startedAt: new Date(),
+        totalQuestions: questions.length,
+        answers: [],
+      });
+    }
+    return sendSuccess(res, 200, 'Quiz started', {
+      attempt: {
+        _id: attempt._id,
+        status: attempt.status,
+        startedAt: attempt.startedAt,
+        answeredCount: (attempt.answers || []).length,
+      },
+      questions: await Promise.all(questions.map((q) => mapQuizQuestion(q))),
+      hint: 'You can start and finish anytime between the event start and end time.',
+    });
+  } catch (error) {
+    logger.error('startQuizAttempt error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to start quiz');
+  }
+};
+
+/** Participant: submit all answers and finalize ranking metrics. */
+const submitQuizAttempt = async (req, res) => {
+  try {
+    const { eventId } = req.params;
+    const event = await CommunityEvent.findById(eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const now = Date.now();
+    const start = new Date(event.startsAt).getTime();
+    const end = event.endsAt ? new Date(event.endsAt).getTime() : null;
+    if (!Number.isFinite(start) || now < start) {
+      return sendError(res, 'VALIDATION_FAILED', 'Quiz is not open yet');
+    }
+    if (end != null && now > end) {
+      return sendError(res, 'VALIDATION_FAILED', 'Quiz window has ended');
+    }
+    const attempt = await CommunityEventQuizAttempt.findOne({
+      eventId,
+      userId: req.user._id,
+    });
+    if (!attempt) {
+      return sendError(res, 'RESOURCE_NOT_FOUND', 'Start the quiz first');
+    }
+    if (attempt.status === 'completed') {
+      return sendSuccess(res, 200, 'Quiz already completed', {
+        attempt: {
+          status: 'completed',
+          correctCount: attempt.correctCount,
+          totalQuestions: attempt.totalQuestions,
+          durationMs: attempt.durationMs,
+        },
+      });
+    }
+    const questions = await CommunityEventQuizQuestion.find({ eventId }).lean();
+    const byId = Object.fromEntries(questions.map((q) => [q._id.toString(), q]));
+    const rawAnswers = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    let correctCount = 0;
+    const answers = [];
+    for (const a of rawAnswers) {
+      const qid = String(a?.questionId || '');
+      const q = byId[qid];
+      if (!q) continue;
+      const selectedKey = String(a?.selectedKey || '').trim();
+      const correct = selectedKey === q.correctKey;
+      if (correct) correctCount += 1;
+      answers.push({
+        questionId: q._id,
+        selectedKey,
+        correct,
+        answeredAt: new Date(),
+      });
+    }
+    const completedAt = new Date();
+    const durationMs = Math.max(
+      0,
+      completedAt.getTime() - new Date(attempt.startedAt).getTime()
+    );
+    attempt.answers = answers;
+    attempt.correctCount = correctCount;
+    attempt.totalQuestions = questions.length;
+    attempt.completedAt = completedAt;
+    attempt.durationMs = durationMs;
+    attempt.status = 'completed';
+    await attempt.save();
+    return sendSuccess(res, 200, 'Quiz submitted', {
+      attempt: {
+        status: 'completed',
+        correctCount,
+        totalQuestions: questions.length,
+        durationMs,
+        completedAt,
+      },
+    });
+  } catch (error) {
+    logger.error('submitQuizAttempt error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to submit quiz');
   }
 };
 
@@ -6118,4 +7057,9 @@ module.exports = {
   setCompetitionCustomScore,
   publishCompetitionShowcase,
   getCompetitionShowcase,
+  listQuizQuestions,
+  uploadQuizImage,
+  upsertQuizQuestions,
+  startQuizAttempt,
+  submitQuizAttempt,
 };

@@ -48,7 +48,6 @@ export interface ProfilePremiumViewProps {
   onOpenMap: () => void;
   onOpenTripScore: () => void;
   onOpenJourneys: () => void;
-  onOpenConnect: () => void;
   onOpenFollowers: () => void;
   onOpenFollowing: () => void;
   onOpenChat?: () => void;
@@ -81,7 +80,6 @@ export default function ProfilePremiumView({
   onOpenMap,
   onOpenTripScore,
   onOpenJourneys,
-  onOpenConnect,
   onOpenFollowers,
   onOpenFollowing,
   onOpenChat,
@@ -232,26 +230,6 @@ export default function ProfilePremiumView({
         <View style={styles.globeContainer}>
           <RotatingGlobe locations={verifiedLocations} size={160} onPress={onOpenMap} />
         </View>
-      </View>
-
-      {/* Standalone Connect Button directly below the globe */}
-      <View style={{ alignItems: 'center', marginBottom: 24, marginTop: 15 }}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.connectButtonPill,
-            { backgroundColor: 'transparent', opacity: pressed ? 0.9 : 1 }
-          ]}
-          onPress={onOpenConnect}
-        >
-          <LinearGradient
-            colors={['#1C73B4', '#50C878']}
-            style={StyleSheet.absoluteFill}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-          />
-          <Ionicons name="people" size={18} color="#FFFFFF" style={{ marginRight: 6, zIndex: 1 }} />
-          <Text style={[styles.connectButtonText, { color: '#FFFFFF', zIndex: 1 }]}>Connect</Text>
-        </Pressable>
       </View>
 
       {/* Recent highlights */}
@@ -420,20 +398,6 @@ const styles = StyleSheet.create({
     height: 160,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  connectButtonPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-    paddingVertical: 14,
-    borderRadius: 30,
-    overflow: 'hidden',
-  },
-  connectButtonText: {
-    fontSize: 16,
-    fontWeight: '700',
-    letterSpacing: 0.3,
   },
   highlightsBlock: {
     marginBottom: 12,

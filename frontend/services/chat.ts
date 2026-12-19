@@ -66,6 +66,33 @@ export interface MessagesResponse {
   messages: ChatMessage[];
 }
 
+export interface ChatLinkPreview {
+  url: string;
+  title: string;
+  description: string;
+  image: string;
+  siteName: string;
+}
+
+const linkPreviewCache = new Map<string, ChatLinkPreview>();
+
+export const fetchChatLinkPreview = async (url: string): Promise<ChatLinkPreview | null> => {
+  const key = String(url || '').trim();
+  if (!key) return null;
+  const cached = linkPreviewCache.get(key);
+  if (cached) return cached;
+  try {
+    const response = await api.get('/api/v1/chat/link-preview', { params: { url: key } });
+    const preview = response.data?.preview as ChatLinkPreview | undefined;
+    if (!preview?.url) return null;
+    linkPreviewCache.set(key, preview);
+    return preview;
+  } catch (error: any) {
+    logger.warn('fetchChatLinkPreview', error);
+    return null;
+  }
+};
+
 /**
  * List all chats for the current user
  */

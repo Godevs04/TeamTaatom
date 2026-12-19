@@ -11,6 +11,15 @@ import toast from 'react-hot-toast'
 import { api } from '../services/api'
 import SafeComponent from './SafeComponent'
 import logger from '../utils/logger'
+import {
+  EMPTY_MAINTENANCE_SCHEDULE,
+  formatMaintenanceDate,
+  formatMaintenanceDuration,
+  getMaintenanceDurationMinutes,
+  todayInputValue,
+  toMaintenancePayload,
+  validateMaintenanceSchedule,
+} from '../utils/maintenanceWindow'
 
 // Memoized Feature Flag Card Component for performance
 const FeatureFlagCard = memo(({
@@ -272,12 +281,7 @@ const FeatureFlags = () => {
   const [selectedFlag, setSelectedFlag] = useState(null)
   const [showDetailsModal, setShowDetailsModal] = useState(false)
   const [showDowntimeModal, setShowDowntimeModal] = useState(false)
-  const [downtimeSchedule, setDowntimeSchedule] = useState({
-    reason: '',
-    scheduledDate: '',
-    scheduledTime: '',
-    duration: 30
-  })
+  const [downtimeSchedule, setDowntimeSchedule] = useState(EMPTY_MAINTENANCE_SCHEDULE)
   
   const [newFlag, setNewFlag] = useState({
     name: '',
@@ -646,17 +650,18 @@ const FeatureFlags = () => {
   }
 
   const handleScheduleDowntime = async () => {
-    if (!downtimeSchedule.reason || !downtimeSchedule.scheduledDate || !downtimeSchedule.scheduledTime || !downtimeSchedule.duration) {
-      toast.error('Please fill all fields')
+    const validationError = validateMaintenanceSchedule(downtimeSchedule)
+    if (validationError) {
+      toast.error(validationError)
       return
     }
     
     setIsLoading(true)
     try {
-      await api.post('/api/v1/superadmin/schedule-downtime', downtimeSchedule)
+      await api.post('/api/v1/superadmin/schedule-downtime', toMaintenancePayload(downtimeSchedule))
       toast.success('Downtime scheduled and notifications sent to all users')
       setShowDowntimeModal(false)
-      setDowntimeSchedule({ reason: '', scheduledDate: '', scheduledTime: '', duration: 30 })
+      setDowntimeSchedule(EMPTY_MAINTENANCE_SCHEDULE)
       await fetchFeatureFlags()
     } catch (error) {
       logger.error('Failed to schedule downtime:', error)
@@ -1099,57 +1104,81 @@ const FeatureFlags = () => {
               </p>
             </div>
             
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Scheduled Date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                className="input w-full"
-                value={downtimeSchedule.scheduledDate}
-                onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, scheduledDate: e.target.value })}
-                min={new Date().toISOString().split('T')[0]}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Start Date <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  className="input w-full"
+                  value={downtimeSchedule.startDate}
+                  onChange={(e) => {
+                    const startDate = e.target.value
+                    setDowntimeSchedule({
+                      ...downtimeSchedule,
+                      startDate,
+                      endDate: !downtimeSchedule.endDate || downtimeSchedule.endDate < startDate ? startDate : downtimeSchedule.endDate,
+                    })
+                  }}
+                  min={todayInputValue()}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Start Time <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="time"
+                  className="input w-full"
+                  value={downtimeSchedule.startTime}
+                  onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, startTime: e.target.value })}
+                />
+              </div>
             </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Scheduled Time <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="time"
-                className="input w-full"
-                value={downtimeSchedule.scheduledTime}
-                onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, scheduledTime: e.target.value })}
-              />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  End Date <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="date"
+                  className="input w-full"
+                  value={downtimeSchedule.endDate}
+                  onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, endDate: e.target.value })}
+                  min={downtimeSchedule.startDate || todayInputValue()}
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  End Time <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="time"
+                  className="input w-full"
+                  value={downtimeSchedule.endTime}
+                  onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, endTime: e.target.value })}
+                />
+              </div>
             </div>
-            
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Duration (minutes) <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="number"
-                className="input w-full"
-                min="1"
-                max="1440"
-                value={downtimeSchedule.duration}
-                onChange={(e) => setDowntimeSchedule({ ...downtimeSchedule, duration: parseInt(e.target.value) })}
-                placeholder="e.g., 30"
-              />
-              <p className="text-xs text-gray-500 mt-1">Duration in minutes (1-1440)</p>
-      </div>
 
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
               <p className="text-sm text-blue-800">
                 <strong>Preview:</strong> {downtimeSchedule.reason && `"${downtimeSchedule.reason}"`}<br/>
-                {downtimeSchedule.scheduledDate && `Scheduled for ${new Date(downtimeSchedule.scheduledDate).toLocaleDateString('en-US', {
-                  year: 'numeric',
-                  month: 'long',
-                  day: 'numeric'
-                })}`}
-                {downtimeSchedule.scheduledTime && ` at ${downtimeSchedule.scheduledTime}`}
-                {downtimeSchedule.duration && ` for ${downtimeSchedule.duration} minutes`}
+                {downtimeSchedule.startDate && downtimeSchedule.startTime && `Starts ${formatMaintenanceDate(downtimeSchedule.startDate)} at ${downtimeSchedule.startTime}`}
+                {downtimeSchedule.endDate && downtimeSchedule.endTime && (
+                  <>
+                    <br />
+                    {`Ends ${formatMaintenanceDate(downtimeSchedule.endDate)} at ${downtimeSchedule.endTime}`}
+                  </>
+                )}
+                {getMaintenanceDurationMinutes(downtimeSchedule) > 0 && (
+                  <>
+                    <br />
+                    {`Duration ${formatMaintenanceDuration(getMaintenanceDurationMinutes(downtimeSchedule))}`}
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1158,7 +1187,7 @@ const FeatureFlags = () => {
           <button
             onClick={() => {
               setShowDowntimeModal(false)
-              setDowntimeSchedule({ reason: '', scheduledDate: '', scheduledTime: '', duration: 30 })
+              setDowntimeSchedule(EMPTY_MAINTENANCE_SCHEDULE)
             }}
             className="btn btn-secondary"
           >
