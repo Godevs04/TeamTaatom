@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import { trackScreenView, trackDropOff } from '../../services/analytics';
 import { theme } from '../../constants/theme';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 // Responsive dimensions
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
@@ -117,6 +118,9 @@ export default function WelcomeOnboarding() {
           <Text style={[styles.description, { color: theme.colors.textSecondary }]}>
             {currentStepData.description}
           </Text>
+          <View style={{ alignSelf: 'stretch', marginTop: 20 }}>
+            <OnboardingSkipHint note="Every answer after this can be skipped. If you skip, you can fill languages, nationality, location, and interests later in Settings → Personal Details." />
+          </View>
         </View>
       </ScrollView>
 

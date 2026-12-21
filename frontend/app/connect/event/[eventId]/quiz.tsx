@@ -4,6 +4,7 @@ import {
   Alert,
   BackHandler,
   Image,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { requireOptionalNativeModule } from 'expo';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -31,6 +33,17 @@ import { EVENT_DARK as C, formatDurationMs } from '../../../../components/connec
 
 /** Submit slightly before endsAt — the server rejects submissions after the window closes. */
 const AUTO_SUBMIT_LEAD_MS = 2000;
+
+type NativeScreenCapture = {
+  preventScreenCapture?: () => Promise<void>;
+  allowScreenCapture?: () => Promise<void>;
+};
+
+/** Null until the app is rebuilt with the native module. A missing module must not crash the quiz. */
+const ScreenCapture =
+  Platform.OS === 'web'
+    ? null
+    : requireOptionalNativeModule<NativeScreenCapture>('ExpoScreenCapture');
 
 function formatRemaining(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -96,6 +109,7 @@ export default function ConnectEventQuizScreen() {
   const [attempt, setAttempt] = useState<QuizAttemptSummary | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
   const [index, setIndex] = useState(0);
+  const [reviewing, setReviewing] = useState(false);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [result, setResult] = useState<QuizAttemptSummary | null>(null);
   const [zoomUri, setZoomUri] = useState('');
@@ -119,6 +133,7 @@ export default function ConnectEventQuizScreen() {
     }
     setPhase('loading');
     setError(null);
+    setReviewing(false);
     try {
       const [evRes, startRes] = await Promise.all([
         getCommunityEvent(eventId).catch(() => null),
@@ -137,11 +152,16 @@ export default function ConnectEventQuizScreen() {
         try {
           const raw = await AsyncStorage.getItem(`quiz-answers:${eventId}:${startRes.attempt._id}`);
           if (raw) {
-            const saved = JSON.parse(raw) as { answers?: Record<string, string>; index?: number };
+            const saved = JSON.parse(raw) as {
+              answers?: Record<string, string>;
+              index?: number;
+              reviewing?: boolean;
+            };
             if (saved?.answers) setAnswers(saved.answers);
             if (typeof saved?.index === 'number') {
               setIndex(Math.max(0, Math.min((startRes.questions || []).length - 1, saved.index)));
             }
+            if (saved?.reviewing) setReviewing(true);
           }
         } catch {
           /* ignore */
@@ -161,8 +181,8 @@ export default function ConnectEventQuizScreen() {
   // Persist progress locally so a crash / background kill doesn't lose answers.
   useEffect(() => {
     if (!storageKey || phase !== 'running') return;
-    void AsyncStorage.setItem(storageKey, JSON.stringify({ answers, index })).catch(() => {});
-  }, [answers, index, storageKey, phase]);
+    void AsyncStorage.setItem(storageKey, JSON.stringify({ answers, index, reviewing })).catch(() => {});
+  }, [answers, index, reviewing, storageKey, phase]);
 
   const submit = useCallback(
     async (opts?: { auto?: boolean }) => {
@@ -193,6 +213,10 @@ export default function ConnectEventQuizScreen() {
   );
 
   const confirmExit = useCallback(() => {
+    if (reviewing) {
+      setReviewing(false);
+      return true;
+    }
     if (phase !== 'running') {
       router.back();
       return true;
@@ -206,12 +230,24 @@ export default function ConnectEventQuizScreen() {
       ]
     );
     return true;
-  }, [phase, router]);
+  }, [phase, reviewing, router]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener('hardwareBackPress', confirmExit);
     return () => sub.remove();
   }, [confirmExit]);
+
+  const quizActive = phase === 'running' || phase === 'submitting';
+
+  useEffect(() => {
+    if (!quizActive || !ScreenCapture?.preventScreenCapture || !ScreenCapture.allowScreenCapture) {
+      return undefined;
+    }
+    void ScreenCapture.preventScreenCapture().catch(() => {});
+    return () => {
+      void ScreenCapture.allowScreenCapture?.().catch(() => {});
+    };
+  }, [quizActive]);
 
   const endsAtMs = useMemo(() => {
     const raw = event?.endsAt;
@@ -229,16 +265,40 @@ export default function ConnectEventQuizScreen() {
     router.replace(connectEventPath(eventId, { pageId: pageId || null }) as never);
   };
 
-  const onNext = () => {
-    if (!current || !selected) return;
+  const answeredCount = questions.filter((q) => !!answers[String(q._id || '')]).length;
+  const unansweredCount = Math.max(0, total - answeredCount);
+  const firstUnanswered = questions.findIndex((q) => !answers[String(q._id || '')]);
+
+  const openQuestion = (nextIndex: number) => {
+    setReviewing(false);
+    setIndex(Math.max(0, Math.min(total - 1, nextIndex)));
+  };
+
+  const goPrevious = () => {
+    if (reviewing) {
+      setReviewing(false);
+      return;
+    }
+    setIndex((i) => Math.max(0, i - 1));
+  };
+
+  const goForward = () => {
     if (isLast) {
-      Alert.alert('Finish quiz?', 'You can’t change your answers after submitting.', [
-        { text: 'Review', style: 'cancel' },
-        { text: 'Submit', onPress: () => void submit() },
-      ]);
+      setReviewing(true);
       return;
     }
     setIndex((i) => Math.min(total - 1, i + 1));
+  };
+
+  const confirmSubmit = () => {
+    const message =
+      unansweredCount > 0
+        ? `${unansweredCount} question${unansweredCount === 1 ? '' : 's'} still unanswered. Submit anyway? You can’t change answers after submitting.`
+        : 'You can’t change your answers after submitting.';
+    Alert.alert('Submit quiz?', message, [
+      { text: 'Review', style: 'cancel', onPress: () => setReviewing(true) },
+      { text: 'Submit', onPress: () => void submit() },
+    ]);
   };
 
   const header = (
@@ -327,7 +387,109 @@ export default function ConnectEventQuizScreen() {
   }
 
   const imageUri = current?.imageUrl && /^https?:\/\//i.test(current.imageUrl) ? current.imageUrl : '';
-  const progress = total ? (index + (selected ? 1 : 0)) / total : 0;
+  const progress = total ? answeredCount / total : 0;
+
+  if (reviewing) {
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        {header}
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ padding: 16, paddingBottom: 16, gap: 14 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.progressCard}>
+            <View style={styles.progressTop}>
+              <Ionicons name="list-outline" size={20} color={C.gold} />
+              <Text style={styles.progressTitle}>Review answers</Text>
+              <RemainingTimer
+                endsAtMs={endsAtMs}
+                active={phase === 'running'}
+                onExpire={() => void submit({ auto: true })}
+              />
+            </View>
+            <Text style={styles.reviewSummary}>
+              {answeredCount} answered · {unansweredCount} yet to answer
+            </Text>
+            <Text style={styles.captureNote}>Tap a question to open it and change the answer.</Text>
+            {firstUnanswered >= 0 ? (
+              <TouchableOpacity
+                onPress={() => openQuestion(firstUnanswered)}
+                accessibilityRole="button"
+                accessibilityLabel="Go to first unanswered question"
+              >
+                <Text style={styles.reviewLink}>Go to first unanswered</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <View style={styles.reviewGrid}>
+            {questions.map((q, questionIndex) => {
+              const filled = !!answers[String(q._id || '')];
+              const currentCell = questionIndex === index;
+              return (
+                <TouchableOpacity
+                  key={String(q._id || questionIndex)}
+                  onPress={() => openQuestion(questionIndex)}
+                  style={[
+                    styles.reviewCell,
+                    filled ? styles.reviewCellOn : styles.reviewCellOff,
+                    currentCell ? styles.reviewCellCurrent : null,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Question ${questionIndex + 1}, ${filled ? 'answered' : 'not answered'}${currentCell ? ', current' : ''}`}
+                >
+                  <Text style={[styles.reviewCellText, filled ? styles.reviewCellTextOn : null]}>
+                    {questionIndex + 1}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.legendRow}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.reviewCellOn]} />
+              <Text style={styles.legendText}>Answered</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, styles.reviewCellOff]} />
+              <Text style={styles.legendText}>Yet to answer</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => setReviewing(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Back to current question"
+          >
+            <Text style={[styles.reviewLink, { textAlign: 'center' }]}>Back to question {index + 1}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.88}
+            onPress={confirmSubmit}
+            disabled={phase === 'submitting'}
+            accessibilityRole="button"
+          >
+            <LinearGradient
+              colors={['#16A34A', '#059669']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.nextBtn}
+            >
+              {phase === 'submitting' ? <ActivityIndicator color="#fff" /> : null}
+              <Text style={styles.nextText}>Submit quiz</Text>
+              <Ionicons name="checkmark" size={18} color="#fff" />
+            </LinearGradient>
+          </TouchableOpacity>
+        </ScrollView>
+        <View style={[styles.bannerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
+          <QuizBannerAds />
+        </View>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -357,6 +519,19 @@ export default function ConnectEventQuizScreen() {
               style={[styles.fill, { width: `${Math.round(progress * 100)}%` }]}
             />
           </View>
+          <View style={styles.progressMeta}>
+            <Text style={styles.captureNote}>
+              {answeredCount} answered · {unansweredCount} yet to answer
+            </Text>
+            <TouchableOpacity onPress={() => setReviewing(true)} accessibilityRole="button">
+              <Text style={styles.reviewLink}>Review</Text>
+            </TouchableOpacity>
+          </View>
+          <Text style={styles.captureNote}>
+            {ScreenCapture?.preventScreenCapture
+              ? 'Screenshots are off while this quiz is open.'
+              : 'Keep this quiz on screen until you submit.'}
+          </Text>
         </View>
 
         {imageUri ? (
@@ -408,24 +583,37 @@ export default function ConnectEventQuizScreen() {
           })}
         </View>
 
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={onNext}
-          disabled={!selected || phase === 'submitting'}
-          style={{ opacity: !selected ? 0.5 : 1 }}
-          accessibilityRole="button"
-        >
-          <LinearGradient
-            colors={['#16A34A', '#059669']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 0 }}
-            style={styles.nextBtn}
+        <View style={styles.navRow}>
+          <TouchableOpacity
+            onPress={goPrevious}
+            disabled={index === 0 || phase === 'submitting'}
+            style={[styles.navBtn, index === 0 ? styles.navBtnDisabled : null]}
+            accessibilityRole="button"
+            accessibilityLabel="Previous question"
           >
-            {phase === 'submitting' ? <ActivityIndicator color="#fff" /> : null}
-            <Text style={styles.nextText}>{isLast ? 'Finish Quiz' : 'Next Question'}</Text>
-            <Ionicons name={isLast ? 'checkmark' : 'chevron-forward'} size={18} color="#fff" />
-          </LinearGradient>
-        </TouchableOpacity>
+            <Ionicons name="chevron-back" size={18} color="#fff" />
+            <Text style={styles.navBtnText}>Back</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={goForward}
+            disabled={phase === 'submitting'}
+            style={styles.navBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Skip question"
+          >
+            <Text style={styles.navBtnText}>Skip</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={goForward}
+            disabled={!selected || phase === 'submitting'}
+            style={[styles.navNext, !selected ? styles.navBtnDisabled : null]}
+            accessibilityRole="button"
+            accessibilityLabel={isLast ? 'Review answers' : 'Next question'}
+          >
+            <Text style={styles.navNextText}>{isLast ? 'Review' : 'Next'}</Text>
+            <Ionicons name="chevron-forward" size={18} color="#042F2E" />
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       <View style={[styles.bannerWrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
@@ -492,6 +680,54 @@ const styles = StyleSheet.create({
   },
   progressTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progressTitle: { color: '#fff', fontWeight: '800', fontSize: 14, flex: 1 },
+  captureNote: { color: '#CFE9DD', fontSize: 11, fontWeight: '600' },
+  progressMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  reviewLink: { color: C.green, fontSize: 12, fontWeight: '800' },
+  reviewSummary: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  reviewGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  reviewCell: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+  },
+  reviewCellOn: { backgroundColor: 'rgba(34,226,122,0.2)', borderColor: C.green },
+  reviewCellOff: { backgroundColor: 'rgba(245,200,75,0.12)', borderColor: 'rgba(245,200,75,0.55)' },
+  reviewCellCurrent: { borderWidth: 2, borderColor: '#fff' },
+  reviewCellText: { color: '#F5C84B', fontWeight: '800', fontSize: 15 },
+  reviewCellTextOn: { color: '#fff' },
+  legendRow: { flexDirection: 'row', gap: 16 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 12, height: 12, borderRadius: 4, borderWidth: 1 },
+  legendText: { color: C.muted, fontSize: 12, fontWeight: '600' },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  navBtn: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: C.hairline,
+  },
+  navBtnDisabled: { opacity: 0.4 },
+  navBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
+  navNext: {
+    flex: 1,
+    minHeight: 48,
+    borderRadius: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    backgroundColor: C.green,
+  },
+  navNextText: { color: '#042F2E', fontWeight: '800', fontSize: 15 },
   timerPill: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   timerText: { color: C.green, fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
   track: {

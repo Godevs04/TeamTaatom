@@ -208,12 +208,12 @@ router.get('/suggested-users', authMiddleware, getSuggestedUsers);
  *                 items:
  *                   type: string
  *                 maxItems: 20
- *                 description: Languages the user speaks
+ *                 description: Languages the user speaks. An empty list is allowed when the user skips this step.
  *                 example: ["english", "hindi", "spanish"]
  *               nationality:
  *                 type: string
  *                 maxLength: 100
- *                 description: Country or nationality label
+ *                 description: Country or nationality label. An empty string is allowed when the user skips this step.
  *                 example: "India"
  *     responses:
  *       200:

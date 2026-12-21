@@ -31,6 +31,7 @@ import {
   CurrencyConfig,
 } from '../../services/connect';
 import logger from '../../utils/logger';
+import { pickCroppedImage } from '../../utils/pickCroppedImage';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SUBSCRIPTION_COMING_SOON } from '../../constants/featureFlags';
 
@@ -162,15 +163,11 @@ export default function CreateConnectPageScreen() {
         Alert.alert('Permission Denied', 'We need gallery access to pick an image.');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
-        mediaTypes: ['images'],
-        allowsEditing: true,
+      const asset = await pickCroppedImage({
         aspect: type === 'profile' ? [1, 1] : [16, 9],
         quality: 0.8,
       });
-      if (!result.canceled && result.assets[0]) {
-        const asset = result.assets[0];
+      if (asset) {
         const imageData = {
           uri: asset.uri,
           type: asset.mimeType || 'image/jpeg',

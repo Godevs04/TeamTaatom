@@ -10,6 +10,7 @@ import api from '../../services/api';
 import { trackScreenView, trackFeatureUsage, trackDropOff } from '../../services/analytics';
 import { theme } from '../../constants/theme';
 import logger from '../../utils/logger';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 // Responsive dimensions
 const { width: screenWidth } = Dimensions.get('window');
@@ -103,8 +104,9 @@ export default function InterestsOnboarding() {
             What interests you?
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            Select a few to personalize your feed
+            Optional — select a few to personalize your feed
           </Text>
+          <OnboardingSkipHint current="interests" />
         </View>
 
         <View style={styles.interestsGrid}>

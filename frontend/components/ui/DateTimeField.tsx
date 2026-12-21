@@ -27,6 +27,8 @@ type Props = {
   maximumDate?: Date;
   placeholder?: string;
   disabled?: boolean;
+  /** Hex brand color (e.g. emerald for event sheets). Defaults to theme primary. */
+  accentColor?: string;
 };
 
 function formatDisplay(value: Date | null, mode: Mode): string {
@@ -64,11 +66,12 @@ export default function DateTimeField({
   maximumDate,
   placeholder,
   disabled = false,
+  accentColor,
 }: Props) {
   const { theme, isDark } = useTheme();
   const ink = theme.colors.text;
   const muted = theme.colors.textSecondary;
-  const accent = theme.colors.primary;
+  const accent = accentColor || theme.colors.primary;
   const hairline = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
   const surface = isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)';
 
@@ -161,7 +164,11 @@ export default function DateTimeField({
           style={[
             styles.iconWrap,
             {
-              backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.1)',
+              backgroundColor: accentColor
+                ? `${accentColor}1F`
+                : isDark
+                  ? 'rgba(56,189,248,0.14)'
+                  : 'rgba(28,115,180,0.1)',
             },
           ]}
         >

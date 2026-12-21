@@ -1454,7 +1454,8 @@
  *     summary: Start or resume a quiz attempt
  *     description: |
  *       Registered participants may start anytime after startsAt and before endsAt.
- *       Returns questions without correctKey.
+ *       Returns questions without correctKey, shuffled per participant.
+ *       The same attempt keeps that order if the quiz is resumed.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []

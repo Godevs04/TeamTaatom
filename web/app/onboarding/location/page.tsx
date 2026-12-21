@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { saveProfileLocation } from "@/lib/api";
 import { MapPin } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 function formatGeocoded(parts: {
   city?: string | null;
@@ -78,6 +79,7 @@ export default function OnboardingLocationPage() {
       <p className="mt-2 text-sm text-slate-600">
         Optional — helps us show nearby places and connect you with travelers in your area.
       </p>
+      <OnboardingSkipHint current="location" />
 
       <div className="mt-8 flex justify-center">
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10">

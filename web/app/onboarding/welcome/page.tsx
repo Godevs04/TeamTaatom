@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Globe2, Camera, Users } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 const steps = [
   {
@@ -68,6 +69,8 @@ export default function OnboardingWelcomePage() {
           </div>
         </motion.div>
       </AnimatePresence>
+
+      <OnboardingSkipHint note="Every answer after this can be skipped. If you skip, you can fill languages, nationality, location, and interests later in Settings → Profile." />
 
       <div className="mt-8 flex justify-center gap-2">
         {steps.map((_, i) => (

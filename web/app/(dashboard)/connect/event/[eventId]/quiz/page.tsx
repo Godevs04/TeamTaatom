@@ -90,6 +90,7 @@ export default function ConnectEventQuizPage() {
   const [attempt, setAttempt] = React.useState<QuizAttemptSummary | null>(null);
   const [questions, setQuestions] = React.useState<QuizQuestion[]>([]);
   const [index, setIndex] = React.useState(0);
+  const [reviewing, setReviewing] = React.useState(false);
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const [result, setResult] = React.useState<QuizAttemptSummary | null>(null);
   const [zoomSrc, setZoomSrc] = React.useState("");
@@ -114,6 +115,7 @@ export default function ConnectEventQuizPage() {
     }
     setPhase("loading");
     setError(null);
+    setReviewing(false);
     try {
       const [evRes, startRes] = await Promise.all([
         getCommunityEvent(eventId).catch(() => null),
@@ -135,11 +137,16 @@ export default function ConnectEventQuizPage() {
             `quiz-answers:${eventId}:${startRes.attempt._id}`
           );
           if (raw) {
-            const saved = JSON.parse(raw) as { answers?: Record<string, string>; index?: number };
+            const saved = JSON.parse(raw) as {
+              answers?: Record<string, string>;
+              index?: number;
+              reviewing?: boolean;
+            };
             if (saved?.answers) setAnswers(saved.answers);
             if (typeof saved?.index === "number") {
               setIndex(Math.max(0, Math.min(qs.length - 1, saved.index)));
             }
+            if (saved?.reviewing) setReviewing(true);
           }
         } catch {
           /* ignore */
@@ -160,11 +167,11 @@ export default function ConnectEventQuizPage() {
   React.useEffect(() => {
     if (!storageKey || phase !== "running") return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({ answers, index }));
+      window.localStorage.setItem(storageKey, JSON.stringify({ answers, index, reviewing }));
     } catch {
       /* storage unavailable */
     }
-  }, [answers, index, storageKey, phase]);
+  }, [answers, index, reviewing, storageKey, phase]);
 
   // Warn before closing the tab while the quiz is running.
   React.useEffect(() => {
@@ -176,6 +183,35 @@ export default function ConnectEventQuizPage() {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [phase]);
+
+  const quizActive = phase === "running" || phase === "submitting";
+  const [quizObscured, setQuizObscured] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!quizActive) {
+      setQuizObscured(false);
+      return undefined;
+    }
+    const syncVisibility = () => setQuizObscured(document.visibilityState !== "visible");
+    const blockContextMenu = (event: MouseEvent) => event.preventDefault();
+    const blockPrint = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") {
+        event.preventDefault();
+      }
+    };
+    syncVisibility();
+    document.addEventListener("visibilitychange", syncVisibility);
+    document.addEventListener("contextmenu", blockContextMenu);
+    window.addEventListener("keydown", blockPrint);
+    const previousUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+    return () => {
+      document.removeEventListener("visibilitychange", syncVisibility);
+      document.removeEventListener("contextmenu", blockContextMenu);
+      window.removeEventListener("keydown", blockPrint);
+      document.body.style.userSelect = previousUserSelect;
+    };
+  }, [quizActive]);
 
   const submit = React.useCallback(
     async (opts?: { auto?: boolean }) => {
@@ -219,6 +255,10 @@ export default function ConnectEventQuizPage() {
   );
 
   const confirmExit = async () => {
+    if (reviewing) {
+      setReviewing(false);
+      return;
+    }
     if (phase !== "running") {
       router.back();
       return;
@@ -244,20 +284,44 @@ export default function ConnectEventQuizPage() {
   const selected = current ? answers[String(current._id || "")] : undefined;
   const isLast = index >= total - 1;
 
-  const onNext = async () => {
-    if (!current || !selected) return;
+  const answeredCount = questions.filter((q) => !!answers[String(q._id || "")]).length;
+  const unansweredCount = Math.max(0, total - answeredCount);
+  const firstUnanswered = questions.findIndex((q) => !answers[String(q._id || "")]);
+
+  const openQuestion = (nextIndex: number) => {
+    setReviewing(false);
+    setIndex(Math.max(0, Math.min(total - 1, nextIndex)));
+  };
+
+  const goPrevious = () => {
+    if (reviewing) {
+      setReviewing(false);
+      return;
+    }
+    setIndex((i) => Math.max(0, i - 1));
+  };
+
+  const goForward = () => {
     if (isLast) {
-      const ok = await confirm({
-        title: "Finish quiz?",
-        description: "You can’t change your answers after submitting.",
-        confirmText: "Submit",
-        cancelText: "Review",
-        variant: "warning",
-      });
-      if (ok) void submit();
+      setReviewing(true);
       return;
     }
     setIndex((i) => Math.min(total - 1, i + 1));
+  };
+
+  const confirmSubmit = async () => {
+    const ok = await confirm({
+      title: "Submit quiz?",
+      description:
+        unansweredCount > 0
+          ? `${unansweredCount} question${unansweredCount === 1 ? "" : "s"} still unanswered. You can’t change answers after submitting.`
+          : "You can’t change your answers after submitting.",
+      confirmText: "Submit",
+      cancelText: "Review",
+      variant: "warning",
+    });
+    if (ok) void submit();
+    else setReviewing(true);
   };
 
   const header = (
@@ -353,7 +417,97 @@ export default function ConnectEventQuizPage() {
     current?.imageUrl && /^https?:\/\//i.test(current.imageUrl)
       ? optimizeMediaUrl(current.imageUrl, { width: 900, quality: 80 })
       : "";
-  const progress = total ? ((index + (selected ? 1 : 0)) / total) * 100 : 0;
+  const progress = total ? (answeredCount / total) * 100 : 0;
+
+  if (reviewing) {
+    return shell(
+      <>
+        <div className="space-y-2 px-4 pb-3">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-extrabold text-white">Review answers</span>
+            <RemainingTimer endsAtMs={endsAtMs} onExpire={autoSubmit} active={phase === "running"} />
+          </div>
+          <p className="text-sm font-semibold text-white">
+            {answeredCount} answered · {unansweredCount} yet to answer
+          </p>
+          <p className="text-[11px] font-semibold text-[#94A9A4]">
+            Tap a question to open it and change the answer.
+          </p>
+        </div>
+        <div className="flex-1 overflow-y-auto px-4 pb-4">
+          {quizObscured ? (
+            <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-white/10 bg-black/40 px-6 text-center text-sm font-semibold text-white">
+              Quiz content is hidden while this page is not visible.
+            </div>
+          ) : (
+            <>
+              {firstUnanswered >= 0 ? (
+                <button
+                  type="button"
+                  onClick={() => openQuestion(firstUnanswered)}
+                  className="mb-3 text-xs font-extrabold text-[#50C878]"
+                >
+                  Go to first unanswered
+                </button>
+              ) : null}
+              <div className="grid grid-cols-5 gap-2 sm:grid-cols-6">
+                {questions.map((q, questionIndex) => {
+                  const filled = !!answers[String(q._id || "")];
+                  const currentCell = questionIndex === index;
+                  return (
+                    <button
+                      key={String(q._id || questionIndex)}
+                      type="button"
+                      onClick={() => openQuestion(questionIndex)}
+                      aria-label={`Question ${questionIndex + 1}, ${filled ? "answered" : "not answered"}${currentCell ? ", current" : ""}`}
+                      className={cn(
+                        "flex h-12 items-center justify-center rounded-2xl border text-sm font-extrabold",
+                        filled
+                          ? "border-[#50C878] bg-[#50C878]/20 text-white"
+                          : "border-[#F5C84B]/60 bg-[#F5C84B]/10 text-[#F5C84B]",
+                        currentCell ? "ring-2 ring-white" : null
+                      )}
+                    >
+                      {questionIndex + 1}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="mt-4 flex gap-4 text-xs font-semibold text-[#94A9A4]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-[#50C878]" />
+                  Answered
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-3 w-3 rounded bg-[#F5C84B]" />
+                  Yet to answer
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewing(false)}
+                className="mt-4 w-full text-center text-xs font-extrabold text-[#50C878]"
+              >
+                Back to question {index + 1}
+              </button>
+            </>
+          )}
+        </div>
+        <div className="space-y-3 border-t border-white/10 px-4 pb-4 pt-3">
+          <button
+            type="button"
+            onClick={() => void confirmSubmit()}
+            disabled={phase === "submitting" || quizObscured}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-extrabold text-[#042F2E] disabled:opacity-50"
+          >
+            {phase === "submitting" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Submit quiz
+          </button>
+          <QuizBannerAds />
+        </div>
+      </>
+    );
+  }
 
   return shell(
     <>
@@ -371,10 +525,29 @@ export default function ConnectEventQuizPage() {
             style={{ width: `${progress}%` }}
           />
         </div>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] font-semibold text-[#94A9A4]">
+            {answeredCount} answered · {unansweredCount} yet to answer
+          </p>
+          <button
+            type="button"
+            onClick={() => setReviewing(true)}
+            className="text-xs font-extrabold text-[#50C878]"
+          >
+            Review
+          </button>
+        </div>
+        <p className="text-[11px] font-semibold text-[#94A9A4]">
+          Keep this quiz on screen. Questions hide if you leave this page.
+        </p>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 pb-4">
-        {current ? (
+      <div className="relative flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+        {quizObscured ? (
+          <div className="flex min-h-[240px] items-center justify-center rounded-2xl border border-white/10 bg-black/40 px-6 text-center text-sm font-semibold text-white">
+            Quiz content is hidden while this page is not visible.
+          </div>
+        ) : current ? (
           <>
             {imageUri ? (
               <button
@@ -437,15 +610,32 @@ export default function ConnectEventQuizPage() {
       </div>
 
       <div className="space-y-3 border-t border-white/10 px-4 pb-4 pt-3">
-        <button
-          type="button"
-          onClick={() => void onNext()}
-          disabled={!selected || phase === "submitting"}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-extrabold text-[#042F2E] disabled:opacity-50"
-        >
-          {phase === "submitting" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          {isLast ? "Finish Quiz" : "Next"}
-        </button>
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={goPrevious}
+            disabled={index === 0 || phase === "submitting"}
+            className="flex h-12 items-center justify-center rounded-full border border-white/15 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            Back
+          </button>
+          <button
+            type="button"
+            onClick={goForward}
+            disabled={phase === "submitting"}
+            className="flex h-12 items-center justify-center rounded-full border border-white/15 text-sm font-extrabold text-white disabled:opacity-40"
+          >
+            Skip
+          </button>
+          <button
+            type="button"
+            onClick={goForward}
+            disabled={!selected || phase === "submitting"}
+            className="flex h-12 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#042F2E] disabled:opacity-40"
+          >
+            {isLast ? "Review" : "Next"}
+          </button>
+        </div>
         {/* Isolated + memoised: rotating banners never re-render the quiz above. */}
         <QuizBannerAds />
       </div>

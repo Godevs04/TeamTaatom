@@ -106,6 +106,113 @@ function validateTeamCapacity({ participationMode, maxParticipants, teamSize }) 
   return null;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Event form validation (mirrored by frontend/utils/eventValidation.ts */
+/* and web/lib/event-validation.ts — keep the limits identical)         */
+/* ------------------------------------------------------------------ */
+
+const EVENT_LIMITS = {
+  TITLE_MIN: 3,
+  TITLE_MAX: 120,
+  DESCRIPTION_MAX: 2000,
+  LOCATION_MAX: 200,
+  MAX_PARTICIPANTS_MAX: 100000,
+  MAX_DURATION_DAYS: 365,
+  MAX_ADVANCE_DAYS: 730,
+};
+
+/** Count letters/digits in any script — punctuation-only input like ",;" has none. */
+function countAlphanumeric(value) {
+  const m = String(value || '').match(/[\p{L}\p{N}]/gu);
+  return m ? m.length : 0;
+}
+
+/** Trim and collapse runs of whitespace. */
+function collapseWhitespace(value) {
+  return String(value == null ? '' : value).replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * @returns {{ ok: true, value: string } | { ok: false, error: string }}
+ */
+function validateEventTitle(raw) {
+  const value = collapseWhitespace(raw);
+  if (!value) return { ok: false, error: 'Event title is required' };
+  if (value.length < EVENT_LIMITS.TITLE_MIN) {
+    return { ok: false, error: `Event title must be at least ${EVENT_LIMITS.TITLE_MIN} characters` };
+  }
+  if (value.length > EVENT_LIMITS.TITLE_MAX) {
+    return { ok: false, error: `Event title can be at most ${EVENT_LIMITS.TITLE_MAX} characters` };
+  }
+  if (countAlphanumeric(value) < 2) {
+    return { ok: false, error: 'Event title must contain letters or numbers, not just symbols' };
+  }
+  return { ok: true, value };
+}
+
+/** Optional free text (description / venue): empty is fine, symbols-only is not. */
+function validateOptionalEventText(raw, { label, max }) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (!value) return { ok: true, value: '' };
+  if (value.length > max) return { ok: false, error: `${label} can be at most ${max} characters` };
+  if (countAlphanumeric(value) < 1) {
+    return { ok: false, error: `${label} must contain letters or numbers, not just symbols` };
+  }
+  return { ok: true, value };
+}
+
+const validateEventDescription = (raw) =>
+  validateOptionalEventText(raw, { label: 'Description', max: EVENT_LIMITS.DESCRIPTION_MAX });
+const validateEventLocation = (raw) =>
+  validateOptionalEventText(raw, { label: 'Venue or address', max: EVENT_LIMITS.LOCATION_MAX });
+
+/** Blank → unlimited (null). Otherwise a whole number from 1 to 100,000. */
+function validateMaxParticipantsInput(raw) {
+  if (raw == null || raw === '' || (typeof raw === 'string' && !raw.trim())) {
+    return { ok: true, value: null };
+  }
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 1) {
+    return { ok: false, error: 'Max participants must be a whole number of 1 or more' };
+  }
+  if (n > EVENT_LIMITS.MAX_PARTICIPANTS_MAX) {
+    return {
+      ok: false,
+      error: `Max participants can be at most ${EVENT_LIMITS.MAX_PARTICIPANTS_MAX.toLocaleString('en-US')}`,
+    };
+  }
+  return { ok: true, value: n };
+}
+
+/** Rules text must say something real when the Rules option is on. */
+function validateEventRulesText(raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (!value) return { ok: false, error: 'Rules text is required when rules are enabled' };
+  if (countAlphanumeric(value) < 3) {
+    return { ok: false, error: 'Rules need real text, not just symbols' };
+  }
+  return { ok: true, value: value.slice(0, 4000) };
+}
+
+/**
+ * Sanity limits on the schedule (ordering/future checks stay with the callers).
+ * @returns {string|null} error message
+ */
+function validateEventScheduleBounds(startsAt, endsAt, now = Date.now()) {
+  const s = new Date(startsAt).getTime();
+  const e = new Date(endsAt).getTime();
+  if (!Number.isFinite(s) || !Number.isFinite(e)) return 'startsAt and endsAt must be valid dates';
+  const DAY = 24 * 60 * 60 * 1000;
+  if (e - s > EVENT_LIMITS.MAX_DURATION_DAYS * DAY) {
+    return `An event can last at most ${EVENT_LIMITS.MAX_DURATION_DAYS} days`;
+  }
+  if (s - now > EVENT_LIMITS.MAX_ADVANCE_DAYS * DAY) {
+    return 'Start time can be at most 2 years from now';
+  }
+  return null;
+}
+
 /**
  * Normalize a captain-chosen team name. Empty string means invalid / missing.
  * @param {unknown} name
@@ -428,6 +535,13 @@ module.exports = {
   isTeamRosterComplete,
   evaluateEntryQuotaGate,
   validateTeamCapacity,
+  EVENT_LIMITS,
+  validateEventTitle,
+  validateEventDescription,
+  validateEventLocation,
+  validateMaxParticipantsInput,
+  validateEventRulesText,
+  validateEventScheduleBounds,
   normalizeTeamName,
   resolveRequiredTeamSize,
   validateCreateEventTeamPayload,

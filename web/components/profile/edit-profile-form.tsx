@@ -14,6 +14,8 @@ import { LanguagePicker } from "./language-picker";
 import { NationalityPicker } from "./nationality-picker";
 import type { ProfileImage, User } from "../../types/user";
 import { PROFILE_IMAGES_MAX } from "../../lib/profile-images";
+import { ONBOARDING_INTERESTS } from "../../lib/onboarding-options";
+import { cn } from "../../lib/utils";
 
 /** Gallery entry: an already-saved photo (existingId) or a newly picked local file. */
 type GalleryItem = { key: string; url: string; existingId?: string; file?: File };
@@ -36,6 +38,7 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
   const [nationality, setNationality] = React.useState(user.nationality ?? "");
   const [currentLocation, setCurrentLocation] = React.useState(user.currentLocation ?? "");
   const [languagesKnown, setLanguagesKnown] = React.useState<string[]>(user.languagesKnown ?? []);
+  const [interests, setInterests] = React.useState<string[]>(user.interests ?? []);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [pendingFile, setPendingFile] = React.useState<File | null>(null);
   const [cropSrc, setCropSrc] = React.useState<string | null>(null);
@@ -55,7 +58,8 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
     setNationality(user.nationality ?? "");
     setCurrentLocation(user.currentLocation ?? "");
     setLanguagesKnown(user.languagesKnown ?? []);
-  }, [user._id, user.fullName, user.bio, user.nationality, user.currentLocation, user.languagesKnown]);
+    setInterests(user.interests ?? []);
+  }, [user._id, user.fullName, user.bio, user.nationality, user.currentLocation, user.languagesKnown, user.interests]);
 
   React.useEffect(() => {
     return () => {
@@ -154,6 +158,7 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
       fd.append("nationality", nationality.trim());
       fd.append("currentLocation", currentLocation.trim());
       fd.append("languagesKnown", JSON.stringify(languagesKnown));
+      fd.append("interests", JSON.stringify(interests));
       if (pendingFile) fd.append("profilePic", pendingFile);
       if (galleryChanged) {
         // Kept photo ids in display order, then new files appended (backend profileController.updateProfile).
@@ -310,6 +315,40 @@ export function EditProfileForm({ user }: EditProfileFormProps) {
           <div>
             <p className="mb-1.5 text-sm font-medium text-foreground">Languages you speak</p>
             <LanguagePicker key={user._id} value={languagesKnown} onChange={setLanguagesKnown} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-sm font-medium text-foreground">Travel interests</p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              Add anything you skipped during onboarding. These help personalize your feed.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {ONBOARDING_INTERESTS.map((item) => {
+                const on = interests.includes(item.id) || interests.includes(item.label);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      setInterests((prev) => {
+                        const selected = prev.includes(item.id) || prev.includes(item.label);
+                        if (selected) {
+                          return prev.filter((value) => value !== item.id && value !== item.label);
+                        }
+                        return [...prev.filter((value) => value !== item.label), item.id];
+                      })
+                    }
+                    className={cn(
+                      "rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors",
+                      on
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-slate-200 bg-slate-50/80 text-slate-800 hover:border-slate-300"
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 

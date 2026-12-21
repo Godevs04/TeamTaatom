@@ -41,6 +41,7 @@ import { confirmAction, confirmDestructive } from '../../utils/confirmDestructiv
 import { optimizeCloudinaryUrl } from '../../utils/imageCache';
 import { sanitizeErrorForDisplay } from '../../utils/errorSanitizer';
 import ThreeDotMenu from '../../components/ThreeDotMenu';
+import { pickCroppedImage } from '../../utils/pickCroppedImage';
 
 type GroupRole = 'owner' | 'admin' | 'member' | 'pending_admin';
 
@@ -205,15 +206,8 @@ export default function GroupInfoScreen() {
         Alert.alert('Permission needed', 'Allow photo library access to change the group photo.');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.85,
-      });
-      if (result.canceled || !result.assets?.[0]) return;
-      const asset = result.assets[0];
+      const asset = await pickCroppedImage({ aspect: [1, 1] });
+      if (!asset) return;
       setAvatarBusy(true);
       await updateConnectPage(pageId, {
         profileImageFile: {

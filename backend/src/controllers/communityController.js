@@ -26,6 +26,7 @@ const {
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
 const { uploadObject, buildMediaKey } = require('../services/storage');
+const { resolveQuestionOrder, orderQuestions } = require('../utils/quizQuestionOrder');
 const {
   normalizeEntryQuota,
   ENTRY_MEDIA_KINDS,
@@ -51,6 +52,12 @@ const {
   validateReplaceTeamInvitesPayload,
   resolveMyEventRegistrationFlags,
   isTeamRosterComplete,
+  validateEventTitle,
+  validateEventDescription,
+  validateEventLocation,
+  validateMaxParticipantsInput,
+  validateEventRulesText,
+  validateEventScheduleBounds,
 } = require('../utils/communityLimits');
 
 async function loadPage(pageId) {
@@ -3321,14 +3328,14 @@ const createEvent = async (req, res) => {
     }
 
     const {
-      title,
-      description = '',
+      title: titleRaw,
+      description: descriptionRaw = '',
       startsAt,
       endsAt = null,
       timezone = null,
       location = {},
       coverImage = '',
-      maxParticipants = null,
+      maxParticipants: maxParticipantsRaw = null,
       teamSize = null,
       visibility = 'members',
       participationMode = 'individual',
@@ -3350,9 +3357,23 @@ const createEvent = async (req, res) => {
       idempotencyKeyRaw || req.get('Idempotency-Key')
     );
 
-    if (!title || !startsAt || !endsAt) {
+    if (!titleRaw || !startsAt || !endsAt) {
       return sendError(res, 'VALIDATION_FAILED', 'title, startsAt, and endsAt are required');
     }
+    // Validate free-text + capacity BEFORE any chat rooms are created (no orphan rooms on bad input).
+    const titleCheck = validateEventTitle(titleRaw);
+    if (!titleCheck.ok) return sendError(res, 'VALIDATION_FAILED', titleCheck.error);
+    const descriptionCheck = validateEventDescription(descriptionRaw);
+    if (!descriptionCheck.ok) return sendError(res, 'VALIDATION_FAILED', descriptionCheck.error);
+    const locationCheck = validateEventLocation(location?.address);
+    if (!locationCheck.ok) return sendError(res, 'VALIDATION_FAILED', locationCheck.error);
+    const maxParticipantsCheck = validateMaxParticipantsInput(maxParticipantsRaw);
+    if (!maxParticipantsCheck.ok) {
+      return sendError(res, 'VALIDATION_FAILED', maxParticipantsCheck.error);
+    }
+    const title = titleCheck.value;
+    const description = descriptionCheck.value;
+    const maxParticipants = maxParticipantsCheck.value;
     const startsAtDate = new Date(startsAt);
     const endsAtDate = new Date(endsAt);
     if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
@@ -3361,6 +3382,8 @@ const createEvent = async (req, res) => {
     if (endsAtDate.getTime() <= startsAtDate.getTime()) {
       return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
     }
+    const boundsError = validateEventScheduleBounds(startsAtDate, endsAtDate);
+    if (boundsError) return sendError(res, 'VALIDATION_FAILED', boundsError);
     // Allow a small clock-skew grace; don't create events that are already "started".
     if (startsAtDate.getTime() < Date.now() - 60_000) {
       return sendError(res, 'VALIDATION_FAILED', 'startsAt must be in the future');
@@ -3418,8 +3441,9 @@ const createEvent = async (req, res) => {
     const nextRulesText = nextRulesEnabled
       ? String(rulesText || '').trim().slice(0, 4000)
       : '';
-    if (nextRulesEnabled && !nextRulesText) {
-      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    if (nextRulesEnabled) {
+      const rulesCheck = validateEventRulesText(nextRulesText);
+      if (!rulesCheck.ok) return sendError(res, 'VALIDATION_FAILED', rulesCheck.error);
     }
 
     const ownerId = ownerIdOf(page);
@@ -3447,7 +3471,7 @@ const createEvent = async (req, res) => {
 
     const eventChat = await createChatRoom({
       type: 'community_event',
-      title: `${String(title).trim()} · Event`,
+      title: `${title} · Event`,
       connectPageId: pageId,
       participants: hosts,
       ownerId: req.user._id,
@@ -3456,7 +3480,7 @@ const createEvent = async (req, res) => {
 
     const announceChat = await createChatRoom({
       type: 'community_event_announce',
-      title: `${String(title).trim()} · Announcements`,
+      title: `${title} · Announcements`,
       connectPageId: pageId,
       participants: hosts,
       ownerId: req.user._id,
@@ -3467,20 +3491,20 @@ const createEvent = async (req, res) => {
     try {
       event = await CommunityEvent.create({
         connectPageId: pageId,
-        title: String(title).trim().slice(0, 120),
-        description: String(description || '').slice(0, 5000),
+        title,
+        description,
         startsAt: startsAtDate,
         endsAt: endsAtDate,
         timezone: normalizeTimeZone(timezone || 'UTC'),
         location: {
-          address: location?.address || '',
+          address: locationCheck.value,
           coordinates: {
             latitude: Number(location?.coordinates?.latitude) || 0,
             longitude: Number(location?.coordinates?.longitude) || 0,
           },
         },
         coverImage: normalizeCoverImageInput(coverImage) || '',
-        maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+        maxParticipants,
         teamSize:
           resolvedParticipationMode === 'individual'
             ? null
@@ -3817,6 +3841,16 @@ const updateEvent = async (req, res) => {
             }
             event[key] = parsed;
           }
+        } else if (key === 'title') {
+          const titleCheck = validateEventTitle(req.body.title);
+          if (!titleCheck.ok) return sendError(res, 'VALIDATION_FAILED', titleCheck.error);
+          event.title = titleCheck.value;
+        } else if (key === 'description') {
+          const descriptionCheck = validateEventDescription(req.body.description);
+          if (!descriptionCheck.ok) {
+            return sendError(res, 'VALIDATION_FAILED', descriptionCheck.error);
+          }
+          event.description = descriptionCheck.value;
         } else if (key === 'timezone') {
           event.timezone = normalizeTimeZone(req.body.timezone || event.timezone || 'UTC');
         } else if (key === 'allowedEntryMedia') {
@@ -3838,9 +3872,9 @@ const updateEvent = async (req, res) => {
           }
           event[key] = req.body[key] || undefined;
         } else if (key === 'maxParticipants') {
-          event.maxParticipants = req.body.maxParticipants
-            ? Number(req.body.maxParticipants)
-            : null;
+          const maxCheck = validateMaxParticipantsInput(req.body.maxParticipants);
+          if (!maxCheck.ok) return sendError(res, 'VALIDATION_FAILED', maxCheck.error);
+          event.maxParticipants = maxCheck.value;
         } else if (key === 'teamSize') {
           event.teamSize = req.body.teamSize ? Number(req.body.teamSize) : null;
         } else if (key === 'coverImage') {
@@ -3861,7 +3895,11 @@ const updateEvent = async (req, res) => {
         }
       }
     }
-    if (req.body.location) event.location = req.body.location;
+    if (req.body.location) {
+      const locationCheck = validateEventLocation(req.body.location?.address);
+      if (!locationCheck.ok) return sendError(res, 'VALIDATION_FAILED', locationCheck.error);
+      event.location = { ...req.body.location, address: locationCheck.value };
+    }
 
     if (
       req.body.prizesEnabled !== undefined ||
@@ -3905,8 +3943,9 @@ const updateEvent = async (req, res) => {
       event.teamSize = 2;
     }
 
-    if (event.rulesEnabled && !String(event.rulesText || '').trim()) {
-      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    if (event.rulesEnabled) {
+      const rulesCheck = validateEventRulesText(event.rulesText);
+      if (!rulesCheck.ok) return sendError(res, 'VALIDATION_FAILED', rulesCheck.error);
     }
     if (!event.rulesEnabled) {
       event.rulesText = event.rulesText || '';
@@ -3917,6 +3956,10 @@ const updateEvent = async (req, res) => {
     }
     if (new Date(event.endsAt).getTime() <= new Date(event.startsAt).getTime()) {
       return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
+    }
+    if (!eventHasStarted) {
+      const boundsError = validateEventScheduleBounds(event.startsAt, event.endsAt);
+      if (boundsError) return sendError(res, 'VALIDATION_FAILED', boundsError);
     }
 
     const teamCapacityError = validateTeamCapacity({
@@ -6861,9 +6904,21 @@ const startQuizAttempt = async (req, res) => {
         status: 'in_progress',
         startedAt: new Date(),
         totalQuestions: questions.length,
+        questionOrder: resolveQuestionOrder(questions.map((q) => q._id), []),
         answers: [],
       });
+    } else {
+      const nextOrder = resolveQuestionOrder(
+        questions.map((q) => q._id),
+        attempt.questionOrder || []
+      );
+      const savedOrder = (attempt.questionOrder || []).map((id) => String(id));
+      if (savedOrder.join(',') !== nextOrder.join(',')) {
+        attempt.questionOrder = nextOrder;
+        await attempt.save();
+      }
     }
+    const orderedQuestions = orderQuestions(questions, attempt.questionOrder || []);
     return sendSuccess(res, 200, 'Quiz started', {
       attempt: {
         _id: attempt._id,
@@ -6871,7 +6926,9 @@ const startQuizAttempt = async (req, res) => {
         startedAt: attempt.startedAt,
         answeredCount: (attempt.answers || []).length,
       },
-      questions: await Promise.all(questions.map((q) => mapQuizQuestion(q))),
+      questions: await Promise.all(
+        orderedQuestions.map((q, index) => mapQuizQuestion({ ...q, order: index }))
+      ),
       hint: 'You can start and finish anytime between the event start and end time.',
     });
   } catch (error) {

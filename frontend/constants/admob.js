@@ -46,6 +46,10 @@ export const ADMOB = {
     banner: (__DEV__ || FORCE_TEST_ADS)
       ? 'ca-app-pub-3940256099942544/6300978111'
       : liveUnit(env.EXPO_PUBLIC_ADMOB_ANDROID_BANNER_UNIT_ID, 'ca-app-pub-6362359854606661/7027944948'),
+    /** Quiz screen bottom banner (refreshes every 10s while a quiz is in progress). */
+    quizBanner: (__DEV__ || FORCE_TEST_ADS)
+      ? 'ca-app-pub-3940256099942544/6300978111'
+      : liveUnit(env.EXPO_PUBLIC_ADMOB_ANDROID_QUIZ_BANNER_UNIT_ID, 'ca-app-pub-6362359854606661/6021631097'),
     interstitial: (__DEV__ || FORCE_TEST_ADS)
       ? 'ca-app-pub-3940256099942544/1033173712'
       : liveUnit(env.EXPO_PUBLIC_ADMOB_ANDROID_INTERSTITIAL_UNIT_ID, 'ca-app-pub-6362359854606661/XXXXXXXXXX'),
@@ -81,6 +85,10 @@ export const ADMOB = {
     banner: (__DEV__ || FORCE_TEST_ADS)
       ? 'ca-app-pub-3940256099942544/2934735716'
       : liveUnit(env.EXPO_PUBLIC_ADMOB_IOS_BANNER_UNIT_ID, 'ca-app-pub-6362359854606661/2303221559'),
+    /** Quiz screen bottom banner (refreshes every 10s while a quiz is in progress). */
+    quizBanner: (__DEV__ || FORCE_TEST_ADS)
+      ? 'ca-app-pub-3940256099942544/2934735716'
+      : liveUnit(env.EXPO_PUBLIC_ADMOB_IOS_QUIZ_BANNER_UNIT_ID, 'ca-app-pub-6362359854606661/7939191305'),
     interstitial: (__DEV__ || FORCE_TEST_ADS)
       ? 'ca-app-pub-3940256099942544/4411468910'
       : liveUnit(env.EXPO_PUBLIC_ADMOB_IOS_INTERSTITIAL_UNIT_ID, 'ca-app-pub-6362359854606661/XXXXXXXXXX'),

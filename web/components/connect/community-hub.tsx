@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  AlertCircle,
   Calendar,
   MessageCircle,
   Search,
@@ -33,9 +34,20 @@ import {
   Archive,
   CheckCheck,
   HelpCircle,
+  Info,
 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
+import {
+  EVENT_LIMITS,
+  validateEventDescription,
+  validateEventLocation,
+  validateEventSteps,
+  validateEventTitle,
+  validateMaxParticipants,
+  type EventFormStep,
+  type StepCheck,
+} from "../../lib/event-validation";
 import { cn } from "../../lib/utils";
 import { optimizeMediaUrl } from "../../lib/optimize-media-url";
 import { getFriendlyErrorMessage } from "../../lib/auth-errors";
@@ -101,6 +113,8 @@ import {
   rowDurationLabel,
 } from "./event/event-podium";
 import { PrizeRulesEditor } from "./event/prize-rules-editor";
+import { EntryWindowChips, QuizScoringCard } from "./event/quiz-scoring-card";
+import { EventCreateHero, EventPanelHeader, EventWizardSteps } from "./event/event-sheet-header";
 import { QuizQuestionEditor } from "./event/quiz-question-editor";
 import { isQuizEventLike, resolvePrizePlaces } from "./event/event-ui";
 import { connectUploadContentImage } from "../../lib/connect-api";
@@ -770,6 +784,9 @@ export function CommunityHub({
   const [eventSubmissionsOpen, setEventSubmissionsOpen] = React.useState(true);
   const [showCreateEvent, setShowCreateEvent] = React.useState(false);
   const [createEventStep, setCreateEventStep] = React.useState<0 | 1 | 2>(0);
+  /** Inline field errors appear after a failed Next / Create attempt. */
+  const [eventShowErrors, setEventShowErrors] = React.useState(false);
+  const [eventFormError, setEventFormError] = React.useState<string | null>(null);
   const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
   const [savingEvent, setSavingEvent] = React.useState(false);
   const savingEventRef = React.useRef(false);
@@ -1545,6 +1562,64 @@ export function CommunityHub({
   const editAfterStartLocked = !!(
     editingEvent?.startsAt && new Date(editingEvent.startsAt).getTime() <= Date.now()
   );
+  /** Snapshot of the form in the shape the pure validators expect. */
+  const buildEventValidationInput = () => {
+    const tz = normalizeTimeZone(eventTimeZone);
+    const toMs = (v: string) => {
+      if (!v.trim()) return null;
+      const d = datetimeLocalToUtc(v.trim(), tz);
+      return d && !Number.isNaN(d.getTime()) ? d.getTime() : null;
+    };
+    const quiz = isQuizMedia(eventAllowedMedia);
+    return {
+      basics: {
+        title: eventTitle,
+        description: eventDescription,
+        location: eventLocation,
+        maxParticipants: eventMax,
+        startsMs: toMs(eventStarts),
+        endsMs: toMs(eventEnds),
+        requireFuture: !editingEventId,
+        scheduleLocked: editAfterStartLocked,
+      },
+      join: {
+        allowedMedia: eventAllowedMedia as string[],
+        mode: quiz || editAfterStartLocked ? ("individual" as const) : eventMode,
+        teamSize: eventTeamSize,
+        maxParticipants: eventMax,
+      },
+      competition: {
+        rulesEnabled: eventRulesEnabled,
+        rulesText: eventRulesText,
+        prizesEnabled: eventPrizesEnabled,
+        prizeAmounts: eventPrizeAmounts,
+        lockedAmounts: prizeLockedAmounts,
+      },
+    };
+  };
+
+  /** Show a validation failure in the card and jump to the step that owns it. */
+  const failEventStep = (result: StepCheck) => {
+    if (result.ok) return;
+    setEventShowErrors(true);
+    setEventFormError(result.message);
+    setCreateEventStep(result.step);
+    toast.error(result.message);
+  };
+
+  /** Move to `target`; going forward requires every step before it to be valid. */
+  const goToEventStep = (target: EventFormStep) => {
+    if (target > createEventStep) {
+      const result = validateEventSteps((target - 1) as EventFormStep, buildEventValidationInput());
+      if (!result.ok) {
+        failEventStep(result);
+        return;
+      }
+    }
+    setEventFormError(null);
+    setCreateEventStep(target);
+  };
+
   const manageAllowedMedia = normalizeAllowedMedia(
     manageEvent?.allowedEntryMedia || manageEvent?.competition?.allowedMedia
   );
@@ -1592,11 +1667,13 @@ export function CommunityHub({
         {canManageStaff && tab === "events" ? (
           <Button
             size="sm"
-            className="h-9 shrink-0 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-3.5 text-xs font-semibold text-white shadow-sm"
+            className="h-9 shrink-0 rounded-full bg-gradient-to-r from-emerald-500 to-teal-700 px-3.5 text-xs font-semibold text-white shadow-sm"
             onClick={() => {
               setShowCreateEvent((v) => {
                 const next = !v;
                 setCreateEventStep(0);
+                        setEventShowErrors(false);
+                        setEventFormError(null);
                 if (next) {
                   setEditingEventId(null);
                   setEventTimeZone(getDeviceTimeZone());
@@ -1960,48 +2037,28 @@ export function CommunityHub({
         {!(loading && events.length === 0) && tab === "events" ? (
           <div className="space-y-3">
             {showCreateEvent && canManageStaff && !entriesScreen ? (
-              <div className="rounded-3xl border border-amber-100/80 bg-gradient-to-br from-amber-50/80 to-orange-50/40 p-4 shadow-[0_8px_30px_rgba(245,158,11,0.08)] dark:border-amber-900/40 dark:from-amber-950/20 dark:to-zinc-900/40 dark:shadow-none sm:p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                  {editingEventId ? "Edit event" : "Schedule an event"}
-                </p>
-                <p className="mb-3 mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                  Step {createEventStep + 1} of 3
-                </p>
-                <div className="mb-4 flex gap-2">
-                  {(["Basics", "Join", "Compete"] as const).map((label, idx) => {
-                    const active = createEventStep === idx;
-                    const done = createEventStep > idx;
-                    return (
-                      <button
-                        key={`event-step-${label}`}
-                        type="button"
-                        onClick={() => {
-                          if (idx > 0 && createEventStep === 0 && !eventTitle.trim()) {
-                            toast.error("Add an event title to continue");
-                            return;
-                          }
-                          setCreateEventStep(idx as 0 | 1 | 2);
-                        }}
-                        className={cn(
-                          "flex-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                          active
-                            ? "border-amber-500 bg-amber-500 text-white shadow-sm"
-                            : done
-                              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
-                              : "border-slate-200 bg-white/70 text-slate-500 hover:bg-white dark:border-zinc-700 dark:bg-zinc-900/50 dark:text-zinc-400"
-                        )}
-                      >
-                        {idx + 1}. {label}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="overflow-hidden rounded-3xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/60 to-white p-4 shadow-[0_8px_30px_rgba(22,163,74,0.10)] dark:border-emerald-900/40 dark:from-emerald-950/20 dark:to-zinc-900/40 dark:shadow-none sm:p-5">
+                <EventCreateHero editing={!!editingEventId} step={createEventStep} />
+                <EventWizardSteps
+                  steps={["Basics", "Join", "Compete"]}
+                  current={createEventStep}
+                  onPressStep={(idx) => goToEventStep(idx as EventFormStep)}
+                />
+                {eventFormError ? (
+                  <div
+                    role="alert"
+                    className="mb-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs leading-relaxed text-rose-700 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300"
+                  >
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>{eventFormError}</span>
+                  </div>
+                ) : null}
                 <div className="max-h-[min(62vh,560px)] overflow-y-auto overscroll-contain pr-1 [-webkit-overflow-scrolling:touch]">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {createEventStep === 0 ? (
                   <>
                   <div className="sm:col-span-2 flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-900/50">
-                    <label className="relative h-[4.5rem] w-[4.5rem] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-sky-500/10 dark:border-zinc-700 dark:bg-sky-500/15">
+                    <label className="relative h-[4.5rem] w-[4.5rem] shrink-0 cursor-pointer overflow-hidden rounded-2xl border border-slate-200 bg-emerald-500/10 dark:border-zinc-700 dark:bg-emerald-500/15">
                       {eventCoverPreviewUri ||
                       (!eventCoverCleared &&
                         communityProfileImage &&
@@ -2058,7 +2115,7 @@ export function CommunityHub({
                         Optional. Defaults to the community profile photo if you skip this.
                       </p>
                       <div className="mt-2 flex flex-wrap gap-2">
-                        <label className="cursor-pointer rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                        <label className="cursor-pointer rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                           {eventCoverPreviewUri ? "Change" : "Upload"}
                           <input
                             type="file"
@@ -2108,23 +2165,67 @@ export function CommunityHub({
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Title
                     </span>
-                    <Input
-                      value={eventTitle}
-                      onChange={(e) => setEventTitle(e.target.value)}
-                      placeholder="Event title"
-                      className="bg-white dark:bg-zinc-900"
-                    />
+                    {(() => {
+                      const titleCheck = validateEventTitle(eventTitle);
+                      const showErr = !titleCheck.ok && (eventShowErrors || eventTitle.trim().length > 0);
+                      return (
+                        <>
+                          <Input
+                            value={eventTitle}
+                            onChange={(e) => {
+                              setEventTitle(e.target.value);
+                              setEventFormError(null);
+                            }}
+                            placeholder="Event title"
+                            maxLength={EVENT_LIMITS.TITLE_MAX}
+                            aria-invalid={showErr}
+                            className={`bg-white dark:bg-zinc-900 ${showErr ? "border-rose-400 focus-visible:ring-rose-300" : ""}`}
+                          />
+                          <span className="mt-1 flex justify-between gap-2 text-[11px]">
+                            <span className={showErr ? "text-rose-600 dark:text-rose-400" : "text-slate-500"}>
+                              {showErr && !titleCheck.ok
+                                ? titleCheck.error
+                                : "Required · at least 3 characters"}
+                            </span>
+                            <span className="text-slate-400">
+                              {eventTitle.length}/{EVENT_LIMITS.TITLE_MAX}
+                            </span>
+                          </span>
+                        </>
+                      );
+                    })()}
                   </label>
                   <label className="block sm:col-span-2">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Description
                     </span>
-                    <Input
-                      value={eventDescription}
-                      onChange={(e) => setEventDescription(e.target.value)}
-                      placeholder="Optional details for members"
-                      className="bg-white dark:bg-zinc-900"
-                    />
+                    {(() => {
+                      const descCheck = validateEventDescription(eventDescription);
+                      const showErr = !descCheck.ok && eventDescription.trim().length > 0;
+                      return (
+                        <>
+                          <Input
+                            value={eventDescription}
+                            onChange={(e) => {
+                              setEventDescription(e.target.value);
+                              setEventFormError(null);
+                            }}
+                            placeholder="Optional details for members"
+                            maxLength={EVENT_LIMITS.DESCRIPTION_MAX}
+                            aria-invalid={showErr}
+                            className={`bg-white dark:bg-zinc-900 ${showErr ? "border-rose-400 focus-visible:ring-rose-300" : ""}`}
+                          />
+                          <span className="mt-1 flex justify-between gap-2 text-[11px]">
+                            <span className="text-rose-600 dark:text-rose-400">
+                              {showErr && !descCheck.ok ? descCheck.error : ""}
+                            </span>
+                            <span className="text-slate-400">
+                              {eventDescription.length}/{EVENT_LIMITS.DESCRIPTION_MAX}
+                            </span>
+                          </span>
+                        </>
+                      );
+                    })()}
                   </label>
                   {editAfterStartLocked ? (
                     <p className="sm:col-span-2 text-[11px] leading-relaxed text-amber-700 dark:text-amber-400">
@@ -2138,7 +2239,23 @@ export function CommunityHub({
                     <Input
                       type="datetime-local"
                       value={eventStarts}
-                      onChange={(e) => setEventStarts(e.target.value)}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setEventFormError(null);
+                        // Keep the event length when the start moves; never leave end <= start.
+                        const tz = normalizeTimeZone(eventTimeZone);
+                        const nextMs = next ? datetimeLocalToUtc(next, tz).getTime() : NaN;
+                        const endMs = eventEnds ? datetimeLocalToUtc(eventEnds, tz).getTime() : NaN;
+                        const prevMs = eventStarts ? datetimeLocalToUtc(eventStarts, tz).getTime() : NaN;
+                        if (Number.isFinite(nextMs) && (!Number.isFinite(endMs) || endMs <= nextMs)) {
+                          const span =
+                            Number.isFinite(endMs) && Number.isFinite(prevMs) && endMs > prevMs
+                              ? endMs - prevMs
+                              : 2 * 60 * 60 * 1000;
+                          setEventEnds(utcToDatetimeLocal(new Date(nextMs + span).toISOString(), tz));
+                        }
+                        setEventStarts(next);
+                      }}
                       disabled={editAfterStartLocked}
                       className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                     />
@@ -2150,7 +2267,10 @@ export function CommunityHub({
                     <Input
                       type="datetime-local"
                       value={eventEnds}
-                      onChange={(e) => setEventEnds(e.target.value)}
+                      onChange={(e) => {
+                        setEventFormError(null);
+                        setEventEnds(e.target.value);
+                      }}
                       disabled={editAfterStartLocked}
                       className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                     />
@@ -2178,25 +2298,55 @@ export function CommunityHub({
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Location
                     </span>
-                    <Input
-                      value={eventLocation}
-                      onChange={(e) => setEventLocation(e.target.value)}
-                      placeholder="Venue or address (optional)"
-                      className="bg-white dark:bg-zinc-900"
-                    />
+                    {(() => {
+                      const locCheck = validateEventLocation(eventLocation);
+                      const showErr = !locCheck.ok && eventLocation.trim().length > 0;
+                      return (
+                        <>
+                          <Input
+                            value={eventLocation}
+                            onChange={(e) => {
+                              setEventLocation(e.target.value);
+                              setEventFormError(null);
+                            }}
+                            placeholder="Venue or address (optional)"
+                            maxLength={EVENT_LIMITS.LOCATION_MAX}
+                            aria-invalid={showErr}
+                            className={`bg-white dark:bg-zinc-900 ${showErr ? "border-rose-400 focus-visible:ring-rose-300" : ""}`}
+                          />
+                          {showErr && !locCheck.ok ? (
+                            <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                              {locCheck.error}
+                            </p>
+                          ) : null}
+                        </>
+                      );
+                    })()}
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                       Max participants
                     </span>
                     <Input
-                      type="number"
-                      min={1}
+                      type="text"
+                      inputMode="numeric"
                       value={eventMax}
-                      onChange={(e) => setEventMax(e.target.value)}
+                      onChange={(e) => {
+                        setEventMax(e.target.value.replace(/[^\d]/g, "").replace(/^0+/, "").slice(0, 6));
+                        setEventFormError(null);
+                      }}
                       placeholder="Unlimited if empty"
+                      maxLength={6}
                       className="bg-white dark:bg-zinc-900"
                     />
+                    {(() => {
+                      const maxCheck = validateMaxParticipants(eventMax);
+                      return !maxCheck.ok ? (
+                        <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                          {maxCheck.error}
+                        </p>
+                      ) : null;
+                    })()}
                     <p className="mt-1 text-[11px] text-slate-500">
                       Total people who can register. For teams, must equal members per team × teams.
                     </p>
@@ -2266,7 +2416,10 @@ export function CommunityHub({
                         min={2}
                         max={50}
                         value={eventTeamSize}
-                        onChange={(e) => setEventTeamSize(e.target.value)}
+                        onChange={(e) => {
+                          setEventTeamSize(e.target.value.replace(/[^\d]/g, "").slice(0, 2));
+                          setEventFormError(null);
+                        }}
                         disabled={editAfterStartLocked}
                         className="bg-white disabled:opacity-60 dark:bg-zinc-900"
                       />
@@ -2456,7 +2609,7 @@ export function CommunityHub({
                               className={cn(
                                 "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                                 scoringSystemDraft === opt.key
-                                  ? "border-sky-500 bg-sky-50 text-sky-700 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-300"
+                                  ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:bg-emerald-950/40 dark:text-emerald-300"
                                   : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
                               )}
                             >
@@ -2466,11 +2619,7 @@ export function CommunityHub({
                         </div>
                         )}
                         {isQuizMedia(eventAllowedMedia) ? (
-                          <div className="rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 text-xs leading-5 text-emerald-900 dark:border-emerald-700/50 dark:bg-emerald-950/30 dark:text-emerald-200">
-                            <p className="font-bold">Quiz scoring</p>
-                            Each correct answer is 1 point. Ties are broken by the fastest
-                            completion time. The leaderboard shows correct answers and duration.
-                          </div>
+                          <QuizScoringCard note="Add questions after creating, or anytime before the start." />
                         ) : scoringSystemDraft === "legacy" ? (
                           <div className="space-y-1.5">
                             <div className="flex flex-wrap gap-2">
@@ -2495,7 +2644,7 @@ export function CommunityHub({
                                     className={cn(
                                       "rounded-full border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40",
                                       selected
-                                        ? "border-amber-500 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-950/30 dark:text-amber-300"
+                                        ? "border-emerald-500 bg-emerald-50 text-emerald-800 dark:border-emerald-400 dark:bg-emerald-950/30 dark:text-emerald-300"
                                         : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:text-zinc-300"
                                     )}
                                   >
@@ -2664,7 +2813,7 @@ export function CommunityHub({
                                             className={cn(
                                               "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize",
                                               cfg.method === method
-                                                ? "border-sky-500 text-sky-700 dark:border-sky-400 dark:text-sky-300"
+                                                ? "border-emerald-500 text-emerald-700 dark:border-emerald-400 dark:text-emerald-300"
                                                 : "border-slate-200 text-slate-500 dark:border-zinc-700"
                                             )}
                                           >
@@ -2791,10 +2940,7 @@ export function CommunityHub({
                             </div>
                           </div>
                         )}
-                        <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                          Members can upload only after the event start time (and before the end
-                          time, if set). Close entries anytime from Manage event.
-                        </p>
+                        <EntryWindowChips />
                       </div>
                     ) : null}
                   </div>
@@ -2827,7 +2973,7 @@ export function CommunityHub({
                   </div>
                 </div>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-amber-100/80 pt-4 dark:border-amber-900/30">
+                  <div className="mt-1 flex flex-wrap items-center gap-2 border-t border-emerald-200/70 pt-4 dark:border-emerald-900/30">
                     {createEventStep > 0 ? (
                       <Button
                         type="button"
@@ -2835,7 +2981,7 @@ export function CommunityHub({
                         variant="outline"
                         className="h-10 rounded-full px-4"
                         disabled={savingEvent}
-                        onClick={() => setCreateEventStep((s) => (s === 2 ? 1 : 0))}
+                        onClick={() => goToEventStep(Math.max(0, createEventStep - 1) as EventFormStep)}
                       >
                         Back
                       </Button>
@@ -2844,14 +2990,8 @@ export function CommunityHub({
                       <Button
                         type="button"
                         size="sm"
-                        className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
-                        onClick={() => {
-                          if (createEventStep === 0 && !eventTitle.trim()) {
-                            toast.error("Add an event title to continue");
-                            return;
-                          }
-                          setCreateEventStep((s) => (s === 0 ? 1 : 2));
-                        }}
+                        className="h-10 rounded-full bg-gradient-to-r from-emerald-500 to-teal-700 px-5 text-white"
+                        onClick={() => goToEventStep(Math.min(2, createEventStep + 1) as EventFormStep)}
                       >
                         Next
                       </Button>
@@ -2859,73 +2999,33 @@ export function CommunityHub({
                     {createEventStep === 2 ? (
                     <Button
                       size="sm"
-                      className="h-10 rounded-full bg-gradient-to-r from-amber-500 to-orange-600 px-5 text-white"
+                      className="h-10 rounded-full bg-gradient-to-r from-emerald-500 to-teal-700 px-5 text-white"
                       disabled={savingEvent}
                       onClick={async () => {
                         if (savingEventRef.current) return;
                         savingEventRef.current = true;
                         setSavingEvent(true);
                         try {
-                          if (!eventStarts.trim()) throw new Error("Pick a start date and time");
-                          if (!eventEnds.trim()) throw new Error("Pick an end date and time");
+                          const validation = validateEventSteps(2, buildEventValidationInput());
+                          if (!validation.ok) {
+                            failEventStep(validation);
+                            return;
+                          }
+                          setEventFormError(null);
                           const tz = normalizeTimeZone(eventTimeZone);
                           const startsAt = datetimeLocalToUtc(eventStarts, tz);
-                          if (Number.isNaN(startsAt.getTime())) throw new Error("Invalid start time");
                           const endsAt = datetimeLocalToUtc(eventEnds.trim(), tz);
-                          if (!endsAt || Number.isNaN(endsAt.getTime())) {
-                            throw new Error("Invalid end time");
-                          }
-                          if (endsAt.getTime() <= startsAt.getTime()) {
-                            throw new Error("End time must be after the start time");
-                          }
                           const editingStarted =
                             !!editingEventId &&
                             !!editingEvent?.startsAt &&
                             new Date(editingEvent.startsAt).getTime() <= Date.now();
-                          if (!editingEventId && startsAt.getTime() < Date.now() - 60_000) {
-                            throw new Error("Start time must be in the future");
-                          }
-                          if (eventAllowedMedia.length === 0) {
-                            throw new Error("Select at least one allowed entry type");
-                          }
                           const quizEvent = isQuizMedia(eventAllowedMedia);
                           const othersOnly = isOthersOnlyMedia(eventAllowedMedia);
                           // Quiz is individual-only.
                           const effectiveMode: "individual" | "group" | "both" = quizEvent
                             ? "individual"
                             : eventMode;
-                          if (eventRulesEnabled && !eventRulesText.trim()) {
-                            setCreateEventStep(2);
-                            throw new Error("Type your rules or turn the Rules option off.");
-                          }
                           const prizeAmountsNum = eventPrizeAmounts.map((v) => Number(v));
-                          if (eventPrizesEnabled) {
-                            if (
-                              !prizeAmountsNum.length ||
-                              eventPrizeAmounts.some((v) => v.trim() === "") ||
-                              prizeAmountsNum.some((n) => !Number.isFinite(n) || n < 0)
-                            ) {
-                              setCreateEventStep(2);
-                              throw new Error("Enter a prize amount for every place (0 or more).");
-                            }
-                            if (prizeLockedAmounts.length) {
-                              if (prizeAmountsNum.length < prizeLockedAmounts.length) {
-                                setCreateEventStep(2);
-                                throw new Error(
-                                  "You can’t reduce the number of prize places after creating the event."
-                                );
-                              }
-                              const lowered = prizeLockedAmounts.findIndex(
-                                (min, i) => prizeAmountsNum[i] < min
-                              );
-                              if (lowered >= 0) {
-                                setCreateEventStep(2);
-                                throw new Error(
-                                  `Prize for place ${lowered + 1} can only be increased (currently ${prizeLockedAmounts[lowered]}).`
-                                );
-                              }
-                            }
-                          }
                           const prizeRules = {
                             prizesEnabled: eventPrizesEnabled,
                             prizeCurrency: eventPrizeCurrency || "INR",
@@ -2940,19 +3040,12 @@ export function CommunityHub({
                           };
                           const needsTeam = effectiveMode === "group" || effectiveMode === "both";
                           const teamSizeNum = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
-                          const maxNum = eventMax.trim() ? Number(eventMax.trim()) : null;
-                          if (needsTeam && maxNum != null) {
-                            if (!Number.isFinite(maxNum) || maxNum < teamSizeNum) {
-                              throw new Error(
-                                `Max participants must be at least ${teamSizeNum} (one full team)`
-                              );
-                            }
-                            if (maxNum % teamSizeNum !== 0) {
-                              throw new Error(
-                                `Max participants (${maxNum}) must be a multiple of members per team (${teamSizeNum})`
-                              );
-                            }
-                          }
+                          const maxCheck = validateMaxParticipants(eventMax);
+                          const maxNum = maxCheck.ok ? maxCheck.value : null;
+                          const cleanTitle = validateEventTitle(eventTitle);
+                          const cleanTitleValue = cleanTitle.ok ? cleanTitle.value : eventTitle.trim();
+                          const cleanDescription = validateEventDescription(eventDescription);
+                          const cleanLocation = validateEventLocation(eventLocation);
                           const maxEntriesByType = {
                             post: Math.max(
                               1,
@@ -2984,10 +3077,10 @@ export function CommunityHub({
                             maxEntriesByType,
                           };
                           const payload: Record<string, unknown> = {
-                            title: eventTitle.trim(),
-                            description: eventDescription.trim(),
+                            title: cleanTitleValue,
+                            description: cleanDescription.ok ? cleanDescription.value : "",
                             timezone: tz,
-                            location: { address: eventLocation.trim() },
+                            location: { address: cleanLocation.ok ? cleanLocation.value : "" },
                             maxParticipants: maxNum,
                             visibility: eventVisibility,
                             ...prizeRules,
@@ -3014,7 +3107,7 @@ export function CommunityHub({
                           let savedEventId = editingEventId;
                           let reconcileNote: string | null = null;
                           let createdQuizEventId: string | null = null;
-                          const createdQuizTitle = eventTitle.trim();
+                          const createdQuizTitle = cleanTitleValue;
                           if (editingEventId) {
                             const updated = await updateCommunityEvent(editingEventId, payload);
                             savedEventId = updated?.event?._id || editingEventId;
@@ -3176,6 +3269,8 @@ export function CommunityHub({
                           setNewColumnLabel("");
                           setEditingEventId(null);
                           setCreateEventStep(0);
+                        setEventShowErrors(false);
+                        setEventFormError(null);
                           setShowCreateEvent(false);
                           eventIdempotencyKeyRef.current = newEventIdempotencyKey();
                           await load();
@@ -3192,7 +3287,9 @@ export function CommunityHub({
                             }
                           }
                         } catch (e) {
-                          toast.error(getFriendlyErrorMessage(e));
+                          const msg = getFriendlyErrorMessage(e);
+                          setEventFormError(msg);
+                          toast.error(msg);
                         } finally {
                           savingEventRef.current = false;
                           setSavingEvent(false);
@@ -3221,6 +3318,8 @@ export function CommunityHub({
                         setShowCreateEvent(false);
                         setEditingEventId(null);
                         setCreateEventStep(0);
+                        setEventShowErrors(false);
+                        setEventFormError(null);
                         setEventAllowedMedia([...DEFAULT_ALLOWED_ENTRY_MEDIA]);
                         setEventQuotaMode("per_type");
                         setEventMaxEntriesByType({ post: "1", short: "1", long_video: "1", other: "1", quiz: "1" });
@@ -4419,25 +4518,13 @@ export function CommunityHub({
             ) : null}
 
             {manageEventId ? (
-              <div className="max-h-[min(80vh,720px)] overflow-y-auto rounded-3xl border border-slate-100 bg-white p-4 shadow-[0_8px_30px_rgba(15,23,42,0.08)] dark:border-zinc-800 dark:bg-zinc-900 sm:p-5">
-                <div className="sticky top-0 z-10 mb-3 flex items-start justify-between gap-2 bg-white/95 pb-2 backdrop-blur dark:bg-zinc-900/95">
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-amber-600 dark:text-amber-400">
-                      Host console
-                    </p>
-                    <p className="text-base font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">
-                      Manage event
-                    </p>
-                    {manageEvent?.title ? (
-                      <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
-                        {manageEvent.title}
-                      </p>
-                    ) : null}
-                  </div>
-                  <Button size="sm" variant="ghost" className="h-8 rounded-full text-xs" onClick={() => setManageEventId(null)}>
-                    Close
-                  </Button>
-                </div>
+              <div className="max-h-[min(80vh,720px)] overflow-y-auto rounded-3xl border border-emerald-200/70 bg-white p-4 shadow-[0_8px_30px_rgba(22,163,74,0.10)] dark:border-emerald-900/40 dark:bg-zinc-900 sm:p-5">
+                <EventPanelHeader
+                  eyebrow="Host console"
+                  title="Manage event"
+                  subtitle={manageEvent?.title || undefined}
+                  onClose={() => setManageEventId(null)}
+                />
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-2">
                     <Button
@@ -4448,6 +4535,8 @@ export function CommunityHub({
                         const ev = events.find((e) => e._id === manageEventId);
                         if (!ev) return;
                         setCreateEventStep(0);
+                        setEventShowErrors(false);
+                        setEventFormError(null);
                         setEditingEventId(ev._id);
                         setEventTitle(ev.title || "");
                         setEventDescription(ev.description || "");
@@ -4585,11 +4674,13 @@ export function CommunityHub({
 
                     {manageQuiz ? (
                       <div className="space-y-2.5 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 dark:border-emerald-700/50 dark:bg-emerald-950/30">
-                        <p className="text-xs leading-5 text-emerald-900 dark:text-emerald-200">
-                          <span className="font-bold">Quiz scoring</span> — each correct answer is 1
-                          point; ties go to the fastest completion time.
-                          {manageEvent?.competition?.enabled ? "" : " Turn scoring on to open the quiz."}
-                        </p>
+                        <QuizScoringCard note="Players can start any time between the event start and end." />
+                        {manageEvent?.competition?.enabled ? null : (
+                          <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
+                            <Info className="h-3.5 w-3.5" />
+                            Turn scoring on to open the quiz.
+                          </p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
@@ -4894,7 +4985,7 @@ export function CommunityHub({
                                       className={cn(
                                         "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold capitalize",
                                         cfg.method === method
-                                          ? "border-sky-500 bg-sky-500/10 text-sky-700"
+                                          ? "border-emerald-500 bg-emerald-500/10 text-emerald-700"
                                           : "border-slate-200 text-slate-500 dark:border-zinc-700"
                                       )}
                                     >
