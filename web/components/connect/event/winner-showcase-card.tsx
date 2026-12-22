@@ -92,6 +92,7 @@ export function WinnerShowcaseCard({
   return (
     <div
       className={cn(
+        // contrast-ok: surface has explicit dark text/overlays
         "w-36 shrink-0 overflow-hidden rounded-2xl bg-white shadow-[0_4px_16px_rgba(15,23,42,0.07)] dark:bg-zinc-900 dark:shadow-none",
         className
       )}

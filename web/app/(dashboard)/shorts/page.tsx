@@ -1055,6 +1055,7 @@ function ShortsFeed() {
                               <div className="fixed inset-0 z-30" role="presentation" onClick={() => setMenuShortId(null)} />
                               <div
                                 role="menu"
+                                /* contrast-ok: items set explicit dark text */
                                 className="absolute bottom-0 right-full z-40 mr-2 w-48 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
                               >
                                 <button
@@ -1219,6 +1220,7 @@ function ShortsFeed() {
           role="presentation"
         >
           <div
+            /* contrast-ok: children set explicit dark text */
             className="w-full max-w-sm rounded-t-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 sm:rounded-2xl"
             onClick={(event) => event.stopPropagation()}
             role="dialog"

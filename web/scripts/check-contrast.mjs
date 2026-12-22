@@ -21,7 +21,7 @@ const DIRS = ["app", "components"];
 const ALLOW = [
   "components/create/image-crop-modal.tsx",
   "app/(dashboard)/shorts/page.tsx",
-  "app/(dashboard)/connect/event/[eventId]/quiz/page.tsx",
+  "app/(dashboard)/connect/event/[eventId]/quiz/page.tsx", // root surface is forced dark (bg-[#071A18]); guarded below
   "components/layout/site-footer.tsx",
   "components/shorts/",
   "components/watch/watch-player.tsx",
@@ -50,6 +50,29 @@ function* walk(dir) {
 }
 
 let problems = 0;
+
+// Allow-listed files are "dark by design" (white text everywhere). That is only true if their
+// surfaces really are dark in light mode too — a `bg-white … dark:bg-zinc-950` root flips to a
+// white card in light theme and makes every `text-white` child invisible (the quiz-screen bug).
+function* allowedFiles() {
+  for (const d of DIRS) for (const f of walk(join(ROOT, d))) {
+    const rel = relative(ROOT, f);
+    if (ALLOW.some((a) => rel.startsWith(a) || rel === a)) yield [rel, f];
+  }
+}
+for (const [rel, file] of allowedFiles()) {
+  readFileSync(file, "utf8")
+    .split("\n")
+    .forEach((line, i, all) => {
+      if (line.includes("contrast-ok") || (all[i - 1] || "").includes("contrast-ok")) return;
+      if (/(?<![:\w-])text-(slate|zinc|gray|neutral)-(500|600|700|800|900)(?![\w-])/.test(line)) return; // light surface with dark text: fine
+      if (/(?<![:\w-])bg-(white|slate-50|slate-100|zinc-50|zinc-100)(?![\w/-])/.test(line) && /dark:bg-/.test(line)) {
+        problems++;
+        console.log(`${rel}:${i + 1}: dark-by-design file has a theme-switching light surface: ${line.trim().slice(0, 120)}`);
+      }
+    });
+}
+
 for (const d of DIRS) {
   for (const file of walk(join(ROOT, d))) {
     const rel = relative(ROOT, file);

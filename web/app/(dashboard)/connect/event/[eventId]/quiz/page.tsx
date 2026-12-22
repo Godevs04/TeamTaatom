@@ -374,7 +374,7 @@ export default function ConnectEventQuizPage() {
   );
 
   const shell = (children: React.ReactNode) => (
-    <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-emerald-500/20 bg-white text-slate-900 shadow-sm dark:border-white/10 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="mx-auto flex min-h-[calc(100vh-6rem)] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/10 bg-[#071A18] text-white shadow-sm">
       {header}
       {children}
     </div>

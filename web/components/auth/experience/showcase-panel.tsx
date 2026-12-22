@@ -51,6 +51,7 @@ const DEPTHS = [26, 18, 12, 22, 30, 16];
 
 function PlaceCard({ place }: { place: ShowcasePlace }) {
   return (
+    // contrast-ok: surface has explicit dark text/overlays
     <div className="w-[136px] rounded-2xl bg-white p-1.5 pb-2 shadow-[0_18px_40px_-12px_rgba(6,40,70,0.55)] ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={place.src} alt="" className="aspect-[4/3] w-full rounded-xl object-cover" draggable={false} />
