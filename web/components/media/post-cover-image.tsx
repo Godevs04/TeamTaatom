@@ -73,7 +73,7 @@ export function PostCoverImage({
           aria-label={alt || undefined}
           aria-hidden={alt ? undefined : true}
         >
-          <Images className="h-10 w-10 text-slate-400 dark:text-zinc-500" strokeWidth={1.5} />
+          <Images className="h-10 w-10 text-slate-500 dark:text-zinc-500" strokeWidth={1.5} />
         </div>
       )}
     </div>

@@ -65,6 +65,7 @@ import { ShortVideoStage } from "../../../components/shorts/short-video-stage";
 import { PostLikesCount } from "../../../components/trip/post-likers-modal";
 import { subscribeSocket, unsubscribeSocket } from "../../../lib/socket";
 import { ContentViewPing } from "../../../components/content-view-ping";
+import { CaptionWithLinks } from "../../../components/caption-with-links";
 import { getPlayableVideoUrl, getPostDisplayLocation } from "../../../lib/post-utils";
 import { isShortPlaybackReady, isShortStillProcessing } from "../../../lib/shorts-playback";
 
@@ -105,17 +106,21 @@ function getSongTitle(short: Post): string {
 function ShortCaption({ text }: { text: string }) {
   const [expanded, setExpanded] = React.useState(false);
   return (
-    <button
-      type="button"
+    // div (not button): the caption now contains real links / @mentions / #hashtags.
+    <div
       onClick={() => setExpanded((prev) => !prev)}
       className={cn(
-        "block w-full text-left text-sm leading-relaxed text-zinc-200",
+        "block w-full cursor-pointer text-left text-sm leading-relaxed text-zinc-200",
         expanded ? "max-h-40 overflow-y-auto" : "line-clamp-2"
       )}
-      aria-expanded={expanded}
+      data-expanded={expanded}
     >
-      {text}
-    </button>
+      <CaptionWithLinks
+        text={text}
+        className="text-sm"
+        linkClassName="text-sky-300"
+      />
+    </div>
   );
 }
 type ShortsData = { pages: ShortsPage[]; pageParams: unknown[] };

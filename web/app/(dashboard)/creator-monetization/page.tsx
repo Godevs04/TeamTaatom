@@ -482,14 +482,14 @@ export default function CreatorMonetizationPage() {
                 <label className="mt-4 block text-sm font-medium text-slate-600 dark:text-zinc-300">
                   Amount (INR)
                   <span className="mt-1 flex items-center gap-2 rounded-xl border border-slate-200 px-3 dark:border-zinc-700">
-                    <span className="text-slate-400">₹</span>
+                    <span className="text-slate-500">₹</span>
                     <input className="w-full bg-transparent py-2.5 text-base font-semibold outline-none" value={amount} onChange={(event) => setAmount(event.target.value)} />
                   </span>
                 </label>
                 <button
                   type="button"
                   disabled={busy || !dashboard.canWithdraw}
-                  className={`mt-3 w-full rounded-xl py-2.5 text-sm font-semibold disabled:cursor-not-allowed ${dashboard.canWithdraw ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-slate-100 text-slate-400 dark:bg-zinc-800"}`}
+                  className={`mt-3 w-full rounded-xl py-2.5 text-sm font-semibold disabled:cursor-not-allowed ${dashboard.canWithdraw ? "bg-blue-600 text-white hover:bg-blue-700" : "bg-slate-100 text-slate-500 dark:bg-zinc-800"}`}
                   onClick={() => run(() => requestCreatorWithdrawal(Number(String(amount).replace(/,/g, ""))))}
                 >
                   Request withdrawal
@@ -607,7 +607,7 @@ function Field({
     <label className="block text-sm font-medium text-slate-600 dark:text-zinc-300">
       {label}
       <span className={`mt-1 flex items-center gap-2 rounded-xl border px-3 dark:bg-zinc-950 ${error ? "border-red-400" : "border-slate-200 dark:border-zinc-700"}`}>
-        <span className="text-slate-400">{icon}</span>
+        <span className="text-slate-500">{icon}</span>
         <input
           className="w-full bg-transparent py-2.5 text-sm font-medium text-slate-900 outline-none dark:text-zinc-50"
           value={value}

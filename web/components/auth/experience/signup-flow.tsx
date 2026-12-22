@@ -264,14 +264,14 @@ function DetailsStep({
               >
                 Terms &amp; Conditions
               </button>
-              <span className="block text-xs text-slate-400">No abusive, sexual, violent, hateful or illegal content.</span>
+              <span className="block text-xs text-slate-500">No abusive, sexual, violent, hateful or illegal content.</span>
             </span>
           </label>
 
           <PrimaryButton type="submit" loading={form.formState.isSubmitting} disabled={form.formState.isSubmitting || usernameStatus === "checking"}>
             {form.formState.isSubmitting ? "Creating your account…" : "Continue"}
           </PrimaryButton>
-          <p className="-mt-1 text-center text-xs text-slate-400">We&apos;ll email you a 6-digit code to confirm it&apos;s you.</p>
+          <p className="-mt-1 text-center text-xs text-slate-500">We&apos;ll email you a 6-digit code to confirm it&apos;s you.</p>
         </form>
       </div>
       <BodyPortal>
@@ -534,7 +534,7 @@ function PhotoStep({
                 transition={{ duration: 0.6, ease: EASE_OUT }}
               />
             ) : (
-              <motion.span key="icon" className="flex flex-col items-center gap-1 text-slate-400" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+              <motion.span key="icon" className="flex flex-col items-center gap-1 text-slate-500" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
                 <motion.span animate={dragOver ? { y: -3 } : { y: 0 }}>
                   <Camera className="h-6 w-6" aria-hidden />
                 </motion.span>
@@ -588,7 +588,7 @@ function PhotoStep({
       </div>
 
       <div>
-        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-400">Or pick an avatar</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Or pick an avatar</p>
         <div className="mt-2.5 flex flex-wrap gap-2.5">
           {PRESET_AVATARS.map((p, i) => (
             <motion.button
@@ -619,7 +619,7 @@ function PhotoStep({
         <PrimaryButton type="button" onClick={onFinish} disabled={uploading}>
           {hasPhoto ? "Finish" : "Finish without a photo"}
         </PrimaryButton>
-        <p className="text-center text-xs text-slate-400">You can change your photo any time in your profile.</p>
+        <p className="text-center text-xs text-slate-500">You can change your photo any time in your profile.</p>
       </div>
 
       <AvatarCropDialog

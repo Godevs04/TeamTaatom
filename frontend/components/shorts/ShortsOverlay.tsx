@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import HashtagMentionText from '../HashtagMentionText';
 import { View, Text, StyleSheet, TouchableOpacity, Pressable, TouchableWithoutFeedback, Animated, Modal, TextInput, KeyboardAvoidingView, Platform, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Image as ExpoImage } from 'expo-image';
@@ -269,7 +270,14 @@ const ShortsOverlay = ({
                       style={[styles.captionText, { color: '#38BDF8', fontWeight: isExpanded ? '400' : 'normal' }]}
                       numberOfLines={isExpanded ? undefined : 1}
                     >
-                      {post.caption}
+                      <HashtagMentionText
+                        text={post.caption}
+                        postId={post._id}
+                        style={[styles.captionText, { color: '#38BDF8', fontWeight: isExpanded ? '400' : 'normal' }]}
+                        linkColor="#FFFFFF"
+                        mentionColor="#FFFFFF"
+                        hashtagColor="#86EFAC"
+                      />
                       {!isExpanded && (
                         <Text style={{ color: '#50C878', fontWeight: 'bold' }}> ...More</Text>
                       )}

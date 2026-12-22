@@ -84,12 +84,12 @@ export function TimeZonePicker({ value, onChange, className }: Props) {
             >
               <div className="border-b border-slate-100 p-3 dark:border-zinc-800">
                 <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-800/50">
-                  <Search className="h-4 w-4 shrink-0 text-slate-400" />
+                  <Search className="h-4 w-4 shrink-0 text-slate-500" />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search city or country"
-                    className="w-full bg-transparent text-sm outline-none placeholder:text-slate-400 dark:text-zinc-100"
+                    className="w-full bg-transparent text-sm outline-none placeholder:text-slate-500 dark:text-zinc-100"
                     autoFocus
                   />
                 </div>
@@ -123,7 +123,7 @@ export function TimeZonePicker({ value, onChange, className }: Props) {
                             {item.short} · {item.offset}
                           </span>
                         </span>
-                        <span className="shrink-0 text-[11px] font-medium text-slate-400">
+                        <span className="shrink-0 text-[11px] font-medium text-slate-500">
                           {item.offset.replace("UTC", "")}
                         </span>
                         {active ? <Check className="h-4 w-4 shrink-0 text-sky-600" /> : null}
@@ -169,7 +169,7 @@ export function TimeZonePicker({ value, onChange, className }: Props) {
           </span>
         </span>
         <ChevronDown
-          className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")}
+          className={cn("h-4 w-4 shrink-0 text-slate-500 transition", open && "rotate-180")}
         />
       </button>
       {panel}

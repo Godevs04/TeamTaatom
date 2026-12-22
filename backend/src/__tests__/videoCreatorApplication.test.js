@@ -8,7 +8,6 @@ describe('validateCreatorApplication', () => {
     experienceLevel: 'intermediate',
     sampleLinks: 'https://youtube.com/watch?v=abc123',
     postingFrequency: 'monthly',
-    audienceRegions: 'India, Southeast Asia',
     equipment: 'iPhone 15',
     whyTaatom: 'I want to share authentic travel stories with travelers.',
     guidelinesAccepted: true,
@@ -36,9 +35,29 @@ describe('validateCreatorApplication', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('requires sample links', () => {
+  it('treats sample links as optional', () => {
+    const result = validateCreatorApplication({
+      application: { ...valid, sampleLinks: '' },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.application.sampleLinks).toBe('');
+  });
+
+  it('rejects a too-short sample link when one is typed', () => {
     const result = validateCreatorApplication({
       application: { ...valid, sampleLinks: 'short' },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it('does not require regions / destinations', () => {
+    const result = validateCreatorApplication({ application: { ...valid } });
+    expect(result.ok).toBe(true);
+  });
+
+  it('requires why TAATOM (min 10 characters)', () => {
+    const result = validateCreatorApplication({
+      application: { ...valid, whyTaatom: 'short' },
     });
     expect(result.ok).toBe(false);
   });

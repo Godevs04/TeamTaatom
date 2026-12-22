@@ -24,7 +24,7 @@ const {
   isEventHost,
 } = require('../utils/communityRoles');
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
-const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
+const { generateSignedUrl, generateSignedUrls, resolveProfilePic } = require('../services/mediaService');
 const { uploadObject, buildMediaKey } = require('../services/storage');
 const { resolveQuestionOrder, orderQuestions } = require('../utils/quizQuestionOrder');
 const {
@@ -2169,6 +2169,36 @@ function aggregateCompetitionLeaderboard(rows, scoringSystem) {
  * Annotate standings rows with host / community staff role for UI labels.
  * Does not change ranking — only presentation metadata.
  */
+/**
+ * Leaderboard rows carry the user's raw stored profile picture (a storage key or an expired link),
+ * which clients can't load — so the podium fell back to a generic crest. Swap in fresh signed URLs.
+ */
+async function signLeaderboardAvatars(leaderboard) {
+  try {
+    const ids = [
+      ...new Set(
+        (leaderboard || [])
+          .map((row) => (row?.user && typeof row.user === 'object' ? String(row.user._id || '') : ''))
+          .filter((id) => /^[a-f\d]{24}$/i.test(id))
+      ),
+    ];
+    if (!ids.length) return;
+    const users = await User.find({ _id: { $in: ids } })
+      .select('profilePic profilePicStorageKey')
+      .lean();
+    const signed = await Promise.all(users.map((u) => resolveProfilePic(u).catch(() => '')));
+    const byId = new Map(users.map((u, i) => [String(u._id), signed[i] || '']));
+    for (const row of leaderboard) {
+      if (row?.user && typeof row.user === 'object') {
+        const pic = byId.get(String(row.user._id || ''));
+        if (pic !== undefined) row.user.profilePic = pic;
+      }
+    }
+  } catch (err) {
+    logger.warn('signLeaderboardAvatars failed:', err?.message);
+  }
+}
+
 function annotateLeaderboardBoardRoles(leaderboard, event, page) {
   if (!Array.isArray(leaderboard)) return leaderboard;
   for (const row of leaderboard) {
@@ -6186,6 +6216,7 @@ const getCompetitionLeaderboard = async (req, res) => {
         if (uid === myUid) row.isMine = true;
       });
 
+      await signLeaderboardAvatars(leaderboard);
       return sendSuccess(res, 200, 'Leaderboard', {
         competition: {
           ...(competition.toObject?.() || competition),
@@ -6358,6 +6389,7 @@ const getCompetitionLeaderboard = async (req, res) => {
       leaderboard = top;
     }
 
+    await signLeaderboardAvatars(leaderboard);
     return sendSuccess(res, 200, 'Leaderboard', {
       competition: {
         ...competitionLean,
@@ -6917,10 +6949,8 @@ const upsertQuizQuestions = async (req, res) => {
           `Question ${i + 1} needs a prompt, 2+ options, and a valid correctKey`
         );
       }
+      // The image is optional — a question can be text-only.
       const imageUrl = resolveIncomingQuizImage(q, prior);
-      if (!imageUrl) {
-        return sendError(res, 'VALIDATION_FAILED', `Question ${i + 1} needs an image`);
-      }
       let doc;
       if (prior) {
         doc = await CommunityEventQuizQuestion.findByIdAndUpdate(
@@ -7368,6 +7398,30 @@ const getCompetitionShowcase = async (req, res) => {
       logger.warn('getCompetitionShowcase points refresh failed:', refreshErr?.message);
     }
 
+    // Quiz events publish winners without a post. Older showcases were saved before the score /
+    // time fields existed in the schema (Mongoose dropped them), so rebuild them from the attempts.
+    const isQuizShowcase = (competition.scoringSystem || 'legacy') === 'quiz';
+    if (isQuizShowcase) {
+      try {
+        const attempts = await CommunityEventQuizAttempt.find({ eventId, status: 'completed' })
+          .select('userId correctCount totalQuestions durationMs')
+          .lean();
+        const byUser = new Map(attempts.map((a) => [String(a.userId), a]));
+        showcase.entries = showcase.entries.map((e) => {
+          const a = byUser.get(String(e.userId));
+          if (!a) return e;
+          return {
+            ...e,
+            correctCount: e.correctCount ?? a.correctCount ?? 0,
+            totalQuestions: e.totalQuestions ?? a.totalQuestions ?? 0,
+            durationMs: e.durationMs ?? a.durationMs ?? null,
+          };
+        });
+      } catch (quizErr) {
+        logger.warn('getCompetitionShowcase quiz fields failed:', quizErr?.message);
+      }
+    }
+
     const postIds = showcase.entries.map((e) => e.postId).filter(Boolean);
     const userIds = showcase.entries.map((e) => e.userId).filter(Boolean);
     const [posts, users] = await Promise.all([
@@ -7375,9 +7429,15 @@ const getCompetitionShowcase = async (req, res) => {
         .select('type caption thumbnailUrl imageUrl images storageKey storageKeys')
         .lean(),
       User.find({ _id: { $in: userIds } })
-        .select('fullName username profilePic')
+        .select('fullName username profilePic profilePicStorageKey')
         .lean(),
     ]);
+    // Profile photos are stored as keys / expiring links — sign them so clients can show them.
+    const signedPics = await Promise.all(users.map((u) => resolveProfilePic(u).catch(() => '')));
+    users.forEach((u, i) => {
+      u.profilePic = signedPics[i] || '';
+      delete u.profilePicStorageKey;
+    });
     const previews = await Promise.all(posts.map((p) => resolveCompetitionPostPreview(p)));
     const postById = Object.fromEntries(
       posts.map((p, i) => [p._id.toString(), previews[i] || p])
@@ -7387,6 +7447,7 @@ const getCompetitionShowcase = async (req, res) => {
     return sendSuccess(res, 200, 'Showcase', {
       showcase: {
         publishedAt: showcase.publishedAt,
+        kind: isQuizShowcase ? 'quiz' : 'entries',
         entries: showcase.entries.map((e) => ({
           ...e,
           post: postById[e.postId?.toString()] || null,

@@ -11,7 +11,7 @@ export function ArticleAd() {
 
   return (
     <aside aria-label="Advertisement" className="space-y-1">
-      <p className="text-center text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-zinc-500">
+      <p className="text-center text-[11px] font-medium uppercase tracking-wider text-slate-500 dark:text-zinc-500">
         Advertisement
       </p>
       <AdSenseUnit slot={slot} format="fluid" layout="in-article" />

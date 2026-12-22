@@ -198,7 +198,7 @@ export function PrizeRulesEditor({
             ))}
           </div>
           <div className="flex items-center gap-2">
-            <Medal className="h-4 w-4 text-slate-400" />
+            <Medal className="h-4 w-4 text-slate-500" />
             <span className="flex-1 text-sm font-bold text-slate-900 dark:text-zinc-100">
               {places} {places === 1 ? "place" : "places"}
             </span>

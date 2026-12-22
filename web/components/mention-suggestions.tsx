@@ -79,7 +79,7 @@ export function MentionSuggestions({
                     referrerPolicy="no-referrer"
                   />
                 ) : (
-                  <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-slate-400 dark:text-zinc-500">
+                  <span className="flex h-full w-full items-center justify-center text-xs font-semibold text-slate-500 dark:text-zinc-500">
                     {(u.fullName || u.username || "?").charAt(0).toUpperCase()}
                   </span>
                 )}

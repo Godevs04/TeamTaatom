@@ -41,7 +41,7 @@ function DeleteChatButton({
       disabled={disabled}
       aria-label={`Delete chat with ${chatName}`}
       title="Delete chat"
-      className="shrink-0 rounded-xl p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-zinc-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
+      className="shrink-0 rounded-xl p-2 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:text-zinc-500 dark:hover:bg-red-950/50 dark:hover:text-red-400"
       onClick={async () => {
         const ok = await confirm({
           title: "Delete Conversation",
@@ -280,7 +280,7 @@ export default function ChatListPage() {
         <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50 md:text-3xl">Chat</h1>
         <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Your conversations</p>
         <label className="relative mt-4 block">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -319,7 +319,7 @@ export default function ChatListPage() {
       ) : !searchQ && chats.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-16 text-center shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-zinc-800">
-            <MessageCircle className="h-8 w-8 text-slate-400 dark:text-zinc-500" />
+            <MessageCircle className="h-8 w-8 text-slate-500 dark:text-zinc-500" />
           </div>
           <h3 className="mt-6 text-lg font-semibold text-slate-900 dark:text-zinc-50">No conversations yet</h3>
           <p className="mt-2 text-[15px] text-slate-500 dark:text-zinc-400">Search people you follow, people who follow you, or start a chat from a profile.</p>
@@ -333,7 +333,7 @@ export default function ChatListPage() {
       ) : searchQ && filteredChats.length === 0 && matchingContacts.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-16 text-center shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 dark:bg-zinc-800">
-            <Search className="h-8 w-8 text-slate-400 dark:text-zinc-500" />
+            <Search className="h-8 w-8 text-slate-500 dark:text-zinc-500" />
           </div>
           <h3 className="mt-6 text-lg font-semibold text-slate-900 dark:text-zinc-50">No people found</h3>
           <p className="mt-2 text-[15px] text-slate-500 dark:text-zinc-400">
@@ -407,7 +407,7 @@ export default function ChatListPage() {
                           Group
                         </span>
                       </div>
-                      <div className="text-xs text-slate-400 dark:text-zinc-500">
+                      <div className="text-xs text-slate-500 dark:text-zinc-500">
                         {(cpRef?.followerCount ?? 0) + 1} members
                       </div>
                       <div
@@ -424,7 +424,7 @@ export default function ChatListPage() {
                       {time ? (
                         <span
                           className={`text-xs ${
-                            isUnread ? "font-semibold text-primary" : "text-slate-400 dark:text-zinc-500"
+                            isUnread ? "font-semibold text-primary" : "text-slate-500 dark:text-zinc-500"
                           }`}
                         >
                           {time}
@@ -464,7 +464,7 @@ export default function ChatListPage() {
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img src={other.profilePic} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
+                      <div className="flex h-full w-full items-center justify-center text-slate-500 dark:text-zinc-500">
                         <User className="h-7 w-7" />
                       </div>
                     )}
@@ -496,7 +496,7 @@ export default function ChatListPage() {
                     {time ? (
                       <span
                         className={`text-xs ${
-                          isUnread ? "font-semibold text-primary" : "text-slate-400 dark:text-zinc-500"
+                          isUnread ? "font-semibold text-primary" : "text-slate-500 dark:text-zinc-500"
                         }`}
                       >
                         {time}
@@ -535,7 +535,7 @@ export default function ChatListPage() {
                       /* eslint-disable-next-line @next/next/no-img-element */
                       <img src={contact.profilePic} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
+                      <div className="flex h-full w-full items-center justify-center text-slate-500 dark:text-zinc-500">
                         <User className="h-7 w-7" />
                       </div>
                     )}

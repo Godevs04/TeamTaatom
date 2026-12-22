@@ -418,12 +418,14 @@ export async function uploadLongVideo(
     thumbnailAspectRatio?: number | null;
     /** When set, bypasses global creator approval and enters this event’s competition. */
     eventId?: string;
+    /** Stable id so a retry after a dropped connection returns the already-saved video. */
+    clientRequestId?: string;
   },
   onUploadProgress?: (pct: number) => void
 ) {
   const form = new FormData();
   const { newClientRequestId } = await import("./client-request-id");
-  form.append("clientRequestId", newClientRequestId());
+  form.append("clientRequestId", params.clientRequestId || newClientRequestId());
   form.append("video", params.video, params.video.name || "long-video.mp4");
   if (params.caption) form.append("caption", params.caption);
   if (params.durationSeconds != null) form.append("durationSeconds", String(params.durationSeconds));

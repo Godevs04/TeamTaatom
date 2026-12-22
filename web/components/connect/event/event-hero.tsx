@@ -100,7 +100,7 @@ function CountdownRing({
         <span
           className={cn(
             "mb-1 text-[10px] font-extrabold uppercase tracking-wider",
-            urgent ? "text-orange-600 dark:text-orange-400" : "text-slate-500 dark:text-[#94A9A4]"
+            urgent ? "text-orange-600 dark:text-orange-400" : "text-slate-600 dark:text-[#B4C7C2]"
           )}
         >
           {urgent ? `${secLeft}s left` : cd.label}
@@ -125,7 +125,7 @@ function CountdownRing({
                 "mt-0.5 flex gap-4 text-[9px]",
                 urgent
                   ? "text-orange-600/80 dark:text-orange-400/80"
-                  : "text-slate-500 dark:text-[#94A9A4]"
+                  : "text-slate-600 dark:text-[#B4C7C2]"
               )}
             >
               <span>hours</span>
@@ -177,7 +177,7 @@ function PodiumStep({
           >
             {formatMoney(amount, currency)}
           </span>
-          <span className="text-[9px] text-slate-500 dark:text-[#94A9A4]">{ordinal(place)}</span>
+          <span className="text-[9px] text-slate-600 dark:text-[#B4C7C2]">{ordinal(place)}</span>
         </span>
       ) : null}
       <span
@@ -232,7 +232,7 @@ function EventHeroBase({
             <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               {event.title}
             </h2>
-            <p className="mt-0.5 text-[13px] text-[#3D6B58] dark:text-[#CFE9DD]">
+            <p className="mt-0.5 text-[13px] text-[#2F5A48] dark:text-[#CFE9DD]">
               {[isQuiz ? "Quiz" : null, communityName || event.page?.name]
                 .filter(Boolean)
                 .join(" · ") || "Community event"}
@@ -278,13 +278,13 @@ function EventHeroBase({
         {allowedLabel || rankingLabel ? (
           <div className="flex flex-wrap justify-center gap-1.5">
             {allowedLabel ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-[#94A9A4]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-[#B4C7C2]">
                 <Layers className="h-3 w-3" />
                 {allowedLabel}
               </span>
             ) : null}
             {rankingLabel ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold capitalize text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-[#94A9A4]">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold capitalize text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-[#B4C7C2]">
                 <BarChart3 className="h-3 w-3" />
                 {rankingLabel}
               </span>
@@ -312,7 +312,7 @@ function EventHeroBase({
                 "flex flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-[13px] font-bold transition-colors",
                 tab === key
                   ? "bg-[#50C878] text-[#042F2E] dark:bg-[#0F3D2E] dark:text-white"
-                  : "text-slate-500 dark:text-[#94A9A4]"
+                  : "text-slate-600 dark:text-[#B4C7C2]"
               )}
             >
               <Icon className="h-3.5 w-3.5" />
@@ -352,7 +352,7 @@ function EventHeroBase({
               </div>
               <div className="mt-2.5 flex items-baseline gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-4 py-3.5 dark:border-white/10 dark:bg-white/[0.06]">
                 <span className="text-lg font-extrabold">{ordinal(selectedPlace)}</span>
-                <span className="flex-1 text-[13px] text-slate-500 dark:text-[#94A9A4]">place</span>
+                <span className="flex-1 text-[13px] text-slate-600 dark:text-[#B4C7C2]">place</span>
                 <span className="text-xl font-extrabold">
                   {selectedAmount != null ? formatMoney(selectedAmount, currency) : "—"}
                 </span>
@@ -364,7 +364,7 @@ function EventHeroBase({
                       key={p.place}
                       className="flex justify-between rounded-xl bg-slate-900/5 px-3.5 py-2 text-xs dark:bg-white/[0.04]"
                     >
-                      <span className="font-semibold text-slate-500 dark:text-[#94A9A4]">
+                      <span className="font-semibold text-slate-600 dark:text-[#B4C7C2]">
                         {ordinal(Number(p.place))} place
                       </span>
                       <span className="font-bold">{formatMoney(p.amount, currency)}</span>
@@ -372,12 +372,12 @@ function EventHeroBase({
                   ))}
                 </ul>
               ) : null}
-              <p className="mt-2.5 text-center text-[10px] text-slate-500 dark:text-[#94A9A4]">
+              <p className="mt-2.5 text-center text-[10px] text-slate-600 dark:text-[#B4C7C2]">
                 Prizes are display-only — no in-app payouts.
               </p>
             </div>
           ) : (
-            <p className="py-4 text-center text-[13px] text-slate-500 dark:text-[#94A9A4]">
+            <p className="py-4 text-center text-[13px] text-slate-600 dark:text-[#B4C7C2]">
               No prizes announced for this event.
             </p>
           )
@@ -386,7 +386,7 @@ function EventHeroBase({
             {rulesText}
           </div>
         ) : (
-          <p className="py-4 text-center text-[13px] text-slate-500 dark:text-[#94A9A4]">
+          <p className="py-4 text-center text-[13px] text-slate-600 dark:text-[#B4C7C2]">
             The host hasn’t added rules for this event.
           </p>
         )}
@@ -396,15 +396,19 @@ function EventHeroBase({
           onClick={onCta}
           disabled={ctaDisabled || ctaBusy}
           className={cn(
-            "mt-1 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full bg-[#50C878] text-base font-extrabold text-[#042F2E] transition-opacity",
-            (ctaDisabled || ctaBusy) && "opacity-55"
+            "mt-1 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-base font-extrabold transition-opacity",
+            // Disabled = clearly readable "status" pill (never a washed-out opacity fade).
+            ctaDisabled && !ctaBusy
+              ? "cursor-default border border-emerald-600/30 bg-emerald-100 text-emerald-900 dark:border-white/15 dark:bg-white/10 dark:text-white"
+              : "bg-[#50C878] text-[#042F2E]",
+            ctaBusy && "opacity-80"
           )}
         >
           {ctaBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {ctaLabel}
         </button>
         {ctaHint ? (
-          <p className="text-center text-[11px] leading-4 text-slate-500 dark:text-[#94A9A4]">
+          <p className="text-center text-xs leading-4 text-slate-600 dark:text-[#B4C7C2]">
             {ctaHint}
           </p>
         ) : null}

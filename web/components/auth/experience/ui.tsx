@@ -38,13 +38,13 @@ export const Field = React.forwardRef<
               : "border-slate-200/90 focus-within:border-[#1C73B4]/70 dark:border-white/10"
         )}
       >
-        {leading ? <span className="pl-3.5 text-slate-400">{leading}</span> : null}
+        {leading ? <span className="pl-3.5 text-slate-500">{leading}</span> : null}
         <input
           ref={ref}
           id={inputId}
           aria-invalid={showError || undefined}
           className={cn(
-            "h-full w-full min-w-0 flex-1 bg-transparent px-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-400 dark:text-white",
+            "h-full w-full min-w-0 flex-1 bg-transparent px-3.5 text-[15px] text-slate-900 outline-none placeholder:text-slate-500 dark:text-white",
             leading ? "pl-1.5" : "",
             className
           )}
@@ -80,7 +80,7 @@ export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: 
     <button
       type="button"
       onClick={onToggle}
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+      className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
       aria-label={shown ? "Hide password" : "Show password"}
     >
       {shown ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
@@ -93,7 +93,7 @@ export function StatusIcon({ status }: { status: "idle" | "checking" | "ok" | "t
     <AnimatePresence mode="wait" initial={false}>
       {status === "checking" ? (
         <motion.span key="c" className="flex h-9 w-9 items-center justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-hidden />
+          <Loader2 className="h-4 w-4 animate-spin text-slate-500" aria-hidden />
         </motion.span>
       ) : status === "ok" ? (
         <motion.span
@@ -213,7 +213,7 @@ export function StepBar({ step }: { step: number }) {
                   </motion.span>
                 ) : null}
               </AnimatePresence>
-              <span className={cn(active ? "text-slate-900 dark:text-white" : done ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")}>
+              <span className={cn(active ? "text-slate-900 dark:text-white" : done ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500")}>
                 {label}
               </span>
             </div>
@@ -226,7 +226,7 @@ export function StepBar({ step }: { step: number }) {
 
 export function Divider({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-slate-400">
+    <div className="flex items-center gap-3 text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
       <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
       {children}
       <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />

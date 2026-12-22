@@ -14,6 +14,7 @@ import {
   type AdSlot,
 } from "../../lib/long-video-ad-schedule";
 import {
+  recordLongVideoAdShown,
   shouldAttemptWatchAdBreak,
   WATCH_AD_BREAK_TIMEOUT_MS,
 } from "../../lib/long-video-ads";
@@ -27,6 +28,8 @@ export type WatchPlayerSchedule = {
 } | null | undefined;
 
 type WatchPlayerProps = {
+  /** Post id — used to report that an ad break was really shown (ad pacing). */
+  postId?: string;
   videoUrl: string;
   posterUrl?: string;
   durationSeconds?: number | null;
@@ -50,6 +53,7 @@ function formatDuration(seconds?: number | null): string {
 
 
 export function WatchPlayer({
+  postId,
   videoUrl,
   posterUrl,
   durationSeconds,
@@ -67,6 +71,7 @@ export function WatchPlayer({
   const resumeAtRef = React.useRef(0);
   const chromeTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const adBusyRef = React.useRef(false);
+  const adReportedRef = React.useRef(false);
   /** True after natural end until user seeks/restarts — play must seek to 0. */
   const endedRef = React.useRef(false);
 
@@ -131,8 +136,12 @@ export function WatchPlayer({
     });
     setAdBusy(false);
     adBusyRef.current = false;
+    if (postId && !adReportedRef.current) {
+      adReportedRef.current = true;
+      recordLongVideoAdShown(postId);
+    }
     return "completed" as const;
-  }, []);
+  }, [postId]);
 
   const finishAdContinue = React.useCallback(() => {
     window.dispatchEvent(new Event("taatom-watch-ad-continue"));

@@ -76,7 +76,7 @@ export default function PrivacySettingsPage() {
                   <Icon className="h-4 w-4 text-primary" />
                   {label}
                 </span>
-                <ChevronRight className="h-4 w-4 text-slate-400" />
+                <ChevronRight className="h-4 w-4 text-slate-500" />
               </Link>
             ))}
           </div>

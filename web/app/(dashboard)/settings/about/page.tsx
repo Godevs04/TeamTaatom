@@ -192,7 +192,7 @@ export default function AboutSettingsPage() {
               <HelpCircle className="h-5 w-5" />
               Contact Support
             </span>
-            <ChevronRight className="h-5 w-5 text-slate-400" />
+            <ChevronRight className="h-5 w-5 text-slate-500" />
           </Link>
           <Link
             href="/contact"
@@ -202,7 +202,7 @@ export default function AboutSettingsPage() {
               <BookOpen className="h-5 w-5" />
               Contact Us (Web)
             </span>
-            <ChevronRight className="h-5 w-5 text-slate-400" />
+            <ChevronRight className="h-5 w-5 text-slate-500" />
           </Link>
         </div>
       </div>
@@ -223,7 +223,7 @@ export default function AboutSettingsPage() {
                   <Icon className="h-5 w-5 shrink-0" />
                   {link.title}
                 </span>
-                <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+                <ChevronRight className="h-5 w-5 shrink-0 text-slate-500" />
               </Link>
             );
           })}
@@ -243,7 +243,7 @@ export default function AboutSettingsPage() {
               <Star className="h-5 w-5" />
               Rate Taatom
             </span>
-            <ChevronRight className="h-5 w-5 text-slate-400" />
+            <ChevronRight className="h-5 w-5 text-slate-500" />
           </button>
           <button
             type="button"
@@ -254,7 +254,7 @@ export default function AboutSettingsPage() {
               <Share2 className="h-5 w-5" />
               Share Taatom
             </span>
-            <ChevronRight className="h-5 w-5 text-slate-400" />
+            <ChevronRight className="h-5 w-5 text-slate-500" />
           </button>
           <button
             type="button"
@@ -265,7 +265,7 @@ export default function AboutSettingsPage() {
               <RefreshCw className="h-5 w-5" />
               Check for Updates
             </span>
-            <ChevronRight className="h-5 w-5 text-slate-400" />
+            <ChevronRight className="h-5 w-5 text-slate-500" />
           </button>
         </div>
       </div>

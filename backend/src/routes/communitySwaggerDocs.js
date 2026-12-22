@@ -1421,13 +1421,13 @@
  *                 type: array
  *                 items:
  *                   type: object
- *                   required: [prompt, options, correctKey, imageUrl]
+ *                   required: [prompt, options, correctKey]
  *                   properties:
  *                     prompt:
  *                       type: string
  *                     imageUrl:
  *                       type: string
- *                       description: Uploaded storage key or legacy https URL. Required.
+ *                       description: Optional. Uploaded storage key or legacy https URL; omit or leave empty for a text-only question.
  *                     imageKey:
  *                       type: string
  *                       description: Preferred storage key from quiz image upload.

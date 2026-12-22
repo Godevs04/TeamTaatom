@@ -217,7 +217,7 @@ export function ContentBlockBuilder({
                     className="rounded-xl"
                   />
                   <div className="relative">
-                    <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Link2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                     <Input
                       value={block.url ?? ""}
                       onChange={(e) => updateBlock(index, { url: e.target.value })}

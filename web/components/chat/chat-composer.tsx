@@ -163,7 +163,7 @@ export function ChatComposer({
                 onClick={() => removeFile(i)}
                 disabled={isSending}
                 aria-label={`Remove ${p.file.name}`}
-                className="absolute right-1.5 top-1.5 rounded-md p-0.5 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+                className="absolute right-1.5 top-1.5 rounded-md p-0.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700 disabled:opacity-50 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

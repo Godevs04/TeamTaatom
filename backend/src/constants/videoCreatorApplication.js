@@ -35,8 +35,10 @@ const APPLICATION_FIELDS = [
   {
     id: 'contentNicheOther',
     label: 'If other, describe your niche',
+    hint: 'min 2 characters',
     type: 'text',
     requiredWhen: { field: 'contentNiche', equals: 'other' },
+    minLength: 2,
     maxLength: 120,
   },
   {
@@ -50,8 +52,9 @@ const APPLICATION_FIELDS = [
     id: 'sampleLinks',
     label: 'Sample video links (1–3 URLs)',
     helper: 'YouTube, Instagram, Drive, Vimeo, or personal site',
+    hint: 'optional',
     type: 'textarea',
-    required: true,
+    required: false,
     maxLength: 800,
   },
   {
@@ -62,15 +65,9 @@ const APPLICATION_FIELDS = [
     options: POSTING_FREQUENCIES,
   },
   {
-    id: 'audienceRegions',
-    label: 'Primary destinations / regions you cover',
-    type: 'text',
-    required: true,
-    maxLength: 200,
-  },
-  {
     id: 'equipment',
     label: 'Camera / gear you will use',
+    hint: 'optional',
     type: 'text',
     required: false,
     maxLength: 200,
@@ -78,8 +75,10 @@ const APPLICATION_FIELDS = [
   {
     id: 'whyTaatom',
     label: 'Why do you want to create on TAATOM?',
+    hint: 'min 10 characters',
     type: 'textarea',
     required: true,
+    minLength: 10,
     maxLength: 500,
   },
   {
@@ -125,19 +124,15 @@ function validateCreatorApplication(body = {}) {
     return { ok: false, message: 'Please select your experience level' };
   }
 
+  // Optional — but if the applicant typed something, it should look like a link.
   const sampleLinks = trimStr(src.sampleLinks, 800);
-  if (sampleLinks.length < 8) {
-    return { ok: false, message: 'Please share at least one sample video link' };
+  if (sampleLinks && sampleLinks.length < 8) {
+    return { ok: false, message: 'Sample video link looks too short — add a full link or leave it empty' };
   }
 
   const postingFrequency = trimStr(src.postingFrequency, 40);
   if (!ALLOWED.postingFrequency.has(postingFrequency)) {
     return { ok: false, message: 'Please select a posting frequency' };
-  }
-
-  const audienceRegions = trimStr(src.audienceRegions, 200);
-  if (audienceRegions.length < 2) {
-    return { ok: false, message: 'Please list the regions or destinations you cover' };
   }
 
   const equipment = trimStr(src.equipment, 200);
@@ -165,7 +160,6 @@ function validateCreatorApplication(body = {}) {
       experienceLevel,
       sampleLinks,
       postingFrequency,
-      audienceRegions,
       equipment,
       whyTaatom,
       guidelinesAccepted: true,

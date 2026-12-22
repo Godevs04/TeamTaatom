@@ -73,7 +73,7 @@ export default function OnboardingNationalityPage() {
       <OnboardingSkipHint current="nationality" />
 
       <div className="relative mt-6">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
         <Input
           value={countrySearch}
           onChange={(e) => setCountrySearch(e.target.value)}

@@ -459,7 +459,7 @@ export default function ChatConversationPage() {
               /* eslint-disable-next-line @next/next/no-img-element */
               <img src={otherUser.profilePic} alt="" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
+              <div className="flex h-full w-full items-center justify-center text-slate-500 dark:text-zinc-500">
                 <User className="h-5 w-5" />
               </div>
             )}
@@ -578,7 +578,7 @@ export default function ChatConversationPage() {
                       type="button"
                       aria-label="Message options"
                       onClick={() => setActiveMsgMenuId((prev) => (prev === msg._id ? null : msg._id))}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                      className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </button>
@@ -624,7 +624,7 @@ export default function ChatConversationPage() {
                 <div
                   className={`${firstChatUrl(text) && !postShare && !journeyShare ? "max-w-[min(86%,380px)]" : "max-w-[min(80%,360px)]"} rounded-2xl px-2 py-2 sm:px-3 sm:py-2.5 ${
                     isDeleted
-                      ? "border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-slate-400 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-500"
+                      ? "border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/40 dark:text-zinc-500"
                       : tightPadding
                         ? isMe
                           ? "bg-primary text-on-primary"
@@ -701,7 +701,7 @@ export default function ChatConversationPage() {
           <button
             type="button"
             onClick={() => setEditingMessage(null)}
-            className="ml-2 rounded-md p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+            className="ml-2 rounded-md p-1 text-slate-500 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
           >
             <X className="h-3.5 w-3.5" />
           </button>

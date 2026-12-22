@@ -57,7 +57,7 @@ export function SystemMessageCard({ text }: { text: string }) {
           <p className="text-[13px] font-bold text-slate-900 dark:text-zinc-100">
             {parsed.title}
             {parsed.subject ? (
-              <span className="ml-2 font-medium text-slate-400 dark:text-zinc-500">{parsed.subject}</span>
+              <span className="ml-2 font-medium text-slate-500 dark:text-zinc-500">{parsed.subject}</span>
             ) : null}
           </p>
         </div>
@@ -65,12 +65,12 @@ export function SystemMessageCard({ text }: { text: string }) {
           const parts = row.value.split(" → ");
           return (
             <div key={`${row.label}-${i}`} className="flex gap-2.5 text-xs leading-[18px]">
-              <span className="w-24 shrink-0 text-slate-400 dark:text-zinc-500">{row.label}</span>
+              <span className="w-24 shrink-0 text-slate-500 dark:text-zinc-500">{row.label}</span>
               <span className="min-w-0 flex-1 text-slate-800 dark:text-zinc-200">
                 {parts.length === 2 ? (
                   <>
-                    <span className="text-slate-400 line-through dark:text-zinc-500">{parts[0]}</span>
-                    <span className="mx-1.5 text-slate-400 dark:text-zinc-500">→</span>
+                    <span className="text-slate-500 line-through dark:text-zinc-500">{parts[0]}</span>
+                    <span className="mx-1.5 text-slate-500 dark:text-zinc-500">→</span>
                     <span className="font-bold">{parts[1]}</span>
                   </>
                 ) : (
@@ -86,7 +86,7 @@ export function SystemMessageCard({ text }: { text: string }) {
           </p>
         ))}
         {parsed.footer ? (
-          <p className="pt-0.5 text-[11px] text-slate-400 dark:text-zinc-500">Updated by {parsed.footer}</p>
+          <p className="pt-0.5 text-[11px] text-slate-500 dark:text-zinc-500">Updated by {parsed.footer}</p>
         ) : null}
       </div>
     </div>

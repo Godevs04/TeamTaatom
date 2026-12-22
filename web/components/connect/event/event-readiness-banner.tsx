@@ -43,7 +43,7 @@ export function EventReadinessBanner({ issues, busyCode, onAction, className }: 
               <Icon
                 className={cn(
                   "mt-0.5 h-5 w-5 shrink-0",
-                  warn ? "text-amber-600 dark:text-amber-400" : "text-slate-400 dark:text-zinc-500"
+                  warn ? "text-amber-600 dark:text-amber-400" : "text-slate-500 dark:text-zinc-500"
                 )}
               />
               <div className="min-w-0">

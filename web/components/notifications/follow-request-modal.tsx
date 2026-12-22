@@ -230,7 +230,7 @@ export function FollowRequestModal({
                   />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center">
-                    <User2 className="h-8 w-8 text-slate-400" />
+                    <User2 className="h-8 w-8 text-slate-500" />
                   </div>
                 )}
               </div>
@@ -245,7 +245,7 @@ export function FollowRequestModal({
             <>
               <div className="h-16 w-16 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                 <div className="flex h-full w-full items-center justify-center">
-                  <User2 className="h-8 w-8 text-slate-400" />
+                  <User2 className="h-8 w-8 text-slate-500" />
                 </div>
               </div>
               <div>

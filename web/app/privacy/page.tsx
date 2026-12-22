@@ -21,15 +21,15 @@ export default function PrivacyPage() {
       </Link>
 
       {/* Hero / Header */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100/90">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Privacy Policy
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
             Your privacy, protected by design.
           </h1>
-          <p className="mt-4 text-sm text-slate-100/90">
+          <p className="mt-4 text-sm text-white">
             Taatom (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) is committed to protecting
             your privacy. This Privacy Policy explains how we collect, use, disclose, and safeguard
             your information when you use our mobile application and services.
@@ -254,7 +254,7 @@ export default function PrivacyPage() {
         {/* Contact */}
         <section className="rounded-3xl border border-emerald-200/80 bg-emerald-50/90 p-6 shadow-soft dark:border-emerald-900/40 dark:bg-emerald-950/35 md:p-8">
           <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-100 md:text-xl">Contact Us</h2>
-          <p className="mt-2 text-sm text-emerald-900 dark:text-emerald-100/90">
+          <p className="mt-2 text-sm text-emerald-900 dark:text-white">
             If you have questions about this Privacy Policy, please contact us at:
           </p>
           <p className="mt-3 text-sm font-semibold text-emerald-900 dark:text-emerald-100">

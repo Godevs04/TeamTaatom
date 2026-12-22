@@ -1,22 +1,30 @@
-/** Tracks a fresh short-link open so Back onto /s/:code is not treated as a new tap. */
+/**
+ * Bookkeeping for https://taatom.com/s/:code links, so one tap opens the content exactly once
+ * (the way YouTube / Instagram links behave).
+ *
+ * Expo Router opens the Universal Link by itself (it mounts app/s/[code].tsx); the root layout also
+ * receives the same URL. Without coordination both open a resolver screen and the two fight over
+ * the back stack — that was the endless "Opening…" loop.
+ */
 
-let lastIntent: { code: string; at: number } | null = null;
+const openedAt = new Map<string, number>();
 
-export function markShortLinkIntent(code: string) {
+/** Called by the resolver screen the moment it starts handling a code. */
+export function markShortLinkOpened(code: string) {
   const trimmed = String(code || '').trim();
   if (!trimmed) return;
-  lastIntent = { code: trimmed, at: Date.now() };
+  openedAt.set(trimmed, Date.now());
+  // Keep the map tiny.
+  if (openedAt.size > 40) {
+    const oldest = openedAt.keys().next().value;
+    if (oldest) openedAt.delete(oldest);
+  }
 }
 
-export function consumeShortLinkIntent(code: string, maxAgeMs = 8000): boolean {
-  const trimmed = String(code || '').trim();
-  if (!lastIntent || lastIntent.code !== trimmed) return false;
-  if (Date.now() - lastIntent.at > maxAgeMs) {
-    lastIntent = null;
-    return false;
-  }
-  lastIntent = null;
-  return true;
+/** True if a resolver already started for this code within `withinMs` (default 8s). */
+export function wasShortLinkOpenedRecently(code: string, withinMs = 8000): boolean {
+  const at = openedAt.get(String(code || '').trim());
+  return !!at && Date.now() - at < withinMs;
 }
 
 export function shortCodeFromPath(path: string): string | null {

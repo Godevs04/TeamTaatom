@@ -229,7 +229,7 @@ export function EventWizardSteps({
                 "relative flex h-10 w-10 items-center justify-center rounded-full",
                 active || done
                   ? "bg-emerald-500 text-white"
-                  : "bg-slate-100 text-slate-400 dark:bg-zinc-800 dark:text-zinc-500",
+                  : "bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-500",
                 active && "ring-[3px] ring-emerald-500/25"
               )}
             >

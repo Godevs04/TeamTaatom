@@ -27,6 +27,7 @@ jest.mock('../models/Like', () => ({
   exists: jest.fn().mockResolvedValue(null),
 }));
 
+const mockFindRecentAdShown = jest.fn().mockResolvedValue(null);
 const mockGetAllowedPostAuthorIds = jest.fn();
 const mockGetBidirectionalBlockedIds = jest.fn();
 jest.mock('../controllers/postController', () => ({
@@ -43,6 +44,7 @@ jest.mock('../utils/cache', () => ({
 
 jest.mock('../services/viewWindow', () => ({
   findRecentView: jest.fn().mockResolvedValue(null),
+  findRecentAdShown: (...args) => mockFindRecentAdShown(...args),
   LONG_VIDEO_VIEW_WINDOW_MS: 8 * 60 * 60 * 1000,
 }));
 
@@ -194,5 +196,60 @@ describe('Single long video privacy', () => {
 
     expect(mockFollowExists).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(200);
+  });
+
+  it('keeps the pre-roll when the viewer only opened the video before (no ad was shown)', async () => {
+    mockFindRecentAdShown.mockResolvedValue(null);
+    mockPostFindOne.mockReturnValue({
+      populate: () => ({
+        populate: () => ({
+          lean: () =>
+            Promise.resolve({
+              _id: VIDEO_ID,
+              type: 'long_video',
+              user: { _id: OWNER_ID, username: 'creator' },
+              caption: 'Trail',
+              durationSeconds: 120,
+            }),
+        }),
+      }),
+    });
+    mockUserFindById.mockReturnValue(authorLean('followers'));
+    mockFollowExists.mockResolvedValue({ _id: 'follow1' });
+    const res = makeRes();
+
+    await getLongVideo({ params: { id: VIDEO_ID }, user: { _id: VIEWER_ID } }, res);
+
+    const schedule = res.json.mock.calls[0][0].video.adSchedule;
+    expect(schedule.adsSuppressedUntil).toBeUndefined();
+    expect(schedule.slots[0]).toMatchObject({ atSeconds: 0 });
+  });
+
+  it('suppresses ads for 8h only after an ad break was actually shown', async () => {
+    mockFindRecentAdShown.mockResolvedValue({ timestamp: new Date() });
+    mockPostFindOne.mockReturnValue({
+      populate: () => ({
+        populate: () => ({
+          lean: () =>
+            Promise.resolve({
+              _id: VIDEO_ID,
+              type: 'long_video',
+              user: { _id: OWNER_ID, username: 'creator' },
+              caption: 'Trail',
+              durationSeconds: 120,
+            }),
+        }),
+      }),
+    });
+    mockUserFindById.mockReturnValue(authorLean('followers'));
+    mockFollowExists.mockResolvedValue({ _id: 'follow1' });
+    const res = makeRes();
+
+    await getLongVideo({ params: { id: VIDEO_ID }, user: { _id: VIEWER_ID } }, res);
+
+    const schedule = res.json.mock.calls[0][0].video.adSchedule;
+    expect(schedule.slots).toEqual([]);
+    expect(typeof schedule.adsSuppressedUntil).toBe('string');
+    mockFindRecentAdShown.mockResolvedValue(null);
   });
 });

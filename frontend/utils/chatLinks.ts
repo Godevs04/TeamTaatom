@@ -39,7 +39,7 @@ export function parseChatTextParts(raw: string): ChatTextPart[] {
     const prev = start > 0 ? text[start - 1] : '';
     const isBareDomain = !/^(?:https?:\/\/|www\.)/i.test(matched);
     // Keep email addresses intact: "kav@example.com" must not link "example.com".
-    if (isBareDomain && /[@A-Za-z0-9._%+-]/.test(prev)) {
+    if (isBareDomain && /[@#A-Za-z0-9._%+-]/.test(prev)) {
       continue;
     }
 

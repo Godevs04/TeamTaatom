@@ -681,7 +681,7 @@ export default function CreateTripPage() {
         <motion.div variants={createHeroVariants} initial="hidden" animate="show" className="space-y-3">
           <motion.p
             variants={createHeroItem}
-            className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-zinc-500"
+            className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-zinc-500"
           >
             <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
             New story
@@ -1085,7 +1085,7 @@ export default function CreateTripPage() {
                     ? mentionOptionId(mentions.listboxId, mentions.suggestions[mentions.highlightedIndex]?._id ?? "")
                     : undefined
                 }
-                className="min-h-[108px] w-full resize-y rounded-2xl border border-slate-200/50 bg-white/45 backdrop-blur-sm px-4 py-3.5 text-sm leading-relaxed shadow-sm transition-[border-color,box-shadow,background-color] ring-offset-background placeholder:text-slate-400 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+                className="min-h-[108px] w-full resize-y rounded-2xl border border-slate-200/50 bg-white/45 backdrop-blur-sm px-4 py-3.5 text-sm leading-relaxed shadow-sm transition-[border-color,box-shadow,background-color] ring-offset-background placeholder:text-slate-500 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:text-zinc-100 dark:placeholder:text-zinc-500"
                 maxLength={CAPTION_MAX}
               />
               <MentionSuggestions
@@ -1130,7 +1130,7 @@ export default function CreateTripPage() {
                 onChange={(e) => setPlaceName(e.target.value)}
                 placeholder="Add a place name or address"
                 maxLength={PLACE_NAME_MAX}
-                className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none px-4 py-3.5 h-11 sm:h-12 placeholder:text-slate-400 dark:placeholder:text-zinc-500"
+                className="min-w-0 flex-1 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 rounded-none px-4 py-3.5 h-11 sm:h-12 placeholder:text-slate-500 dark:placeholder:text-zinc-500"
               />
               <span className="hidden w-px shrink-0 self-stretch bg-slate-200/90 dark:bg-zinc-600/60 sm:block" aria-hidden />
               <Button

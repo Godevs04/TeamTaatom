@@ -562,7 +562,9 @@ const LongVideos = () => {
                 <DetailRow label="Experience" value={summary(detailRequest).experienceLevel} />
                 <DetailRow label="Sample links" value={app(detailRequest).sampleLinks} />
                 <DetailRow label="Posting frequency" value={summary(detailRequest).postingFrequency} />
-                <DetailRow label="Regions / destinations" value={app(detailRequest).audienceRegions} />
+                {app(detailRequest).audienceRegions ? (
+                  <DetailRow label="Regions / destinations" value={app(detailRequest).audienceRegions} />
+                ) : null}
                 <DetailRow label="Equipment" value={app(detailRequest).equipment} />
                 <DetailRow label="Why TAATOM" value={app(detailRequest).whyTaatom} />
                 <DetailRow

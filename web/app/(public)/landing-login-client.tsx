@@ -233,7 +233,7 @@ export function LandingLoginClient({ nextUrl = "/feed" }: { nextUrl?: string }) 
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.35, duration: 0.45, ease: easeOut }}
             >
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">Welcome back</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Welcome back</p>
               <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[1.65rem]">
                 Sign in to Taatom
               </h2>

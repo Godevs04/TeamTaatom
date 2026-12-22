@@ -154,7 +154,7 @@ export function SongPickerModal({
                     <p className="truncate text-xs text-slate-500">{s.artist}</p>
                   </div>
                   {typeof s.duration === "number" && (
-                    <span className="shrink-0 text-xs tabular-nums text-slate-400">{Math.floor(s.duration)}s</span>
+                    <span className="shrink-0 text-xs tabular-nums text-slate-500">{Math.floor(s.duration)}s</span>
                   )}
                 </button>
               </li>

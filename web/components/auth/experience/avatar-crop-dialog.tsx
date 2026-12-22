@@ -126,7 +126,7 @@ export function AvatarCropDialog({
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/10"
+                className="rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:hover:bg-white/10"
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />
@@ -188,7 +188,7 @@ export function AvatarCropDialog({
               </div>
 
               <div className="rounded-2xl bg-slate-50 p-4 dark:bg-white/[0.04]">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Preview</p>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Preview</p>
                 <div className="mt-3 flex items-center gap-3">
                   <CirclePreview src={src} area={area} natural={natural} size={56} />
                   <div className="min-w-0">
@@ -218,7 +218,7 @@ export function AvatarCropDialog({
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-6 py-4 dark:border-white/10">
-              <p className="text-xs text-slate-400">Only the circle is saved.</p>
+              <p className="text-xs text-slate-500">Only the circle is saved.</p>
               <div className="flex gap-2">
                 <button
                   type="button"

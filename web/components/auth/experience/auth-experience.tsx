@@ -128,7 +128,7 @@ export function AuthExperience({
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
             key={mode === "signup" ? `s${step}` : "l"}
-            className="text-xs font-medium text-slate-400"
+            className="text-xs font-medium text-slate-500"
             initial={{ opacity: 0, y: 4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}

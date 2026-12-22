@@ -93,7 +93,7 @@ export default async function ProfileTripScoreCountryPage({
         >
           ← TripScore
         </Link>
-        <span className="text-slate-400 dark:text-zinc-500">/</span>
+        <span className="text-slate-500 dark:text-zinc-500">/</span>
         <span className="font-medium text-slate-900 dark:text-zinc-50">{data.country}</span>
       </div>
 
@@ -121,7 +121,7 @@ export default async function ProfileTripScoreCountryPage({
               <p className="text-sm text-slate-500 dark:text-zinc-400">View {data.country} locations</p>
             </div>
           </div>
-          <svg className="h-5 w-5 text-slate-400 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+          <svg className="h-5 w-5 text-slate-500 dark:text-zinc-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 8l4 4m0 0l-4 4m4-4H3" />
           </svg>
         </Link>
@@ -166,7 +166,7 @@ export default async function ProfileTripScoreCountryPage({
                   </div>
                   {isLinkable ? (
                     <svg
-                      className="h-5 w-5 shrink-0 self-center text-slate-400 dark:text-zinc-500"
+                      className="h-5 w-5 shrink-0 self-center text-slate-500 dark:text-zinc-500"
                       fill="none"
                       stroke="currentColor"
                       viewBox="0 0 24 24"

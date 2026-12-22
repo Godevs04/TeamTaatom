@@ -58,7 +58,7 @@ import { testAPIConnectivity } from '../utils/connectivity';
 import Constants from 'expo-constants';
 import { runStartupDiagnostics } from '../utils/startupDiagnostics';
 import { getCachedAuthToken } from '../utils/authTokenCache';
-import { markShortLinkIntent, shortCodeFromPath } from '../utils/shortLinkIntent';
+import { shortCodeFromPath, wasShortLinkOpenedRecently } from '../utils/shortLinkIntent';
 
 const extra = Constants.expoConfig?.extra || {};
 const parseSampleRate = (value: unknown, fallback: number) => {
@@ -284,6 +284,18 @@ function RootLayoutInner() {
       });
       return;
     }
+    const shortCode = shortCodeFromPath(target);
+    if (shortCode && startupNavDoneRef.current) {
+      // Expo Router opens the Universal Link on its own. Give it a moment, and only step in
+      // if it did not — otherwise two resolver screens fight over the back stack (endless
+      // "Opening…" loop).
+      setTimeout(() => {
+        if (wasShortLinkOpenedRecently(shortCode)) return;
+        if (isShortLinkPath(pathnameRef.current || '')) return;
+        router.push(target as any);
+      }, 700);
+      return;
+    }
     if (startupNavDoneRef.current) {
       router.push(target as any);
     } else {
@@ -448,9 +460,6 @@ function RootLayoutInner() {
           .join('&');
         targetPath = `${targetPath}?${queryString}`;
       }
-
-      const shortCode = shortCodeFromPath(targetPath);
-      if (shortCode) markShortLinkIntent(shortCode);
 
       // Drop exact duplicate deliveries (cold-boot useURL + foreground listener).
       const now = Date.now();

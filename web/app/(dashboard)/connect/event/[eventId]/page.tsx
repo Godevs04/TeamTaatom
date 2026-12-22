@@ -116,7 +116,7 @@ export default function ConnectEventPage() {
           );
         })()}
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-400">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
             Event details
           </p>
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-zinc-50">

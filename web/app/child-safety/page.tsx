@@ -21,15 +21,15 @@ export default function ChildSafetyPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100/90">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Child Safety
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
             Keeping young travelers safe on Taatom.
           </h1>
-          <p className="mt-4 text-sm text-slate-100/90">
+          <p className="mt-4 text-sm text-white">
             This page explains how we protect children on the platform, moderate content, and how
             parents or guardians can report issues or request support.
           </p>
@@ -41,7 +41,7 @@ export default function ChildSafetyPage() {
         <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-100 sm:text-xl">
           Content Moderation Response
         </h2>
-        <p className="mt-2 text-sm text-emerald-900 dark:text-emerald-100/90">
+        <p className="mt-2 text-sm text-emerald-900 dark:text-white">
           We remove harmful content within <strong>24 hours</strong> after report review (in most
           cases faster). For urgent issues or escalations, contact{" "}
           <a href="mailto:contact@taatom.com" className="font-semibold underline">
@@ -199,7 +199,7 @@ export default function ChildSafetyPage() {
         <h2 className="text-lg font-semibold text-emerald-900 dark:text-emerald-100 md:text-xl">
           How to Report Child Safety Concerns
         </h2>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-emerald-900 dark:text-emerald-100/90">
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-emerald-900 dark:text-white">
           <li>Report the content in the app using the built‑in report tools.</li>
           <li>Block the user if necessary.</li>
           <li>
@@ -211,7 +211,7 @@ export default function ChildSafetyPage() {
           </li>
         </ol>
 
-        <p className="mt-3 text-sm text-emerald-900 dark:text-emerald-100/90">
+        <p className="mt-3 text-sm text-emerald-900 dark:text-white">
           We will review and respond as quickly as possible and escalate serious concerns to the
           appropriate authorities when required.
         </p>

@@ -98,7 +98,7 @@ export function AddToCollectionModal({
                       </div>
                     ) : (
                       <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 dark:bg-zinc-800">
-                        <FolderOpen className="h-6 w-6 text-slate-400 dark:text-zinc-500" />
+                        <FolderOpen className="h-6 w-6 text-slate-500 dark:text-zinc-500" />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">

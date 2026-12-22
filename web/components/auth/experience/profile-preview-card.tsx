@@ -64,7 +64,7 @@ function RollingNumber({ value }: { value: number }) {
 
 /** Muted sample value, shown in place of an empty field. */
 function Sample({ children }: { children: React.ReactNode }) {
-  return <span className="block truncate text-slate-300 dark:text-slate-600">{children}</span>;
+  return <span className="block truncate text-slate-300 dark:text-slate-600">{children}</span>; // contrast-ok: sample-card placeholder
 }
 
 /** Text that fades in once, then updates in place as the user types. */
@@ -278,14 +278,14 @@ export function ProfilePreviewCard({
         </div>
 
         <div className="mt-1 flex min-h-[1.25rem] items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400">
-          <AtSign className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+          <AtSign className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
           <div className="min-w-0 flex-1">
             <LiveText value={preview.username.trim()} placeholder={<Sample>{SAMPLE.username}</Sample>} />
           </div>
           <AnimatePresence mode="wait" initial={false}>
             {preview.usernameStatus === "checking" ? (
               <motion.span key="c" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" aria-hidden />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" aria-hidden />
               </motion.span>
             ) : preview.usernameStatus === "ok" ? (
               <motion.span
@@ -303,7 +303,7 @@ export function ProfilePreviewCard({
         </div>
 
         <div className="mt-2.5 flex min-h-[1.5rem] items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Mail className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden />
+          <Mail className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden />
           <div className="min-w-0 flex-1">
             <LiveText value={preview.email.trim()} placeholder={<Sample>{SAMPLE.email}</Sample>} />
           </div>
@@ -329,7 +329,7 @@ export function ProfilePreviewCard({
             ) : (
               <motion.span
                 key="pending"
-                className="shrink-0 text-[11px] text-slate-400"
+                className="shrink-0 text-[11px] text-slate-500"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
@@ -346,12 +346,12 @@ export function ProfilePreviewCard({
               <p
                 className={cn(
                   "text-base font-semibold tabular-nums transition-colors duration-500",
-                  isSample ? "text-slate-400 dark:text-slate-500" : "text-slate-900 dark:text-white"
+                  isSample ? "text-slate-500 dark:text-slate-500" : "text-slate-900 dark:text-white"
                 )}
               >
                 <RollingNumber value={s.value} />
               </p>
-              <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-400">{s.label}</p>
+              <p className="mt-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">{s.label}</p>
             </div>
           ))}
         </div>

@@ -123,7 +123,7 @@ export default async function ProfileTripScorePage({
                         ~{c.distance} km
                       </span>
                     )}
-                    <span className="text-slate-400 dark:text-zinc-500">→</span>
+                    <span className="text-slate-500 dark:text-zinc-500">→</span>
                   </div>
                 </Link>
               </li>

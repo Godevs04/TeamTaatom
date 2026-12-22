@@ -34,7 +34,6 @@ const EMPTY_FORM: CreatorApplicationPayload = {
   experienceLevel: '',
   sampleLinks: '',
   postingFrequency: '',
-  audienceRegions: '',
   equipment: '',
   whyTaatom: '',
   guidelinesAccepted: false,
@@ -106,13 +105,13 @@ export default function RequestVideoCreatorScreen() {
 
   const validateLocal = useCallback((): string | null => {
     if (!form.contentNiche) return 'Select a content niche';
-    if (form.contentNiche === 'other' && !(form.contentNicheOther || '').trim()) {
-      return 'Describe your niche';
+    if (form.contentNiche === 'other' && (form.contentNicheOther || '').trim().length < 2) {
+      return 'Describe your niche (min 2 characters)';
     }
     if (!form.experienceLevel) return 'Select your experience level';
-    if ((form.sampleLinks || '').trim().length < 8) return 'Add at least one sample link';
+    const links = (form.sampleLinks || '').trim();
+    if (links && links.length < 8) return 'Sample video link looks too short — add a full link or leave it empty';
     if (!form.postingFrequency) return 'Select posting frequency';
-    if ((form.audienceRegions || '').trim().length < 2) return 'Add regions or destinations';
     if ((form.whyTaatom || '').trim().length < 10) return 'Tell us why TAATOM (min 10 characters)';
     if (!form.guidelinesAccepted) return 'Accept the community guidelines to continue';
     return null;
@@ -130,8 +129,7 @@ export default function RequestVideoCreatorScreen() {
       await requestVideoCreatorAccess({
         ...form,
         contentNicheOther: form.contentNicheOther?.trim() || '',
-        sampleLinks: form.sampleLinks.trim(),
-        audienceRegions: form.audienceRegions.trim(),
+        sampleLinks: (form.sampleLinks || '').trim(),
         equipment: form.equipment?.trim() || '',
         whyTaatom: form.whyTaatom.trim(),
         guidelinesAccepted: true,
@@ -150,6 +148,13 @@ export default function RequestVideoCreatorScreen() {
     }
   }, [form, submitting, blockedMessage, validateLocal, router]);
 
+  /** Light-shade requirement note, e.g. "(optional)" / "(min 10 characters)". */
+  const renderHint = (field: ApplicationField) => {
+    const text = field.hint || (field.required || field.requiredWhen ? '' : 'optional');
+    if (!text) return null;
+    return <Text style={{ color: colors.meta, fontWeight: '400', fontSize: 12 }}>{` (${text})`}</Text>;
+  };
+
   const renderField = (field: ApplicationField) => {
     if (field.requiredWhen) {
       const current = form[field.requiredWhen.field as keyof CreatorApplicationPayload];
@@ -162,6 +167,7 @@ export default function RequestVideoCreatorScreen() {
           <Text style={[styles.label, { color: colors.text }]}>
             {field.label}
             {field.required ? ' *' : ''}
+            {renderHint(field)}
           </Text>
           <View style={styles.chipWrap}>
             {field.options.map((opt) => {
@@ -226,6 +232,7 @@ export default function RequestVideoCreatorScreen() {
         <Text style={[styles.label, { color: colors.text }]}>
           {field.label}
           {field.required ? ' *' : ''}
+          {renderHint(field)}
         </Text>
         {field.helper ? (
           <Text style={[styles.helper, { color: colors.meta }]}>{field.helper}</Text>

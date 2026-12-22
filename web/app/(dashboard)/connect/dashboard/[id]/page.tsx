@@ -112,7 +112,7 @@ export default function ConnectDashboardPage() {
                   </li>
                 ))}
                 {(analyticsQ.data?.followerGrowth ?? []).length === 0 && (
-                  <li className="text-slate-400">No data yet.</li>
+                  <li className="text-slate-500">No data yet.</li>
                 )}
               </ul>
             </div>
@@ -126,7 +126,7 @@ export default function ConnectDashboardPage() {
                   </li>
                 ))}
                 {(analyticsQ.data?.viewGrowth ?? []).length === 0 && (
-                  <li className="text-slate-400">No data yet.</li>
+                  <li className="text-slate-500">No data yet.</li>
                 )}
               </ul>
             </div>

@@ -100,6 +100,7 @@ class AnalyticsService {
       'payment_completed',
       'error_occurred',
       'post_view',
+      'long_video_ad_shown',
     ];
     return criticalEvents.includes(event);
   }

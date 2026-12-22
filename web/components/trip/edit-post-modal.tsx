@@ -141,7 +141,7 @@ export function EditPostModal({
                   ? mentionOptionId(mentions.listboxId, mentions.suggestions[mentions.highlightedIndex]?._id ?? "")
                   : undefined
               }
-              className="min-h-[108px] w-full resize-y rounded-2xl border border-slate-200/50 bg-white/45 px-4 py-3.5 text-sm leading-relaxed shadow-sm ring-offset-background transition-[border-color,box-shadow,background-color] placeholder:text-slate-400 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:text-zinc-100 dark:placeholder:text-zinc-500"
+              className="min-h-[108px] w-full resize-y rounded-2xl border border-slate-200/50 bg-white/45 px-4 py-3.5 text-sm leading-relaxed shadow-sm ring-offset-background transition-[border-color,box-shadow,background-color] placeholder:text-slate-500 focus-visible:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25 focus-visible:ring-offset-2 dark:border-zinc-700/50 dark:bg-zinc-900/35 dark:text-zinc-100 dark:placeholder:text-zinc-500"
             />
             <MentionSuggestions
               listboxId={mentions.listboxId}

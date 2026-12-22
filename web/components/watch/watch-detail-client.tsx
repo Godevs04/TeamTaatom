@@ -217,6 +217,7 @@ export function WatchDetailClient({ id }: { id: string }) {
 
       {videoUrl ? (
         <WatchPlayer
+          postId={post._id}
           videoUrl={videoUrl}
           posterUrl={posterUrl}
           durationSeconds={post.durationSeconds}

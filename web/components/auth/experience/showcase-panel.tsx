@@ -255,7 +255,7 @@ export function ShowcasePanel({
           Edit profile
         </button>
       </div>
-      <p className="text-center text-[11px] text-slate-400">Joined {welcome.joined}</p>
+      <p className="text-center text-[11px] text-slate-500">Joined {welcome.joined}</p>
     </div>
   ) : null;
 

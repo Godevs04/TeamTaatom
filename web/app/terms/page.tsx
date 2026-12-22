@@ -21,15 +21,15 @@ export default function TermsPage() {
       </Link>
 
       {/* Hero / Header */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-100/90">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Terms of Service
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
             The rules for using Taatom.
           </h1>
-          <p className="mt-4 text-sm text-slate-100/90">
+          <p className="mt-4 text-sm text-white">
             By accessing or using Taatom (&quot;the App&quot;), you agree to be bound by these Terms
             of Service. If you disagree with any part of these Terms, you may not access the App.
           </p>

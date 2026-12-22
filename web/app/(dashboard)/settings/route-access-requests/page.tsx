@@ -207,7 +207,7 @@ export default function RouteAccessRequestsPage() {
                             />
                           ) : (
                             <div className="flex h-full w-full items-center justify-center">
-                              <User2 className="h-6 w-6 text-slate-400" />
+                              <User2 className="h-6 w-6 text-slate-500" />
                             </div>
                           )}
                         </div>
@@ -218,7 +218,7 @@ export default function RouteAccessRequestsPage() {
                           <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
                             @{request.user?.username || "user"}
                           </p>
-                          <p className="text-xs text-slate-400 dark:text-zinc-500">
+                          <p className="text-xs text-slate-500 dark:text-zinc-500">
                             {formatRelativeDate(request.requestedAt)}
                           </p>
                         </div>
@@ -227,7 +227,7 @@ export default function RouteAccessRequestsPage() {
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-zinc-800">
                           <div className="flex h-full w-full items-center justify-center">
-                            <User2 className="h-6 w-6 text-slate-400" />
+                            <User2 className="h-6 w-6 text-slate-500" />
                           </div>
                         </div>
                         <div className="min-w-0">
@@ -237,7 +237,7 @@ export default function RouteAccessRequestsPage() {
                           <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
                             @{request.user?.username || "user"}
                           </p>
-                          <p className="text-xs text-slate-400 dark:text-zinc-500">
+                          <p className="text-xs text-slate-500 dark:text-zinc-500">
                             {formatRelativeDate(request.requestedAt)}
                           </p>
                         </div>
@@ -317,7 +317,7 @@ export default function RouteAccessRequestsPage() {
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
-                          <User2 className="h-6 w-6 text-slate-400" />
+                          <User2 className="h-6 w-6 text-slate-500" />
                         </div>
                       )}
                     </div>

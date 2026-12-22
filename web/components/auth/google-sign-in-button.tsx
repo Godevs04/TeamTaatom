@@ -114,7 +114,7 @@ export function GoogleSignInButton({
           {error}
         </p>
       )}
-      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-slate-400">
+      <div className="flex items-center gap-3 text-xs uppercase tracking-wide text-slate-500">
         <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />
         or
         <span className="h-px flex-1 bg-slate-200 dark:bg-white/10" />

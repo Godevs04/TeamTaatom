@@ -213,7 +213,7 @@ function EventCard({ event }: { event: CommunityEvent }) {
             ) : null}
           </div>
         </div>
-        <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-slate-400" />
+        <ChevronRight className="mt-2 h-4 w-4 shrink-0 text-slate-500" />
       </div>
     </Link>
   );

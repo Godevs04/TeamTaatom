@@ -1,0 +1,18 @@
+---
+description: Prevent invisible / low-contrast text on the web app (light mode)
+globs: web/**/*.tsx
+alwaysApply: false
+---
+
+# Web text contrast (no "invisible text")
+
+Before finishing any change to `web/` UI:
+
+1. Light mode first: never use `text-slate|zinc|gray-300/400`, pale `text-emerald|sky|amber-100..400`, or
+   `opacity-*` fades for readable text. Use `text-slate-600` for secondary copy (`slate-500` minimum), and a
+   dark `-700/-900` shade on tinted banners (`bg-emerald-50` → `text-emerald-900`).
+2. Every light tint (`bg-*-500/10`, `bg-*-50`) needs its own light text colour **and** a `dark:` pair.
+3. Disabled buttons must stay readable: use an explicit disabled colour pair, not `opacity-50` on a pale fill.
+4. Run `npm run check:contrast` (in `web/`) plus `npm run typecheck`; add `// contrast-ok` only for decorative
+   icons/separators or text on intentionally dark surfaces.
+5. Check the screen in BOTH light and dark themes (and the mobile app palette for the same screen).

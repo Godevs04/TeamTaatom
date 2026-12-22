@@ -49,7 +49,7 @@ type Props = {
 };
 
 const inputCls =
-  "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:ring-2 focus:ring-emerald-400/40 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-[#94A9A4]";
+  "w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-500 outline-none focus:ring-2 focus:ring-emerald-400/40 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-white dark:placeholder:text-[#94A9A4]";
 
 export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved }: Props) {
   const [drafts, setDrafts] = React.useState<Draft[]>([emptyDraft()]);
@@ -138,10 +138,6 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
       );
       if (!d.prompt.trim()) {
         setError(`Question ${i + 1}: add the question text.`);
-        return null;
-      }
-      if (!d.imageKey.trim()) {
-        setError(`Question ${i + 1}: upload an image.`);
         return null;
       }
       if (options.length < 2) {
@@ -290,7 +286,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                 <p className="text-xs leading-5 text-slate-500 dark:text-[#94A9A4]">
                   {previewOpen
                     ? "This is how participants will see the quiz. Tap an image to zoom, then save when it looks right."
-                    : "Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live."}
+                    : "Add an image to a question if you like (optional). Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live."}
                 </p>
               ) : null}
               {previewOpen
@@ -432,6 +428,16 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                                 {uploadingIdx === idx ? "Uploading…" : "Replace"}
                               </button>
                             ) : null}
+                            {canEdit ? (
+                              <button
+                                type="button"
+                                onClick={() => patch(idx, { imageKey: "", imagePreview: "" })}
+                                disabled={uploadingIdx !== null}
+                                className="inline-flex items-center gap-1 text-red-500 disabled:opacity-60"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" /> Remove
+                              </button>
+                            ) : null}
                           </div>
                         </div>
                       ) : (
@@ -448,7 +454,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                           )}
                           {uploadingIdx === idx ? "Uploading image…" : "Upload question image"}
                           <span className="text-[11px] font-semibold text-slate-500 dark:text-[#94A9A4]">
-                            Required
+                            Optional
                           </span>
                           <span className="max-w-xs px-3 text-center text-[11px] font-medium text-slate-500 dark:text-[#94A9A4]">
                             {QUIZ_IMAGE_TIP}

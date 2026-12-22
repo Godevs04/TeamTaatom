@@ -186,7 +186,7 @@ export default function AccountActivitySettingsPage() {
                       {s.ipAddress}
                       {s.location && ` · ${s.location}`}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-500">
                       Last active: {formatDate(s.lastActive)}
                     </p>
                   </div>

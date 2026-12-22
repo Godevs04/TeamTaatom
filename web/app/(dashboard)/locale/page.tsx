@@ -225,7 +225,7 @@ export default function LocalePage() {
 
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
           <input
             type="search"
             value={currentSearch}
@@ -269,7 +269,7 @@ export default function LocalePage() {
 
       <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-50">
         {activeTab === "locale" ? "Featured Locales" : "Saved Locales 🔖"}
-        {activeTab === "saved" && refreshingSaved ? <Loader2 className="ml-2 inline h-4 w-4 animate-spin text-slate-400" /> : null}
+        {activeTab === "saved" && refreshingSaved ? <Loader2 className="ml-2 inline h-4 w-4 animate-spin text-slate-500" /> : null}
       </h2>
 
       {radiusNeedsLocation ? (
@@ -292,7 +292,7 @@ export default function LocalePage() {
           </div>
         ) : visibleLocales.length === 0 ? (
           <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-12 text-center dark:border-zinc-800 dark:bg-zinc-900/95">
-            <MapPin className="mx-auto h-12 w-12 text-slate-400" />
+            <MapPin className="mx-auto h-12 w-12 text-slate-500" />
             <p className="mt-3 font-semibold text-slate-700 dark:text-zinc-200">No Locales Found</p>
             <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Try adjusting your filters or search radius.</p>
           </div>
@@ -323,12 +323,12 @@ export default function LocalePage() {
         )
       ) : savedList.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-12 text-center dark:border-zinc-800 dark:bg-zinc-900/95">
-          <Bookmark className="mx-auto h-12 w-12 text-slate-400" />
+          <Bookmark className="mx-auto h-12 w-12 text-slate-500" />
           <p className="mt-3 text-slate-500 dark:text-zinc-400">No saved places yet. Open a locale and bookmark it.</p>
         </div>
       ) : visibleSaved.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-12 text-center dark:border-zinc-800 dark:bg-zinc-900/95">
-          <MapPin className="mx-auto h-12 w-12 text-slate-400" />
+          <MapPin className="mx-auto h-12 w-12 text-slate-500" />
           <p className="mt-3 font-semibold text-slate-700 dark:text-zinc-200">No Locales Found</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Try adjusting your filters or search radius.</p>
         </div>

@@ -133,7 +133,7 @@ export default function JourneysListPage() {
                   deleteMutation.mutate(j._id);
                 }
               }}
-              className="shrink-0 rounded-xl p-2.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+              className="shrink-0 rounded-xl p-2.5 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-950/40 dark:hover:text-red-400"
             >
               <Trash2 className="h-4 w-4" />
             </button>

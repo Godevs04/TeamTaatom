@@ -54,19 +54,19 @@ export default function ContactPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-100/90">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Contact Taatom
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
             Have a question or feedback?
           </h1>
-          <p className="mt-3 text-sm text-slate-100/90">
+          <p className="mt-3 text-sm text-white">
             Reach out to us for support, partnerships, feedback, or anything else related to your
             Taatom experience. We read every message carefully.
           </p>
-          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-slate-50/90 sm:text-sm">
+          <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-white sm:text-sm">
             <div className="inline-flex items-center gap-2 rounded-full bg-slate-900/15 px-3 py-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
               Typically replies within 1–3 business days.
@@ -173,7 +173,7 @@ export default function ContactPage() {
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   placeholder="Enter your full name"
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-400 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-500 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
                 />
               </div>
               <div>
@@ -186,7 +186,7 @@ export default function ContactPage() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="your.email@example.com"
                   required
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-400 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-500 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
                 />
               </div>
             </div>
@@ -201,7 +201,7 @@ export default function ContactPage() {
                 onChange={(e) => setSubject(e.target.value)}
                 placeholder="What is this regarding?"
                 required
-                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-400 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+                className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-500 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
               />
             </div>
 
@@ -215,7 +215,7 @@ export default function ContactPage() {
                 placeholder="Tell us more about your inquiry..."
                 rows={5}
                 required
-                className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-400 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
+                className="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 outline-none ring-primary/30 placeholder:text-slate-500 focus:border-primary focus:ring-2 dark:border-zinc-700 dark:bg-zinc-800/60 dark:text-zinc-50 dark:placeholder:text-zinc-500"
               />
               <p className="mt-1 text-xs text-slate-500 dark:text-zinc-500">
                 Minimum {minMessageLength} characters required (

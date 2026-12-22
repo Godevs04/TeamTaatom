@@ -3,6 +3,8 @@ import { Text, StyleSheet } from 'react-native';
 import { useTheme } from '../context/ThemeContext';
 import { useRouter } from 'expo-router';
 import { searchUsers } from '../services/profile';
+import { Linking } from 'react-native';
+import { parseChatTextParts, taatomPathFromHref, toChatHref } from '../utils/chatLinks';
 import { sanitizeTextContent, sanitizeHashtag, sanitizeMention } from '../utils/sanitize';
 import logger from '../utils/logger';
 
@@ -12,6 +14,10 @@ interface HashtagMentionTextProps {
   onMentionPress?: (username: string) => void;
   style?: any;
   postId?: string; // Optional post ID for context
+  /** Override colours (e.g. light tones over dark video overlays). */
+  linkColor?: string;
+  mentionColor?: string;
+  hashtagColor?: string;
 }
 
 /**
@@ -24,8 +30,11 @@ export const HashtagMentionText: React.FC<HashtagMentionTextProps> = ({
   onMentionPress,
   style,
   postId,
+  linkColor: linkColorOverride,
+  mentionColor: mentionColorOverride,
+  hashtagColor: hashtagColorOverride,
 }) => {
-  const { theme } = useTheme();
+  const { theme, isDark } = useTheme();
   const router = useRouter();
   const [loadingMention, setLoadingMention] = useState<string | null>(null);
 
@@ -44,6 +53,17 @@ export const HashtagMentionText: React.FC<HashtagMentionTextProps> = ({
     }
   };
 
+  const openUrl = (href: string) => {
+    const inAppPath = taatomPathFromHref(href);
+    if (inAppPath) {
+      router.push(inAppPath as any);
+      return;
+    }
+    Linking.openURL(toChatHref(href)).catch((error) => {
+      logger.warn('Failed to open link', error);
+    });
+  };
+
   const handleMentionPress = async (username: string) => {
     // Sanitize mention before processing
     const sanitized = sanitizeMention(username);
@@ -59,21 +79,16 @@ export const HashtagMentionText: React.FC<HashtagMentionTextProps> = ({
 
     try {
       setLoadingMention(sanitized);
-      // Search for user by username
-      const response = await searchUsers(sanitized, 1, 1);
-      
-      if (response.users && response.users.length > 0) {
-        // Use the first result since searchUsers should already filter by username
-        const user = response.users[0];
-        
-        if (user && user._id) {
-          router.push(`/profile/${user._id}`);
-        } else {
-          // Fallback to search if user not found
-          router.push(`/search?q=${encodeURIComponent(sanitized)}`);
-        }
-    } else {
-        // Fallback to search if no users found
+      // Resolve the exact @username (not just the first search hit) so the tag
+      // always opens the person who was actually mentioned.
+      const response = await searchUsers(sanitized, 1, 15);
+      const lower = sanitized.toLowerCase();
+      const users = response.users || [];
+      const exact = users.find((u: any) => String(u?.username || '').toLowerCase() === lower);
+
+      if (exact && exact._id) {
+        router.push(`/profile/${exact._id}`);
+      } else {
         router.push(`/search?q=${encodeURIComponent(sanitized)}`);
       }
     } catch (error) {
@@ -87,67 +102,85 @@ export const HashtagMentionText: React.FC<HashtagMentionTextProps> = ({
 
   // Sanitize text before processing
   const sanitizedText = sanitizeTextContent(text);
-  
-  // Split text into parts (hashtags, mentions, and regular text)
-  const parts: Array<{ text: string; type: 'text' | 'hashtag' | 'mention'; value?: string }> = [];
-  const combinedRegex = /(@[\w.]+|#[\w]+)/gu;
-  let lastIndex = 0;
-  let match;
 
-  while ((match = combinedRegex.exec(sanitizedText)) !== null) {
-    // Add text before match
-    if (match.index > lastIndex) {
-      parts.push({
-        text: sanitizedText.substring(lastIndex, match.index),
-        type: 'text',
-      });
+  // Split text into parts: URLs first (so "@x.com"/"#a.in" stay mentions/hashtags),
+  // then hashtags and @mentions inside the remaining plain runs.
+  const parts: Array<{ text: string; type: 'text' | 'hashtag' | 'mention' | 'url'; value?: string }> = [];
+  const tokenRegex = /(@[\w.]+|#[\w]+)/gu;
+
+  for (const chunk of parseChatTextParts(sanitizedText)) {
+    if (chunk.type === 'url') {
+      parts.push({ text: chunk.text, type: 'url', value: chunk.href });
+      continue;
     }
-    // Add hashtag or mention (sanitize values)
-    const matchedText = match[0];
-    if (matchedText.startsWith('#')) {
-      const sanitizedHashtag = sanitizeHashtag(matchedText);
-      if (sanitizedHashtag && sanitizedHashtag.length > 1) {
-        parts.push({
-          text: sanitizedHashtag,
-          type: 'hashtag',
-          value: sanitizedHashtag.replace(/^#/, ''),
-        });
+    const src = chunk.text;
+    let lastIndex = 0;
+    let match: RegExpExecArray | null;
+    const re = new RegExp(tokenRegex.source, tokenRegex.flags);
+    while ((match = re.exec(src)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push({ text: src.substring(lastIndex, match.index), type: 'text' });
       }
-    } else if (matchedText.startsWith('@')) {
-      const sanitizedMention = sanitizeMention(matchedText);
-      if (sanitizedMention && sanitizedMention.length > 0) {
-        parts.push({
-          text: `@${sanitizedMention}`,
-          type: 'mention',
-          value: sanitizedMention,
-        });
+      const matchedText = match[0];
+      if (matchedText.startsWith('#')) {
+        const sanitizedHashtag = sanitizeHashtag(matchedText);
+        if (sanitizedHashtag && sanitizedHashtag.length > 1) {
+          parts.push({
+            text: sanitizedHashtag,
+            type: 'hashtag',
+            value: sanitizedHashtag.replace(/^#/, ''),
+          });
+        }
+      } else if (matchedText.startsWith('@')) {
+        const sanitizedMention = sanitizeMention(matchedText);
+        if (sanitizedMention && sanitizedMention.length > 0) {
+          parts.push({
+            text: `@${sanitizedMention}`,
+            type: 'mention',
+            value: sanitizedMention,
+          });
+        }
       }
+      lastIndex = match.index + matchedText.length;
     }
-    lastIndex = match.index + matchedText.length;
+    if (lastIndex < src.length) {
+      parts.push({ text: src.substring(lastIndex), type: 'text' });
+    }
   }
 
-  // Add remaining text
-  if (lastIndex < sanitizedText.length) {
-    parts.push({
-      text: sanitizedText.substring(lastIndex),
-      type: 'text',
-    });
-  }
-
-  // If no hashtags or mentions found, return plain text
-  if (parts.length === 0 || parts.every(p => p.type === 'text')) {
+  // If no hashtags, mentions or links found, return plain text
+  if (parts.length === 0 || parts.every((p) => p.type === 'text')) {
     return <Text style={[styles.text, { color: theme.colors.text }, style]}>{sanitizedText}</Text>;
   }
+
+  // Three distinct looks so people can tell them apart at a glance (like YouTube comments):
+  //   link    -> blue + underline,  @mention -> bold accent blue,  #hashtag -> green
+  const linkColor = linkColorOverride || theme.colors.link;
+  const mentionColor = mentionColorOverride || theme.colors.link;
+  const hashtagColor = hashtagColorOverride || (isDark ? '#4ADE80' : '#0E9F6E');
 
   return (
     <Text style={[styles.text, { color: theme.colors.text }, style]}>
       {parts.map((part, index) => {
+        if (part.type === 'url' && part.value) {
+          return (
+            <Text
+              key={index}
+              onPress={() => openUrl(part.value!)}
+              style={[styles.url, { color: linkColor }]}
+              accessibilityRole="link"
+            >
+              {part.text}
+            </Text>
+          );
+        }
         if (part.type === 'hashtag' && part.value) {
           return (
             <Text
               key={index}
               onPress={() => handleHashtagPress(part.text)}
-              style={[styles.hashtag, { color: theme.colors.link }]}
+              style={[styles.hashtag, { color: hashtagColor }]}
+              accessibilityRole="link"
             >
               {part.text}
             </Text>
@@ -155,17 +188,12 @@ export const HashtagMentionText: React.FC<HashtagMentionTextProps> = ({
         }
         if (part.type === 'mention' && part.value) {
           const isLoading = loadingMention === part.value;
-          // For mentions, use Text with onPress for proper text flow
-          // Note: ActivityIndicator cannot be used inline, so we disable interaction during loading
           return (
             <Text
               key={index}
               onPress={() => !isLoading && handleMentionPress(part.value!)}
-              style={[
-                styles.mention,
-                { color: theme.colors.link },
-                isLoading && styles.mentionLoading
-              ]}
+              style={[styles.mention, { color: mentionColor }, isLoading && styles.mentionLoading]}
+              accessibilityRole="link"
             >
               {part.text}
             </Text>
@@ -182,11 +210,15 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
+  url: {
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+  },
   hashtag: {
     fontWeight: '600',
   },
   mention: {
-    fontWeight: '600',
+    fontWeight: '700',
   },
   mentionLoading: {
     opacity: 0.6,

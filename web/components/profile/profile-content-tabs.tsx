@@ -187,7 +187,7 @@ function LoadMoreSentinel({ onVisible, loading }: { onVisible: () => void; loadi
   }, []);
   return (
     <div ref={ref} className="flex justify-center py-4">
-      {loading ? <Loader2 className="h-5 w-5 animate-spin text-slate-400" /> : null}
+      {loading ? <Loader2 className="h-5 w-5 animate-spin text-slate-500" /> : null}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Ban, Camera, Check, Film, ImagePlus, Loader2, Lock, UploadCloud, X } from "lucide-react";
 import { getVideoCreatorStatus, uploadLongVideo } from "../../../lib/api";
+import { newClientRequestId } from "../../../lib/client-request-id";
 import { getCompetitionEntryEligibility } from "../../../lib/community-api";
 import { getFriendlyErrorMessage } from "../../../lib/auth-errors";
 import { Button } from "../../../components/ui/button";
@@ -44,6 +45,12 @@ function captureFrame(el: HTMLVideoElement): Promise<string | null> {
   });
 }
 
+/** Containers browsers often report with an empty MIME type (so `type` alone can't be trusted). */
+const VIDEO_EXT_RE = /\.(mp4|m4v|mov|qt|webm|mkv|avi|3gp|3g2|mpg|mpeg|ts|mts|m2ts|wmv|flv)$/i;
+function looksLikeVideo(file: File): boolean {
+  return file.type.startsWith("video/") || VIDEO_EXT_RE.test(file.name || "");
+}
+
 /** Same limits as mobile hooks/useLongVideoUpload.ts */
 const LONG_VIDEO_MAX_DURATION_SEC = 60 * 60;
 const LONG_VIDEO_MAX_SIZE_MB = 500;
@@ -76,6 +83,18 @@ function readVideoDuration(file: File): Promise<number | undefined> {
   });
 }
 
+/** Plain-language reasons for the failures people actually hit with big uploads. */
+function uploadErrorMessage(error: unknown): string {
+  const err = error as { code?: string; response?: { status?: number } } | null;
+  const status = err?.response?.status;
+  if (status === 413) return "This video is too large to upload. Please choose one under 500 MB.";
+  if (status === 504 || status === 502 || err?.code === "ECONNABORTED") {
+    return "The upload took too long. Check your connection and try again — if it was saved you'll find it in Videos.";
+  }
+  if (err?.code === "ERR_NETWORK") return "Connection lost during upload. Please try again.";
+  return getFriendlyErrorMessage(error);
+}
+
 type Picked = { file: File; previewUrl: string; duration?: number };
 
 export default function UploadLongVideoPage() {
@@ -95,11 +114,21 @@ export default function UploadLongVideoPage() {
   const [uploadedId, setUploadedId] = React.useState<string | null>(null);
   const [wasEventEntry, setWasEventEntry] = React.useState(false);
 
+  // Always ask the server on open: approval happens in the admin panel (or on the app), so a
+  // cached "not approved" answer must never keep a freshly approved creator locked out.
   const statusQ = useQuery({
     queryKey: ["video-creator-status"],
     queryFn: getVideoCreatorStatus,
     enabled: !eventScoped,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    retry: 2,
   });
+  // One id per picked file: if the connection drops after the server saved the video, retrying
+  // returns that same video instead of creating a duplicate.
+  const requestIdRef = React.useRef<string>("");
   // Event entries skip creator approval but must be within the entry quota — checked
   // before the picker so users at the limit never reach the publish step.
   const eligibilityQ = useQuery({
@@ -115,7 +144,10 @@ export default function UploadLongVideoPage() {
     eventScoped && eligibilityQ.data && !eligibilityQ.data.ok
       ? eligibilityQ.data.reason || "You can’t upload another entry for this event."
       : null;
-  const canUpload = eventScoped ? !entryBlockedReason : !!statusQ.data?.canUpload;
+  // If the access check itself failed (network / proxy hiccup) don't lock the user out — the server
+  // still enforces creator approval when the video is published and explains any refusal.
+  const statusCheckFailed = !eventScoped && statusQ.isError;
+  const canUpload = eventScoped ? !entryBlockedReason : !!statusQ.data?.canUpload || statusCheckFailed;
 
   React.useEffect(() => {
     return () => {
@@ -164,8 +196,8 @@ export default function UploadLongVideoPage() {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("video/")) {
-      toast.error("Please choose a video file.");
+    if (!looksLikeVideo(file)) {
+      toast.error("Please choose a video file (MP4, MOV, WebM…).");
       return;
     }
     if (file.size > LONG_VIDEO_MAX_SIZE_MB * 1024 * 1024) {
@@ -177,6 +209,7 @@ export default function UploadLongVideoPage() {
       toast.error("Videos cannot exceed 60 minutes.");
       return;
     }
+    requestIdRef.current = newClientRequestId();
     setVideo({ file, previewUrl: URL.createObjectURL(file), duration });
   };
 
@@ -193,6 +226,7 @@ export default function UploadLongVideoPage() {
           thumbnail: thumbnail?.file ?? null,
           thumbnailAspectRatio: thumbnail?.aspect ?? null,
           eventId: eventId || undefined,
+          clientRequestId: requestIdRef.current || undefined,
         },
         setProgress
       );
@@ -205,7 +239,7 @@ export default function UploadLongVideoPage() {
           : "Uploaded — your video will appear in Videos."
       );
     } catch (error) {
-      toast.error(getFriendlyErrorMessage(error));
+      toast.error(uploadErrorMessage(error));
     } finally {
       setUploading(false);
     }
@@ -230,7 +264,7 @@ export default function UploadLongVideoPage() {
             <span
               className={cn(
                 "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
-                index <= stepIndex ? "border-primary bg-primary text-white" : "border-slate-300 text-slate-400 dark:border-zinc-700"
+                index <= stepIndex ? "border-primary bg-primary text-white" : "border-slate-300 text-slate-500 dark:border-zinc-700"
               )}
             >
               {index < stepIndex ? <Check className="h-3.5 w-3.5" /> : index + 1}
@@ -270,7 +304,7 @@ export default function UploadLongVideoPage() {
         </div>
       ) : !canUpload ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/90">
-          <Lock className="mx-auto h-10 w-10 text-slate-400" />
+          <Lock className="mx-auto h-10 w-10 text-slate-500" />
           <p className="mt-3 font-semibold text-slate-900 dark:text-zinc-50">Creator access required</p>
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">
             {statusQ.data?.status === "pending"
@@ -279,9 +313,20 @@ export default function UploadLongVideoPage() {
                 ? `Rejected: ${statusQ.data.rejectionReason}`
                 : "Request creator access from the Videos section of your feed first."}
           </p>
-          <Button asChild className="mt-4 rounded-xl">
-            <Link href="/feed">Go to feed</Link>
-          </Button>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Button
+              variant="outline"
+              className="rounded-xl"
+              disabled={statusQ.isFetching}
+              onClick={() => void statusQ.refetch()}
+            >
+              {statusQ.isFetching ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              Check again
+            </Button>
+            <Button asChild className="rounded-xl">
+              <Link href="/feed">Go to feed</Link>
+            </Button>
+          </div>
         </div>
       ) : uploadedId !== null ? (
         <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center dark:border-zinc-800/80 dark:bg-zinc-900/90">
@@ -348,7 +393,13 @@ export default function UploadLongVideoPage() {
               <span className="text-xs text-slate-500">MP4, MOV · up to 60 minutes</span>
             </button>
           )}
-          <input ref={inputRef} type="file" accept="video/*" className="hidden" onChange={onPick} />
+          <input
+            ref={inputRef}
+            type="file"
+            accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.avi,.3gp"
+            className="hidden"
+            onChange={onPick}
+          />
           <input ref={thumbInputRef} type="file" accept="image/*" className="hidden" onChange={onPickThumbnail} />
 
           {video ? (

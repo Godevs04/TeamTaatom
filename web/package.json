@@ -9,6 +9,7 @@
     "prestart": "node -e \"var fs=require('fs'); if(!fs.existsSync('.next/BUILD_ID')){ require('child_process').execSync('npm run build', {stdio:'inherit'}); }\"",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
+    "check:contrast": "node scripts/check-contrast.mjs",
     "verify:assetlinks": "node scripts/verify-assetlinks.mjs",
     "verify:assetlinks:local": "ASSETLINKS_BASE_URL=http://localhost:3001 node scripts/verify-assetlinks.mjs"
   },

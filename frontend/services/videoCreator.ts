@@ -9,6 +9,9 @@ export type ApplicationField = {
   type: 'select' | 'text' | 'textarea' | 'checkbox';
   required?: boolean;
   helper?: string;
+  /** Light-shade requirement note shown next to the label, e.g. "optional", "min 10 characters". */
+  hint?: string;
+  minLength?: number;
   maxLength?: number;
   options?: Array<{ value: string; label: string }>;
   requiredWhen?: { field: string; equals: string };
@@ -18,9 +21,8 @@ export type CreatorApplicationPayload = {
   contentNiche: string;
   contentNicheOther?: string;
   experienceLevel: string;
-  sampleLinks: string;
+  sampleLinks?: string;
   postingFrequency: string;
-  audienceRegions: string;
   equipment?: string;
   whyTaatom: string;
   guidelinesAccepted: boolean;
@@ -56,8 +58,10 @@ const FALLBACK_FIELDS: ApplicationField[] = [
   {
     id: 'contentNicheOther',
     label: 'If other, describe your niche',
+    hint: 'min 2 characters',
     type: 'text',
     requiredWhen: { field: 'contentNiche', equals: 'other' },
+    minLength: 2,
     maxLength: 120,
   },
   {
@@ -75,8 +79,9 @@ const FALLBACK_FIELDS: ApplicationField[] = [
     id: 'sampleLinks',
     label: 'Sample video links (1–3 URLs)',
     helper: 'YouTube, Instagram, Drive, Vimeo, or personal site',
+    hint: 'optional',
     type: 'textarea',
-    required: true,
+    required: false,
     maxLength: 800,
   },
   {
@@ -92,15 +97,9 @@ const FALLBACK_FIELDS: ApplicationField[] = [
     ],
   },
   {
-    id: 'audienceRegions',
-    label: 'Primary destinations / regions you cover',
-    type: 'text',
-    required: true,
-    maxLength: 200,
-  },
-  {
     id: 'equipment',
     label: 'Camera / gear you will use',
+    hint: 'optional',
     type: 'text',
     required: false,
     maxLength: 200,
@@ -108,8 +107,10 @@ const FALLBACK_FIELDS: ApplicationField[] = [
   {
     id: 'whyTaatom',
     label: 'Why do you want to create on TAATOM?',
+    hint: 'min 10 characters',
     type: 'textarea',
     required: true,
+    minLength: 10,
     maxLength: 500,
   },
   {

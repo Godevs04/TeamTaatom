@@ -15,6 +15,8 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   AppState,
+  LayoutAnimation,
+  UIManager,
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
@@ -111,6 +113,7 @@ import EventPodium, {
   isQuizAttemptComplete,
   rowAvatarUri,
   rowDisplayName,
+  rowHandle,
   rowDurationLabel,
 } from './event/EventPodium';
 import { pickCroppedImage } from '../../utils/pickCroppedImage';
@@ -126,6 +129,7 @@ import QuizStatusBanner, { type QuizStatusInfo } from './event/QuizStatusBanner'
 import EventReadinessBanner from './event/EventReadinessBanner';
 import LivePollCard from './event/LivePollCard';
 import UnreadBadge from './event/UnreadBadge';
+import WinnerShowcaseCard from './event/WinnerShowcaseCard';
 import { useRoomUnread } from '../../hooks/useRoomUnread';
 import {
   EVENT_DARK,
@@ -617,7 +621,7 @@ function eventSubmissionGateMessage(
 ): string | null {
   switch (gate) {
     case 'not_started':
-      return 'Registration is open until the event starts. Uploads open at the start time for registered participants.';
+      return 'Joining is open until the event starts. Uploads open at the start time for participants who joined.';
     case 'ended':
       return 'This event has ended — uploads are closed.';
     case 'closed':
@@ -821,6 +825,8 @@ export default function CommunityHub({
   const [showcaseByEvent, setShowcaseByEvent] = useState<
     Record<string, NonNullable<CommunityEvent['competition']>['showcase']>
   >({});
+  /** "Event details" card on the event page — collapsed until the user opens it. */
+  const [eventDetailsOpen, setEventDetailsOpen] = useState(false);
   /** Nearby toggle: media grid vs points/standings (no long scroll). */
   const [entriesBoardTab, setEntriesBoardTab] = useState<'entries' | 'standings'>('entries');
   const [leaderboard, setLeaderboard] = useState<LeaderboardRow[]>([]);
@@ -845,6 +851,7 @@ export default function CommunityHub({
   /** Stable "now" while create/edit event is open — avoids date spinner minDate churn. */
   const [createEventMinNow, setCreateEventMinNow] = useState(() => new Date());
   const [keyboardPad, setKeyboardPad] = useState(0);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
 
   useEffect(() => {
     if (createEventOpen) {
@@ -856,23 +863,52 @@ export default function CommunityHub({
     const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
     const onShow = Keyboard.addListener(showEvt, (e) => {
-      // Leave room above the sticky wizard footer / home indicator.
-      setKeyboardPad(Math.max(0, e.endCoordinates.height - 24));
+      setKeyboardOpen(true);
+      // iOS: KeyboardAvoidingView already lifts the sheet, so adding padding here too
+      // (plus automaticallyAdjustKeyboardInsets) pushed the focused field out of view.
+      // Android keeps a little extra room above the sticky wizard footer.
+      setKeyboardPad(Platform.OS === 'ios' ? 0 : Math.max(0, e.endCoordinates.height - 24));
     });
-    const onHide = Keyboard.addListener(hideEvt, () => setKeyboardPad(0));
+    const onHide = Keyboard.addListener(hideEvt, () => {
+      setKeyboardOpen(false);
+      setKeyboardPad(0);
+    });
     return () => {
       onShow.remove();
       onHide.remove();
     };
   }, []);
 
+  /**
+   * Scroll the currently focused text field into view inside a sheet ScrollView.
+   * (Previously this always scrolled to the END of the form, which threw fields at the
+   * top — e.g. the event title — off-screen while typing.)
+   */
   const ensureInputVisible = useCallback((which: 'create' | 'manage' = 'create') => {
     const ref = which === 'manage' ? manageEventScrollRef : createEventScrollRef;
-    requestAnimationFrame(() => {
-      setTimeout(() => {
-        ref.current?.scrollToEnd({ animated: true });
-      }, Platform.OS === 'ios' ? 80 : 120);
-    });
+    const run = () => {
+      const scroll: any = ref.current;
+      const input: any = (TextInput as any).State?.currentlyFocusedInput?.();
+      if (!scroll || !input?.measureLayout) return;
+      const inner = scroll.getInnerViewRef?.();
+      if (!inner) return;
+      try {
+        input.measureLayout(
+          inner,
+          (_x: number, y: number, _w: number, h: number) => {
+            // Keep the field a little below the top edge so its label/error stays visible too.
+            scroll.scrollTo?.({ y: Math.max(0, y - 72), animated: true });
+            void h;
+          },
+          () => {}
+        );
+      } catch {
+        // measuring is best-effort
+      }
+    };
+    // Wait for the keyboard / KeyboardAvoidingView resize to settle, then once more to be safe.
+    setTimeout(run, Platform.OS === 'ios' ? 280 : 200);
+    setTimeout(run, 600);
   }, []);
   const [boardScoringSystem, setBoardScoringSystem] = useState<'legacy' | 'points_table' | 'quiz'>(
     'legacy'
@@ -1578,7 +1614,7 @@ export default function CommunityHub({
             'Registration is closed. Pending team invites were cleared and engaged members were notified.';
         } else if (r?.modeChanged && effectiveMode === 'individual' && (r.teamsWithdrawn || 0) > 0) {
           reconcileNote =
-            'This event is now individual only. Existing teams were cleared and teammates were notified to register solo.';
+            'This event is now individual only. Existing teams were cleared and teammates were notified to join solo.';
         } else if (r?.modeChanged && effectiveMode === 'group' && (r.individualRegsCleared || 0) > 0) {
           reconcileNote =
             'This event is now team only. Individual registrations were cleared and those members were notified.';
@@ -1972,7 +2008,7 @@ export default function CommunityHub({
   const confirmReleaseQuiz = (id: string) => {
     Alert.alert(
       'Release the quiz?',
-      'Everyone registered is notified right away and can start. The end time moves out by the time the quiz was on hold, so nobody loses time.',
+      'Everyone who joined is notified right away and can start. The end time moves out by the time the quiz was on hold, so nobody loses time.',
       [
         { text: 'Not yet', style: 'cancel' },
         { text: 'Release quiz', onPress: () => void handleReleaseQuiz(id) },
@@ -3102,7 +3138,7 @@ export default function CommunityHub({
                                 {ev.status === 'cancelled'
                                   ? 'Cancelled'
                                   : regClosedByStart
-                                    ? 'Registration closed'
+                                    ? 'Joining closed'
                                     : 'Closed'}
                               </Text>
                             </View>
@@ -3176,7 +3212,7 @@ export default function CommunityHub({
                             >
                               Team invite pending
                               {ev.myTeam?.name ? ` for “${ev.myTeam.name}”` : ''}. Accept or
-                              decline in Notifications — you can’t register solo until then.
+                              decline in Notifications — you can’t join solo until then.
                             </Text>
                           </View>
                         ) : null}
@@ -3205,11 +3241,7 @@ export default function CommunityHub({
                                 color="#fff"
                               />
                               <Text style={styles.eventPrimaryCtaText}>
-                                {ev.visibility === 'private'
-                                  ? 'Request to join'
-                                  : ev.isFull
-                                    ? 'Join waitlist'
-                                    : 'Register'}
+                                Join Event
                               </Text>
                             </LinearGradient>
                           </TouchableOpacity>
@@ -3502,7 +3534,7 @@ export default function CommunityHub({
                                       Alert.alert(
                                         switchSolo ? 'Switch to individual?' : 'Withdraw team?',
                                         switchSolo
-                                          ? 'This withdraws the team and expires pending invites so you can Register solo.'
+                                          ? 'This withdraws the team and expires pending invites so you can join solo.'
                                           : 'This withdraws the team and expires pending invites.',
                                         [
                                           { text: 'Keep team', style: 'cancel' },
@@ -3547,7 +3579,7 @@ export default function CommunityHub({
                                   Alert.alert(
                                     'Leave this team?',
                                     ev.participationMode === 'both'
-                                      ? 'You can register as an individual after leaving.'
+                                      ? 'You can join as an individual after leaving.'
                                       : 'You will leave this forming team.',
                                     [
                                       { text: 'Stay', style: 'cancel' },
@@ -3646,7 +3678,7 @@ export default function CommunityHub({
                                   ? 'Pending host approval'
                                   : isWaitlisted
                                     ? 'On waitlist'
-                                    : "You're registered"}
+                                    : "You’ve joined"}
                               </Text>
                             </View>
                             <TouchableOpacity
@@ -3673,7 +3705,7 @@ export default function CommunityHub({
                                       ? 'You will lose your place on the waitlist.'
                                       : ev.participationMode === 'both' && !ev.myTeam
                                         ? 'You can create a team afterward. Pick one path: individual or team.'
-                                        : 'You will leave this event. You can register again if seats remain.',
+                                        : 'You will leave this event. You can join again if seats remain.',
                                   joinRequestPending ? 'Cancel request' : 'Leave',
                                   async () => {
                                     try {
@@ -4219,6 +4251,7 @@ export default function CommunityHub({
                 { backgroundColor: theme.colors.surface },
               ]}
             >
+              {keyboardOpen ? null : (
               <EventCreateHero
                 isDark={isDark}
                 ink={ink}
@@ -4232,6 +4265,7 @@ export default function CommunityHub({
                   resetEventForm();
                 }}
               />
+              )}
 
               <EventWizardSteps
                 isDark={isDark}
@@ -4277,7 +4311,6 @@ export default function CommunityHub({
                 showsVerticalScrollIndicator
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="on-drag"
-                automaticallyAdjustKeyboardInsets
                 nestedScrollEnabled
                 bounces
                 scrollEventThrottle={16}
@@ -4385,6 +4418,7 @@ export default function CommunityHub({
                   return (
                     <>
                       <TextInput
+                        onFocus={() => ensureInputVisible('create')}
                         value={eventTitle}
                         onChangeText={(t) => {
                           setEventTitle(t);
@@ -4413,6 +4447,7 @@ export default function CommunityHub({
                         </Text>
                       </View>
                       <TextInput
+                        onFocus={() => ensureInputVisible('create')}
                         value={eventDescription}
                         onChangeText={(t) => {
                           setEventDescription(t);
@@ -4525,6 +4560,7 @@ export default function CommunityHub({
                   return (
                     <>
                       <TextInput
+                        onFocus={() => ensureInputVisible('create')}
                         value={eventLocation}
                         onChangeText={(t) => {
                           setEventLocation(t);
@@ -4563,7 +4599,7 @@ export default function CommunityHub({
               >
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Capacity</Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
-                  Total people who can register. Leave blank for unlimited. For teams, this must
+                  Total people who can join. Leave blank for unlimited. For teams, this must
                   match members per team × number of teams.
                 </Text>
                 <View style={styles.capacityRow}>
@@ -4848,7 +4884,7 @@ export default function CommunityHub({
                     ? 'Who can join is locked after the event starts.'
                     : isQuizMedia(eventAllowedMedia)
                       ? 'Quiz events are individual only — Team and Both are disabled.'
-                      : 'Only community members can register. Choose whether they join solo, as a team, or either.'}
+                      : 'Only community members can join. Choose whether they join solo, as a team, or either.'}
                 </Text>
                 <View style={styles.choiceGrid}>
                   {(
@@ -5743,7 +5779,7 @@ export default function CommunityHub({
                       <EventSheetHeader
                         isDark={isDark}
                         icon="people-outline"
-                        eyebrow="Register"
+                        eyebrow="Join"
                         title="How will you join?"
                         subtitle={wizEv.title}
                         ink={ink}
@@ -5759,7 +5795,7 @@ export default function CommunityHub({
                       showsVerticalScrollIndicator={false}
                     >
                       <Text style={[styles.modalHint, { color: muted }]}>
-                        Pick one path for “{wizEv.title}”. You can’t register as both individual and
+                        Pick one path for “{wizEv.title}”. You can’t join as both individual and
                         group.
                       </Text>
                       <TouchableOpacity
@@ -5787,7 +5823,7 @@ export default function CommunityHub({
                     <EventSheetHeader
                       isDark={isDark}
                       icon="trophy-outline"
-                      eyebrow="Register"
+                      eyebrow="Join"
                       title="Join Competition"
                       subtitle={wizEv.title}
                       ink={ink}
@@ -5804,7 +5840,7 @@ export default function CommunityHub({
                     showsVerticalScrollIndicator={false}
                   >
                     <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
-                      Registering as
+                      Joining as
                     </Text>
                     <View
                       style={[
@@ -5905,7 +5941,7 @@ export default function CommunityHub({
                             await refreshCompetitionBoard(wizEv._id);
                           }
                         } catch (e: any) {
-                          setError(e?.message || 'Register failed');
+                          setError(e?.message || 'Could not join the event');
                         } finally {
                           setRegisteringEventId(null);
                         }
@@ -5963,8 +5999,8 @@ export default function CommunityHub({
               <EventSheetHeader
                 isDark={isDark}
                 icon="people-outline"
-                eyebrow="Team registration"
-                title={teamInviteMode === 'replace' ? 'Invite replacement' : 'Register as a group'}
+                eyebrow="Join as a team"
+                title={teamInviteMode === 'replace' ? 'Invite replacement' : 'Join as a group'}
                 subtitle="Build your roster and invite teammates"
                 ink={ink}
                 onClose={() => {
@@ -6591,6 +6627,7 @@ export default function CommunityHub({
                 { backgroundColor: theme.colors.surface, maxHeight: '92%' },
               ]}
             >
+              {keyboardOpen ? null : (
               <EventSheetHeader
                 isDark={isDark}
                 icon="settings-outline"
@@ -6603,13 +6640,13 @@ export default function CommunityHub({
                   setManageEventId(null);
                 }}
               />
+              )}
               <ScrollView
                 ref={manageEventScrollRef}
                 style={styles.modalScroll}
                 showsVerticalScrollIndicator
                 keyboardShouldPersistTaps="always"
                 keyboardDismissMode="on-drag"
-                automaticallyAdjustKeyboardInsets
                 nestedScrollEnabled
                 bounces
                 scrollEventThrottle={16}
@@ -7189,6 +7226,7 @@ export default function CommunityHub({
                           />
                         </TouchableOpacity>
                         <TextInput
+                          onFocus={() => ensureInputVisible('manage')}
                           value={col.label}
                           onChangeText={(t) =>
                             setPointsConfigDraft((prev) => ({
@@ -7374,7 +7412,7 @@ export default function CommunityHub({
                     if (!manageEvent) return;
                     confirmDestructive(
                       'Close registration?',
-                      'No one else will be able to register or join the waitlist for this event.',
+                      'No one else will be able to join or get on the waitlist for this event.',
                       'Close registration',
                       async () => {
                         try {
@@ -7419,7 +7457,7 @@ export default function CommunityHub({
                           if (saved?.competitionReconcile?.submissionsClosed) {
                             Alert.alert(
                               'Members notified',
-                              'Competition entries are closed and registered participants were notified.'
+                              'Competition entries are closed and participants were notified.'
                             );
                           }
                         } catch (e: any) {
@@ -7526,7 +7564,7 @@ export default function CommunityHub({
             </Text>
             <Text style={[styles.emptySub, { color: muted, marginBottom: 18 }]}>
               {events.find((e) => e._id === eventDetailId)?.visibility === 'private'
-                ? 'Only approved community members can open this event. Request to join, then come back to register.'
+                ? 'Only approved community members can open this event. Request to join, then come back to join.'
                 : 'Follow the community to unlock event details, registration, and entries.'}
             </Text>
             <TouchableOpacity
@@ -7707,7 +7745,7 @@ export default function CommunityHub({
                   uploadActions.length === 0 &&
                   (myEntryEligibility ? (myEntryEligibility.used ?? 0) > 0 : myEntries.length > 0);
                 const blockedReason = notRegisteredAfterStart
-                  ? 'Registration closed when the event started — only registered participants can upload entries.'
+                  ? 'Joining closed when the event started — only participants who joined can upload entries.'
                   : uploadsOpen &&
                       uploadActions.length === 0 &&
                       myEntryEligibility &&
@@ -7802,7 +7840,7 @@ export default function CommunityHub({
                       return {
                         label:
                           submissionGate === 'not_started'
-                            ? 'Registered'
+                            ? 'Joined'
                             : submissionGate === 'unavailable'
                               ? 'Waiting for host'
                               : 'Quiz closed',
@@ -7818,12 +7856,12 @@ export default function CommunityHub({
                       };
                     }
                     return {
-                      label: 'Registered',
+                      label: 'Joined',
                       icon: 'checkmark-circle-outline',
                       disabled: true,
                       hint: uploadsOpen
                         ? 'Upload your entry below.'
-                        : 'You’re registered. Uploads unlock at the start time.',
+                        : 'You’ve joined. Uploads unlock at the start time.',
                       onPress: none,
                     };
                   }
@@ -7834,23 +7872,23 @@ export default function CommunityHub({
                     return { label: 'Request pending', icon: 'hourglass-outline', disabled: true, hint: 'Waiting for host approval.', onPress: none };
                   }
                   if (regWindowOpen && (detailTeamForming || detailEv.myTeam)) {
-                    return { label: 'Team in progress', icon: 'people-outline', disabled: true, hint: 'Finish your team roster in the registration card below.', onPress: none };
+                    return { label: 'Team in progress', icon: 'people-outline', disabled: true, hint: 'Finish your team roster in the joining card below.', onPress: none };
                   }
                   if (!regWindowOpen) {
                     return {
-                      label: 'Registration closed',
+                      label: 'Joining closed',
                       icon: 'lock-closed-outline',
                       disabled: true,
                       hint:
                         detailEv.myTeam || detailTeamForming
                           ? 'Your team was not complete before the event started, so it can’t join now.'
-                          : 'Registration closes when the event starts.',
+                          : 'Joining closes when the event starts.',
                       onPress: none,
                     };
                   }
                   if (!detailMemberForEvent) {
                     return {
-                      label: 'Join community to register',
+                      label: 'Join the community first',
                       icon: 'people-outline',
                       disabled: false,
                       hint: null,
@@ -7858,14 +7896,19 @@ export default function CommunityHub({
                     };
                   }
                   if (detailEv.registrationOpen === false) {
-                    return { label: 'Registration paused', icon: 'pause-circle-outline', disabled: true, hint: null, onPress: none };
+                    return { label: 'Joining paused', icon: 'pause-circle-outline', disabled: true, hint: null, onPress: none };
                   }
                   if (detailCanRegisterSolo || detailCanCreateTeam) {
                     return {
                       label: 'Join Event',
                       icon: 'enter-outline',
                       disabled: false,
-                      hint: 'Registration closes at the start time.',
+                      hint:
+                        detailEv.visibility === 'private'
+                          ? 'This event is private — the host approves join requests.'
+                          : detailEv.isFull
+                            ? 'The event is full — you’ll be added to the waitlist.'
+                            : 'Joining closes at the start time.',
                       onPress: () => openRegWizard(detailEv),
                     };
                   }
@@ -7933,12 +7976,50 @@ export default function CommunityHub({
                         backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#FFFFFF',
                       }}
                     >
-                      <View style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 }}>
-                        <Text style={{ color: muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>
-                          EVENT DETAILS
-                        </Text>
-                      </View>
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        accessibilityRole="button"
+                        accessibilityState={{ expanded: eventDetailsOpen }}
+                        accessibilityLabel={eventDetailsOpen ? 'Hide event details' : 'Show event details'}
+                        onPress={() => {
+                          if (Platform.OS === 'android') {
+                            UIManager.setLayoutAnimationEnabledExperimental?.(true);
+                          }
+                          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                          setEventDetailsOpen((v) => !v);
+                        }}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: 10,
+                          paddingHorizontal: 16,
+                          paddingTop: 14,
+                          paddingBottom: eventDetailsOpen ? 2 : 14,
+                        }}
+                      >
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={{ color: muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>
+                            EVENT DETAILS
+                          </Text>
+                          {eventDetailsOpen ? null : (
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: ink, fontSize: 13, fontWeight: '600', marginTop: 3 }}
+                            >
+                              {[metaRows[0]?.value, metaRows.find((r) => r.label === 'Allowed')?.value]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </Text>
+                          )}
+                        </View>
+                        <Ionicons
+                          name={eventDetailsOpen ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color={muted}
+                        />
+                      </TouchableOpacity>
 
+                      {eventDetailsOpen ? (
                       <View
                         style={{
                           paddingHorizontal: 14,
@@ -8002,6 +8083,7 @@ export default function CommunityHub({
                           </View>
                         ))}
                       </View>
+                      ) : null}
                     </View>
 
                     {detailIsQuiz ? null : (
@@ -8039,7 +8121,7 @@ export default function CommunityHub({
                             color={isParticipant ? (isDark ? '#7DDEA3' : '#107C41') : accent}
                           />
                           <Text style={{ flex: 1, color: ink, fontSize: 14, fontWeight: '800' }}>
-                            {isParticipant ? 'You’re registered' : 'Registration open'}
+                            {isParticipant ? 'You’re in' : 'Joining is open'}
                           </Text>
                         </View>
                         <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
@@ -8062,10 +8144,10 @@ export default function CommunityHub({
                                   : detailEv.joinRequestPending
                                     ? 'Your join request is waiting for host approval.'
                                     : !detailMemberForEvent
-                                      ? 'Join this community to register for the event.'
+                                      ? 'Join this community first to take part in the event.'
                                       : detailEv.registrationOpen === false
                                         ? 'The host has paused registration.'
-                                        : `Register before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ''}. Registration closes at the start time and only registered participants can upload.`}
+                                        : `Tap Join Event above before the event starts${scheduleLabel ? ` (${scheduleLabel})` : ''}. Joining closes at the start time and only joined participants can upload.`}
                         </Text>
                         {detailTeamForming &&
                         detailEv.myTeam?.isCaptain &&
@@ -8309,41 +8391,6 @@ export default function CommunityHub({
                             ) : null}
                           </View>
                         ) : null}
-                        {detailCanRegisterSolo || detailCanCreateTeam ? (
-                          <TouchableOpacity
-                            style={[
-                              styles.eventPrimaryCta,
-                              registeringEventId === detailEv._id ? { opacity: 0.7 } : null,
-                            ]}
-                            activeOpacity={0.88}
-                            disabled={registeringEventId === detailEv._id}
-                            onPress={() => openRegWizard(detailEv)}
-                          >
-                            <LinearGradient
-                              colors={isDark ? ['#14B8A6', '#38BDF8'] : ['#0F766E', '#1C73B4']}
-                              start={{ x: 0, y: 0 }}
-                              end={{ x: 1, y: 0 }}
-                              style={styles.eventPrimaryCtaInner}
-                            >
-                              <Ionicons
-                                name={
-                                  detailEv.visibility === 'private'
-                                    ? 'hand-left-outline'
-                                    : 'ticket-outline'
-                                }
-                                size={16}
-                                color="#fff"
-                              />
-                              <Text style={styles.eventPrimaryCtaText}>
-                                {detailEv.visibility === 'private'
-                                  ? 'Request to join'
-                                  : detailEv.isFull
-                                    ? 'Join waitlist'
-                                    : 'Register'}
-                              </Text>
-                            </LinearGradient>
-                          </TouchableOpacity>
-                        ) : null}
                       </View>
                     ) : null}
                     {detailIsQuiz ? (
@@ -8516,96 +8563,18 @@ export default function CommunityHub({
                     Winner showcase
                   </Text>
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 8 }}>
-                    {(showcaseByEvent[eventDetailId]?.entries || []).map((entry) => {
-                      const thumb = mediaThumbUri(entry.post || entry);
-                      const kind =
-                        entry.post?.type === 'short'
-                          ? 'Short'
-                          : entry.post?.type === 'long_video'
-                            ? 'Video'
-                            : 'Post';
-                      return (
-                        <View
-                          key={String(entry.submissionId || entry.postId || entry.rank)}
-                          style={[
-                            styles.showcaseCard,
-                            {
-                              backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : '#fff',
-                              shadowColor: '#0f172a',
-                            },
-                          ]}
-                        >
-                          <View style={{ height: 168, backgroundColor: isDark ? '#1e293b' : '#e2e8f0' }}>
-                            <View
-                              style={{
-                                position: 'absolute',
-                                top: 8,
-                                left: 8,
-                                zIndex: 2,
-                                minWidth: 26,
-                                height: 26,
-                                paddingHorizontal: 8,
-                                borderRadius: 13,
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                backgroundColor: '#F59E0B',
-                              }}
-                            >
-                              <Text style={{ color: '#fff', fontWeight: '800', fontSize: 12 }}>
-                                {entry.rank}
-                              </Text>
-                            </View>
-                            {thumb ? (
-                              <Image source={{ uri: thumb }} style={{ width: '100%', height: '100%' }} />
-                            ) : (
-                              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-                                <Ionicons
-                                  name={
-                                    kind === 'Short'
-                                      ? 'flash-outline'
-                                      : kind === 'Video'
-                                        ? 'videocam-outline'
-                                        : 'image-outline'
-                                  }
-                                  size={28}
-                                  color={muted}
-                                />
-                              </View>
-                            )}
-                            <LinearGradient
-                              colors={['transparent', 'rgba(15,23,42,0.78)']}
-                              style={{
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                bottom: 0,
-                                paddingHorizontal: 10,
-                                paddingBottom: 10,
-                                paddingTop: 28,
-                              }}
-                            >
-                              <Text style={{ color: '#FDE68A', fontWeight: '800', fontSize: 12 }}>
-                                #{entry.rank} · {kind}
-                                {entry.totalPoints != null || entry.metric != null
-                                  ? ` · ${Math.round(Number(entry.totalPoints ?? entry.metric))} pts`
-                                  : ''}
-                              </Text>
-                              <Text style={{ color: '#fff', fontSize: 13, fontWeight: '700' }} numberOfLines={1}>
-                                {entry.user?.fullName || entry.user?.username || 'Winner'}
-                              </Text>
-                            </LinearGradient>
-                          </View>
-                          {entry.post?.caption ? (
-                            <Text
-                              style={{ color: muted, fontSize: 11, paddingHorizontal: 10, paddingVertical: 8 }}
-                              numberOfLines={2}
-                            >
-                              {entry.post.caption}
-                            </Text>
-                          ) : null}
-                        </View>
-                      );
-                    })}
+                    {(showcaseByEvent[eventDetailId]?.entries || []).map((entry, idx) => (
+                      <WinnerShowcaseCard
+                        key={String(entry.submissionId || entry.postId || entry.userId || entry.rank || idx)}
+                        entry={entry as any}
+                        index={idx}
+                        mediaThumb={mediaThumbUri(entry.post || entry)}
+                        quiz={detailQuizEvent || showcaseByEvent[eventDetailId]?.kind === 'quiz'}
+                        cardBg={isDark ? 'rgba(255,255,255,0.05)' : '#fff'}
+                        cardStyle={{ shadowColor: '#0f172a' }}
+                        muted={muted}
+                      />
+                    ))}
                   </ScrollView>
                 </View>
               ) : null}
@@ -8847,6 +8816,11 @@ export default function CommunityHub({
                           <Text style={{ color: ink, fontWeight: '700', fontSize: 12 }} numberOfLines={1}>
                             {name}
                           </Text>
+                          {entry.mode !== 'team' && entry.user?.username ? (
+                            <Text style={{ color: muted, fontSize: 10 }} numberOfLines={1}>
+                              @{String(entry.user.username).replace(/^@/, '')}
+                            </Text>
+                          ) : null}
                           <Text
                             style={{
                               color: isDark ? '#FBBF24' : '#B45309',
@@ -8987,7 +8961,7 @@ export default function CommunityHub({
                 <ActivityIndicator color={accent} style={{ marginVertical: 12 }} />
               ) : leaderboard.length === 0 ? (
                 <Text style={{ color: muted, textAlign: 'center', paddingVertical: 12 }}>
-                  No competitors on the points table yet — register or complete a team to appear here
+                  No competitors on the points table yet — join or complete a team to appear here
                 </Text>
               ) : (
                 (() => {
@@ -9200,6 +9174,7 @@ export default function CommunityHub({
                                         : ''}
                                     </Text>
                                     <Text style={{ color: muted, fontSize: 10 }} numberOfLines={1}>
+                                      {rowHandle(row) ? `${rowHandle(row)} · ` : ''}
                                       {row.awaitingEntry || row.rank == null
                                         ? 'Awaiting'
                                         : row.mode === 'team'

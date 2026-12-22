@@ -31,7 +31,6 @@ type CreatorFormState = {
   experienceLevel: string;
   sampleLinks: string;
   postingFrequency: string;
-  audienceRegions: string;
   equipment: string;
   whyTaatom: string;
   guidelinesAccepted: boolean;
@@ -43,7 +42,6 @@ const EMPTY_CREATOR_FORM: CreatorFormState = {
   experienceLevel: "",
   sampleLinks: "",
   postingFrequency: "",
-  audienceRegions: "",
   equipment: "",
   whyTaatom: "",
   guidelinesAccepted: false,
@@ -97,16 +95,13 @@ function CreatorRequestCta() {
       toast.error("Please complete all required fields");
       return;
     }
-    if (form.contentNiche === "other" && !form.contentNicheOther.trim()) {
-      toast.error("Describe your niche");
+    if (form.contentNiche === "other" && form.contentNicheOther.trim().length < 2) {
+      toast.error("Describe your niche (min 2 characters)");
       return;
     }
-    if (form.sampleLinks.trim().length < 8) {
-      toast.error("Add at least one sample link");
-      return;
-    }
-    if (form.audienceRegions.trim().length < 2) {
-      toast.error("Add regions or destinations");
+    const links = form.sampleLinks.trim();
+    if (links && links.length < 8) {
+      toast.error("Sample video link looks too short — add a full link or leave it empty");
       return;
     }
     if (form.whyTaatom.trim().length < 10) {
@@ -125,7 +120,6 @@ function CreatorRequestCta() {
           ...form,
           contentNicheOther: form.contentNicheOther.trim(),
           sampleLinks: form.sampleLinks.trim(),
-          audienceRegions: form.audienceRegions.trim(),
           equipment: form.equipment.trim(),
           whyTaatom: form.whyTaatom.trim(),
         },
@@ -188,7 +182,7 @@ function CreatorRequestCta() {
               </div>
               <button
                 type="button"
-                className="text-slate-400 hover:text-slate-700"
+                className="text-slate-500 hover:text-slate-700"
                 onClick={() => !busy && setOpen(false)}
                 aria-label="Close"
               >
@@ -214,7 +208,7 @@ function CreatorRequestCta() {
               </label>
               {form.contentNiche === "other" ? (
                 <label className="block text-sm font-medium text-slate-700">
-                  Describe your niche *
+                  Describe your niche *<span className="font-normal text-slate-500 text-xs"> (min 2 characters)</span>
                   <input
                     className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
                     value={form.contentNicheOther}
@@ -241,13 +235,13 @@ function CreatorRequestCta() {
                 </select>
               </label>
               <label className="block text-sm font-medium text-slate-700">
-                Sample video links (1–3) *
+                Sample video links (1–3) <span className="font-normal text-slate-500 text-xs"> (optional)</span>
                 <textarea
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 min-h-[88px]"
                   value={form.sampleLinks}
                   onChange={(e) => setForm((f) => ({ ...f, sampleLinks: e.target.value }))}
                   maxLength={800}
-                  required
+                  placeholder="YouTube, Instagram, Drive, Vimeo, or personal site"
                 />
               </label>
               <label className="block text-sm font-medium text-slate-700">
@@ -267,17 +261,7 @@ function CreatorRequestCta() {
                 </select>
               </label>
               <label className="block text-sm font-medium text-slate-700">
-                Regions / destinations *
-                <input
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
-                  value={form.audienceRegions}
-                  onChange={(e) => setForm((f) => ({ ...f, audienceRegions: e.target.value }))}
-                  maxLength={200}
-                  required
-                />
-              </label>
-              <label className="block text-sm font-medium text-slate-700">
-                Camera / gear
+                Camera / gear <span className="font-normal text-slate-500 text-xs"> (optional)</span>
                 <input
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"
                   value={form.equipment}
@@ -286,7 +270,7 @@ function CreatorRequestCta() {
                 />
               </label>
               <label className="block text-sm font-medium text-slate-700">
-                Why TAATOM? *
+                Why TAATOM? *<span className="font-normal text-slate-500 text-xs"> (min 10 characters)</span>
                 <textarea
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 min-h-[88px]"
                   value={form.whyTaatom}
@@ -468,7 +452,7 @@ function FeedContent() {
               <div className="min-w-0 flex-1">
                 <motion.p
                   variants={feedHeroItemVariants}
-                  className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-zinc-500"
+                  className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500 dark:text-zinc-500"
                 >
                   {activeTab === "watch" ? "Videos" : "News feed"}
                 </motion.p>
@@ -591,10 +575,10 @@ function FeedContent() {
                 Share a trip or experience…
               </span>
               <div className="hidden items-center gap-1 sm:flex">
-                <span className="rounded-xl p-2.5 text-slate-400 transition-all duration-300 group-hover:bg-slate-100/90 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:bg-zinc-800 dark:group-hover:text-zinc-300">
+                <span className="rounded-xl p-2.5 text-slate-500 transition-all duration-300 group-hover:bg-slate-100/90 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:bg-zinc-800 dark:group-hover:text-zinc-300">
                   <ImagePlus className="h-5 w-5" />
                 </span>
-                <span className="rounded-xl p-2.5 text-slate-400 transition-all duration-300 group-hover:bg-slate-100/90 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:bg-zinc-800 dark:group-hover:text-zinc-300">
+                <span className="rounded-xl p-2.5 text-slate-500 transition-all duration-300 group-hover:bg-slate-100/90 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:bg-zinc-800 dark:group-hover:text-zinc-300">
                   <MapPin className="h-5 w-5" />
                 </span>
               </div>

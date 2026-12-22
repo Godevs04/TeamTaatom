@@ -26,15 +26,15 @@ export default function DownloadPage() {
           Back to Home
         </Link>
 
-        <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-8 text-center shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-12 md:px-10">
+        <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-8 text-center shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-12 md:px-10">
           <div className="mx-auto max-w-2xl text-slate-50">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-100/90">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
               Get the App
             </p>
             <h1 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl md:text-5xl">
               Download Taatom for iOS and Android
             </h1>
-            <p className="mt-4 text-base text-slate-100/90 sm:text-lg">
+            <p className="mt-4 text-base text-white sm:text-lg">
               Journal trips with photos, Shorts, and place context. Follow creators, join Connect
               communities, and use Navigate when companions need your live route. The web app works
               in the browser; mobile unlocks the fullest camera and background GPS experience.

@@ -167,7 +167,7 @@ export function LivePollCard({ eventId, eventTitle, className }: Props) {
             <span className="block text-[15px] font-extrabold text-slate-900 dark:text-zinc-100">Start a live poll</span>
             <span className="block text-xs text-slate-500 dark:text-zinc-400">Ask one question — votes update live.</span>
           </span>
-          <ChevronRight className="h-[18px] w-[18px] text-slate-400" />
+          <ChevronRight className="h-[18px] w-[18px] text-slate-500" />
         </button>
         {composerEl}
       </>
@@ -287,7 +287,7 @@ export function LivePollCard({ eventId, eventTitle, className }: Props) {
                     <span className="block text-base font-extrabold tabular-nums text-slate-900 dark:text-zinc-100">
                       {o.percent}%
                     </span>
-                    <span className="block text-[11px] tabular-nums text-slate-400 dark:text-zinc-500">{o.votes}</span>
+                    <span className="block text-[11px] tabular-nums text-slate-500 dark:text-zinc-500">{o.votes}</span>
                   </span>
                 </span>
               </button>

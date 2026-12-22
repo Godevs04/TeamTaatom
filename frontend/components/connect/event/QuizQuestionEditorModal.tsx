@@ -149,10 +149,6 @@ export default function QuizQuestionEditorModal({
         setError(`Question ${i + 1}: add the question text.`);
         return null;
       }
-      if (!d.imageKey.trim()) {
-        setError(`Question ${i + 1}: upload an image.`);
-        return null;
-      }
       if (options.length < 2) {
         setError(`Question ${i + 1}: fill at least two options.`);
         return null;
@@ -311,7 +307,7 @@ export default function QuizQuestionEditorModal({
                 <Text style={[styles.hint, { color: C.muted }]}>
                   {previewOpen
                     ? 'This is how participants will see the quiz. Tap an image to zoom, then save when it looks right.'
-                    : 'Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live.'}
+                    : 'Add an image to a question if you like (optional). Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live.'}
                 </Text>
               ) : null}
 
@@ -467,6 +463,17 @@ export default function QuizQuestionEditorModal({
                                 </Text>
                               </TouchableOpacity>
                             ) : null}
+                            {canEdit ? (
+                              <TouchableOpacity
+                                onPress={() => patch(idx, { imageKey: '', imagePreview: '' })}
+                                disabled={uploadingIdx !== null}
+                                style={styles.imageActionBtn}
+                                accessibilityLabel={`Remove image from question ${idx + 1}`}
+                              >
+                                <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                                <Text style={[styles.imageActionText, { color: '#EF4444' }]}>Remove</Text>
+                              </TouchableOpacity>
+                            ) : null}
                           </View>
                         </View>
                       ) : (
@@ -488,7 +495,7 @@ export default function QuizQuestionEditorModal({
                           <Text style={[styles.uploadTitle, { color: C.ink }]}>
                             {uploadingIdx === idx ? 'Uploading image…' : 'Upload question image'}
                           </Text>
-                          <Text style={[styles.uploadHint, { color: C.muted }]}>Required</Text>
+                          <Text style={[styles.uploadHint, { color: C.muted }]}>Optional</Text>
                           <Text style={[styles.uploadHint, { color: C.muted, textAlign: 'center', fontWeight: '500' }]}>
                             {QUIZ_IMAGE_TIP}
                           </Text>

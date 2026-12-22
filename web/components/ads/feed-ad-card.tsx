@@ -36,10 +36,10 @@ export function FeedAdCard({ adIndex, className, compact }: FeedAdCardProps) {
       data-ad-index={adIndex}
     >
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5 dark:border-zinc-800">
-        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 dark:text-zinc-500">
+        <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-zinc-500">
           Sponsored
         </p>
-        <span className="text-[10px] font-medium text-slate-400 dark:text-zinc-500">
+        <span className="text-[10px] font-medium text-slate-500 dark:text-zinc-500">
           Ad
         </span>
       </div>

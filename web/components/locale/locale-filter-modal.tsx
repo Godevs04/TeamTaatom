@@ -73,7 +73,7 @@ function SearchableList<T>({
   return (
     <div className={cn("rounded-xl border border-slate-200 dark:border-zinc-700", disabled && "opacity-50")}>
       <div className="relative border-b border-slate-200 dark:border-zinc-700">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
         <input
           type="search"
           value={query}

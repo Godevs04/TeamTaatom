@@ -21,15 +21,15 @@ export default function CopyrightsPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-100/90">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Copyright Consent &amp; User Responsibility
           </p>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
             Respect for creators, built in.
           </h1>
-          <p className="mt-4 text-sm text-slate-100/90">
+          <p className="mt-4 text-sm text-white">
             Taatom is a platform for sharing user‑generated content. This page explains your
             responsibilities regarding copyright and intellectual property when using our service.
           </p>

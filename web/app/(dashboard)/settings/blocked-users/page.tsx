@@ -120,7 +120,7 @@ export default function BlockedUsersSettingsPage() {
                         />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center">
-                          <User2 className="h-6 w-6 text-slate-400" />
+                          <User2 className="h-6 w-6 text-slate-500" />
                         </div>
                       )}
                     </div>

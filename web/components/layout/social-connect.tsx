@@ -69,7 +69,7 @@ export function SocialConnect({
   if (variant === "inline") {
     return (
       <div className={cn("flex flex-wrap items-center gap-3", className)}>
-        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-zinc-500">Connect</span>
+        <span className="text-xs font-medium uppercase tracking-[0.18em] text-slate-500 dark:text-zinc-500">Connect</span>
         <div className="flex items-center gap-1.5">
           {links.map((s) => (
             <a

@@ -119,7 +119,7 @@ export default function CollectionDetailPage() {
             /* eslint-disable-next-line @next/next/no-img-element */
             <img src={coverUrl} alt="" className="h-full w-full object-cover" />
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
+            <div className="flex h-full w-full items-center justify-center text-slate-500 dark:text-zinc-500">
               <ImageIcon className="h-16 w-16" />
             </div>
           )}

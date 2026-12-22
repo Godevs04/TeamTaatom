@@ -4,20 +4,19 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import LoadingGlobe from '../../components/LoadingGlobe';
 import { useTheme } from '../../context/ThemeContext';
 import { resolveShortCode } from '../../services/shortUrl';
-import { consumeShortLinkIntent } from '../../utils/shortLinkIntent';
+import { markShortLinkOpened } from '../../utils/shortLinkIntent';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('ShortLink');
 
-/** In-memory resolve cache so a remount / Back onto this screen is instant. */
+/** In-memory resolve cache so repeat taps on the same link open instantly. */
 const resolvedPathByCode = new Map<string, string>();
-/** Codes that already navigated away once — a revisit means Back landed here. */
-const navigatedAwayCodes = new Set<string>();
 
 /**
  * Universal Link landing for https://taatom.com/s/:code
- * Resolves the short code via API and replaces to the real in-app route.
- * Prevents Expo Router "Unmatched Route" / crash when AASA opens /s/* in-app.
+ * Resolves the short code via the API and REPLACES itself with the real screen, so the resolver
+ * never stays in the back stack: Back from the opened content returns to where the user was,
+ * exactly like a YouTube / Instagram link.
  */
 export default function ShortLinkResolver() {
   const { code } = useLocalSearchParams<{ code?: string | string[] }>();
@@ -26,62 +25,47 @@ export default function ShortLinkResolver() {
   routerRef.current = router;
   const { theme } = useTheme();
   const [error, setError] = useState<string | null>(null);
+  /** This screen instance already handed off to the target — never resolve twice. */
+  const handedOffRef = useRef(false);
 
   const shortCode = Array.isArray(code) ? code[0] : code;
 
   useEffect(() => {
     let cancelled = false;
 
+    if (!shortCode) {
+      setError('Invalid link');
+      return undefined;
+    }
+    if (handedOffRef.current) return undefined;
+    markShortLinkOpened(shortCode);
+
     const go = (path: string) => {
+      if (cancelled || handedOffRef.current) return;
+      handedOffRef.current = true;
       const normalized = path.startsWith('/') ? path : `/${path}`;
-      if (shortCode) {
-        resolvedPathByCode.set(shortCode, normalized);
-        navigatedAwayCodes.add(shortCode);
-      }
+      resolvedPathByCode.set(shortCode, normalized);
       routerRef.current.replace(normalized as any);
     };
 
-    const leaveResolver = () => {
-      if (routerRef.current.canGoBack?.()) {
-        routerRef.current.back();
-        return;
-      }
-      routerRef.current.replace('/(tabs)/home' as any);
-    };
+    const cached = resolvedPathByCode.get(shortCode);
+    if (cached) {
+      go(cached);
+      return () => {
+        cancelled = true;
+      };
+    }
 
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     const run = async () => {
-      if (!shortCode) {
-        setError('Invalid link');
-        return;
-      }
-
-      // User pressed Back onto this resolver after we already opened the target.
-      // A new WhatsApp/link tap marks intent so we open again; Back has no intent.
-      if (navigatedAwayCodes.has(shortCode)) {
-        if (!consumeShortLinkIntent(shortCode)) {
-          // Linking can arrive a beat after this screen remounts.
-          await new Promise((r) => setTimeout(r, 350));
-          if (cancelled) return;
-          if (!consumeShortLinkIntent(shortCode)) {
-            leaveResolver();
-            return;
-          }
-        }
-      } else {
-        consumeShortLinkIntent(shortCode);
-      }
-
-      const cached = resolvedPathByCode.get(shortCode);
-      if (cached) {
-        go(cached);
-        return;
-      }
-
       try {
         const resolved = await Promise.race([
           resolveShortCode(shortCode),
           new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error('This link is taking too long. Try again.')), 12000);
+            timeoutId = setTimeout(
+              () => reject(new Error('This link is taking too long. Try again.')),
+              12000
+            );
           }),
         ]);
         if (cancelled) return;
@@ -93,12 +77,15 @@ export default function ShortLinkResolver() {
         if (!cancelled) {
           setError(e?.userMessage || e?.message || 'This link is invalid or expired.');
         }
+      } finally {
+        if (timeoutId) clearTimeout(timeoutId);
       }
     };
 
     void run();
     return () => {
       cancelled = true;
+      if (timeoutId) clearTimeout(timeoutId);
     };
   }, [shortCode]);
 

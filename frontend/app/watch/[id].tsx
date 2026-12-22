@@ -27,7 +27,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { getLongVideo, deleteLongVideo } from '../../services/longVideos';
 import { getUserFromStorage } from '../../services/auth';
 import { toggleLike, deleteComment } from '../../services/posts';
-import { trackPostView } from '../../services/analytics';
+import { trackPostView, track as trackEvent } from '../../services/analytics';
 import { realtimePostsService } from '../../services/realtimePosts';
 import { formatViewCount } from '../../utils/numberFormat';
 import PostComments from '../../components/post/PostComments';
@@ -51,11 +51,12 @@ const { width: screenWidth } = Dimensions.get('window');
 const PLAYER_HEIGHT = Math.round(((screenWidth - 32) * 9) / 16);
 
 /** Wait for AdMob to close/fail — do not race a short timeout (that unpauses video under a still-loading ad). */
-async function runAdSlot(slot: Parameters<typeof showLongVideoAdSlot>[0]) {
+async function runAdSlot(slot: Parameters<typeof showLongVideoAdSlot>[0]): Promise<'completed' | 'skipped'> {
   try {
-    await showLongVideoAdSlot(slot);
+    return await showLongVideoAdSlot(slot);
   } catch (e) {
     logger.warn('Ad slot failed', e);
+    return 'skipped';
   }
 }
 
@@ -367,11 +368,14 @@ export default function WatchDetailScreen() {
 
   const playAdSlot = useCallback(
     async (slot: Parameters<typeof showLongVideoAdSlot>[0]) => {
-      if (post?._id && !adWindowMarkedRef.current) {
+      const result = await runAdSlot(slot);
+      // Only an ad that was really shown consumes the 8h window. A no-fill / failed / timed-out
+      // ad must not lock this viewer out of the pre-roll for the next 8 hours.
+      if (result === 'completed' && post?._id && !adWindowMarkedRef.current) {
         adWindowMarkedRef.current = true;
         await markLongVideoAdsShown(post._id);
+        trackEvent('long_video_ad_shown', { post_id: post._id, slot_type: slot.type });
       }
-      await runAdSlot(slot);
     },
     [post?._id]
   );
@@ -1138,9 +1142,15 @@ export default function WatchDetailScreen() {
             {renderPlayerChrome({ fullscreen: false })}
           </View>
 
-          <Text style={[styles.title, { color: colors.text }]}>
-            {post.caption || 'Untitled journey'}
-          </Text>
+          {post.caption ? (
+            <HashtagMentionText
+              text={post.caption}
+              postId={post._id}
+              style={[styles.title, { color: colors.text }]}
+            />
+          ) : (
+            <Text style={[styles.title, { color: colors.text }]}>Untitled journey</Text>
+          )}
           <Text style={[styles.viewsLine, { color: colors.meta }]}>
             {formatViewCount(post.viewsCount)} {post.viewsCount === 1 ? 'view' : 'views'}
           </Text>

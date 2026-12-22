@@ -86,7 +86,7 @@ export function AuthPageShell({ cardEyebrow, cardTitle, cardSubtitle, children }
               transition={{ delay: 0.22, duration: 0.45, ease: easeOut }}
             >
               {cardEyebrow ? (
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400">{cardEyebrow}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500">{cardEyebrow}</p>
               ) : null}
               <h2
                 className={`font-display text-2xl font-semibold tracking-tight text-slate-950 dark:text-white sm:text-[1.65rem] ${cardEyebrow ? "mt-2" : ""}`}

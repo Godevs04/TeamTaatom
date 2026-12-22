@@ -82,7 +82,7 @@ function useHeroPalette(isDark: boolean): HeroPalette {
       ringTrack: 'rgba(255,255,255,0.1)',
       ringInner: 'rgba(255,255,255,0.05)',
       ink: '#F1F5F9',
-      muted: '#8E9AA8',
+      muted: '#B4C7C2',
       chipBg: 'rgba(255,255,255,0.05)',
       chipBorder: EVENT_ACCENT.hairline,
       tabsBg: 'rgba(255,255,255,0.06)',
@@ -102,7 +102,7 @@ function useHeroPalette(isDark: boolean): HeroPalette {
     cardBorder: 'rgba(80,200,120,0.22)',
     header: ['#E8F8EF', '#D4F0E0'],
     title: '#0F172A',
-    subtitle: '#3D6B58',
+    subtitle: '#2F5A48',
     date: '#1E4D3A',
     iconOnHeader: '#0F766E',
     statBg: 'rgba(255,255,255,0.72)',
@@ -112,7 +112,7 @@ function useHeroPalette(isDark: boolean): HeroPalette {
     ringTrack: 'rgba(15,23,42,0.1)',
     ringInner: 'rgba(80,200,120,0.08)',
     ink: '#0F172A',
-    muted: '#64748B',
+    muted: '#475569',
     chipBg: 'rgba(80,200,120,0.08)',
     chipBorder: 'rgba(80,200,120,0.22)',
     tabsBg: 'rgba(15,23,42,0.05)',
@@ -604,7 +604,14 @@ function EventHero({
           style={[
             styles.cta,
             { backgroundColor: palette.ctaBg },
-            ctaDisabled ? { opacity: 0.55 } : null,
+            // Disabled = clearly readable status pill (never a washed-out opacity fade).
+            ctaDisabled && !ctaBusy
+              ? {
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.1)' : '#D1FAE5',
+                  borderWidth: 1,
+                  borderColor: isDark ? 'rgba(255,255,255,0.15)' : 'rgba(5,150,105,0.3)',
+                }
+              : null,
           ]}
           accessibilityRole="button"
           accessibilityLabel={ctaLabel}
@@ -612,9 +619,20 @@ function EventHero({
           {ctaBusy ? (
             <ActivityIndicator color={palette.ctaText} />
           ) : (
-            <Ionicons name={ctaIcon} size={18} color={palette.ctaText} />
+            <Ionicons
+              name={ctaIcon}
+              size={18}
+              color={ctaDisabled ? (isDark ? '#FFFFFF' : '#064E3B') : palette.ctaText}
+            />
           )}
-          <Text style={[styles.ctaText, { color: palette.ctaText }]}>{ctaLabel}</Text>
+          <Text
+            style={[
+              styles.ctaText,
+              { color: ctaDisabled && !ctaBusy ? (isDark ? '#FFFFFF' : '#064E3B') : palette.ctaText },
+            ]}
+          >
+            {ctaLabel}
+          </Text>
         </TouchableOpacity>
         {ctaHint ? (
           <Text style={[styles.ctaHint, { color: palette.muted }]}>{ctaHint}</Text>

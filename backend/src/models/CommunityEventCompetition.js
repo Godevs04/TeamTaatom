@@ -137,6 +137,10 @@ const CommunityEventCompetitionSchema = new Schema(
           creativePoints: { type: Number, default: 0 },
           customColumnPoints: { type: Number, default: 0 },
           totalPoints: { type: Number, default: 0 },
+          // Quiz events: published winners carry their score + time (no post involved).
+          correctCount: { type: Number },
+          totalQuestions: { type: Number },
+          durationMs: { type: Number, default: null },
           customBreakdown: [
             {
               columnId: { type: String },

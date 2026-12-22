@@ -89,7 +89,7 @@ export default async function ProfileTripScoreContinentPage({
         >
           ← TripScore
         </Link>
-        <span className="text-slate-400 dark:text-zinc-500">/</span>
+        <span className="text-slate-500 dark:text-zinc-500">/</span>
         <span className="font-medium text-slate-900 dark:text-zinc-50">{continentName}</span>
       </div>
 

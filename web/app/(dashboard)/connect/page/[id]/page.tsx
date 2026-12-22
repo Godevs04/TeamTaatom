@@ -721,7 +721,7 @@ export default function ConnectPageDetailPage() {
                     setFollowersOpen(false);
                     setAdminActionBusyId(null);
                   }}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+                  className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-600 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -960,7 +960,7 @@ export default function ConnectPageDetailPage() {
                                     /* eslint-disable-next-line @next/next/no-img-element */
                                     <img src={f.profilePic} alt="" className="h-full w-full object-cover" />
                                   ) : (
-                                    <div className="flex h-full w-full items-center justify-center text-slate-400 dark:text-zinc-500">
+                                    <div className="flex h-full w-full items-center justify-center text-slate-500 dark:text-zinc-500">
                                       <User className="h-4 w-4" />
                                     </div>
                                   )}
@@ -1254,7 +1254,7 @@ export default function ConnectPageDetailPage() {
                   {Math.max(0, (page.followerCount ?? 0) + 1)} members active
                 </p>
               </div>
-              <svg className="h-4 w-4 text-slate-400 dark:text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <svg className="h-4 w-4 text-slate-500 dark:text-zinc-500" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
               </svg>
             </Link>
@@ -1463,7 +1463,7 @@ export default function ConnectPageDetailPage() {
               <button
                 type="button"
                 onClick={() => setCheckoutOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-55 hover:text-slate-600 dark:text-zinc-550 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-55 hover:text-slate-600 dark:text-zinc-550 dark:hover:bg-zinc-800 dark:hover:text-zinc-300"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1544,7 +1544,7 @@ export default function ConnectPageDetailPage() {
               <button
                 type="button"
                 onClick={() => setBioEditOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 dark:hover:bg-zinc-800"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1570,7 +1570,7 @@ export default function ConnectPageDetailPage() {
         </div>
       )}
 
-      <p className="text-center text-xs text-slate-400">
+      <p className="text-center text-xs text-slate-500">
         Payments open in a secure Cashfree window.{" "}
         <a className="text-primary underline" href="https://www.cashfree.com" target="_blank" rel="noreferrer">
           Learn more <ExternalLink className="inline h-3 w-3" />

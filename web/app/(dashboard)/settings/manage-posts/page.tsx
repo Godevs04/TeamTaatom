@@ -64,7 +64,7 @@ function PostRow({
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={thumb} alt="" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
+          <div className="flex h-full w-full items-center justify-center text-xs text-slate-500">
             No image
           </div>
         )}
@@ -77,7 +77,7 @@ function PostRow({
           {getPostDisplayLocation(post)}
         </p>
         {date && (
-          <p className="mt-1 text-xs text-slate-400 dark:text-zinc-500">{date}</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-zinc-500">{date}</p>
         )}
       </div>
       <Button
@@ -192,7 +192,7 @@ export default function ManagePostsSettingsPage() {
 
         <div className="space-y-5 px-5 py-6 md:px-8 md:py-7">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}

@@ -67,6 +67,13 @@ export function competitorCrestFor(row: {
   return COMPETITOR_CRESTS[hashIdToIndex(id, COMPETITOR_CRESTS.length)];
 }
 
+/** `@username` for individual competitors (teams have none). */
+export function rowHandle(row: LeaderboardRow): string {
+  if (row.mode === 'team') return '';
+  const u = String(row.user?.username || '').replace(/^@/, '').trim();
+  return u ? `@${u}` : '';
+}
+
 export function rowDisplayName(row: LeaderboardRow): string {
   if (row.mode === 'team') return row.team?.name || 'Team';
   return row.user?.fullName || row.user?.username || 'Entrant';
@@ -220,6 +227,11 @@ function PodiumSlot({
         {rowDisplayName(row)}
         {mine ? ' (Me)' : ''}
       </Text>
+      {rowHandle(row) ? (
+        <Text style={{ color: muted, fontSize: 10, fontWeight: '600' }} numberOfLines={1}>
+          {rowHandle(row)}
+        </Text>
+      ) : null}
       <Text style={[styles.slotScore, { color: ink }]}>{rowScoreLabel(row, isQuiz)}</Text>
       {duration ? (
         <View style={styles.slotTime}>

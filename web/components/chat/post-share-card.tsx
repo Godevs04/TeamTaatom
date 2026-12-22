@@ -92,7 +92,7 @@ export function PostShareCard({ share, isSent }: PostShareCardProps) {
             }}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-400 dark:text-zinc-500">
+          <div className="flex h-full w-full flex-col items-center justify-center gap-2 text-slate-500 dark:text-zinc-500">
             <ImageIcon className="h-10 w-10" aria-hidden />
             <span className="text-xs font-medium">Taatom post</span>
           </div>
@@ -112,7 +112,7 @@ export function PostShareCard({ share, isSent }: PostShareCardProps) {
             <ExternalLink className="h-3 w-3 shrink-0 opacity-80" aria-hidden />
             {brandingHost}
           </span>
-          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-400 dark:text-zinc-500">Open</span>
+          <span className="text-[10px] font-medium uppercase tracking-wide text-slate-500 dark:text-zinc-500">Open</span>
         </div>
       </div>
     </Link>

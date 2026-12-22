@@ -32,16 +32,16 @@ export function PublicArticleShell({
           {backLabel}
         </Link>
 
-        <header className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-500 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8">
+        <header className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8">
           <div className="max-w-3xl text-slate-50">
             {eyebrow ? (
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-100/90">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
                 {eyebrow}
               </p>
             ) : null}
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
             {description ? (
-              <p className="mt-3 text-sm leading-relaxed text-slate-100/90 sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-white sm:text-base">
                 {description}
               </p>
             ) : null}

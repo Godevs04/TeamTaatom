@@ -214,9 +214,15 @@ export type CommunityCompetition = {
       customColumnPoints?: number;
       customBreakdown?: CompetitionCustomBreakdown[];
       totalPoints?: number;
+      /** Quiz events: score + time (no post). */
+      correctCount?: number;
+      totalQuestions?: number;
+      durationMs?: number | null;
       post?: any;
       user?: any;
     }>;
+    /** 'quiz' when the winners come from quiz attempts instead of posts. */
+    kind?: 'quiz' | 'entries';
   };
 };
 

@@ -15,7 +15,7 @@ export function LocaleImage({ src, alt, className, fit = "cover" }: { src?: stri
     <div className={cn("relative overflow-hidden bg-slate-200 dark:bg-zinc-800", className)}>
       {state === "loading" ? <div className="absolute inset-0 animate-pulse bg-slate-300/60 dark:bg-zinc-700/60" /> : null}
       {state === "error" ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 dark:text-zinc-500">
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-500 dark:text-zinc-500">
           {src ? <ImageOff className="h-10 w-10" /> : <MapPin className="h-10 w-10" />}
         </div>
       ) : null}

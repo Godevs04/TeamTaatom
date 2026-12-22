@@ -249,7 +249,7 @@ export function SharePostModal({ open, onClose, post, currentUserId }: SharePost
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img src={img} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <div className="flex h-full w-full items-center justify-center text-xs text-slate-400 dark:text-zinc-500">No preview</div>
+                    <div className="flex h-full w-full items-center justify-center text-xs text-slate-500 dark:text-zinc-500">No preview</div>
                   )}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -316,7 +316,7 @@ export function SharePostModal({ open, onClose, post, currentUserId }: SharePost
           <div className="flex min-h-[320px] flex-1 flex-col overflow-hidden">
             <div className="shrink-0 border-b border-slate-100 p-3 dark:border-zinc-800">
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-zinc-500" aria-hidden />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-zinc-500" aria-hidden />
                 <Input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -385,7 +385,7 @@ export function SharePostModal({ open, onClose, post, currentUserId }: SharePost
                             /* eslint-disable-next-line @next/next/no-img-element */
                             <img src={u.profilePic} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-400 dark:text-zinc-500">
+                            <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 dark:text-zinc-500">
                               {(u.fullName || u.username || "?").charAt(0).toUpperCase()}
                             </div>
                           )}

@@ -17,7 +17,7 @@ const {
   resolveProfilePic,
 } = require('../services/mediaService');
 const { buildLongVideoAdSchedule } = require('../services/longVideoAdSchedule');
-const { findRecentView, LONG_VIDEO_VIEW_WINDOW_MS } = require('../services/viewWindow');
+const { findRecentAdShown, LONG_VIDEO_VIEW_WINDOW_MS } = require('../services/viewWindow');
 const { deleteCache, deleteCacheByPattern, CacheKeys } = require('../utils/cache');
 const { cascadeDeletePost } = require('../utils/cascadeDelete');
 const { readClientRequestId } = require('../utils/clientRequestId');
@@ -638,10 +638,10 @@ async function getLongVideo(req, res) {
     }
 
     // Views are counted by the watch screen's post_view event (one per viewer per 8h window), not per fetch.
-    const [likedDoc, recentView] = await Promise.all([
+    const [likedDoc, recentAdShown] = await Promise.all([
       req.user?._id ? Like.exists({ user: req.user._id, post: post._id }) : null,
       req.user?._id
-        ? findRecentView({
+        ? findRecentAdShown({
             postId: String(post._id),
             userId: req.user._id,
             windowMs: LONG_VIDEO_VIEW_WINDOW_MS,
@@ -651,13 +651,15 @@ async function getLongVideo(req, res) {
     const liked = !!likedDoc;
 
     const video = await hydrateLongVideoUrls(post, { liked, req, includeComments: true });
-    // Ads play on the first watch of each 8h window only.
-    if (recentView) {
+    // Ads are paced to one break set per viewer per video every 8h — but only once an ad was
+    // actually shown. Merely opening / viewing the video (or an ad that failed to load) must
+    // not consume the window, otherwise the viewer silently never sees the pre-roll.
+    if (recentAdShown) {
       video.adSchedule = {
         ...video.adSchedule,
         slots: [],
         adsSuppressedUntil: new Date(
-          new Date(recentView.timestamp).getTime() + LONG_VIDEO_VIEW_WINDOW_MS
+          new Date(recentAdShown.timestamp).getTime() + LONG_VIDEO_VIEW_WINDOW_MS
         ).toISOString(),
       };
     }

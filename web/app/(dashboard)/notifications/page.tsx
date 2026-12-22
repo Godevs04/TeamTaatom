@@ -392,7 +392,7 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
           /* eslint-disable-next-line @next/next/no-img-element */
           <img src={avatar} alt="" className="h-full w-full object-cover" />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-400 dark:text-zinc-500">
+          <div className="flex h-full w-full items-center justify-center text-sm font-semibold text-slate-500 dark:text-zinc-500">
             {name.trim().charAt(0).toUpperCase()}
           </div>
         )}
@@ -434,14 +434,14 @@ function NotificationRow({ n, onOpenRequest }: { n: Notification; onOpenRequest:
     <button
       type="button"
       onClick={handleBodyActivate}
-      className="mt-0.5 block text-left text-[12px] text-slate-400 dark:text-zinc-500"
+      className="mt-0.5 block text-left text-[12px] text-slate-500 dark:text-zinc-500"
     >
       <NotificationTime iso={n.createdAt} />
     </button>
   ) : (
     <Link
       href={link!.href}
-      className="mt-0.5 block text-[12px] text-slate-400 no-underline dark:text-zinc-500"
+      className="mt-0.5 block text-[12px] text-slate-500 no-underline dark:text-zinc-500"
     >
       <NotificationTime iso={n.createdAt} />
     </Link>
@@ -631,7 +631,7 @@ export default function NotificationsPage() {
       ) : sections.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 px-6 py-16 text-center dark:border-zinc-800 dark:bg-zinc-900/40">
           <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 dark:bg-zinc-800">
-            <Bell className="h-5 w-5 text-slate-400 dark:text-zinc-500" />
+            <Bell className="h-5 w-5 text-slate-500 dark:text-zinc-500" />
           </div>
           <h3 className="mt-4 text-base font-semibold text-slate-900 dark:text-zinc-50">You&apos;re all caught up</h3>
           <p className="mx-auto mt-1 max-w-xs text-sm text-slate-500 dark:text-zinc-400">
@@ -647,7 +647,7 @@ export default function NotificationsPage() {
             <section key={section.title}>
               <h2
                 className={cn(
-                  "bg-slate-50/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-400 dark:bg-zinc-800/50 dark:text-zinc-500",
+                  "bg-slate-50/90 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500 dark:bg-zinc-800/50 dark:text-zinc-500",
                   sIdx > 0 && "border-t border-slate-100 dark:border-zinc-800/80"
                 )}
               >

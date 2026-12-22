@@ -103,7 +103,7 @@ export function LanguagePicker({ value, onChange, maxLanguages = ONBOARDING_MAX_
   return (
     <div>
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 dark:text-zinc-500" aria-hidden />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-zinc-500" aria-hidden />
         <Input
           value={languageSearch}
           onChange={(e) => setLanguageSearch(e.target.value)}

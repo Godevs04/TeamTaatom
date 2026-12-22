@@ -122,21 +122,21 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
 
         <div className="flex-1 space-y-5 overflow-y-auto p-4">
           <div className="space-y-1.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-500">Question</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-500">Question</p>
             <textarea
               value={question}
               onChange={(e) => setQuestion(e.target.value.slice(0, QUESTION_MAX))}
               placeholder="Which logo do you like more?"
               rows={2}
-              className="w-full resize-none rounded-2xl bg-slate-100 px-3.5 py-3 text-base font-semibold outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-emerald-500/50 dark:bg-white/[0.06]"
+              className="w-full resize-none rounded-2xl bg-slate-100 px-3.5 py-3 text-base font-semibold outline-none placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500/50 dark:bg-white/[0.06]"
             />
-            <p className="text-right text-[11px] text-slate-400 dark:text-zinc-500">
+            <p className="text-right text-[11px] text-slate-500 dark:text-zinc-500">
               {question.length}/{QUESTION_MAX}
             </p>
           </div>
 
           <div className="space-y-2.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-500">Options</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-500">Options</p>
             {rows.map((r, i) => (
               <div key={i} className="flex items-center gap-3 rounded-2xl bg-slate-100 p-2.5 dark:bg-white/[0.06]">
                 <button
@@ -147,7 +147,7 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
                     fileRef.current?.click();
                   }}
                   aria-label={`Add image to option ${KEYS[i]}`}
-                  className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-emerald-500/40 text-slate-400"
+                  className="relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-emerald-500/40 text-slate-500"
                 >
                   {uploading === i ? (
                     <Loader2 className="h-5 w-5 animate-spin text-emerald-500" />
@@ -164,7 +164,7 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
                     value={r.text}
                     onChange={(e) => patch(i, { text: e.target.value.slice(0, OPTION_MAX) })}
                     placeholder={i === 0 ? "Logo A" : i === 1 ? "Logo B" : `Option ${KEYS[i]}`}
-                    className="w-full bg-transparent text-[15px] font-semibold outline-none placeholder:text-slate-400"
+                    className="w-full bg-transparent text-[15px] font-semibold outline-none placeholder:text-slate-500"
                   />
                 </div>
                 {r.preview ? (
@@ -172,7 +172,7 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
                     type="button"
                     onClick={() => patch(i, { imageKey: "", preview: "" })}
                     aria-label="Remove image"
-                    className="text-slate-400 hover:text-slate-600"
+                    className="text-slate-500 hover:text-slate-600"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -182,7 +182,7 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
                     type="button"
                     onClick={() => setRows((rs) => rs.filter((_, idx) => idx !== i))}
                     aria-label={`Remove option ${KEYS[i]}`}
-                    className="text-slate-400 hover:text-red-500"
+                    className="text-slate-500 hover:text-red-500"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -205,7 +205,7 @@ export function LivePollComposer({ open, eventId, eventTitle, onClose, onLaunche
           </div>
 
           <div className="space-y-2.5">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-400 dark:text-zinc-500">Open for</p>
+            <p className="text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-500">Open for</p>
             <div className="flex flex-wrap gap-2">
               {TIMERS.map((t) => (
                 <button

@@ -54,6 +54,7 @@ import {
 } from '../../utils/shortsPlayback';
 
 import { MarqueeText } from './MarqueeText';
+import HashtagMentionText from '../HashtagMentionText';
 import { CyclingMetadata } from './CyclingMetadata';
 
 // Constants and utility functions required by the cell
@@ -1101,7 +1102,14 @@ export const ShortsCell = React.memo((props: ShortsCellProps) => {
                   style={styles.caption} 
                   numberOfLines={isCaptionExpanded ? undefined : 2}
                 >
-                  {item.caption}
+                  <HashtagMentionText
+                    text={item.caption}
+                    postId={item._id}
+                    style={styles.caption}
+                    linkColor="#7DD3FC"
+                    mentionColor="#7DD3FC"
+                    hashtagColor="#86EFAC"
+                  />
                 </Text>
               </TouchableOpacity>
             ) : null}

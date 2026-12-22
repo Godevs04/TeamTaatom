@@ -156,7 +156,7 @@ export default function JourneyDetailClient({ id }: { id: string }) {
                   aria-label="Rename journey"
                   title="Rename journey"
                   onClick={startEditingTitle}
-                  className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                  className="shrink-0 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -233,7 +233,7 @@ export default function JourneyDetailClient({ id }: { id: string }) {
             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Posts from this journey</h2>
             {waypointPosts.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-200/80 p-8 text-center dark:border-zinc-800">
-                <Images className="h-8 w-8 text-slate-400 dark:text-zinc-600" />
+                <Images className="h-8 w-8 text-slate-500 dark:text-zinc-600" />
                 <p className="text-sm text-slate-500 dark:text-zinc-400">
                   No posts were made during this journey.
                 </p>
@@ -255,7 +255,7 @@ export default function JourneyDetailClient({ id }: { id: string }) {
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={thumb} alt="" className="h-full w-full object-cover" />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-slate-400">
+                            <div className="flex h-full w-full items-center justify-center text-slate-500">
                               {isVideo ? <Video className="h-5 w-5" /> : <Images className="h-5 w-5" />}
                             </div>
                           )}

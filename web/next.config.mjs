@@ -1,5 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    // Rewrites proxy to the API. The default 30s proxy timeout cuts off long-video uploads while
+    // the server is still saving/probing a large file (the browser then sees a failed upload).
+    proxyTimeout: 15 * 60 * 1000,
+  },
   // Google Play App Links: serve assetlinks.json as static JSON (no trailing slash redirect).
   trailingSlash: false,
   transpilePackages: ["hls.js"],

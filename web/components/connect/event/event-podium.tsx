@@ -7,6 +7,13 @@ import { optimizeMediaUrl } from "../../../lib/optimize-media-url";
 import type { LeaderboardRow } from "../../../lib/community-api";
 import { formatDurationMs, formatMoney } from "./event-ui";
 
+/** `@username` for individual competitors (teams have none). */
+export function rowHandle(row: LeaderboardRow): string {
+  if (row.mode === "team") return "";
+  const u = String(row.user?.username || "").replace(/^@/, "").trim();
+  return u ? `@${u}` : "";
+}
+
 export function rowDisplayName(row: LeaderboardRow): string {
   if (row.mode === "team") return row.team?.name || "Team";
   return row.user?.fullName || row.user?.username || "Entrant";
@@ -189,7 +196,7 @@ function PodiumSlot({
         )}
       >
         <span
-          className="flex items-center justify-center rounded-full border-2 border-dashed border-emerald-500/30 bg-emerald-500/5 text-xs font-extrabold text-slate-400 dark:text-zinc-500"
+          className="flex items-center justify-center rounded-full border-2 border-dashed border-emerald-500/30 bg-emerald-500/5 text-xs font-extrabold text-slate-500 dark:text-zinc-500"
           style={{ width: size, height: size }}
         >
           {place}
@@ -218,6 +225,11 @@ function PodiumSlot({
         {rowDisplayName(row)}
         {mine ? " (Me)" : ""}
       </span>
+      {rowHandle(row) ? (
+        <span className="mt-0.5 max-w-full truncate text-[10px] font-semibold text-slate-500 dark:text-zinc-400">
+          {rowHandle(row)}
+        </span>
+      ) : null}
       <span className="mt-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
         {rowScoreLabel(row, isQuiz)}
       </span>
@@ -258,7 +270,7 @@ function EventPodiumBase({ rows, isQuiz, prizeByPlace, currency, myUserId, place
   if (!finishers.length) {
     return (
       <div className="flex flex-col items-center justify-center gap-2 px-4 py-6 text-center">
-        <Trophy className="h-5 w-5 text-slate-400 dark:text-zinc-500" />
+        <Trophy className="h-5 w-5 text-slate-500 dark:text-zinc-500" />
         <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400">
           Standings unlock as competitors finish
         </p>
