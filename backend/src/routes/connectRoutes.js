@@ -9,6 +9,7 @@ const connectController = require('../controllers/connectController');
 const subscriptionController = require('../controllers/subscriptionController');
 const payoutController = require('../controllers/payoutController');
 const communityController = require('../controllers/communityController');
+const eventPollController = require('../controllers/eventPollController');
 
 // Reusable param validators. Attaching at the route boundary stops bogus
 // ObjectIds before any controller logic runs (Mongoose silently returns null
@@ -386,6 +387,47 @@ router.put(
   validateEventId,
   authMiddleware,
   communityController.upsertQuizQuestions
+);
+// Live polls — host asks one question during the event, members vote, results update live.
+router.get('/events/:eventId/polls/current', validateEventId, authMiddleware, eventPollController.getCurrentPoll);
+router.post('/events/:eventId/polls', validateEventId, authMiddleware, eventPollController.createPoll);
+router.post(
+  '/events/:eventId/polls/image',
+  validateEventId,
+  authMiddleware,
+  upload.single('image'),
+  validateImageUploads,
+  eventPollController.uploadPollImage
+);
+router.post(
+  '/events/:eventId/polls/:pollId/vote',
+  validateEventId,
+  authMiddleware,
+  eventPollController.votePoll
+);
+router.post(
+  '/events/:eventId/polls/:pollId/close',
+  validateEventId,
+  authMiddleware,
+  eventPollController.closePoll
+);
+router.get(
+  '/events/:eventId/readiness',
+  validateEventId,
+  authMiddleware,
+  communityController.getEventReadiness
+);
+router.get(
+  '/events/:eventId/quiz/status',
+  validateEventId,
+  authMiddleware,
+  communityController.getQuizStatus
+);
+router.post(
+  '/events/:eventId/quiz/release',
+  validateEventId,
+  authMiddleware,
+  communityController.releaseQuiz
 );
 router.post(
   '/events/:eventId/quiz/start',

@@ -20,6 +20,7 @@ import { trackScreenView, trackFeatureUsage, trackDropOff } from '../../services
 import { theme } from '../../constants/theme';
 import logger from '../../utils/logger';
 import { updateProfileLocation } from '../../services/profile';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -155,6 +156,7 @@ export default function LocationOnboarding() {
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
             Optional — helps us show nearby places and connect you with travelers in your area.
           </Text>
+          <OnboardingSkipHint current="location" />
         </View>
 
         <View style={[styles.iconWrap, { backgroundColor: theme.colors.primary + '15' }]}>

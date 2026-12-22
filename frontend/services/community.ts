@@ -614,6 +614,23 @@ export type QuizQuestion = {
   correctKey?: string;
 };
 
+export type QuizState = 'scheduled' | 'preparing' | 'on_hold' | 'live';
+
+export type QuizAvailability = {
+  state: QuizState;
+  questionCount: number;
+  hasQuestions: boolean;
+  /** Questions were added late — the host must tap Release to open the quiz. */
+  readyToRelease: boolean;
+  graceEndsAt: string | null;
+  releasedAt?: string | null;
+  extendedMs?: number;
+  /** Friendly copy to show participants / hosts. */
+  message: string;
+};
+
+export type QuizHostAction = 'upload_questions' | 'release' | null;
+
 export type QuizAttemptSummary = {
   _id?: string;
   status: 'in_progress' | 'completed';
@@ -630,12 +647,49 @@ export const listQuizQuestions = (eventId: string) =>
     questions: QuizQuestion[];
     canEdit?: boolean;
     canEditCorrectAnswers?: boolean;
+    availability?: QuizAvailability;
   }>(
     api.get(`/api/v1/connect/events/${eventId}/quiz/questions`)
   );
 
+/** Is the quiz open? Hosts also get what they need to do next. */
+export const getQuizStatus = (eventId: string) =>
+  unwrap<{
+    availability: QuizAvailability;
+    isHost: boolean;
+    hostAction: QuizHostAction;
+    startsAt: string;
+    endsAt: string | null;
+  }>(api.get(`/api/v1/connect/events/${eventId}/quiz/status`));
+
+export type EventReadinessIssue = {
+  code: 'scoring_not_started' | 'no_participants' | string;
+  severity: 'warn' | 'info';
+  title: string;
+  message: string;
+  action: 'start_competition' | null;
+};
+
+/** Host: setup problems that would leave participants stuck (empty list for everyone else). */
+export const getEventReadiness = (eventId: string) =>
+  unwrap<{ isHost: boolean; issues: EventReadinessIssue[] }>(
+    api.get(`/api/v1/connect/events/${eventId}/readiness`)
+  );
+
+/** Unread messages per chat room for the caller (Chat / Announce / Team badges). */
+export const getRoomUnreadCounts = (chatIds: string[]) =>
+  unwrap<{ counts: Record<string, number> }>(
+    api.post('/api/v1/chat/rooms/unread', { chatIds })
+  );
+
+/** Host: open a held quiz (end time moves out by the delay). */
+export const releaseQuiz = (eventId: string) =>
+  unwrap<{ availability: QuizAvailability; endsAt?: string; extendedMs?: number }>(
+    api.post(`/api/v1/connect/events/${eventId}/quiz/release`)
+  );
+
 export const upsertQuizQuestions = (eventId: string, questions: QuizQuestionInput[]) =>
-  unwrap<{ count: number; questions: QuizQuestion[] }>(
+  unwrap<{ count: number; questions: QuizQuestion[]; availability?: QuizAvailability }>(
     api.put(`/api/v1/connect/events/${eventId}/quiz/questions`, { questions })
   );
 
@@ -651,6 +705,74 @@ export const uploadQuizImage = async (
   } as any);
   return unwrap<{ storageKey: string; signedUrl: string }>(
     api.post(`/api/v1/connect/events/${eventId}/quiz/image`, formData, {
+      timeout: 120000,
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  );
+};
+
+// ---------- Live poll ----------
+export type LivePollOption = {
+  key: string;
+  text: string;
+  imageUrl: string;
+  votes: number;
+  percent: number;
+};
+export type LivePoll = {
+  _id: string;
+  eventId: string;
+  question: string;
+  options: LivePollOption[];
+  status: 'live' | 'closed';
+  totalVotes: number;
+  winnerKeys: string[];
+  myVote: string | null;
+  launchedAt: string;
+  closesAt: string | null;
+  closedAt: string | null;
+  closeReason: 'host' | 'timer' | 'event_ended' | null;
+  serverNow: string;
+};
+export type LivePollState = {
+  poll: LivePoll | null;
+  canHost: boolean;
+  canVote: boolean;
+  eventLive: boolean;
+};
+export type LivePollInput = {
+  question: string;
+  options: { text: string; imageKey?: string }[];
+  durationSec?: number | null;
+};
+
+/** The live poll (or the latest finished one) for an event. */
+export const getCurrentPoll = (eventId: string) =>
+  unwrap<LivePollState>(api.get(`/api/v1/connect/events/${eventId}/polls/current`));
+
+export const createLivePoll = (eventId: string, body: LivePollInput) =>
+  unwrap<{ poll: LivePoll }>(api.post(`/api/v1/connect/events/${eventId}/polls`, body));
+
+export const voteLivePoll = (eventId: string, pollId: string, optionKey: string) =>
+  unwrap<{ poll: LivePoll }>(
+    api.post(`/api/v1/connect/events/${eventId}/polls/${pollId}/vote`, { optionKey })
+  );
+
+export const closeLivePoll = (eventId: string, pollId: string) =>
+  unwrap<{ poll: LivePoll }>(api.post(`/api/v1/connect/events/${eventId}/polls/${pollId}/close`));
+
+export const uploadPollImage = async (
+  eventId: string,
+  imageUri: string
+): Promise<{ storageKey: string; signedUrl: string }> => {
+  const formData = new FormData();
+  formData.append('image', {
+    uri: imageUri,
+    type: 'image/jpeg',
+    name: `poll_${Date.now()}.jpg`,
+  } as any);
+  return unwrap<{ storageKey: string; signedUrl: string }>(
+    api.post(`/api/v1/connect/events/${eventId}/polls/image`, formData, {
       timeout: 120000,
       headers: { 'Content-Type': 'multipart/form-data' },
     })

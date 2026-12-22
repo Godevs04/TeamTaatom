@@ -25,6 +25,8 @@ type Props = {
   onChange: (timeZone: string) => void;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Hex brand color (e.g. emerald for event sheets). Defaults to theme primary. */
+  accentColor?: string;
 };
 
 type ResultsProps = {
@@ -127,9 +129,10 @@ export default function TimeZoneInlinePicker({
   onChange,
   open: openProp,
   onOpenChange,
+  accentColor,
 }: Props) {
   const { theme, isDark } = useTheme();
-  const accent = theme.colors.primary;
+  const accent = accentColor || theme.colors.primary;
   const ink = theme.colors.text;
   const muted = theme.colors.textSecondary;
   const hairline = isDark ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.1)';
@@ -195,7 +198,11 @@ export default function TimeZoneInlinePicker({
           style={[
             styles.iconWrap,
             {
-              backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.1)',
+              backgroundColor: accentColor
+                ? `${accentColor}1F`
+                : isDark
+                  ? 'rgba(56,189,248,0.14)'
+                  : 'rgba(28,115,180,0.1)',
             },
           ]}
         >

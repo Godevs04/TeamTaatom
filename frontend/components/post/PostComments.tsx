@@ -13,7 +13,6 @@ import {
   Animated,
   Keyboard,
   KeyboardAvoidingView,
-  ActionSheetIOS,
   Alert,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -502,53 +501,26 @@ export default function PostComments({
   };
 
   const handleMoreOptions = () => {
-    const options = ['Sort by Top', 'Sort by Newest', 'Close Comments', 'Cancel'];
-    const destructiveButtonIndex = 2;
-    const cancelButtonIndex = 3;
-
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
+    // In-app dialog on every platform (replaces the native iOS action sheet).
+    Alert.alert(
+      'Comment Options',
+      'Select an option:',
+      [
         {
-          options,
-          cancelButtonIndex,
-          destructiveButtonIndex,
-          title: 'Comment Options',
+          text: 'Sort by Top',
+          onPress: () =>
+            showCustomAlertMessage('Sort', 'Sort by Top is not connected to backend yet.', 'info'),
         },
-        (buttonIndex) => {
-          if (buttonIndex === 0) {
-            showCustomAlertMessage('Sort', 'Sort by Top is not connected to backend yet.', 'info');
-          } else if (buttonIndex === 1) {
-            showCustomAlertMessage('Sort', 'Sort by Newest is not connected to backend yet.', 'info');
-          } else if (buttonIndex === 2) {
-            handleClose();
-          }
-        }
-      );
-    } else {
-      Alert.alert(
-        'Comment Options',
-        'Select an option:',
-        [
-          {
-            text: 'Sort by Top',
-            onPress: () =>
-              showCustomAlertMessage('Sort', 'Sort by Top is not connected to backend yet.', 'info'),
-          },
-          {
-            text: 'Sort by Newest',
-            onPress: () =>
-              showCustomAlertMessage(
-                'Sort',
-                'Sort by Newest is not connected to backend yet.',
-                'info'
-              ),
-          },
-          { text: 'Close Comments', onPress: () => handleClose(), style: 'destructive' },
-          { text: 'Cancel', style: 'cancel' },
-        ],
-        { cancelable: true }
-      );
-    }
+        {
+          text: 'Sort by Newest',
+          onPress: () =>
+            showCustomAlertMessage('Sort', 'Sort by Newest is not connected to backend yet.', 'info'),
+        },
+        { text: 'Close Comments', onPress: () => handleClose(), style: 'destructive' },
+        { text: 'Cancel', style: 'cancel' },
+      ],
+      { cancelable: true }
+    );
   };
 
   const handleClose = () => {

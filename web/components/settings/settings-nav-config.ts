@@ -40,7 +40,7 @@ export const SETTINGS_NAV_GROUPS: SettingsNavGroup[] = [
     id: "profile",
     title: "Profile & Identity",
     items: [
-      { id: "account", title: "Profile", href: "/settings/account", icon: UserCircle, description: "Photo, name, bio" },
+      { id: "account", title: "Profile", href: "/settings/account", icon: UserCircle, description: "Photo, name, languages, nationality, location, interests" },
     ],
   },
   {

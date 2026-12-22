@@ -3,6 +3,7 @@ export const ADMOB: {
   forceTestAds: boolean;
   android: {
     banner: string;
+    quizBanner: string;
     interstitial: string;
     rewarded: string;
     rewardedInterstitial: string;
@@ -11,6 +12,7 @@ export const ADMOB: {
   };
   ios: {
     banner: string;
+    quizBanner: string;
     interstitial: string;
     rewarded: string;
     rewardedInterstitial: string;

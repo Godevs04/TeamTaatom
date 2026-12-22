@@ -14,6 +14,7 @@ import {
 } from "@/lib/onboarding-options";
 import { cn } from "@/lib/utils";
 import { Check, Search } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 function parseOtherLanguages(text: string): string[] {
   return text
@@ -77,6 +78,8 @@ export default function OnboardingLanguagesPage() {
     });
   };
 
+  const onSkip = () => router.replace("/onboarding/nationality");
+
   const onContinue = async () => {
     const languagesKnown = languagesKnownPreview;
     if (languagesKnown.length < ONBOARDING_MIN_LANGUAGES) {
@@ -109,9 +112,10 @@ export default function OnboardingLanguagesPage() {
       <p className="font-display text-xs font-semibold uppercase tracking-wide text-primary">Step 2 of 6</p>
       <h1 className="mt-2 font-display text-2xl font-semibold text-slate-900">Languages you speak</h1>
       <p className="mt-2 text-sm text-slate-600">
-        Select at least {ONBOARDING_MIN_LANGUAGES} language (up to {ONBOARDING_MAX_LANGUAGES}). Search to find one quickly, or pick{" "}
+        Optional — select up to {ONBOARDING_MAX_LANGUAGES} languages. Search to find one quickly, or pick{" "}
         <span className="font-semibold">Other (specify)</span> to type it.
       </p>
+      <OnboardingSkipHint current="languages" />
 
       <div className="relative mt-6">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -184,6 +188,9 @@ export default function OnboardingLanguagesPage() {
       {validationError ? <p className="mt-3 text-sm text-red-600">{validationError}</p> : null}
 
       <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <Button type="button" variant="ghost" className="rounded-xl font-semibold text-slate-600" disabled={saving} onClick={onSkip}>
+          Skip for now
+        </Button>
         <Button type="button" className="h-12 rounded-xl font-semibold sm:min-w-[140px]" disabled={saving} onClick={onContinue}>
           {saving ? "Saving…" : `Continue (${languagesKnownPreview.length})`}
         </Button>

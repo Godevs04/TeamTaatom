@@ -8,6 +8,7 @@ import { saveProfileOnboardingPreferences } from "@/lib/api";
 import { ONBOARDING_INTERESTS } from "@/lib/onboarding-options";
 import { cn } from "@/lib/utils";
 import { Check } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 export default function OnboardingInterestsPage() {
   const router = useRouter();
@@ -41,7 +42,8 @@ export default function OnboardingInterestsPage() {
     <div className="mx-auto max-w-lg rounded-[1.25rem] border border-slate-200/90 bg-white/95 p-8 shadow-lg shadow-slate-200/50 backdrop-blur-sm">
       <p className="font-display text-xs font-semibold uppercase tracking-wide text-primary">Step 5 of 6</p>
       <h1 className="mt-2 font-display text-2xl font-semibold text-slate-900">What interests you?</h1>
-      <p className="mt-2 text-sm text-slate-600">Select a few to personalize your feed.</p>
+      <p className="mt-2 text-sm text-slate-600">Optional — select a few to personalize your feed.</p>
+      <OnboardingSkipHint current="interests" />
 
       <div className="mt-8 flex flex-wrap gap-2">
         {ONBOARDING_INTERESTS.map((item) => {

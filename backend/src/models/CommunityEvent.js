@@ -133,7 +133,21 @@ const CommunityEventSchema = new Schema(
     remindersSent: {
       start24h: { type: Date, default: null },
       start1h: { type: Date, default: null },
+      // Quiz events with no questions yet: nudges to hosts + hold notice to participants
+      quizMissing24h: { type: Date, default: null },
+      quizMissing1h: { type: Date, default: null },
+      quizMissing10m: { type: Date, default: null },
+      quizStartedEmpty: { type: Date, default: null },
+      quizHold: { type: Date, default: null },
+      // Setup nudges to hosts (scoring off, nobody joined)
+      setupScoring: { type: Date, default: null },
+      setupNoParticipants: { type: Date, default: null },
     },
+    // Quiz readiness (quiz-only events). See utils/quizAvailability.js
+    quizQuestionCount: { type: Number, default: null },
+    quizFirstQuestionsAt: { type: Date, default: null },
+    quizReleasedAt: { type: Date, default: null },
+    quizHoldExtendedMs: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

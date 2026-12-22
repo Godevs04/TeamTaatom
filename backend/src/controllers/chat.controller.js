@@ -12,6 +12,7 @@ const { buildMediaKey, uploadObject, getDownloadUrl } = require('../services/sto
 const { sendNotificationToUser } = require('../utils/sendNotification');
 const { findOrCreateUserChat } = require('../utils/findOrCreateDmChat');
 const { readClientRequestId } = require('../utils/clientRequestId');
+const { countUnreadForUser } = require('../utils/chatUnread');
 
 // 1:1 conversations only. Community group / event / announcement / team chats can also contain
 // exactly these two users, so a plain `$ne: 'connect_page'` lookup could open the wrong chat.
@@ -3749,5 +3750,29 @@ exports.rejectAdminChangeRequest = async (req, res) => {
   } catch (error) {
     logger.error('Error rejecting admin change request:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to reject change request');
+  }
+};
+
+/**
+ * POST /chat/rooms/unread  { chatIds: string[] }
+ * Unread message count per room for the caller (event chat / announcements / team chat badges).
+ * Rooms the caller isn't a participant of are simply omitted.
+ */
+exports.getRoomUnreadCounts = async (req, res) => {
+  try {
+    const raw = Array.isArray(req.body?.chatIds) ? req.body.chatIds : [];
+    const ids = [...new Set(raw.map(String))]
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .slice(0, 60);
+    if (ids.length === 0) return sendSuccess(res, 200, 'OK', { counts: {} });
+    const chats = await Chat.find({ _id: { $in: ids }, participants: req.user._id })
+      .select('messages.sender messages.seenBy messages.isDeleted')
+      .lean();
+    const counts = {};
+    for (const c of chats) counts[String(c._id)] = countUnreadForUser(c.messages, req.user._id);
+    return sendSuccess(res, 200, 'OK', { counts });
+  } catch (error) {
+    logger.error('Error in getRoomUnreadCounts:', error);
+    return sendError(res, 'SRV_6001', 'Failed to load unread counts');
   }
 };

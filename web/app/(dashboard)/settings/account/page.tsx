@@ -32,7 +32,7 @@ export default function AccountSettingsPage() {
       />
 
       {user ? (
-        <SettingsSection title="Profile" description="Photo, display name, username, and bio.">
+        <SettingsSection title="Profile" description="Photo, display name, languages, nationality, location, and interests.">
           <SettingsCard>
             <EditProfileForm user={user} />
           </SettingsCard>

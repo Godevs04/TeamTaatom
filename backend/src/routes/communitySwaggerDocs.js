@@ -1449,12 +1449,192 @@
 
 /**
  * @swagger
+ * /api/v1/connect/events/{eventId}/readiness:
+ *   get:
+ *     summary: Host-only setup problems that would leave participants stuck
+ *     description: |
+ *       Returns `issues` (scoring not set up / switched off for a quiz, nobody joined). Empty for
+ *       non-hosts. The event host and community managers can always judge, so judges are not checked.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Readiness issues for the caller
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/polls/current:
+ *   get:
+ *     summary: Live poll for an event (live, or the latest closed)
+ *     description: Returns poll with per-option votes/percent, caller's vote, canHost, canVote and eventLive. Expired polls are closed lazily and the result is posted once to the event chats.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/polls:
+ *   post:
+ *     summary: Host starts a live poll
+ *     description: Host only. One live poll per event; question up to 140 chars, 2-4 options, optional durationSec (60/180/300/600). Posts a chat card and notifies registrants.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/polls/image:
+ *   post:
+ *     summary: Upload an option image for a poll
+ *     description: Host only. Multipart field `image`; returns storageKey and signedUrl.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/polls/{pollId}/vote:
+ *   post:
+ *     summary: Vote (or change vote) on a live poll
+ *     description: One vote per user; sending a different optionKey moves the vote.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: pollId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/polls/{pollId}/close:
+ *   post:
+ *     summary: Host ends a live poll
+ *     description: Closes the poll and posts the result to the event chats once.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *       - in: path
+ *         name: pollId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: OK
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/quiz/status:
+ *   get:
+ *     summary: Quiz readiness (scheduled / preparing / on_hold / live)
+ *     description: |
+ *       A quiz with no questions gets a 10-minute grace after startsAt ("preparing"), then goes
+ *       "on_hold" until the host adds questions and releases it. Hosts also get `hostAction`
+ *       (`upload_questions` | `release`).
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Availability for the caller
+ */
+
+/**
+ * @swagger
+ * /api/v1/connect/events/{eventId}/quiz/release:
+ *   post:
+ *     summary: Host releases a held quiz
+ *     description: |
+ *       Host only. Requires saved questions and an on_hold quiz. Extends endsAt by the hold duration
+ *       and notifies active registrants. Idempotent if already live.
+ *     tags: [Community]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: eventId
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Quiz released
+ *       400:
+ *         description: No questions yet, or quiz is not on hold
+ */
+
+/**
+ * @swagger
  * /api/v1/connect/events/{eventId}/quiz/start:
  *   post:
  *     summary: Start or resume a quiz attempt
  *     description: |
  *       Registered participants may start anytime after startsAt and before endsAt.
- *       Returns questions without correctKey.
+ *       Returns questions without correctKey, shuffled per participant.
+ *       The same attempt keeps that order if the quiz is resumed.
  *     tags: [Community]
  *     security:
  *       - bearerAuth: []

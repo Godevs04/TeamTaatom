@@ -10,6 +10,7 @@ import { STORAGE_KEYS } from "@/lib/constants";
 import { useAuth } from "@/context/auth-context";
 import type { User } from "@/types/user";
 import { UserRound } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 export default function OnboardingSuggestedUsersPage() {
   const router = useRouter();
@@ -106,6 +107,7 @@ export default function OnboardingSuggestedUsersPage() {
       <p className="font-display text-xs font-semibold uppercase tracking-wide text-primary">Step 6 of 6</p>
       <h1 className="mt-2 font-display text-2xl font-semibold text-slate-900">Follow people you know</h1>
       <p className="mt-2 text-sm text-slate-600">Optional — discover travelers who share your interests.</p>
+      <OnboardingSkipHint note="You can skip this and follow people later from Search. Profile answers you skipped can still be filled in Settings → Profile." />
 
       <div className="mt-8 space-y-3">
         {loading ? (

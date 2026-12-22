@@ -6,10 +6,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import api from '../../services/api';
-import { trackScreenView, trackFeatureUsage } from '../../services/analytics';
+import { trackScreenView, trackFeatureUsage, trackDropOff } from '../../services/analytics';
 import { theme } from '../../constants/theme';
 import logger from '../../utils/logger';
 import { ONBOARDING_COUNTRY_SHORTCUTS, ONBOARDING_OTHER_COUNTRY_ID } from '../../constants/onboardingOptions';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -56,6 +57,11 @@ export default function NationalityOnboarding() {
     router.replace('/onboarding/location');
   };
 
+  const handleSkip = () => {
+    trackDropOff('onboarding_nationality', { step: 'nationality', action: 'skip' });
+    goLocation();
+  };
+
   const handleContinue = async () => {
     const trimmed = nationality.trim();
     if (!trimmed) {
@@ -91,8 +97,9 @@ export default function NationalityOnboarding() {
           <Text style={[styles.stepMeta, { color: theme.colors.textSecondary }]}>Step 3 of 6</Text>
           <Text style={[styles.title, { color: theme.colors.text }]}>Nationality / country</Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            Required — search for a shortcut or type your nationality or country freely.
+            Optional — search for a shortcut or type your nationality or country freely.
           </Text>
+          <OnboardingSkipHint current="nationality" />
         </View>
 
         <View
@@ -175,6 +182,9 @@ export default function NationalityOnboarding() {
       </ScrollView>
 
       <View style={styles.footer}>
+        <TouchableOpacity onPress={handleSkip} disabled={isLoading} style={styles.skipButton}>
+          <Text style={[styles.skipText, { color: theme.colors.textSecondary }]}>Skip for now</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={handleContinue} disabled={isLoading} style={styles.continueButton} activeOpacity={0.8}>
           <LinearGradient
             colors={['#50C878', '#1C73B4']}

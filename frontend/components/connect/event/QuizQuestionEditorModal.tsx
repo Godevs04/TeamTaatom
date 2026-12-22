@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -20,11 +19,13 @@ import {
   listQuizQuestions,
   upsertQuizQuestions,
   uploadQuizImage,
+  type QuizAvailability,
   type QuizQuestionInput,
 } from '../../../services/community';
 import { useTheme } from '../../../context/ThemeContext';
 import { EVENT_ACCENT, eventThemeColors } from './eventUi';
 import QuizImageZoomModal from './QuizImageZoomModal';
+import QuizQuestionImage, { QUIZ_IMAGE_TIP } from './QuizQuestionImage';
 
 const OPTION_KEYS = ['A', 'B', 'C', 'D'] as const;
 
@@ -52,7 +53,7 @@ type Props = {
   eventTitle?: string;
   onClose: () => void;
   /** Called after questions were saved successfully. */
-  onSaved?: (count: number) => void;
+  onSaved?: (count: number, availability?: QuizAvailability) => void;
 };
 
 export default function QuizQuestionEditorModal({
@@ -73,6 +74,7 @@ export default function QuizQuestionEditorModal({
   const [saving, setSaving] = useState(false);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
   const [canEdit, setCanEdit] = useState(true);
+  const [availability, setAvailability] = useState<QuizAvailability | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [zoomUri, setZoomUri] = useState('');
@@ -86,6 +88,7 @@ export default function QuizQuestionEditorModal({
     try {
       const res = await listQuizQuestions(eventId);
       setCanEdit(res.canEdit !== false);
+      setAvailability(res.availability || null);
       const mapped: Draft[] = (res.questions || []).map((q) => {
         const options = OPTION_KEYS.map(
           (k) => q.options?.find((o) => o.key === k)?.text || ''
@@ -194,7 +197,7 @@ export default function QuizQuestionEditorModal({
     setError(null);
     try {
       const res = await upsertQuizQuestions(eventId, payload);
-      onSaved?.(res?.count ?? payload.length);
+      onSaved?.(res?.count ?? payload.length, res?.availability);
       onClose();
     } catch (e: any) {
       setError(e?.message || 'Could not save questions');
@@ -292,16 +295,25 @@ export default function QuizQuestionEditorModal({
                 <View style={styles.lockedBanner}>
                   <Ionicons name="lock-closed-outline" size={16} color={EVENT_ACCENT.gold} />
                   <Text style={[styles.lockedText, { color: isDark ? EVENT_ACCENT.gold : '#B45309' }]}>
-                    The event has started — questions can no longer be edited.
+                    The quiz is live — questions can no longer be edited.
                   </Text>
                 </View>
-              ) : (
+              ) : null}
+              {canEdit && availability && (availability.state === 'on_hold' || availability.state === 'preparing') ? (
+                <View style={styles.lockedBanner}>
+                  <Ionicons name="pause-circle-outline" size={16} color={EVENT_ACCENT.gold} />
+                  <Text style={[styles.lockedText, { color: isDark ? EVENT_ACCENT.gold : '#B45309' }]}>
+                    Participants are waiting. Add your questions and save, then release the quiz.
+                  </Text>
+                </View>
+              ) : null}
+              {canEdit ? (
                 <Text style={[styles.hint, { color: C.muted }]}>
                   {previewOpen
                     ? 'This is how participants will see the quiz. Tap an image to zoom, then save when it looks right.'
-                    : 'Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the event starts.'}
+                    : 'Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live.'}
                 </Text>
-              )}
+              ) : null}
 
               {previewOpen
                 ? drafts.map((d, idx) => (
@@ -324,10 +336,9 @@ export default function QuizQuestionEditorModal({
                           onPress={() => setZoomUri(d.imagePreview)}
                           accessibilityLabel={`Zoom question ${idx + 1} image`}
                         >
-                          <Image
-                            source={{ uri: d.imagePreview }}
+                          <QuizQuestionImage
+                            uri={d.imagePreview}
                             style={styles.previewImage}
-                            resizeMode="contain"
                           />
                           <View style={styles.zoomChip}>
                             <Ionicons name="expand-outline" size={14} color="#fff" />
@@ -423,11 +434,7 @@ export default function QuizQuestionEditorModal({
                               onPress={() => setZoomUri(d.imagePreview)}
                               accessibilityLabel={`Zoom question ${idx + 1} image`}
                             >
-                              <Image
-                                source={{ uri: d.imagePreview }}
-                                style={styles.thumb}
-                                resizeMode="cover"
-                              />
+                              <QuizQuestionImage uri={d.imagePreview} style={styles.thumb} />
                             </TouchableOpacity>
                           ) : (
                             <View style={[styles.thumb, styles.thumbFallback]}>
@@ -482,6 +489,9 @@ export default function QuizQuestionEditorModal({
                             {uploadingIdx === idx ? 'Uploading image…' : 'Upload question image'}
                           </Text>
                           <Text style={[styles.uploadHint, { color: C.muted }]}>Required</Text>
+                          <Text style={[styles.uploadHint, { color: C.muted, textAlign: 'center', fontWeight: '500' }]}>
+                            {QUIZ_IMAGE_TIP}
+                          </Text>
                         </TouchableOpacity>
                       )}
                       {OPTION_KEYS.map((key, oi) => {
@@ -664,7 +674,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     overflow: 'hidden',
   },
-  thumb: { width: '100%', height: 160, backgroundColor: 'rgba(15,23,42,0.08)' },
+  thumb: { width: '100%' },
   thumbFallback: { alignItems: 'center', justifyContent: 'center', gap: 6 },
   imageActions: {
     flexDirection: 'row',
@@ -686,7 +696,7 @@ const styles = StyleSheet.create({
   },
   uploadTitle: { fontWeight: '800', fontSize: 14 },
   uploadHint: { fontSize: 11, fontWeight: '600' },
-  previewImage: { width: '100%', height: 190, borderRadius: 14, backgroundColor: 'rgba(15,23,42,0.08)' },
+  previewImage: { width: '100%', borderRadius: 14 },
   zoomChip: {
     position: 'absolute',
     right: 10,

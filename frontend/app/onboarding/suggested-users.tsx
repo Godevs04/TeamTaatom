@@ -15,6 +15,7 @@ import { theme } from '../../constants/theme';
 import logger from '../../utils/logger';
 import { useAlert } from '../../context/AlertContext';
 import FollowButton, { FollowState } from '../../components/ui/FollowButton';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 // Responsive dimensions
 const { width: screenWidth } = Dimensions.get('window');
@@ -138,8 +139,9 @@ export default function SuggestedUsersOnboarding() {
             Follow People You Know
           </Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            Discover amazing content from travelers around the world
+            Optional — discover amazing content from travelers around the world
           </Text>
+          <OnboardingSkipHint note="You can skip this and follow people later from Search. Profile answers you skipped can still be filled in Settings → Personal Details." />
         </View>
 
         {isLoading ? (

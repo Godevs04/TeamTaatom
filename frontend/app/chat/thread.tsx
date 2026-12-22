@@ -26,6 +26,7 @@ import ChatAttachmentPicker from '../../components/chat/ChatAttachmentPicker';
 import ChatAttachmentPreview from '../../components/chat/ChatAttachmentPreview';
 import MessageAttachment from '../../components/chat/MessageAttachment';
 import ChatMessageText from '../../components/chat/ChatMessageText';
+import SystemMessageCard from '../../components/chat/SystemMessageCard';
 import ChatLinkPreview from '../../components/chat/ChatLinkPreview';
 import { firstChatUrl } from '../../utils/chatLinks';
 import ChatMediaViewer from '../../components/chat/ChatMediaViewer';
@@ -1770,21 +1771,12 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
 
               if (isGroupChat && item.isSystem) {
                 return (
-                  <View style={{ alignItems: 'center', paddingVertical: 8, paddingHorizontal: 24 }}>
-                    <ChatMessageText
-                      text={String(item.text || '')}
-                      style={{
-                        fontSize: 12,
-                        color: theme.colors.textSecondary,
-                        textAlign: 'center',
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-                        paddingHorizontal: 12,
-                        paddingVertical: 6,
-                        borderRadius: 12,
-                        overflow: 'hidden',
-                      }}
-                    />
-                  </View>
+                  <SystemMessageCard
+                    text={String(item.text || '')}
+                    isDark={isDark}
+                    ink={theme.colors.text}
+                    muted={theme.colors.textSecondary}
+                  />
                 );
               }
 

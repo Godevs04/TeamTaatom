@@ -38,6 +38,8 @@ const CommunityEventQuizAttemptSchema = new Schema(
     durationMs: { type: Number, default: null, min: 0 },
     correctCount: { type: Number, default: 0, min: 0 },
     totalQuestions: { type: Number, default: 0, min: 0 },
+    /** Per-attempt question order. Kept stable so a resume shows the same sequence. */
+    questionOrder: [{ type: Types.ObjectId, ref: 'CommunityEventQuizQuestion' }],
     answers: [
       {
         questionId: { type: Types.ObjectId, ref: 'CommunityEventQuizQuestion' },

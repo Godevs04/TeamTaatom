@@ -20,7 +20,6 @@ const { sendNotificationToUser } = require('../utils/sendNotification');
 const { TAATOM_OFFICIAL_USER_ID, TAATOM_OFFICIAL_USER } = require('../constants/taatomOfficial');
 const {
   PROFILE_ONBOARDING_VERSION,
-  ONBOARDING_MIN_LANGUAGES,
   ONBOARDING_MAX_LANGUAGES,
 } = require('../constants/profileOnboarding');
 const { PROFILE_IMAGES_MAX } = require('../constants/profileImages');
@@ -3253,13 +3252,6 @@ const saveInterests = async (req, res) => {
         return sendError(res, 'VAL_2001', 'languagesKnown must be an array');
       }
       const sanitized = sanitizeOnboardingStringArray(body.languagesKnown, ONBOARDING_MAX_LANGUAGES, 56) || [];
-      if (sanitized.length < ONBOARDING_MIN_LANGUAGES) {
-        return sendError(
-          res,
-          'VAL_2001',
-          `Select at least ${ONBOARDING_MIN_LANGUAGES} language${ONBOARDING_MIN_LANGUAGES === 1 ? '' : 's'} (max ${ONBOARDING_MAX_LANGUAGES})`
-        );
-      }
       update.languagesKnown = sanitized;
     }
 
@@ -3267,11 +3259,7 @@ const saveInterests = async (req, res) => {
       if (typeof body.nationality !== 'string') {
         return sendError(res, 'VAL_2001', 'nationality must be a string');
       }
-      const trimmedNationality = body.nationality.trim().slice(0, 100);
-      if (!trimmedNationality) {
-        return sendError(res, 'VAL_2001', 'Nationality is required');
-      }
-      update.nationality = trimmedNationality;
+      update.nationality = body.nationality.trim().slice(0, 100);
     }
 
     const user = await User.findByIdAndUpdate(

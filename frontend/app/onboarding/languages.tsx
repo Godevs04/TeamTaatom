@@ -7,10 +7,11 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import api from '../../services/api';
-import { trackScreenView, trackFeatureUsage } from '../../services/analytics';
+import { trackScreenView, trackFeatureUsage, trackDropOff } from '../../services/analytics';
 import { theme } from '../../constants/theme';
 import logger from '../../utils/logger';
 import { ONBOARDING_LANGUAGES, ONBOARDING_OTHER_LANGUAGE_ID, ONBOARDING_MIN_LANGUAGES, ONBOARDING_MAX_LANGUAGES } from '../../constants/onboardingOptions';
+import OnboardingSkipHint from '../../components/onboarding/OnboardingSkipHint';
 
 const { width: screenWidth } = Dimensions.get('window');
 const isTablet = screenWidth >= 768;
@@ -93,6 +94,11 @@ export default function LanguagesOnboarding() {
     router.replace('/onboarding/nationality');
   };
 
+  const handleSkip = () => {
+    trackDropOff('onboarding_languages', { step: 'languages', action: 'skip' });
+    goNationality();
+  };
+
   const handleContinue = async () => {
     const languagesKnown = languagesKnownPreview;
     if (languagesKnown.length < ONBOARDING_MIN_LANGUAGES) {
@@ -138,8 +144,9 @@ export default function LanguagesOnboarding() {
           <Text style={[styles.stepMeta, { color: theme.colors.textSecondary }]}>Step 2 of 6</Text>
           <Text style={[styles.title, { color: theme.colors.text }]}>Languages you speak</Text>
           <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
-            Select at least {ONBOARDING_MIN_LANGUAGES} language (up to {ONBOARDING_MAX_LANGUAGES}). Search to find one quickly, or choose Other to specify.
+            Optional — select up to {ONBOARDING_MAX_LANGUAGES} languages. Search to find one quickly, or choose Other to specify.
           </Text>
+          <OnboardingSkipHint current="languages" />
         </View>
 
         <View
@@ -281,6 +288,9 @@ export default function LanguagesOnboarding() {
       </ScrollView>
 
       <View style={styles.footer}>
+        <TouchableOpacity onPress={handleSkip} disabled={isLoading} style={styles.skipButton}>
+          <Text style={[styles.skipText, { color: theme.colors.textSecondary }]}>Skip for now</Text>
+        </TouchableOpacity>
         <TouchableOpacity onPress={handleContinue} disabled={isLoading} style={styles.continueButton} activeOpacity={0.8}>
           <LinearGradient
             colors={['#50C878', '#1C73B4']}

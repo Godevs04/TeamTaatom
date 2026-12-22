@@ -22,6 +22,16 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { confirmDestructive } from '../../utils/confirmDestructive';
 import { useTheme } from '../../context/ThemeContext';
+import {
+  EVENT_LIMITS,
+  validateEventDescription,
+  validateEventLocation,
+  validateEventSteps,
+  validateEventTitle,
+  validateMaxParticipants,
+  type EventFormStep,
+  type StepCheck,
+} from '../../utils/eventValidation';
 import DateTimeField from '../ui/DateTimeField';
 import TimeZoneInlinePicker from '../ui/TimeZoneInlinePicker';
 import {
@@ -52,6 +62,9 @@ import {
   inviteToGroupChat,
   joinGroupChat,
   getCommunityEvent,
+  getQuizStatus,
+  getEventReadiness,
+  releaseQuiz,
   listCommunityEvents,
   listGroupChats,
   listGroupJoinRequests,
@@ -77,6 +90,7 @@ import {
   CompetitionCustomColumn,
   CompetitionEntry,
   CompetitionPointsConfig,
+  EventReadinessIssue,
   EntryEligibility,
   EventListScope,
   LeaderboardRow,
@@ -99,8 +113,20 @@ import EventPodium, {
   rowDisplayName,
   rowDurationLabel,
 } from './event/EventPodium';
+import { pickCroppedImage } from '../../utils/pickCroppedImage';
 import PrizeRulesEditor from './event/PrizeRulesEditor';
+import QuizScoringCard, { EntryWindowChips } from './event/QuizScoringCard';
+import EventSheetHeader, {
+  EventCreateHero,
+  EventWizardSteps,
+  eventSheetPalette,
+} from './event/EventSheetHeader';
 import QuizQuestionEditorModal from './event/QuizQuestionEditorModal';
+import QuizStatusBanner, { type QuizStatusInfo } from './event/QuizStatusBanner';
+import EventReadinessBanner from './event/EventReadinessBanner';
+import LivePollCard from './event/LivePollCard';
+import UnreadBadge from './event/UnreadBadge';
+import { useRoomUnread } from '../../hooks/useRoomUnread';
 import {
   EVENT_DARK,
   formatDurationMs,
@@ -692,6 +718,9 @@ export default function CommunityHub({
 
   const [groupChats, setGroupChats] = useState<CommunityGroupChat[]>([]);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const roomUnread = useRoomUnread(
+    events.flatMap((e) => [e.chatId, e.announcementChatId, e.myTeam?.chatId].filter(Boolean) as string[])
+  );
   const [eventScope, setEventScope] = useState<EventListScope>('active');
   const [members, setMembers] = useState<any[]>([]);
   const [staff, setStaff] = useState<StaffRow[]>([]);
@@ -744,6 +773,13 @@ export default function CommunityHub({
   const [quizEditorEvent, setQuizEditorEvent] = useState<{ id: string; title: string } | null>(
     null
   );
+  /** Quiz readiness (starting soon / on hold / live) for the open detail or manage screen. */
+  const [quizStatus, setQuizStatus] = useState<(QuizStatusInfo & { eventId: string }) | null>(null);
+  const [releasingQuiz, setReleasingQuiz] = useState(false);
+  const quizAlertedRef = useRef<Set<string>>(new Set());
+  /** Host-only setup gaps (scoring off, nobody joined) for the open detail / manage screen. */
+  const [readiness, setReadiness] = useState<{ eventId: string; issues: EventReadinessIssue[] } | null>(null);
+  const [readinessBusy, setReadinessBusy] = useState<string | null>(null);
   const [eventDetailId, setEventDetailId] = useState<string | null>(null);
   const [manageEventId, setManageEventId] = useState<string | null>(null);
   /** Re-open Manage after quiz editor (RN can't stack two Modals reliably). */
@@ -798,6 +834,8 @@ export default function CommunityHub({
   const [boardLoading, setBoardLoading] = useState(false);
   const [registeringEventId, setRegisteringEventId] = useState<string | null>(null);
   const [createEventFeedback, setCreateEventFeedback] = useState<string | null>(null);
+  /** Show inline field errors (set after a failed Next / Create attempt). */
+  const [eventShowErrors, setEventShowErrors] = useState(false);
   const competitionLoadGen = useRef(0);
   const createEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
   const manageEventScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
@@ -945,6 +983,13 @@ export default function CommunityHub({
     ? EVENT_DARK.green
     : theme.colors.secondary || theme.colors.primary;
 
+  // Event sheets (create / manage / register) share the emerald event-page look.
+  const evPal = eventSheetPalette(isDark);
+  const evAccent = evPal.accent;
+  const evAccentText = evPal.accentText;
+  const evHairline = evPal.hairline;
+  const evSectionBg = evPal.sectionBg;
+
   const groupChatsRef = useRef(groupChats);
   const eventsRef = useRef(events);
   const membersRef = useRef(members);
@@ -1071,6 +1116,8 @@ export default function CommunityHub({
 
   const resetEventForm = () => {
     setCreateEventStep(0);
+    setEventShowErrors(false);
+    setCreateEventFeedback(null);
     setEditingEventId(null);
     setEventTitle('');
     setEventDescription('');
@@ -1120,15 +1167,9 @@ export default function CommunityHub({
         Alert.alert('Permission needed', 'Allow photo library access to set an event image.');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.85,
-      });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
-      const localUri = result.assets[0].uri;
+      const picked = await pickCroppedImage({ aspect: [1, 1] });
+      if (!picked) return;
+      const localUri = picked.uri;
       setEventCoverPreviewUri(localUri);
       setEventCoverUploading(true);
       setCreateEventFeedback(null);
@@ -1160,15 +1201,9 @@ export default function CommunityHub({
         Alert.alert('Permission needed', 'Allow photo library access to set a team profile.');
         return;
       }
-      const result = await ImagePicker.launchImageLibraryAsync({
-        presentationStyle: ImagePicker.UIImagePickerPresentationStyle.FULL_SCREEN,
-        mediaTypes: ['images'],
-        allowsEditing: true,
-        aspect: [1, 1],
-        quality: 0.85,
-      });
-      if (result.canceled || !result.assets?.[0]?.uri) return;
-      const localUri = result.assets[0].uri;
+      const picked = await pickCroppedImage({ aspect: [1, 1] });
+      if (!picked) return;
+      const localUri = picked.uri;
       setTeamLogoPreviewUri(localUri);
       setTeamLogoUploading(true);
       try {
@@ -1220,6 +1255,8 @@ export default function CommunityHub({
 
   const openEditEvent = (ev: CommunityEvent) => {
     setCreateEventStep(0);
+    setEventShowErrors(false);
+    setCreateEventFeedback(null);
     setEditingEventId(ev._id);
     setEventTitle(ev.title || '');
     setEventDescription(ev.description || '');
@@ -1413,69 +1450,81 @@ export default function CommunityHub({
     });
   };
 
+  /** Snapshot of the form in the shape the pure validators expect. */
+  const buildEventValidationInput = () => {
+    const tz = normalizeTimeZone(eventTimeZone);
+    const toMs = (d: Date | null | undefined) =>
+      d && !Number.isNaN(d.getTime()) ? pickerDateToUtc(d, tz).getTime() : null;
+    const quiz = isQuizMedia(eventAllowedMedia);
+    return {
+      basics: {
+        title: eventTitle,
+        description: eventDescription,
+        location: eventLocation,
+        maxParticipants: eventMaxParticipants,
+        startsMs: toMs(eventStarts),
+        endsMs: toMs(eventEnds),
+        requireFuture: !editingEventId,
+        scheduleLocked: editAfterStartLocked,
+      },
+      join: {
+        allowedMedia: eventAllowedMedia as string[],
+        mode: quiz || editAfterStartLocked ? ('individual' as const) : eventMode,
+        teamSize: eventTeamSize,
+        maxParticipants: eventMaxParticipants,
+      },
+      competition: {
+        rulesEnabled: eventRulesEnabled,
+        rulesText: eventRulesText,
+        prizesEnabled: eventPrizesEnabled,
+        prizeAmounts: eventPrizeAmounts,
+        lockedAmounts: prizeLockedAmounts,
+      },
+    };
+  };
+
+  /** Show a validation failure inside the sheet and jump to the step that owns it. */
+  const failEventStep = (result: StepCheck) => {
+    setEventShowErrors(true);
+    setCreateEventFeedback(result.message || null);
+    setCreateEventStep((result.step ?? 0) as EventFormStep);
+    Keyboard.dismiss();
+    createEventScrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  /** Move to `target`; going forward requires every step before it to be valid. */
+  const goToEventStep = (target: EventFormStep) => {
+    if (target > createEventStep) {
+      const result = validateEventSteps((target - 1) as EventFormStep, buildEventValidationInput());
+      if (!result.ok) {
+        failEventStep(result);
+        return;
+      }
+    }
+    setCreateEventFeedback(null);
+    setCreateEventStep(target);
+    createEventScrollRef.current?.scrollTo({ y: 0, animated: false });
+  };
+
   const handleSaveEvent = async () => {
     if (savingEventRef.current) return;
     setCreateEventFeedback(null);
-    if (!eventTitle.trim() || !eventStarts || Number.isNaN(eventStarts.getTime())) {
-      setError('Pick a start date and time');
-      return;
-    }
-    if (!eventEnds || Number.isNaN(eventEnds.getTime())) {
-      setError('Pick an end date and time');
-      return;
-    }
-    if (eventAllowedMedia.length === 0) {
-      setError('Select at least one allowed entry type');
+    const validation = validateEventSteps(2, buildEventValidationInput());
+    if (!validation.ok) {
+      failEventStep(validation);
       return;
     }
     const quizEvent = isQuizMedia(eventAllowedMedia);
     // Quiz is individual-only.
     const effectiveMode: 'individual' | 'group' | 'both' = quizEvent ? 'individual' : eventMode;
-    if (eventRulesEnabled && !eventRulesText.trim()) {
-      setCreateEventFeedback('Type your rules or turn the Rules option off.');
-      setCreateEventStep(2);
-      return;
-    }
-    if (eventPrizesEnabled) {
-      const amounts = eventPrizeAmounts.map((v) => Number(v));
-      if (!amounts.length || amounts.some((n) => !Number.isFinite(n) || n < 0) || eventPrizeAmounts.some((v) => v.trim() === '')) {
-        setCreateEventFeedback('Enter a prize amount for every place (0 or more).');
-        setCreateEventStep(2);
-        return;
-      }
-      if (prizeLockedAmounts.length) {
-        if (amounts.length < prizeLockedAmounts.length) {
-          setCreateEventFeedback('You can’t reduce the number of prize places after creating the event.');
-          setCreateEventStep(2);
-          return;
-        }
-        const lowered = prizeLockedAmounts.findIndex((min, i) => amounts[i] < min);
-        if (lowered >= 0) {
-          setCreateEventFeedback(
-            `Prize for place ${lowered + 1} can only be increased (currently ${prizeLockedAmounts[lowered]}).`
-          );
-          setCreateEventStep(2);
-          return;
-        }
-      }
-    }
     const needsTeam = effectiveMode === 'group' || effectiveMode === 'both';
     const teamSizeNum = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
-    const maxNum = eventMaxParticipants.trim()
-      ? Number(eventMaxParticipants.trim())
-      : null;
-    if (needsTeam && maxNum != null) {
-      if (!Number.isFinite(maxNum) || maxNum < teamSizeNum) {
-        setError(`Max participants must be at least ${teamSizeNum} (one full team)`);
-        return;
-      }
-      if (maxNum % teamSizeNum !== 0) {
-        setError(
-          `Max participants (${maxNum}) must be a multiple of members per team (${teamSizeNum})`
-        );
-        return;
-      }
-    }
+    const maxCheck = validateMaxParticipants(eventMaxParticipants);
+    const maxNum = maxCheck.ok ? maxCheck.value : null;
+    const cleanTitle = validateEventTitle(eventTitle);
+    const cleanTitleValue = cleanTitle.ok ? cleanTitle.value : eventTitle.trim();
+    const cleanDescription = validateEventDescription(eventDescription);
+    const cleanLocation = validateEventLocation(eventLocation);
     savingEventRef.current = true;
     setSavingEvent(true);
     try {
@@ -1483,23 +1532,15 @@ export default function CommunityHub({
       const tz = normalizeTimeZone(eventTimeZone);
       const startsUtc = pickerDateToUtc(eventStarts, tz);
       const endsUtc = pickerDateToUtc(eventEnds, tz);
-      if (endsUtc.getTime() <= startsUtc.getTime()) {
-        setError('End time must be after the start time');
-        return;
-      }
       const editingStarted =
         !!editingEventId &&
         !!editingEvent?.startsAt &&
         new Date(editingEvent.startsAt).getTime() <= Date.now();
-      if (!editingEventId && startsUtc.getTime() < Date.now() - 60_000) {
-        setError('Start time must be in the future');
-        return;
-      }
       const payload: Record<string, unknown> = {
-        title: eventTitle.trim(),
-        description: eventDescription.trim(),
+        title: cleanTitleValue,
+        description: cleanDescription.ok ? cleanDescription.value : '',
         timezone: tz,
-        location: { address: eventLocation.trim() },
+        location: { address: cleanLocation.ok ? cleanLocation.value : '' },
         maxParticipants: maxNum,
         visibility: eventVisibility,
         ...buildPrizeRulesPayload(),
@@ -1554,7 +1595,7 @@ export default function CommunityHub({
       if (savedEventId) {
         await applyEventCompetitionSettings(savedEventId);
       }
-      const createdQuizTitle = !editingEventId && quizEvent && savedEventId ? eventTitle.trim() : null;
+      const createdQuizTitle = !editingEventId && quizEvent && savedEventId ? cleanTitleValue : null;
       setCreateEventOpen(false);
       setCreateEventFeedback(null);
       resetEventForm();
@@ -1579,7 +1620,7 @@ export default function CommunityHub({
     } catch (e: any) {
       const msg = e?.message || (editingEventId ? 'Failed to update event' : 'Failed to create event');
       setCreateEventFeedback(msg);
-      setError(msg);
+      createEventScrollRef.current?.scrollTo({ y: 0, animated: true });
     } finally {
       savingEventRef.current = false;
       setSavingEvent(false);
@@ -1781,6 +1822,163 @@ export default function CommunityHub({
   );
 
   const detailQuizEvent = isQuizEventLike(events.find((e) => e._id === eventDetailId));
+
+  const quizTargetId: string | null =
+    manageEventId && manageQuiz
+      ? manageEventId
+      : eventDetailId && detailQuizEvent
+        ? eventDetailId
+        : null;
+
+  const refreshQuizStatus = useCallback(async (id: string) => {
+    try {
+      const r = await getQuizStatus(id);
+      const next = { eventId: id, availability: r.availability, isHost: r.isHost, hostAction: r.hostAction };
+      setQuizStatus(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Keep the quiz readiness fresh while a quiz event is open, and nudge the host ONCE per state.
+  useEffect(() => {
+    if (!quizTargetId) {
+      setQuizStatus(null);
+      return undefined;
+    }
+    let alive = true;
+    const check = async (announce: boolean) => {
+      const r = await refreshQuizStatus(quizTargetId);
+      if (!alive || !r || !announce || !r.isHost || !r.hostAction) return;
+      const key = `${quizTargetId}:${r.hostAction}:${r.availability.state}`;
+      if (quizAlertedRef.current.has(key)) return;
+      quizAlertedRef.current.add(key);
+      const releaseNow = r.hostAction === 'release';
+      Alert.alert(
+        releaseNow ? 'Quiz is waiting for you' : 'Quiz questions missing',
+        releaseNow
+          ? 'Your questions are saved, but participants are waiting. Release the quiz to open it for everyone.'
+          : r.availability.state === 'scheduled'
+            ? 'This quiz has no questions yet. Add them before the start time so participants can begin on time.'
+            : 'This quiz has started without questions, so participants are waiting. Add them now — the end time moves out by the delay so nobody loses time.',
+        [
+          { text: 'Later', style: 'cancel' },
+          {
+            text: releaseNow ? 'Release quiz' : 'Add questions',
+            onPress: () => {
+              const ev = eventsRef.current.find((e) => String(e._id) === String(quizTargetId));
+              if (releaseNow) void handleReleaseQuizRef.current(quizTargetId);
+              else if (ev) openQuizEditor({ id: ev._id, title: ev.title });
+            },
+          },
+        ]
+      );
+    };
+    void check(true);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void check(false);
+    }, 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizTargetId, refreshQuizStatus]);
+
+  const readinessTargetId: string | null = manageEventId || eventDetailId || null;
+  const refreshReadiness = useCallback(async (id: string) => {
+    try {
+      const r = await getEventReadiness(id);
+      setReadiness({ eventId: id, issues: r.isHost ? r.issues || [] : [] });
+    } catch {
+      setReadiness(null);
+    }
+  }, []);
+  useEffect(() => {
+    if (!readinessTargetId) {
+      setReadiness(null);
+      return undefined;
+    }
+    void refreshReadiness(readinessTargetId);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void refreshReadiness(readinessTargetId);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [readinessTargetId, refreshReadiness]);
+
+  const handleReadinessAction = async (eventId: string, issue: EventReadinessIssue) => {
+    if (issue.action !== 'start_competition' || readinessBusy) return;
+    const ev = eventsRef.current.find((e) => String(e._id) === String(eventId));
+    const media = normalizeAllowedMedia(ev?.allowedEntryMedia || ev?.competition?.allowedMedia);
+    const quizOnly = isQuizMedia(media);
+    // Non-quiz events with no scoring yet: the host must choose how entries are ranked.
+    if (!ev?.competition && !quizOnly) {
+      setManageEventId(eventId);
+      return;
+    }
+    setReadinessBusy(issue.code);
+    try {
+      await upsertEventCompetition(
+        eventId,
+        ev?.competition
+          ? { enabled: true, submissionsOpen: true }
+          : {
+              enabled: true,
+              scoringSystem: 'quiz',
+              rankBy: 'likes',
+              rankMode: 'engagement',
+              judgeScoreMode: 'scale_1_10',
+              judgeWeight: 50,
+              allowedMedia: media,
+              submissionsOpen: true,
+              rulesText: 'Quiz · each correct answer = 1 point. Ties broken by fastest completion time.',
+            }
+      );
+      setManageFeedback({ type: 'success', text: 'Scoring is on — members can take part now.' });
+      await loadTab();
+      await refreshReadiness(eventId);
+    } catch (e: any) {
+      Alert.alert('Could not turn scoring on', e?.userMessage || e?.message || 'Try again in a moment.');
+    } finally {
+      setReadinessBusy(null);
+    }
+  };
+
+  const handleReleaseQuiz = async (id: string) => {
+    if (releasingQuiz) return;
+    setReleasingQuiz(true);
+    try {
+      const res = await releaseQuiz(id);
+      setManageFeedback({
+        type: 'success',
+        text: 'Quiz released — participants were notified and the end time was extended.',
+      });
+      await refreshQuizStatus(id);
+      void loadTab();
+      if (res?.extendedMs) {
+        const mins = Math.max(1, Math.round(res.extendedMs / 60000));
+        Alert.alert('Quiz released', `Participants were notified. The end time moved out by ${mins} min so nobody loses time.`);
+      }
+    } catch (e: any) {
+      Alert.alert('Could not release', e?.userMessage || e?.message || 'Try again in a moment.');
+    } finally {
+      setReleasingQuiz(false);
+    }
+  };
+  const handleReleaseQuizRef = useRef(handleReleaseQuiz);
+  handleReleaseQuizRef.current = handleReleaseQuiz;
+
+  const confirmReleaseQuiz = (id: string) => {
+    Alert.alert(
+      'Release the quiz?',
+      'Everyone registered is notified right away and can start. The end time moves out by the time the quiz was on hold, so nobody loses time.',
+      [
+        { text: 'Not yet', style: 'cancel' },
+        { text: 'Release quiz', onPress: () => void handleReleaseQuiz(id) },
+      ]
+    );
+  };
 
   // Quiz events have no media entries — land on the points table.
   useEffect(() => {
@@ -2146,7 +2344,7 @@ export default function CommunityHub({
           {canManageStaff && tab === 'events' ? (
             <TouchableOpacity onPress={openCreateEvent} activeOpacity={0.88}>
               <LinearGradient
-                colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                colors={evPal.cta}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
                 style={styles.headerAction}
@@ -3567,31 +3765,93 @@ export default function CommunityHub({
                       {showChat ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(ev.chatId!)}
-                          accessibilityLabel="Event chat"
+                          onPress={() => {
+                            roomUnread.clear(ev.chatId!);
+                            openChat(ev.chatId!);
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[ev.chatId!]
+                              ? `Event chat, ${roomUnread.counts[ev.chatId!]} unread`
+                              : 'Event chat'
+                          }
                         >
-                          <Ionicons name="chatbubble-ellipses-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Chat</Text>
+                          <View>
+                            <Ionicons name="chatbubble-ellipses-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[ev.chatId!]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              { color: roomUnread.counts[ev.chatId!] ? (isDark ? '#E2E8F0' : '#0F172A') : muted },
+                              roomUnread.counts[ev.chatId!] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Chat
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       {showTeam ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(String(ev.myTeam!.chatId))}
-                          accessibilityLabel="Team chat"
+                          onPress={() => {
+                            roomUnread.clear(String(ev.myTeam!.chatId));
+                            openChat(String(ev.myTeam!.chatId));
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[String(ev.myTeam!.chatId)]
+                              ? `Team chat, ${roomUnread.counts[String(ev.myTeam!.chatId)]} unread`
+                              : 'Team chat'
+                          }
                         >
-                          <Ionicons name="people-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Team</Text>
+                          <View>
+                            <Ionicons name="people-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[String(ev.myTeam!.chatId)]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              {
+                                color: roomUnread.counts[String(ev.myTeam!.chatId)]
+                                  ? (isDark ? '#E2E8F0' : '#0F172A')
+                                  : muted,
+                              },
+                              roomUnread.counts[String(ev.myTeam!.chatId)] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Team
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       {showAnnounce ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(ev.announcementChatId!)}
-                          accessibilityLabel="Announcements"
+                          onPress={() => {
+                            roomUnread.clear(ev.announcementChatId!);
+                            openChat(ev.announcementChatId!);
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[ev.announcementChatId!]
+                              ? `Announcements, ${roomUnread.counts[ev.announcementChatId!]} unread`
+                              : 'Announcements'
+                          }
                         >
-                          <Ionicons name="megaphone-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Announce</Text>
+                          <View>
+                            <Ionicons name="megaphone-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[ev.announcementChatId!]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              {
+                                color: roomUnread.counts[ev.announcementChatId!]
+                                  ? (isDark ? '#E2E8F0' : '#0F172A')
+                                  : muted,
+                              },
+                              roomUnread.counts[ev.announcementChatId!] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Announce
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       <TouchableOpacity
@@ -3959,103 +4219,54 @@ export default function CommunityHub({
                 { backgroundColor: theme.colors.surface },
               ]}
             >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 }}>
-                <LinearGradient
-                  colors={isDark ? ['rgba(245,158,11,0.28)', 'rgba(234,88,12,0.16)'] : ['#FEF3C7', '#FDE68A']}
-                  style={{
-                    width: 40,
-                    height: 40,
-                    borderRadius: 12,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+              <EventCreateHero
+                isDark={isDark}
+                ink={ink}
+                editing={!!editingEventId}
+                step={createEventStep}
+                closeDisabled={savingEvent}
+                onClose={() => {
+                  if (savingEventRef.current) return;
+                  Keyboard.dismiss();
+                  setCreateEventOpen(false);
+                  resetEventForm();
+                }}
+              />
+
+              <EventWizardSteps
+                isDark={isDark}
+                steps={['Basics', 'Join', 'Compete']}
+                current={createEventStep}
+                muted={muted}
+                onPressStep={(idx) => goToEventStep(idx as EventFormStep)}
+              />
+
+              {editingEventId ? (
+                <Text style={{ color: muted, fontSize: 11, lineHeight: 15, marginHorizontal: 16, marginBottom: 6 }}>
+                  {editAfterStartLocked
+                    ? 'The event has started. Changes you save are announced in the event chat so everyone stays informed.'
+                    : 'When you save, everyone in the event chat gets a message listing what changed (time, venue, rules…).'}
+                </Text>
+              ) : null}
+              {createEventFeedback ? (
+                <View
+                  style={[
+                    styles.softAlert,
+                    {
+                      backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(254,226,226,0.9)',
+                      borderColor: isDark ? 'rgba(248,113,113,0.3)' : 'rgba(239,68,68,0.25)',
+                      marginHorizontal: 16,
+                      marginTop: 4,
+                      marginBottom: 6,
+                    },
+                  ]}
                 >
-                  <Ionicons name="calendar" size={20} color={isDark ? '#FBBF24' : '#B45309'} />
-                </LinearGradient>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
-                    {editingEventId ? 'Edit event' : 'New event'}
-                  </Text>
-                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
-                    Tap to pick times — no typing dates
+                  <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
+                  <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
+                    {createEventFeedback}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    if (savingEventRef.current) return;
-                    Keyboard.dismiss();
-                    setCreateEventOpen(false);
-                    resetEventForm();
-                  }}
-                  disabled={savingEvent}
-                  hitSlop={10}
-                  style={[styles.modalCloseBtn, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)' }]}
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={18} color={muted} />
-                </TouchableOpacity>
-              </View>
-
-              <View style={styles.wizardStepTrack}>
-                {(['Basics', 'Join', 'Compete'] as const).map((label, idx) => {
-                  const active = createEventStep === idx;
-                  const done = createEventStep > idx;
-                  return (
-                    <TouchableOpacity
-                      key={label}
-                      style={{ flex: 1, alignItems: 'center' }}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        if (idx > 0 && createEventStep === 0 && !eventTitle.trim()) {
-                          Alert.alert('Title required', 'Add an event title before continuing.');
-                          return;
-                        }
-                        setCreateEventStep(idx as 0 | 1 | 2);
-                      }}
-                      accessibilityLabel={`Step ${idx + 1}: ${label}`}
-                    >
-                      <View
-                        style={[
-                          styles.wizardStepDot,
-                          {
-                            backgroundColor: active || done
-                              ? '#F59E0B'
-                              : isDark
-                                ? 'rgba(255,255,255,0.1)'
-                                : 'rgba(15,23,42,0.08)',
-                          },
-                        ]}
-                      >
-                        {done ? (
-                          <Ionicons name="checkmark" size={12} color="#fff" />
-                        ) : (
-                          <Text
-                            style={{
-                              color: active ? '#fff' : muted,
-                              fontSize: 11,
-                              fontWeight: '800',
-                            }}
-                          >
-                            {idx + 1}
-                          </Text>
-                        )}
-                      </View>
-                      <Text
-                        style={[
-                          styles.wizardStepLabel,
-                          {
-                            color: active ? (isDark ? '#FBBF24' : '#B45309') : muted,
-                            fontWeight: active ? '800' : '600',
-                          },
-                        ]}
-                      >
-                        {label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-
+              ) : null}
               <ScrollView
                 ref={createEventScrollRef}
                 style={styles.modalScroll}
@@ -4077,12 +4288,12 @@ export default function CommunityHub({
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>Basics</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Basics</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 }}>
                   <TouchableOpacity
                     onPress={pickEventCoverImage}
@@ -4094,8 +4305,8 @@ export default function CommunityHub({
                       borderRadius: 18,
                       overflow: 'hidden',
                       borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: hairline,
-                      backgroundColor: isDark ? 'rgba(56,189,248,0.16)' : 'rgba(28,115,180,0.1)',
+                      borderColor: evHairline,
+                      backgroundColor: isDark ? 'rgba(80,200,120,0.16)' : 'rgba(80,200,120,0.1)',
                       alignItems: 'center',
                       justifyContent: 'center',
                     }}
@@ -4140,10 +4351,10 @@ export default function CommunityHub({
                           paddingHorizontal: 10,
                           paddingVertical: 6,
                           borderRadius: 999,
-                          backgroundColor: isDark ? 'rgba(56,189,248,0.18)' : 'rgba(28,115,180,0.1)',
+                          backgroundColor: isDark ? 'rgba(80,200,120,0.18)' : 'rgba(80,200,120,0.1)',
                         }}
                       >
-                        <Text style={{ color: isDark ? '#38BDF8' : '#1C73B4', fontWeight: '700', fontSize: 12 }}>
+                        <Text style={{ color: isDark ? '#50C878' : '#16A34A', fontWeight: '700', fontSize: 12 }}>
                           {eventCoverPreviewUri ? 'Change' : 'Upload'}
                         </Text>
                       </TouchableOpacity>
@@ -4164,63 +4375,122 @@ export default function CommunityHub({
                     </View>
                   </View>
                 </View>
-                <TextInput
-                  value={eventTitle}
-                  onChangeText={setEventTitle}
-                  placeholder="Event title"
-                  placeholderTextColor={muted}
-                  style={[styles.input, { color: ink, borderColor: hairline, marginBottom: 8 }]}
-                />
-                <TextInput
-                  value={eventDescription}
-                  onChangeText={setEventDescription}
-                  placeholder="Description for members (optional)"
-                  placeholderTextColor={muted}
-                  multiline
-                  style={[
-                    styles.input,
-                    {
-                      color: ink,
-                      borderColor: hairline,
-                      minHeight: 72,
-                      textAlignVertical: 'top',
-                      marginBottom: 0,
-                    },
-                  ]}
-                />
+                {(() => {
+                  const titleCheck = validateEventTitle(eventTitle);
+                  const showTitleError =
+                    !titleCheck.ok && (eventShowErrors || eventTitle.trim().length > 0);
+                  const descCheck = validateEventDescription(eventDescription);
+                  const showDescError = !descCheck.ok && eventDescription.trim().length > 0;
+                  const errColor = theme.colors.error;
+                  return (
+                    <>
+                      <TextInput
+                        value={eventTitle}
+                        onChangeText={(t) => {
+                          setEventTitle(t);
+                          setCreateEventFeedback(null);
+                        }}
+                        placeholder="Event title *"
+                        placeholderTextColor={muted}
+                        maxLength={EVENT_LIMITS.TITLE_MAX}
+                        autoCapitalize="sentences"
+                        returnKeyType="next"
+                        style={[
+                          styles.input,
+                          {
+                            color: ink,
+                            borderColor: showTitleError ? errColor : evHairline,
+                            marginBottom: 4,
+                          },
+                        ]}
+                      />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
+                        <Text style={{ flex: 1, color: showTitleError ? errColor : muted, fontSize: 11, lineHeight: 15 }}>
+                          {showTitleError && !titleCheck.ok ? titleCheck.error : 'Required · at least 3 characters'}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 11 }}>
+                          {eventTitle.length}/{EVENT_LIMITS.TITLE_MAX}
+                        </Text>
+                      </View>
+                      <TextInput
+                        value={eventDescription}
+                        onChangeText={(t) => {
+                          setEventDescription(t);
+                          setCreateEventFeedback(null);
+                        }}
+                        placeholder="Description for members (optional)"
+                        placeholderTextColor={muted}
+                        multiline
+                        maxLength={EVENT_LIMITS.DESCRIPTION_MAX}
+                        style={[
+                          styles.input,
+                          {
+                            color: ink,
+                            borderColor: showDescError ? errColor : evHairline,
+                            minHeight: 72,
+                            textAlignVertical: 'top',
+                            marginBottom: 4,
+                          },
+                        ]}
+                      />
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <Text style={{ flex: 1, color: showDescError ? errColor : muted, fontSize: 11, lineHeight: 15 }}>
+                          {showDescError && !descCheck.ok ? descCheck.error : ' '}
+                        </Text>
+                        <Text style={{ color: muted, fontSize: 11 }}>
+                          {eventDescription.length}/{EVENT_LIMITS.DESCRIPTION_MAX}
+                        </Text>
+                      </View>
+                    </>
+                  );
+                })()}
               </View>
 
               <View
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>When & where</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>When & where</Text>
                 {editAfterStartLocked ? (
                   <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 16 }}>
                     Start and end times are locked — the event has already started.
                   </Text>
                 ) : null}
                 <DateTimeField
+                  accentColor={evAccent}
                   label="Starts"
                   mode="datetime"
                   value={eventStarts}
                   onChange={(next) => {
-                    if (next) setEventStarts(next);
+                    if (!next) return;
+                    setCreateEventFeedback(null);
+                    // Keep the event length when the start moves; never leave end <= start.
+                    const span =
+                      eventStarts && eventEnds && eventEnds.getTime() > eventStarts.getTime()
+                        ? eventEnds.getTime() - eventStarts.getTime()
+                        : 2 * 60 * 60 * 1000;
+                    if (!eventEnds || eventEnds.getTime() <= next.getTime()) {
+                      setEventEnds(new Date(next.getTime() + span));
+                    }
+                    setEventStarts(next);
                   }}
                   minimumDate={editAfterStartLocked ? undefined : createEventMinNow}
                   disabled={editAfterStartLocked}
                 />
                 <DateTimeField
+                  accentColor={evAccent}
                   label="Ends"
                   mode="datetime"
                   value={eventEnds}
                   onChange={(next) => {
-                    if (next) setEventEnds(next);
+                    if (!next) return;
+                    setCreateEventFeedback(null);
+                    setEventEnds(next);
                   }}
                   minimumDate={
                     editAfterStartLocked ? undefined : eventStarts || createEventMinNow
@@ -4229,6 +4499,7 @@ export default function CommunityHub({
                   disabled={editAfterStartLocked}
                 />
                 <TimeZoneInlinePicker
+                  accentColor={evAccent}
                   value={eventTimeZone}
                   onChange={setEventTimeZone}
                   open={showTimeZonePicker}
@@ -4248,32 +4519,56 @@ export default function CommunityHub({
                     ? 'Schedule is fixed after the event starts. Timezone label still shows on the card.'
                     : 'Event times use this timezone (12-hour). You can reschedule until the event starts.'}
                 </Text>
-                <TextInput
-                  value={eventLocation}
-                  onChangeText={setEventLocation}
-                  placeholder="Venue or address (optional)"
-                  placeholderTextColor={muted}
-                  style={[styles.input, { color: ink, borderColor: hairline, marginBottom: 0 }]}
-                />
+                {(() => {
+                  const locCheck = validateEventLocation(eventLocation);
+                  const showLocError = !locCheck.ok && eventLocation.trim().length > 0;
+                  return (
+                    <>
+                      <TextInput
+                        value={eventLocation}
+                        onChangeText={(t) => {
+                          setEventLocation(t);
+                          setCreateEventFeedback(null);
+                        }}
+                        placeholder="Venue or address (optional)"
+                        placeholderTextColor={muted}
+                        maxLength={EVENT_LIMITS.LOCATION_MAX}
+                        style={[
+                          styles.input,
+                          {
+                            color: ink,
+                            borderColor: showLocError ? theme.colors.error : evHairline,
+                            marginBottom: 4,
+                          },
+                        ]}
+                      />
+                      {showLocError && !locCheck.ok ? (
+                        <Text style={{ color: theme.colors.error, fontSize: 11, lineHeight: 15 }}>
+                          {locCheck.error}
+                        </Text>
+                      ) : null}
+                    </>
+                  );
+                })()}
               </View>
 
               <View
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>Capacity</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Capacity</Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
                   Total people who can register. Leave blank for unlimited. For teams, this must
                   match members per team × number of teams.
                 </Text>
                 <View style={styles.capacityRow}>
                   <TouchableOpacity
-                    style={[styles.capacityBtn, { borderColor: hairline }]}
+                    style={[styles.capacityBtn, { borderColor: evHairline }]}
                     onPress={() => {
                       const n = Math.max(0, (Number(eventMaxParticipants) || 0) - 1);
                       setEventMaxParticipants(n > 0 ? String(n) : '');
@@ -4285,9 +4580,11 @@ export default function CommunityHub({
                     <TextInput
                       value={eventMaxParticipants}
                       onChangeText={(t) => {
-                        const cleaned = t.replace(/[^\d]/g, '');
+                        const cleaned = t.replace(/[^\d]/g, '').replace(/^0+/, '').slice(0, 6);
                         setEventMaxParticipants(cleaned);
+                        setCreateEventFeedback(null);
                       }}
+                      maxLength={6}
                       keyboardType="number-pad"
                       placeholder="Unlimited"
                       placeholderTextColor={muted}
@@ -4295,7 +4592,7 @@ export default function CommunityHub({
                         styles.capacityInput,
                         {
                           color: ink,
-                          borderColor: hairline,
+                          borderColor: evHairline,
                           backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.03)',
                         },
                       ]}
@@ -4306,27 +4603,38 @@ export default function CommunityHub({
                     </Text>
                   </View>
                   <TouchableOpacity
-                    style={[styles.capacityBtn, { borderColor: hairline }]}
+                    style={[styles.capacityBtn, { borderColor: evHairline }]}
                     onPress={() => {
-                      const n = Math.max(1, (Number(eventMaxParticipants) || 0) + 1);
+                      const n = Math.min(
+                        EVENT_LIMITS.MAX_PARTICIPANTS_MAX,
+                        Math.max(1, (Number(eventMaxParticipants) || 0) + 1)
+                      );
                       setEventMaxParticipants(String(n));
                     }}
                   >
                     <Ionicons name="add" size={18} color={ink} />
                   </TouchableOpacity>
                 </View>
+                {(() => {
+                  const maxCheck = validateMaxParticipants(eventMaxParticipants);
+                  return !maxCheck.ok ? (
+                    <Text style={{ color: theme.colors.error, fontSize: 11, marginTop: 8, fontWeight: '600' }}>
+                      {maxCheck.error}
+                    </Text>
+                  ) : null;
+                })()}
               </View>
 
               <View
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>Who can see it</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Who can see it</Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
                   Visibility for the event page. Joining still requires being a community member
                   (and an open registration).
@@ -4347,17 +4655,17 @@ export default function CommunityHub({
                         style={[
                           styles.choiceCard,
                           {
-                            borderColor: active ? accent : hairline,
+                            borderColor: active ? evAccent : evHairline,
                             backgroundColor: active
                               ? isDark
-                                ? 'rgba(56,189,248,0.14)'
-                                : 'rgba(28,115,180,0.08)'
+                                ? 'rgba(80,200,120,0.14)'
+                                : 'rgba(80,200,120,0.08)'
                               : 'transparent',
                           },
                         ]}
                       >
-                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
-                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                        <Ionicons name={opt.icon} size={16} color={active ? evAccent : muted} />
+                        <Text style={{ color: active ? evAccent : ink, fontWeight: '700', fontSize: 12 }}>
                           {opt.label}
                         </Text>
                         <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
@@ -4375,12 +4683,12 @@ export default function CommunityHub({
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>
                   Allowed entries
                 </Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
@@ -4441,7 +4749,7 @@ export default function CommunityHub({
                               ? isDark
                                 ? 'rgba(34,197,94,0.55)'
                                 : 'rgba(22,163,74,0.45)'
-                              : hairline,
+                              : evHairline,
                             backgroundColor: active
                               ? isDark
                                 ? 'rgba(34,197,94,0.12)'
@@ -4483,7 +4791,7 @@ export default function CommunityHub({
                                   [opt.key]: String(Math.max(1, limit - 1)),
                                 }))
                               }
-                              style={[styles.perTypeStepBtn, { borderColor: hairline }]}
+                              style={[styles.perTypeStepBtn, { borderColor: evHairline }]}
                             >
                               <Ionicons name="remove" size={14} color={ink} />
                             </TouchableOpacity>
@@ -4498,7 +4806,7 @@ export default function CommunityHub({
                                   [opt.key]: String(Math.min(20, limit + 1)),
                                 }))
                               }
-                              style={[styles.perTypeStepBtn, { borderColor: hairline }]}
+                              style={[styles.perTypeStepBtn, { borderColor: evHairline }]}
                             >
                               <Ionicons name="add" size={14} color={ink} />
                             </TouchableOpacity>
@@ -4564,17 +4872,17 @@ export default function CommunityHub({
                           styles.choiceCard,
                           disabled ? { opacity: 0.35 } : null,
                           {
-                            borderColor: active ? accent : hairline,
+                            borderColor: active ? evAccent : evHairline,
                             backgroundColor: active
                               ? isDark
-                                ? 'rgba(56,189,248,0.14)'
-                                : 'rgba(28,115,180,0.08)'
+                                ? 'rgba(80,200,120,0.14)'
+                                : 'rgba(80,200,120,0.08)'
                               : 'transparent',
                           },
                         ]}
                       >
-                        <Ionicons name={opt.icon} size={16} color={active ? accent : muted} />
-                        <Text style={{ color: active ? accent : ink, fontWeight: '700', fontSize: 12 }}>
+                        <Ionicons name={opt.icon} size={16} color={active ? evAccent : muted} />
+                        <Text style={{ color: active ? evAccent : ink, fontWeight: '700', fontSize: 12 }}>
                           {opt.label}
                         </Text>
                         <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
@@ -4585,7 +4893,7 @@ export default function CommunityHub({
 
                 {!isQuizMedia(eventAllowedMedia) && (eventMode === 'group' || eventMode === 'both') ? (
                   <View style={{ marginTop: 12, opacity: editAfterStartLocked ? 0.55 : 1 }}>
-                    <Text style={[styles.formSectionTitle, { color: muted }]}>
+                    <Text style={[styles.formSectionTitle, { color: evAccentText }]}>
                       Members per team
                     </Text>
                     <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
@@ -4598,7 +4906,7 @@ export default function CommunityHub({
                       pointerEvents={editAfterStartLocked ? 'none' : 'auto'}
                     >
                       <TouchableOpacity
-                        style={[styles.capacityBtn, { borderColor: hairline }]}
+                        style={[styles.capacityBtn, { borderColor: evHairline }]}
                         disabled={editAfterStartLocked}
                         onPress={() => {
                           const n = Math.max(2, (Number(eventTeamSize) || 2) - 1);
@@ -4612,9 +4920,11 @@ export default function CommunityHub({
                           value={eventTeamSize}
                           editable={!editAfterStartLocked}
                           onChangeText={(t) => {
-                            const cleaned = t.replace(/[^\d]/g, '');
+                            const cleaned = t.replace(/[^\d]/g, '').slice(0, 2);
                             setEventTeamSize(cleaned);
+                            setCreateEventFeedback(null);
                           }}
+                          maxLength={2}
                           onBlur={() => {
                             const n = Math.max(2, Math.min(50, Number(eventTeamSize) || 2));
                             setEventTeamSize(String(n));
@@ -4626,7 +4936,7 @@ export default function CommunityHub({
                             styles.capacityInput,
                             {
                               color: ink,
-                              borderColor: hairline,
+                              borderColor: evHairline,
                               backgroundColor: isDark
                                 ? 'rgba(255,255,255,0.04)'
                                 : 'rgba(15,23,42,0.03)',
@@ -4639,7 +4949,7 @@ export default function CommunityHub({
                         </Text>
                       </View>
                       <TouchableOpacity
-                        style={[styles.capacityBtn, { borderColor: hairline }]}
+                        style={[styles.capacityBtn, { borderColor: evHairline }]}
                         disabled={editAfterStartLocked}
                         onPress={() => {
                           const n = Math.min(50, Math.max(2, (Number(eventTeamSize) || 2) + 1));
@@ -4707,12 +5017,12 @@ export default function CommunityHub({
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>Competition</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Competition</Text>
                 <Text style={{ color: muted, fontSize: 11, marginBottom: 10, lineHeight: 16 }}>
                   Same options as Manage event — set ranking now so entries can open with the event.
                 </Text>
@@ -4721,11 +5031,11 @@ export default function CommunityHub({
                   style={[
                     styles.regToggle,
                     {
-                      borderColor: hairline,
+                      borderColor: evHairline,
                       backgroundColor: eventCompetitionEnabled
                         ? isDark
-                          ? 'rgba(56,189,248,0.12)'
-                          : 'rgba(28,115,180,0.08)'
+                          ? 'rgba(80,200,120,0.12)'
+                          : 'rgba(80,200,120,0.08)'
                         : 'transparent',
                     },
                   ]}
@@ -4741,7 +5051,7 @@ export default function CommunityHub({
                   <Ionicons
                     name={eventCompetitionEnabled ? 'toggle' : 'toggle-outline'}
                     size={34}
-                    color={eventCompetitionEnabled ? accent : muted}
+                    color={eventCompetitionEnabled ? evAccent : muted}
                   />
                 </TouchableOpacity>
 
@@ -4770,17 +5080,17 @@ export default function CommunityHub({
                               paddingVertical: 10,
                               borderRadius: 12,
                               borderWidth: StyleSheet.hairlineWidth,
-                              borderColor: on ? accent : hairline,
+                              borderColor: on ? evAccent : evHairline,
                               backgroundColor: on
                                 ? isDark
-                                  ? 'rgba(56,189,248,0.14)'
-                                  : 'rgba(28,115,180,0.08)'
+                                  ? 'rgba(80,200,120,0.14)'
+                                  : 'rgba(80,200,120,0.08)'
                                 : 'transparent',
                               alignItems: 'center',
                             }}
                           >
                             <Text
-                              style={{ color: on ? accent : ink, fontWeight: '700', fontSize: 13 }}
+                              style={{ color: on ? evAccent : ink, fontWeight: '700', fontSize: 13 }}
                             >
                               {opt.label}
                             </Text>
@@ -4792,30 +5102,12 @@ export default function CommunityHub({
                     )}
 
                     {isQuizMedia(eventAllowedMedia) ? (
-                      <View
-                        style={{
-                          gap: 8,
-                          padding: 12,
-                          borderRadius: 14,
-                          borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: isDark ? 'rgba(34,226,122,0.35)' : 'rgba(22,163,74,0.3)',
-                          backgroundColor: isDark ? 'rgba(34,226,122,0.08)' : 'rgba(34,197,94,0.06)',
-                        }}
-                      >
-                        <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>
-                          Scoring system
-                        </Text>
-                        <Text style={{ color: muted, fontSize: 12, lineHeight: 18 }}>
-                          • Each correct answer = 1 point.{'\n'}• Incorrect answers = 0 points.
-                          {'\n'}• Participants are ranked primarily by the total number of correct
-                          answers.{'\n'}• If two or more participants have the same score, the one
-                          who completes the entire quiz in the shortest time ranks higher.
-                        </Text>
-                        <Text style={{ color: muted, fontSize: 12, lineHeight: 18 }}>
-                          After you create the event you can add questions right away, or add them
-                          later from Manage event — any time before the event starts.
-                        </Text>
-                      </View>
+                      <QuizScoringCard
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                        note="Add questions after creating, or anytime before the start."
+                      />
                     ) : scoringSystemDraft === 'legacy' ? (
                       <View style={{ gap: 8 }}>
                         {(
@@ -4852,11 +5144,11 @@ export default function CommunityHub({
                                 styles.manageRow,
                                 disabled ? { opacity: 0.35 } : null,
                                 {
-                                  borderColor: on ? accent : hairline,
+                                  borderColor: on ? evAccent : evHairline,
                                   backgroundColor: on
                                     ? isDark
-                                      ? 'rgba(56,189,248,0.1)'
-                                      : 'rgba(28,115,180,0.06)'
+                                      ? 'rgba(80,200,120,0.1)'
+                                      : 'rgba(80,200,120,0.06)'
                                     : 'transparent',
                                 },
                               ]}
@@ -4864,13 +5156,13 @@ export default function CommunityHub({
                               <Ionicons
                                 name={opt.icon}
                                 size={18}
-                                color={on ? accent : muted}
+                                color={on ? evAccent : muted}
                               />
                               <Text style={[styles.manageRowText, { color: ink }]}>
                                 {opt.label}
                               </Text>
                               {on ? (
-                                <Ionicons name="checkmark-circle" size={18} color={accent} />
+                                <Ionicons name="checkmark-circle" size={18} color={evAccent} />
                               ) : null}
                             </TouchableOpacity>
                           );
@@ -4890,7 +5182,7 @@ export default function CommunityHub({
                           padding: 12,
                           borderRadius: 14,
                           borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: hairline,
+                          borderColor: evHairline,
                           backgroundColor: isDark
                             ? 'rgba(255,255,255,0.03)'
                             : 'rgba(15,23,42,0.02)',
@@ -4935,7 +5227,7 @@ export default function CommunityHub({
                                 paddingVertical: 6,
                                 borderRadius: 999,
                                 borderWidth: StyleSheet.hairlineWidth,
-                                borderColor: hairline,
+                                borderColor: evHairline,
                               }}
                             >
                               <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
@@ -4967,7 +5259,7 @@ export default function CommunityHub({
                               style={[
                                 styles.manageRow,
                                 {
-                                  borderColor: hairline,
+                                  borderColor: evHairline,
                                   paddingVertical: 6,
                                   paddingHorizontal: 12,
                                 },
@@ -4987,7 +5279,7 @@ export default function CommunityHub({
                               style={[
                                 styles.manageRow,
                                 {
-                                  borderColor: hairline,
+                                  borderColor: evHairline,
                                   paddingVertical: 6,
                                   paddingHorizontal: 12,
                                 },
@@ -5001,7 +5293,7 @@ export default function CommunityHub({
                           style={{
                             borderRadius: 12,
                             borderWidth: StyleSheet.hairlineWidth,
-                            borderColor: hairline,
+                            borderColor: evHairline,
                             overflow: 'hidden',
                           }}
                         >
@@ -5015,7 +5307,7 @@ export default function CommunityHub({
                                 paddingHorizontal: 12,
                                 paddingVertical: 8,
                                 borderTopWidth: idx === 0 ? 0 : StyleSheet.hairlineWidth,
-                                borderTopColor: hairline,
+                                borderTopColor: evHairline,
                               }}
                             >
                               <Text style={{ flex: 1, color: ink, fontSize: 13, fontWeight: '600' }}>
@@ -5045,7 +5337,7 @@ export default function CommunityHub({
                                 style={{
                                   width: 88,
                                   borderWidth: StyleSheet.hairlineWidth,
-                                  borderColor: hairline,
+                                  borderColor: evHairline,
                                   borderRadius: 10,
                                   paddingHorizontal: 10,
                                   paddingVertical: 8,
@@ -5084,7 +5376,7 @@ export default function CommunityHub({
                                 <Ionicons
                                   name={cfg.enabled ? 'checkbox' : 'square-outline'}
                                   size={18}
-                                  color={cfg.enabled ? accent : muted}
+                                  color={cfg.enabled ? evAccent : muted}
                                 />
                                 <Text style={{ color: ink, fontWeight: '600' }}>
                                   {axis.label} axis
@@ -5108,17 +5400,17 @@ export default function CommunityHub({
                                           paddingVertical: 5,
                                           borderRadius: 999,
                                           borderWidth: StyleSheet.hairlineWidth,
-                                          borderColor: on ? accent : hairline,
+                                          borderColor: on ? evAccent : evHairline,
                                           backgroundColor: on
                                             ? isDark
-                                              ? 'rgba(56,189,248,0.14)'
-                                              : 'rgba(28,115,180,0.08)'
+                                              ? 'rgba(80,200,120,0.14)'
+                                              : 'rgba(80,200,120,0.08)'
                                             : 'transparent',
                                         }}
                                       >
                                         <Text
                                           style={{
-                                            color: on ? accent : muted,
+                                            color: on ? evAccent : muted,
                                             fontSize: 11,
                                             fontWeight: '700',
                                             textTransform: 'capitalize',
@@ -5148,7 +5440,7 @@ export default function CommunityHub({
                               pointsConfigDraft.creative.enabled ? 'checkbox' : 'square-outline'
                             }
                             size={18}
-                            color={pointsConfigDraft.creative.enabled ? accent : muted}
+                            color={pointsConfigDraft.creative.enabled ? evAccent : muted}
                           />
                           <Text style={{ color: ink, fontWeight: '600' }}>
                             Creative axis (score entries later)
@@ -5168,7 +5460,7 @@ export default function CommunityHub({
                               padding: 10,
                               borderRadius: 12,
                               borderWidth: StyleSheet.hairlineWidth,
-                              borderColor: hairline,
+                              borderColor: evHairline,
                             }}
                           >
                             <TouchableOpacity
@@ -5184,7 +5476,7 @@ export default function CommunityHub({
                               <Ionicons
                                 name={col.enabled ? 'checkbox' : 'square-outline'}
                                 size={18}
-                                color={col.enabled ? accent : muted}
+                                color={col.enabled ? evAccent : muted}
                               />
                             </TouchableOpacity>
                             <TextInput
@@ -5203,7 +5495,7 @@ export default function CommunityHub({
                               style={{
                                 flex: 1,
                                 borderWidth: StyleSheet.hairlineWidth,
-                                borderColor: hairline,
+                                borderColor: evHairline,
                                 borderRadius: 10,
                                 paddingHorizontal: 10,
                                 paddingVertical: 8,
@@ -5244,7 +5536,7 @@ export default function CommunityHub({
                               style={{
                                 flex: 1,
                                 borderWidth: StyleSheet.hairlineWidth,
-                                borderColor: hairline,
+                                borderColor: evHairline,
                                 borderRadius: 10,
                                 paddingHorizontal: 10,
                                 paddingVertical: 10,
@@ -5260,7 +5552,7 @@ export default function CommunityHub({
                                 paddingHorizontal: 14,
                                 paddingVertical: 10,
                                 borderRadius: 12,
-                                backgroundColor: accent,
+                                backgroundColor: evAccent,
                               }}
                             >
                               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>
@@ -5272,10 +5564,7 @@ export default function CommunityHub({
                       </View>
                     )}
 
-                    <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
-                      Members can upload only after the event start time (and before the end time, if
-                      set). Close entries anytime from Manage event.
-                    </Text>
+                    <EntryWindowChips isDark={isDark} muted={muted} />
                   </View>
                 ) : null}
               </View>
@@ -5283,18 +5572,18 @@ export default function CommunityHub({
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   },
                 ]}
               >
-                <Text style={[styles.formSectionTitle, { color: muted }]}>Rules & prizes</Text>
+                <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Rules & prizes</Text>
                 <PrizeRulesEditor
                   isDark={isDark}
                   ink={ink}
                   muted={muted}
-                  hairline={hairline}
-                  accent={accent}
+                  hairline={evHairline}
+                  accent={evAccent}
                   rulesEnabled={eventRulesEnabled}
                   onRulesEnabled={setEventRulesEnabled}
                   rulesText={eventRulesText}
@@ -5312,59 +5601,36 @@ export default function CommunityHub({
               </>
               ) : null}
 
-              {createEventFeedback ? (
-                <View
-                  style={[
-                    styles.softAlert,
-                    {
-                      backgroundColor: isDark ? 'rgba(239,68,68,0.12)' : 'rgba(254,226,226,0.9)',
-                      borderColor: isDark ? 'rgba(248,113,113,0.3)' : 'rgba(239,68,68,0.25)',
-                      marginBottom: 10,
-                    },
-                  ]}
-                >
-                  <Ionicons name="alert-circle-outline" size={16} color="#EF4444" />
-                  <Text style={{ flex: 1, color: ink, fontSize: 12, lineHeight: 17 }}>
-                    {createEventFeedback}
-                  </Text>
-                </View>
-              ) : null}
               </ScrollView>
 
-              <View style={[styles.wizardFooter, { borderTopColor: hairline }]}>
+              <View style={[styles.wizardFooter, { borderTopColor: evHairline }]}>
                 {createEventStep > 0 ? (
                   <TouchableOpacity
-                    onPress={() => setCreateEventStep((s) => (s > 0 ? ((s - 1) as 0 | 1 | 2) : s))}
+                    onPress={() => goToEventStep(Math.max(0, createEventStep - 1) as EventFormStep)}
                     disabled={savingEvent}
                     activeOpacity={0.8}
                     style={[
                       styles.wizardNavBtn,
                       {
-                        borderColor: hairline,
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.04)',
+                        borderColor: evHairline,
+                        backgroundColor: evPal.tint,
                       },
                     ]}
                     accessibilityLabel="Previous step"
                   >
-                    <Ionicons name="chevron-back" size={16} color={ink} />
-                    <Text style={{ color: ink, fontWeight: '700', fontSize: 14 }}>Back</Text>
+                    <Ionicons name="chevron-back" size={16} color={evAccentText} />
+                    <Text style={{ color: evAccentText, fontWeight: '800', fontSize: 14 }}>Back</Text>
                   </TouchableOpacity>
                 ) : null}
                 {createEventStep < 2 ? (
                   <TouchableOpacity
-                    onPress={() => {
-                      if (createEventStep === 0 && !eventTitle.trim()) {
-                        Alert.alert('Title required', 'Add an event title before continuing.');
-                        return;
-                      }
-                      setCreateEventStep((s) => (s < 2 ? ((s + 1) as 0 | 1 | 2) : s));
-                    }}
+                    onPress={() => goToEventStep(Math.min(2, createEventStep + 1) as EventFormStep)}
                     activeOpacity={0.88}
                     style={{ flex: 1 }}
                     accessibilityLabel="Next step"
                   >
                     <LinearGradient
-                      colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                      colors={evPal.cta}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={[styles.primaryBtn, { marginTop: 0, flexDirection: 'row', gap: 6 }]}
@@ -5382,7 +5648,7 @@ export default function CommunityHub({
                     accessibilityState={{ busy: savingEvent, disabled: savingEvent }}
                   >
                     <LinearGradient
-                      colors={isDark ? ['#F59E0B', '#EA580C'] : ['#F59E0B', '#D97706']}
+                      colors={evPal.cta}
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
                       style={[styles.primaryBtn, { marginTop: 0, flexDirection: 'row', gap: 8 }]}
@@ -5473,59 +5739,63 @@ export default function CommunityHub({
                     .join('. ');
                 if (regWizardStep === 'choose') {
                   return (
+                    <>
+                      <EventSheetHeader
+                        isDark={isDark}
+                        icon="people-outline"
+                        eyebrow="Register"
+                        title="How will you join?"
+                        subtitle={wizEv.title}
+                        ink={ink}
+                        onClose={() => {
+                                setRegWizardEventId(null);
+                                setRegAgree(false);
+                        }}
+                      />
                     <ScrollView
                       style={styles.modalScroll}
                       contentContainerStyle={styles.modalScrollContent}
                       keyboardShouldPersistTaps="handled"
                       showsVerticalScrollIndicator={false}
                     >
-                      <View style={styles.modalHeaderRow}>
-                        <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
-                          How will you participate?
-                        </Text>
-                        <TouchableOpacity
-                          onPress={() => {
-                            setRegWizardEventId(null);
-                            setRegAgree(false);
-                          }}
-                          hitSlop={10}
-                          style={[
-                            styles.modalCloseBtn,
-                            {
-                              backgroundColor: isDark
-                                ? 'rgba(255,255,255,0.08)'
-                                : 'rgba(15,23,42,0.06)',
-                            },
-                          ]}
-                          accessibilityLabel="Close"
-                        >
-                          <Ionicons name="close" size={18} color={muted} />
-                        </TouchableOpacity>
-                      </View>
                       <Text style={[styles.modalHint, { color: muted }]}>
                         Pick one path for “{wizEv.title}”. You can’t register as both individual and
                         group.
                       </Text>
                       <TouchableOpacity
-                        style={[styles.primaryBtn, { backgroundColor: accent, marginBottom: 10 }]}
+                        style={[styles.primaryBtn, { backgroundColor: evAccent, marginBottom: 10 }]}
                         onPress={() => setRegWizardStep('individual')}
                       >
                         <Text style={styles.primaryBtnText}>Individual</Text>
                       </TouchableOpacity>
                       <TouchableOpacity
-                        style={[styles.eventSecondaryCta, { borderColor: hairline }]}
+                        style={[styles.eventSecondaryCta, { borderColor: evHairline }]}
                         onPress={() => {
                           setRegWizardEventId(null);
                           openTeamCreateModal(wizEv);
                         }}
                       >
-                        <Ionicons name="people-outline" size={15} color={accent} />
-                        <Text style={[styles.eventSecondaryCtaText, { color: accent }]}>Group</Text>
+                        <Ionicons name="people-outline" size={15} color={evAccent} />
+                        <Text style={[styles.eventSecondaryCtaText, { color: evAccent }]}>Group</Text>
                       </TouchableOpacity>
                     </ScrollView>
+                    </>
                   );
                 }
                 return (
+                  <>
+                    <EventSheetHeader
+                      isDark={isDark}
+                      icon="trophy-outline"
+                      eyebrow="Register"
+                      title="Join Competition"
+                      subtitle={wizEv.title}
+                      ink={ink}
+                      onClose={() => {
+                              setRegWizardEventId(null);
+                              setRegAgree(false);
+                      }}
+                    />
                   <ScrollView
                     style={styles.modalScroll}
                     contentContainerStyle={styles.modalScrollContent}
@@ -5533,29 +5803,6 @@ export default function CommunityHub({
                     keyboardDismissMode="on-drag"
                     showsVerticalScrollIndicator={false}
                   >
-                    <View style={styles.modalHeaderRow}>
-                      <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
-                        Join Competition
-                      </Text>
-                      <TouchableOpacity
-                        onPress={() => {
-                          setRegWizardEventId(null);
-                          setRegAgree(false);
-                        }}
-                        hitSlop={10}
-                        style={[
-                          styles.modalCloseBtn,
-                          {
-                            backgroundColor: isDark
-                              ? 'rgba(255,255,255,0.08)'
-                              : 'rgba(15,23,42,0.06)',
-                          },
-                        ]}
-                        accessibilityLabel="Close"
-                      >
-                        <Ionicons name="close" size={18} color={muted} />
-                      </TouchableOpacity>
-                    </View>
                     <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
                       Registering as
                     </Text>
@@ -5563,7 +5810,7 @@ export default function CommunityHub({
                       style={[
                         styles.input,
                         {
-                          borderColor: hairline,
+                          borderColor: evHairline,
                           justifyContent: 'center',
                           marginBottom: 12,
                         },
@@ -5631,7 +5878,7 @@ export default function CommunityHub({
                       <Ionicons
                         name={regAgree ? 'checkbox' : 'square-outline'}
                         size={22}
-                        color={regAgree ? accent : muted}
+                        color={regAgree ? evAccent : muted}
                       />
                       <Text style={{ color: ink, flex: 1, fontSize: 13 }}>
                         I reviewed the competition details and agree to the rules and timeline.
@@ -5641,7 +5888,7 @@ export default function CommunityHub({
                       style={[
                         styles.primaryBtn,
                         {
-                          backgroundColor: accent,
+                          backgroundColor: evAccent,
                           opacity: !regAgree || registeringEventId === wizEv._id ? 0.55 : 1,
                         },
                       ]}
@@ -5671,6 +5918,7 @@ export default function CommunityHub({
                       )}
                     </TouchableOpacity>
                   </ScrollView>
+                  </>
                 );
               })()}
             </View>
@@ -5712,31 +5960,20 @@ export default function CommunityHub({
                 { backgroundColor: theme.colors.surface },
               ]}
             >
-              <View style={styles.modalHeaderRow}>
-                <Text style={[styles.modalTitle, { color: ink, marginBottom: 0, flex: 1 }]}>
-                  {teamInviteMode === 'replace' ? 'Invite replacement' : 'Register as a group'}
-                </Text>
-                <TouchableOpacity
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    setTeamEventId(null);
-                    setTeamInviteMode('create');
-                    clearTeamLogoImage();
-                  }}
-                  hitSlop={10}
-                  style={[
-                    styles.modalCloseBtn,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(255,255,255,0.08)'
-                        : 'rgba(15,23,42,0.06)',
-                    },
-                  ]}
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={18} color={muted} />
-                </TouchableOpacity>
-              </View>
+              <EventSheetHeader
+                isDark={isDark}
+                icon="people-outline"
+                eyebrow="Team registration"
+                title={teamInviteMode === 'replace' ? 'Invite replacement' : 'Register as a group'}
+                subtitle="Build your roster and invite teammates"
+                ink={ink}
+                onClose={() => {
+                  Keyboard.dismiss();
+                  setTeamEventId(null);
+                  setTeamInviteMode('create');
+                  clearTeamLogoImage();
+                }}
+              />
               <ScrollView
                 style={styles.modalScroll}
                 contentContainerStyle={styles.modalScrollContent}
@@ -5782,7 +6019,7 @@ export default function CommunityHub({
                       placeholder="Enter Group Name"
                       placeholderTextColor={muted}
                       autoFocus
-                      style={[styles.input, { color: ink, borderColor: hairline }]}
+                      style={[styles.input, { color: ink, borderColor: evHairline }]}
                     />
                     <Text style={[styles.rowMeta, { color: muted, marginBottom: 6, marginTop: 4 }]}>
                       Team profile (optional) — used on the points table. Skip to use a random crest.
@@ -5798,7 +6035,7 @@ export default function CommunityHub({
                           alignItems: 'center',
                           justifyContent: 'center',
                           borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: hairline,
+                          borderColor: evHairline,
                         }}
                       >
                         {teamLogoPreviewUri ? (
@@ -5809,7 +6046,7 @@ export default function CommunityHub({
                             style={{ width: '100%', height: '100%' }}
                           />
                         ) : (
-                          <Ionicons name="shield-outline" size={24} color={accent} />
+                          <Ionicons name="shield-outline" size={24} color={evAccent} />
                         )}
                       </View>
                       <TouchableOpacity
@@ -5819,7 +6056,7 @@ export default function CommunityHub({
                           paddingHorizontal: 14,
                           paddingVertical: 10,
                           borderRadius: 12,
-                          backgroundColor: accent,
+                          backgroundColor: evAccent,
                           opacity: teamLogoUploading ? 0.7 : 1,
                         }}
                       >
@@ -5848,7 +6085,7 @@ export default function CommunityHub({
                             styles.input,
                             {
                               color: ink,
-                              borderColor: hairline,
+                              borderColor: evHairline,
                               opacity: locked ? 0.7 : 1,
                             },
                           ]}
@@ -5864,7 +6101,7 @@ export default function CommunityHub({
                 <Text style={[styles.rowMeta, { color: muted, marginBottom: 6 }]}>
                   Invite Team Members
                 </Text>
-                <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+                <View style={[styles.searchBar, { borderColor: evHairline, marginBottom: 10 }]}>
                   <Ionicons name="search" size={16} color={muted} />
                   <TextInput
                     value={teamSearch}
@@ -5899,7 +6136,7 @@ export default function CommunityHub({
                     }}
                     hitSlop={8}
                   >
-                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+                    <Text style={{ color: evAccent, fontWeight: '700', fontSize: 13 }}>Search</Text>
                   </TouchableOpacity>
                 </View>
                 {teamCandidates.map((m) => {
@@ -5907,7 +6144,7 @@ export default function CommunityHub({
                   return (
                     <TouchableOpacity
                       key={m._id}
-                      style={[styles.requestRow, { borderColor: hairline }]}
+                      style={[styles.requestRow, { borderColor: evHairline }]}
                       onPress={() => {
                         setTeamMemberIds((prev) =>
                           selected ? prev.filter((id) => id !== m._id) : [...prev, m._id]
@@ -5920,7 +6157,7 @@ export default function CommunityHub({
                       <Ionicons
                         name={selected ? 'checkbox' : 'square-outline'}
                         size={18}
-                        color={selected ? accent : muted}
+                        color={selected ? evAccent : muted}
                       />
                     </TouchableOpacity>
                   );
@@ -5946,7 +6183,7 @@ export default function CommunityHub({
                 <TouchableOpacity
                   style={[
                     styles.primaryBtn,
-                    { backgroundColor: accent, opacity: teamInviteBusy ? 0.7 : 1 },
+                    { backgroundColor: evAccent, opacity: teamInviteBusy ? 0.7 : 1 },
                   ]}
                   disabled={teamInviteBusy}
                   onPress={async () => {
@@ -6087,7 +6324,7 @@ export default function CommunityHub({
                 <Text style={[styles.modalHint, { color: muted }]}>
                   Search community members to invite into this invite-only chat.
                 </Text>
-                <View style={[styles.searchBar, { borderColor: hairline, marginBottom: 10 }]}>
+                <View style={[styles.searchBar, { borderColor: evHairline, marginBottom: 10 }]}>
                   <Ionicons name="search" size={16} color={muted} />
                   <TextInput
                     value={inviteQuery}
@@ -6116,11 +6353,11 @@ export default function CommunityHub({
                     }}
                     hitSlop={8}
                   >
-                    <Text style={{ color: accent, fontWeight: '700', fontSize: 13 }}>Search</Text>
+                    <Text style={{ color: evAccent, fontWeight: '700', fontSize: 13 }}>Search</Text>
                   </TouchableOpacity>
                 </View>
                 {inviteCandidates.map((m) => (
-                  <View key={m._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                  <View key={m._id} style={[styles.requestRow, { borderColor: evHairline }]}>
                     <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={1}>
                       {m.fullName || m.username}
                     </Text>
@@ -6136,7 +6373,7 @@ export default function CommunityHub({
                         }
                       }}
                     >
-                      <Text style={{ color: accent, fontWeight: '700' }}>Invite</Text>
+                      <Text style={{ color: evAccent, fontWeight: '700' }}>Invite</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -6173,7 +6410,7 @@ export default function CommunityHub({
             </View>
             <ScrollView style={{ maxHeight: 320 }}>
               {joinRequests.map((r) => (
-                <View key={r._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                <View key={r._id} style={[styles.requestRow, { borderColor: evHairline }]}>
                   <Text style={{ color: ink, flex: 1, fontWeight: '600' }}>
                     {r.userId?.fullName || r.userId?.username || 'User'}
                   </Text>
@@ -6193,7 +6430,7 @@ export default function CommunityHub({
                       }
                     }}
                   >
-                    <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
+                    <Text style={{ color: evAccent, fontWeight: '700' }}>Accept</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     onPress={() => {
@@ -6264,7 +6501,7 @@ export default function CommunityHub({
                   ? `Team ${r.teamId?.name || 'Team'}`
                   : r.userId?.fullName || r.userId?.username || 'Member';
                 return (
-                  <View key={r._id} style={[styles.requestRow, { borderColor: hairline }]}>
+                  <View key={r._id} style={[styles.requestRow, { borderColor: evHairline }]}>
                     <Text style={{ color: ink, flex: 1, fontWeight: '600' }} numberOfLines={2}>
                       {label}
                     </Text>
@@ -6287,7 +6524,7 @@ export default function CommunityHub({
                         }
                       }}
                     >
-                      <Text style={{ color: accent, fontWeight: '700' }}>Accept</Text>
+                      <Text style={{ color: evAccent, fontWeight: '700' }}>Accept</Text>
                     </TouchableOpacity>
                     <TouchableOpacity
                       onPress={() => {
@@ -6354,32 +6591,18 @@ export default function CommunityHub({
                 { backgroundColor: theme.colors.surface, maxHeight: '92%' },
               ]}
             >
-              <View style={styles.modalHeaderRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: ink, marginBottom: 0 }]}>
-                    Manage event
-                  </Text>
-                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
-                    {manageEvent?.title || 'Event'}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={() => {
-                    setManageFeedback(null);
-                    setManageEventId(null);
-                  }}
-                  hitSlop={10}
-                  style={[
-                    styles.modalCloseBtn,
-                    {
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.06)',
-                    },
-                  ]}
-                  accessibilityLabel="Close"
-                >
-                  <Ionicons name="close" size={18} color={muted} />
-                </TouchableOpacity>
-              </View>
+              <EventSheetHeader
+                isDark={isDark}
+                icon="settings-outline"
+                eyebrow="Manage event"
+                title={manageEvent?.title || 'Event'}
+                subtitle="Edit details, scoring, registration and winners"
+                ink={ink}
+                onClose={() => {
+                  setManageFeedback(null);
+                  setManageEventId(null);
+                }}
+              />
               <ScrollView
                 ref={manageEventScrollRef}
                 style={styles.modalScroll}
@@ -6395,6 +6618,16 @@ export default function CommunityHub({
                   gap: 8,
                 }}
               >
+            {manageEvent && readiness?.eventId === manageEvent._id ? (
+              <EventReadinessBanner
+                issues={readiness.issues}
+                isDark={isDark}
+                ink={ink}
+                muted={muted}
+                busyCode={readinessBusy}
+                onAction={(issue) => void handleReadinessAction(manageEvent._id, issue)}
+              />
+            ) : null}
             {manageFeedback ? (
               <View
                 style={{
@@ -6455,14 +6688,14 @@ export default function CommunityHub({
                 </TouchableOpacity>
               </View>
             ) : null}
-              <Text style={[styles.manageSectionLabel, { color: muted }]}>Quick actions</Text>
+              <Text style={[styles.manageSectionLabel, { color: evAccentText }]}>Quick actions</Text>
               <View style={styles.manageActionGrid}>
                 <TouchableOpacity
                   style={[
                     styles.manageActionTile,
                     {
-                      borderColor: hairline,
-                      backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)',
+                      borderColor: evHairline,
+                      backgroundColor: evSectionBg,
                     },
                   ]}
                   onPress={() => {
@@ -6471,7 +6704,7 @@ export default function CommunityHub({
                     setManageEventId(null);
                   }}
                 >
-                  <Ionicons name="create-outline" size={20} color={accent} />
+                  <Ionicons name="create-outline" size={20} color={evAccent} />
                   <Text style={[styles.manageRowText, { color: ink }]}>Edit details</Text>
                 </TouchableOpacity>
                 {manageEvent?.announcementChatId ? (
@@ -6479,8 +6712,8 @@ export default function CommunityHub({
                     style={[
                       styles.manageActionTile,
                       {
-                        borderColor: hairline,
-                        backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.025)',
+                        borderColor: evHairline,
+                        backgroundColor: evSectionBg,
                       },
                     ]}
                     onPress={() => {
@@ -6488,18 +6721,18 @@ export default function CommunityHub({
                       setManageEventId(null);
                     }}
                   >
-                    <Ionicons name="megaphone-outline" size={20} color={accent} />
+                    <Ionicons name="megaphone-outline" size={20} color={evAccent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>Announcement chat</Text>
                   </TouchableOpacity>
                 ) : null}
               </View>
-              <Text style={[styles.manageSectionLabel, { color: muted }]}>Scoring</Text>
+              <Text style={[styles.manageSectionLabel, { color: evAccentText }]}>Scoring</Text>
               <View
                 style={[
                   styles.formSection,
                   {
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                     gap: 8,
                     marginBottom: 0,
                   },
@@ -6553,48 +6786,52 @@ export default function CommunityHub({
 
               {manageQuiz ? (
                 <>
-                  <View
-                    style={{
-                      gap: 6,
-                      padding: 12,
-                      borderRadius: 14,
-                      borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: hairline,
-                    }}
-                  >
-                    <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>Quiz scoring</Text>
-                    <Text style={{ color: muted, fontSize: 12, lineHeight: 18 }}>
-                      Each correct answer = 1 point. Ranked by correct answers, then fastest
-                      completion time. Participants can start and finish any time between the
-                      event start and end.
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={[styles.manageRow, { borderColor: hairline }]}
-                    onPress={() => {
-                      if (!manageEvent) return;
-                      openQuizEditor({ id: manageEvent._id, title: manageEvent.title });
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
-                        ? 'Add or edit quiz questions'
-                        : 'View quiz questions'
-                    }
-                  >
-                    <Ionicons name="help-circle-outline" size={18} color={accent} />
-                    <Text style={[styles.manageRowText, { color: ink }]}>
-                      {new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
-                        ? 'Add / edit quiz questions'
-                        : 'View quiz questions'}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={muted} />
-                  </TouchableOpacity>
+                  <QuizScoringCard
+                    isDark={isDark}
+                    ink={ink}
+                    muted={muted}
+                    note="Players can start any time between the event start and end."
+                  />
+                  {manageEvent && quizStatus?.eventId === manageEvent._id ? (
+                    <QuizStatusBanner
+                      status={quizStatus}
+                      isDark={isDark}
+                      ink={ink}
+                      muted={muted}
+                      onAddQuestions={() => openQuizEditor({ id: manageEvent._id, title: manageEvent.title })}
+                      onRelease={() => confirmReleaseQuiz(manageEvent._id)}
+                      releasing={releasingQuiz}
+                    />
+                  ) : null}
+                  {(() => {
+                    // Questions stay editable until the quiz is live (before start, or while on hold).
+                    const editable =
+                      manageEvent && quizStatus?.eventId === manageEvent._id
+                        ? quizStatus.availability.state !== 'live'
+                        : new Date(manageEvent?.startsAt || 0).getTime() > Date.now();
+                    return (
+                      <TouchableOpacity
+                        style={[styles.manageRow, { borderColor: evHairline }]}
+                        onPress={() => {
+                          if (!manageEvent) return;
+                          openQuizEditor({ id: manageEvent._id, title: manageEvent.title });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={editable ? 'Add or edit quiz questions' : 'View quiz questions'}
+                      >
+                        <Ionicons name="help-circle-outline" size={18} color={evAccent} />
+                        <Text style={[styles.manageRowText, { color: ink }]}>
+                          {editable ? 'Add / edit quiz questions' : 'View quiz questions'}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color={muted} />
+                      </TouchableOpacity>
+                    );
+                  })()}
                 </>
               ) : scoringSystemDraft === 'legacy' ? (
                 <>
                   <TouchableOpacity
-                    style={[styles.manageRow, { borderColor: hairline }]}
+                    style={[styles.manageRow, { borderColor: evHairline }]}
                     onPress={async () => {
                       if (!manageEvent) return;
                       setManageFeedback(null);
@@ -6609,7 +6846,7 @@ export default function CommunityHub({
                       }
                     }}
                   >
-                    <Ionicons name="star-outline" size={18} color={accent} />
+                    <Ionicons name="star-outline" size={18} color={evAccent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
                       Open scoring · rank by judges
                     </Text>
@@ -6622,7 +6859,7 @@ export default function CommunityHub({
                   ) : null}
                   {!manageOthersOnly ? (
                   <TouchableOpacity
-                    style={[styles.manageRow, { borderColor: hairline }]}
+                    style={[styles.manageRow, { borderColor: evHairline }]}
                     onPress={async () => {
                       if (!manageEvent) return;
                       setManageFeedback(null);
@@ -6637,7 +6874,7 @@ export default function CommunityHub({
                       }
                     }}
                   >
-                    <Ionicons name="heart-outline" size={18} color={accent} />
+                    <Ionicons name="heart-outline" size={18} color={evAccent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
                       Open scoring · rank by likes
                     </Text>
@@ -6645,7 +6882,7 @@ export default function CommunityHub({
                   ) : null}
                   {!manageOthersOnly ? (
                   <TouchableOpacity
-                    style={[styles.manageRow, { borderColor: hairline }]}
+                    style={[styles.manageRow, { borderColor: evHairline }]}
                     onPress={async () => {
                       if (!manageEvent) return;
                       setManageFeedback(null);
@@ -6659,7 +6896,7 @@ export default function CommunityHub({
                       }
                     }}
                   >
-                    <Ionicons name="eye-outline" size={18} color={accent} />
+                    <Ionicons name="eye-outline" size={18} color={evAccent} />
                     <Text style={[styles.manageRowText, { color: ink }]}>
                       Open scoring · rank by views
                     </Text>
@@ -6673,8 +6910,8 @@ export default function CommunityHub({
                     padding: 12,
                     borderRadius: 14,
                     borderWidth: StyleSheet.hairlineWidth,
-                    borderColor: hairline,
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.03)' : 'rgba(15,23,42,0.02)',
+                    borderColor: evHairline,
+                    backgroundColor: evSectionBg,
                   }}
                 >
                   <Text style={{ color: ink, fontWeight: '800', fontSize: 14 }}>
@@ -6716,7 +6953,7 @@ export default function CommunityHub({
                           paddingVertical: 6,
                           borderRadius: 999,
                           borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: hairline,
+                          borderColor: evHairline,
                         }}
                       >
                         <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
@@ -6739,7 +6976,7 @@ export default function CommunityHub({
                             })
                           )
                         }
-                        style={[styles.manageRow, { borderColor: hairline, paddingVertical: 6, paddingHorizontal: 12 }]}
+                        style={[styles.manageRow, { borderColor: evHairline, paddingVertical: 6, paddingHorizontal: 12 }]}
                       >
                         <Text style={{ color: ink, fontWeight: '700' }}>−</Text>
                       </TouchableOpacity>
@@ -6752,7 +6989,7 @@ export default function CommunityHub({
                             })
                           )
                         }
-                        style={[styles.manageRow, { borderColor: hairline, paddingVertical: 6, paddingHorizontal: 12 }]}
+                        style={[styles.manageRow, { borderColor: evHairline, paddingVertical: 6, paddingHorizontal: 12 }]}
                       >
                         <Text style={{ color: ink, fontWeight: '700' }}>+</Text>
                       </TouchableOpacity>
@@ -6762,7 +6999,7 @@ export default function CommunityHub({
                     style={{
                       borderRadius: 12,
                       borderWidth: StyleSheet.hairlineWidth,
-                      borderColor: hairline,
+                      borderColor: evHairline,
                       overflow: 'hidden',
                     }}
                   >
@@ -6791,7 +7028,7 @@ export default function CommunityHub({
                           paddingHorizontal: 12,
                           paddingVertical: 8,
                           borderTopWidth: StyleSheet.hairlineWidth,
-                          borderTopColor: hairline,
+                          borderTopColor: evHairline,
                         }}
                       >
                         <Text style={{ flex: 1, color: ink, fontSize: 13, fontWeight: '600' }}>
@@ -6812,7 +7049,7 @@ export default function CommunityHub({
                           style={{
                             width: 88,
                             borderWidth: StyleSheet.hairlineWidth,
-                            borderColor: hairline,
+                            borderColor: evHairline,
                             borderRadius: 10,
                             paddingHorizontal: 10,
                             paddingVertical: 8,
@@ -6848,7 +7085,7 @@ export default function CommunityHub({
                           <Ionicons
                             name={cfg.enabled ? 'checkbox' : 'square-outline'}
                             size={18}
-                            color={cfg.enabled ? accent : muted}
+                            color={cfg.enabled ? evAccent : muted}
                           />
                           <Text style={{ color: ink, fontWeight: '600' }}>{axis.label} axis</Text>
                         </TouchableOpacity>
@@ -6870,17 +7107,17 @@ export default function CommunityHub({
                                     paddingVertical: 5,
                                     borderRadius: 999,
                                     borderWidth: StyleSheet.hairlineWidth,
-                                    borderColor: on ? accent : hairline,
+                                    borderColor: on ? evAccent : evHairline,
                                     backgroundColor: on
                                       ? isDark
-                                        ? 'rgba(56,189,248,0.14)'
-                                        : 'rgba(28,115,180,0.08)'
+                                        ? 'rgba(80,200,120,0.14)'
+                                        : 'rgba(80,200,120,0.08)'
                                       : 'transparent',
                                   }}
                                 >
                                   <Text
                                     style={{
-                                      color: on ? accent : muted,
+                                      color: on ? evAccent : muted,
                                       fontSize: 11,
                                       fontWeight: '700',
                                       textTransform: 'capitalize',
@@ -6908,7 +7145,7 @@ export default function CommunityHub({
                     <Ionicons
                       name={pointsConfigDraft.creative.enabled ? 'checkbox' : 'square-outline'}
                       size={18}
-                      color={pointsConfigDraft.creative.enabled ? accent : muted}
+                      color={pointsConfigDraft.creative.enabled ? evAccent : muted}
                     />
                     <Text style={{ color: ink, fontWeight: '600' }}>
                       Creative axis (you score each entry 0–100 later)
@@ -6931,7 +7168,7 @@ export default function CommunityHub({
                         padding: 10,
                         borderRadius: 12,
                         borderWidth: StyleSheet.hairlineWidth,
-                        borderColor: hairline,
+                        borderColor: evHairline,
                       }}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -6948,7 +7185,7 @@ export default function CommunityHub({
                           <Ionicons
                             name={col.enabled ? 'checkbox' : 'square-outline'}
                             size={18}
-                            color={col.enabled ? accent : muted}
+                            color={col.enabled ? evAccent : muted}
                           />
                         </TouchableOpacity>
                         <TextInput
@@ -6966,7 +7203,7 @@ export default function CommunityHub({
                           style={{
                             flex: 1,
                             borderWidth: StyleSheet.hairlineWidth,
-                            borderColor: hairline,
+                            borderColor: evHairline,
                             borderRadius: 10,
                             paddingHorizontal: 10,
                             paddingVertical: 8,
@@ -7009,7 +7246,7 @@ export default function CommunityHub({
                         style={{
                           flex: 1,
                           borderWidth: StyleSheet.hairlineWidth,
-                          borderColor: hairline,
+                          borderColor: evHairline,
                           borderRadius: 10,
                           paddingHorizontal: 10,
                           paddingVertical: 10,
@@ -7025,7 +7262,7 @@ export default function CommunityHub({
                           paddingHorizontal: 14,
                           paddingVertical: 10,
                           borderRadius: 12,
-                          backgroundColor: accent,
+                          backgroundColor: evAccent,
                         }}
                       >
                         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>Add</Text>
@@ -7040,7 +7277,7 @@ export default function CommunityHub({
                   <TouchableOpacity
                     style={[
                       styles.primaryBtn,
-                      { backgroundColor: accent, opacity: pointsSaving ? 0.6 : 1, marginTop: 4 },
+                      { backgroundColor: evAccent, opacity: pointsSaving ? 0.6 : 1, marginTop: 4 },
                     ]}
                     disabled={pointsSaving}
                     onPress={() => {
@@ -7132,7 +7369,7 @@ export default function CommunityHub({
               </Text>
               {manageEvent?.registrationOpen !== false ? (
                 <TouchableOpacity
-                  style={[styles.manageRow, { borderColor: hairline }]}
+                  style={[styles.manageRow, { borderColor: evHairline }]}
                   onPress={() => {
                     if (!manageEvent) return;
                     confirmDestructive(
@@ -7165,7 +7402,7 @@ export default function CommunityHub({
               ) : null}
               {manageEvent?.competition?.enabled && manageEvent?.competition?.submissionsOpen !== false ? (
                 <TouchableOpacity
-                  style={[styles.manageRow, { borderColor: hairline }]}
+                  style={[styles.manageRow, { borderColor: evHairline }]}
                   onPress={() => {
                     if (!manageEvent) return;
                     confirmDestructive(
@@ -7198,7 +7435,7 @@ export default function CommunityHub({
               ) : null}
               {manageEvent?.status !== 'cancelled' ? (
                 <TouchableOpacity
-                  style={[styles.manageRow, { borderColor: hairline }]}
+                  style={[styles.manageRow, { borderColor: evHairline }]}
                   onPress={() => {
                     if (!manageEvent) return;
                     confirmDestructive(
@@ -7538,6 +7775,21 @@ export default function CommunityHub({
                           onPress: none,
                         };
                       }
+                      const waitingState =
+                        quizStatus?.eventId === detailEv._id &&
+                        (quizStatus.availability.state === 'on_hold' ||
+                          quizStatus.availability.state === 'preparing')
+                          ? quizStatus.availability
+                          : null;
+                      if (submissionGate === 'open' && waitingState) {
+                        return {
+                          label: waitingState.state === 'on_hold' ? 'Quiz on hold' : 'Starting soon',
+                          icon: waitingState.state === 'on_hold' ? 'pause-circle-outline' : 'hourglass-outline',
+                          disabled: true,
+                          hint: waitingState.message,
+                          onPress: none,
+                        };
+                      }
                       if (submissionGate === 'open') {
                         return {
                           label: 'Start Quiz',
@@ -7548,13 +7800,20 @@ export default function CommunityHub({
                         };
                       }
                       return {
-                        label: submissionGate === 'not_started' ? 'Registered' : 'Quiz closed',
+                        label:
+                          submissionGate === 'not_started'
+                            ? 'Registered'
+                            : submissionGate === 'unavailable'
+                              ? 'Waiting for host'
+                              : 'Quiz closed',
                         icon: 'checkmark-circle-outline',
                         disabled: true,
                         hint:
                           submissionGate === 'not_started'
                             ? 'You’re in. The quiz opens at the start time.'
-                            : eventSubmissionGateMessage(submissionGate),
+                            : submissionGate === 'unavailable'
+                              ? "The host hasn't opened this quiz yet. We'll let you know the moment it opens."
+                              : eventSubmissionGateMessage(submissionGate),
                         onPress: none,
                       };
                     }
@@ -7574,7 +7833,7 @@ export default function CommunityHub({
                   if (detailEv.joinRequestPending) {
                     return { label: 'Request pending', icon: 'hourglass-outline', disabled: true, hint: 'Waiting for host approval.', onPress: none };
                   }
-                  if (detailTeamForming || detailEv.myTeam) {
+                  if (regWindowOpen && (detailTeamForming || detailEv.myTeam)) {
                     return { label: 'Team in progress', icon: 'people-outline', disabled: true, hint: 'Finish your team roster in the registration card below.', onPress: none };
                   }
                   if (!regWindowOpen) {
@@ -7582,7 +7841,10 @@ export default function CommunityHub({
                       label: 'Registration closed',
                       icon: 'lock-closed-outline',
                       disabled: true,
-                      hint: 'Registration closes when the event starts.',
+                      hint:
+                        detailEv.myTeam || detailTeamForming
+                          ? 'Your team was not complete before the event started, so it can’t join now.'
+                          : 'Registration closes when the event starts.',
                       onPress: none,
                     };
                   }
@@ -7625,6 +7887,38 @@ export default function CommunityHub({
                       onCta={heroCta.onPress}
                       ctaHint={heroCta.hint}
                     />
+                    {detailEv && readiness?.eventId === detailEv._id ? (
+                      <EventReadinessBanner
+                        issues={readiness.issues}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                        busyCode={readinessBusy}
+                        onAction={(issue) => void handleReadinessAction(detailEv._id, issue)}
+                      />
+                    ) : null}
+                    {detailEv && detailEv.status !== 'cancelled' ? (
+                      <LivePollCard
+                        eventId={detailEv._id}
+                        eventTitle={detailEv.title}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                      />
+                    ) : null}
+                    {detailIsQuiz && quizStatus?.eventId === detailEv?._id ? (
+                      <QuizStatusBanner
+                        status={quizStatus}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                        onAddQuestions={() =>
+                          detailEv && openQuizEditor({ id: detailEv._id, title: detailEv.title })
+                        }
+                        onRelease={() => detailEv && confirmReleaseQuiz(detailEv._id)}
+                        releasing={releasingQuiz}
+                      />
+                    ) : null}
                     <View
                       style={{
                         borderRadius: 22,
@@ -9235,12 +9529,31 @@ export default function CommunityHub({
         eventId={quizEditorEvent?.id ?? null}
         eventTitle={quizEditorEvent?.title}
         onClose={closeQuizEditor}
-        onSaved={(count) => {
+        onSaved={(count, availability) => {
           setManageFeedback({
             type: 'success',
             text: `${count} quiz question${count === 1 ? '' : 's'} saved.`,
           });
           void loadTab();
+          const id = quizEditorEvent?.id;
+          if (id) {
+            void refreshQuizStatus(id);
+            if (availability?.readyToRelease) {
+              // Late upload: the quiz stays on hold until the host explicitly releases it.
+              setTimeout(
+                () =>
+                  Alert.alert(
+                    'Questions saved — release the quiz?',
+                    'Participants are waiting. Release the quiz now to open it for everyone.',
+                    [
+                      { text: 'Not yet', style: 'cancel' },
+                      { text: 'Release quiz', onPress: () => void handleReleaseQuiz(id) },
+                    ]
+                  ),
+                400
+              );
+            }
+          }
         }}
       />
 
@@ -9391,24 +9704,6 @@ const styles = StyleSheet.create({
     gap: 14,
     overflow: 'hidden',
   },
-  wizardStepTrack: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-    paddingHorizontal: 4,
-  },
-  wizardStepDot: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  wizardStepLabel: {
-    fontSize: 11,
-    marginTop: 4,
-    letterSpacing: 0.2,
-  },
   wizardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -9422,8 +9717,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     paddingHorizontal: 16,
-    paddingVertical: 13,
-    borderRadius: 14,
+    paddingVertical: 14,
+    borderRadius: 16,
     borderWidth: StyleSheet.hairlineWidth,
   },
   manageActionGrid: {
@@ -9438,14 +9733,14 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 16,
-    paddingHorizontal: 12,
+    borderRadius: 18,
+    paddingHorizontal: 14,
     paddingVertical: 14,
   },
   manageSectionLabel: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginTop: 8,
   },
@@ -9735,9 +10030,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 13,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 14,
   },
   manageRowText: {
     flex: 1,
@@ -9851,14 +10146,14 @@ const styles = StyleSheet.create({
   },
   formSection: {
     borderWidth: 1,
-    borderRadius: 16,
-    padding: 12,
+    borderRadius: 20,
+    padding: 14,
     marginBottom: 12,
   },
   formSectionTitle: {
-    fontSize: 11,
+    fontSize: 10.5,
     fontWeight: '800',
-    letterSpacing: 0.6,
+    letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginBottom: 10,
   },
@@ -9914,7 +10209,7 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     borderWidth: 1,
-    borderRadius: 14,
+    borderRadius: 16,
     paddingVertical: 10,
     paddingHorizontal: 8,
     alignItems: 'center',
@@ -9967,16 +10262,16 @@ const styles = StyleSheet.create({
   primaryBtn: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 14,
-    paddingVertical: 13,
+    borderRadius: 16,
+    paddingVertical: 14,
     marginTop: 4,
   },
-  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 14 },
+  primaryBtnText: { color: '#fff', fontWeight: '800', fontSize: 15, letterSpacing: -0.1 },
   input: {
     borderWidth: 1,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 11,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     marginBottom: 10,
     fontSize: 14,
   },
@@ -10001,6 +10296,7 @@ const styles = StyleSheet.create({
   },
   modalCard: { borderRadius: 22, padding: 18 },
   modalCardSheet: {
+    borderRadius: 28,
     maxHeight: '88%',
     width: '100%',
     alignSelf: 'center',

@@ -1,7 +1,9 @@
 import React, { memo, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ADMOB, isAdsEnabled } from '../../../constants/admob';
+import { isAdsModuleLinked } from '../../../utils/adsModule';
 import { QUIZ_BANNERS, QUIZ_BANNER_ROTATE_MS, type QuizBanner } from './eventUi';
 
 type Props = {
@@ -10,10 +12,25 @@ type Props = {
 };
 
 /**
+ * Real AdMob banner on iOS and Android builds that include the ads module. Web,
+ * Expo Go and ads-disabled builds keep the placeholder below. The AdMob component
+ * is required lazily: importing the library without the native module linked
+ * throws at load time.
+ */
+const QUIZ_BANNER_UNIT_ID: string =
+  Platform.OS === 'ios' ? ADMOB.ios.quizBanner : Platform.OS === 'android' ? ADMOB.android.quizBanner : '';
+
+const USE_ADMOB_BANNER =
+  (Platform.OS === 'ios' || Platform.OS === 'android') &&
+  isAdsEnabled() &&
+  isAdsModuleLinked() &&
+  !!QUIZ_BANNER_UNIT_ID;
+
+/**
  * Placeholder banner ad slot. Owns its own timer + state so rotating creatives
  * never re-render (or remount) the quiz above it.
  */
-function QuizBannerAds({ banners = QUIZ_BANNERS, intervalMs = QUIZ_BANNER_ROTATE_MS }: Props) {
+function PlaceholderQuizBanner({ banners = QUIZ_BANNERS, intervalMs = QUIZ_BANNER_ROTATE_MS }: Props) {
   const [index, setIndex] = useState(0);
   const fade = useRef(new Animated.Value(1)).current;
   const count = banners.length;
@@ -70,6 +87,18 @@ function QuizBannerAds({ banners = QUIZ_BANNERS, intervalMs = QUIZ_BANNER_ROTATE
       </View>
     </View>
   );
+}
+
+function QuizBannerAds(props: Props) {
+  if (USE_ADMOB_BANNER) {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const QuizAdMobBanner = require('./QuizAdMobBanner').default as React.ComponentType<{
+      unitId?: string;
+      refreshMs?: number;
+    }>;
+    return <QuizAdMobBanner unitId={QUIZ_BANNER_UNIT_ID} refreshMs={props.intervalMs} />;
+  }
+  return <PlaceholderQuizBanner {...props} />;
 }
 
 export default memo(QuizBannerAds);

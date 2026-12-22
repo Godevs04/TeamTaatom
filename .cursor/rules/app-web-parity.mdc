@@ -1,0 +1,15 @@
+---
+description: Every app change must also be applied to the web app (and vice versa) unless the user says otherwise
+alwaysApply: true
+---
+
+# App + web parity (standing instruction)
+
+Whenever the user asks to change, fix, or check something in the **app** (`frontend/`), make the
+matching change in the **web** app (`web/`) in the same task — and the reverse for web-first requests.
+
+- Mirror UI, copy, behavior, validation, and notification/deep-link wording. Keep visual language
+  the same (e.g. emerald event theme, animated icon headers) using web idioms (Tailwind + framer-motion).
+- Native-only concerns (AdMob, screenshot blocking, native pickers) need no web twin; say so in the summary.
+- Run typecheck/lint for **both** `frontend` and `web` on touched files before finishing.
+- In the summary, list what changed on each side, and call out anything intentionally app-only or web-only.

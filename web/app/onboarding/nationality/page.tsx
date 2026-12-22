@@ -9,6 +9,7 @@ import { saveProfileOnboardingPreferences } from "@/lib/api";
 import { ONBOARDING_COUNTRY_SHORTCUTS, ONBOARDING_OTHER_COUNTRY_ID } from "@/lib/onboarding-options";
 import { cn } from "@/lib/utils";
 import { Search } from "lucide-react";
+import { OnboardingSkipHint } from "@/components/onboarding/onboarding-skip-hint";
 
 export default function OnboardingNationalityPage() {
   const router = useRouter();
@@ -36,6 +37,8 @@ export default function OnboardingNationalityPage() {
     }
     setNationality(label);
   };
+
+  const onSkip = () => router.replace("/onboarding/location");
 
   const onContinue = async () => {
     const trimmed = nationality.trim();
@@ -65,8 +68,9 @@ export default function OnboardingNationalityPage() {
       <p className="font-display text-xs font-semibold uppercase tracking-wide text-primary">Step 3 of 6</p>
       <h1 className="mt-2 font-display text-2xl font-semibold text-slate-900">Nationality / country</h1>
       <p className="mt-2 text-sm text-slate-600">
-        Required — search for a country shortcut or type your nationality or country freely.
+        Optional — search for a country shortcut or type your nationality or country freely.
       </p>
+      <OnboardingSkipHint current="nationality" />
 
       <div className="relative mt-6">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
@@ -117,6 +121,9 @@ export default function OnboardingNationalityPage() {
       {validationError ? <p className="mt-3 text-sm text-red-600">{validationError}</p> : null}
 
       <div className="mt-10 flex flex-col gap-3 sm:flex-row sm:justify-end">
+        <Button type="button" variant="ghost" className="rounded-xl font-semibold text-slate-600" disabled={saving} onClick={onSkip}>
+          Skip for now
+        </Button>
         <Button type="button" className="h-12 rounded-xl font-semibold sm:min-w-[140px]" disabled={saving} onClick={onContinue}>
           {saving ? "Saving…" : "Continue"}
         </Button>

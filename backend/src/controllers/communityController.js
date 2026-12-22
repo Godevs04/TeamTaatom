@@ -26,6 +26,22 @@ const {
 const { ownerAdminEntry } = require('../utils/connectGroupAdmins');
 const { generateSignedUrl, generateSignedUrls } = require('../services/mediaService');
 const { uploadObject, buildMediaKey } = require('../services/storage');
+const { resolveQuestionOrder, orderQuestions } = require('../utils/quizQuestionOrder');
+const {
+  snapshotEvent,
+  diffEvent,
+  composeChangeMessage,
+  composeNotification,
+  changeToken,
+} = require('../utils/eventChangeMessages');
+const { appendSystemChatMessage } = require('../utils/adminCommunityModeration');
+const {
+  quizAvailability,
+  canEditQuizQuestions,
+  QUIZ_COPY,
+} = require('../utils/quizAvailability');
+const { eventReadiness, READINESS_COPY } = require('../utils/eventReadiness');
+const { formatWhen } = require('../utils/eventChangeMessages');
 const {
   normalizeEntryQuota,
   ENTRY_MEDIA_KINDS,
@@ -51,6 +67,12 @@ const {
   validateReplaceTeamInvitesPayload,
   resolveMyEventRegistrationFlags,
   isTeamRosterComplete,
+  validateEventTitle,
+  validateEventDescription,
+  validateEventLocation,
+  validateMaxParticipantsInput,
+  validateEventRulesText,
+  validateEventScheduleBounds,
 } = require('../utils/communityLimits');
 
 async function loadPage(pageId) {
@@ -1069,6 +1091,7 @@ async function notifyEventSettingsUpdated({
   title,
   body,
   changeKind,
+  changeToken: token = '',
 }) {
   const unique = [
     ...new Set(
@@ -1092,6 +1115,7 @@ async function notifyEventSettingsUpdated({
       pageName: page?.name || '',
       eventTitle: event.title || '',
       message: body,
+      ...(token ? { changeToken: token } : {}),
     },
     title: title || 'Event settings updated',
     body,
@@ -1104,7 +1128,57 @@ async function notifyEventSettingsUpdated({
       eventTitle: event.title || '',
     },
     dedupeHours: 6,
+    // A new change always notifies; only an identical repeat is suppressed.
+    ...(token ? { extraMatch: { 'metadata.changeToken': token } } : {}),
   });
+}
+
+/**
+ * Tell everyone in the event chats what the host just changed (old → new), and send a matching
+ * in-app + push note for time / venue / name changes. Best-effort: never fails the update.
+ */
+async function announceEventChanges({ event, page, actorUser, before, hasStarted }) {
+  try {
+    const after = snapshotEvent(event);
+    const { lines, kinds } = diffEvent(before, after);
+    const text = composeChangeMessage({
+      title: event.title,
+      lines,
+      kinds,
+      hasStarted,
+      actorName: actorUser?.fullName || actorUser?.username || '',
+    });
+    if (!text) return;
+    await appendSystemChatMessage(event.announcementChatId, text, actorUser._id);
+    await appendSystemChatMessage(event.chatId, text, actorUser._id);
+
+    const note = composeNotification({
+      title: event.title,
+      kinds,
+      lines,
+      before,
+      after,
+      hasStarted,
+    });
+    // Cancel / mode / visibility / registration notifications are already sent by reconcile.
+    if (!note || kinds.includes('cancelled')) return;
+    const chat = event.announcementChatId
+      ? await Chat.findById(event.announcementChatId).select('participants').lean()
+      : null;
+    const recipientIds = (chat?.participants || []).map((p) => String(p?._id || p));
+    await notifyEventSettingsUpdated({
+      event,
+      page,
+      fromUser: actorUser,
+      userIds: recipientIds,
+      title: note.title,
+      body: note.body,
+      changeKind: note.changeKind,
+      changeToken: changeToken(lines),
+    });
+  } catch (err) {
+    logger.warn('announceEventChanges failed:', err?.message);
+  }
 }
 
 /**
@@ -3321,14 +3395,14 @@ const createEvent = async (req, res) => {
     }
 
     const {
-      title,
-      description = '',
+      title: titleRaw,
+      description: descriptionRaw = '',
       startsAt,
       endsAt = null,
       timezone = null,
       location = {},
       coverImage = '',
-      maxParticipants = null,
+      maxParticipants: maxParticipantsRaw = null,
       teamSize = null,
       visibility = 'members',
       participationMode = 'individual',
@@ -3350,9 +3424,23 @@ const createEvent = async (req, res) => {
       idempotencyKeyRaw || req.get('Idempotency-Key')
     );
 
-    if (!title || !startsAt || !endsAt) {
+    if (!titleRaw || !startsAt || !endsAt) {
       return sendError(res, 'VALIDATION_FAILED', 'title, startsAt, and endsAt are required');
     }
+    // Validate free-text + capacity BEFORE any chat rooms are created (no orphan rooms on bad input).
+    const titleCheck = validateEventTitle(titleRaw);
+    if (!titleCheck.ok) return sendError(res, 'VALIDATION_FAILED', titleCheck.error);
+    const descriptionCheck = validateEventDescription(descriptionRaw);
+    if (!descriptionCheck.ok) return sendError(res, 'VALIDATION_FAILED', descriptionCheck.error);
+    const locationCheck = validateEventLocation(location?.address);
+    if (!locationCheck.ok) return sendError(res, 'VALIDATION_FAILED', locationCheck.error);
+    const maxParticipantsCheck = validateMaxParticipantsInput(maxParticipantsRaw);
+    if (!maxParticipantsCheck.ok) {
+      return sendError(res, 'VALIDATION_FAILED', maxParticipantsCheck.error);
+    }
+    const title = titleCheck.value;
+    const description = descriptionCheck.value;
+    const maxParticipants = maxParticipantsCheck.value;
     const startsAtDate = new Date(startsAt);
     const endsAtDate = new Date(endsAt);
     if (Number.isNaN(startsAtDate.getTime()) || Number.isNaN(endsAtDate.getTime())) {
@@ -3361,6 +3449,8 @@ const createEvent = async (req, res) => {
     if (endsAtDate.getTime() <= startsAtDate.getTime()) {
       return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
     }
+    const boundsError = validateEventScheduleBounds(startsAtDate, endsAtDate);
+    if (boundsError) return sendError(res, 'VALIDATION_FAILED', boundsError);
     // Allow a small clock-skew grace; don't create events that are already "started".
     if (startsAtDate.getTime() < Date.now() - 60_000) {
       return sendError(res, 'VALIDATION_FAILED', 'startsAt must be in the future');
@@ -3418,8 +3508,9 @@ const createEvent = async (req, res) => {
     const nextRulesText = nextRulesEnabled
       ? String(rulesText || '').trim().slice(0, 4000)
       : '';
-    if (nextRulesEnabled && !nextRulesText) {
-      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    if (nextRulesEnabled) {
+      const rulesCheck = validateEventRulesText(nextRulesText);
+      if (!rulesCheck.ok) return sendError(res, 'VALIDATION_FAILED', rulesCheck.error);
     }
 
     const ownerId = ownerIdOf(page);
@@ -3445,42 +3536,51 @@ const createEvent = async (req, res) => {
       });
     }
 
-    const eventChat = await createChatRoom({
-      type: 'community_event',
-      title: `${String(title).trim()} · Event`,
-      connectPageId: pageId,
-      participants: hosts,
-      ownerId: req.user._id,
-      relatedType: 'community_event',
-    });
-
-    const announceChat = await createChatRoom({
-      type: 'community_event_announce',
-      title: `${String(title).trim()} · Announcements`,
-      connectPageId: pageId,
-      participants: hosts,
-      ownerId: req.user._id,
-      relatedType: 'community_event',
-    });
+    // The two chat rooms are created before the event (the event stores their ids). If anything
+    // after this point fails, discard them so a failed create never leaves orphan chats behind.
+    let eventChat = null;
+    let announceChat = null;
+    const discardNewChats = () =>
+      Chat.deleteMany({
+        _id: { $in: [eventChat?._id, announceChat?._id].filter(Boolean) },
+      }).catch((e) => logger.warn('createEvent chat cleanup failed:', e?.message));
 
     let event;
     try {
+      eventChat = await createChatRoom({
+        type: 'community_event',
+        title: `${title} · Event`,
+        connectPageId: pageId,
+        participants: hosts,
+        ownerId: req.user._id,
+        relatedType: 'community_event',
+      });
+
+      announceChat = await createChatRoom({
+        type: 'community_event_announce',
+        title: `${title} · Announcements`,
+        connectPageId: pageId,
+        participants: hosts,
+        ownerId: req.user._id,
+        relatedType: 'community_event',
+      });
+
       event = await CommunityEvent.create({
         connectPageId: pageId,
-        title: String(title).trim().slice(0, 120),
-        description: String(description || '').slice(0, 5000),
+        title,
+        description,
         startsAt: startsAtDate,
         endsAt: endsAtDate,
         timezone: normalizeTimeZone(timezone || 'UTC'),
         location: {
-          address: location?.address || '',
+          address: locationCheck.value,
           coordinates: {
             latitude: Number(location?.coordinates?.latitude) || 0,
             longitude: Number(location?.coordinates?.longitude) || 0,
           },
         },
         coverImage: normalizeCoverImageInput(coverImage) || '',
-        maxParticipants: maxParticipants ? Number(maxParticipants) : null,
+        maxParticipants,
         teamSize:
           resolvedParticipationMode === 'individual'
             ? null
@@ -3507,6 +3607,7 @@ const createEvent = async (req, res) => {
         waitlistCount: 0,
       });
     } catch (createErr) {
+      await discardNewChats();
       if (createErr?.code === 11000 && createIdempotencyKey) {
         const raced = await findDuplicateCreateEvent({
           pageId,
@@ -3710,6 +3811,7 @@ const updateEvent = async (req, res) => {
     const previousVisibility = event.visibility;
     const previousRegistrationOpen = event.registrationOpen !== false;
     const previousStatus = event.status;
+    const changeBefore = snapshotEvent(event);
     const originalStartsMs = event.startsAt ? new Date(event.startsAt).getTime() : NaN;
     const originalEndsMs = event.endsAt ? new Date(event.endsAt).getTime() : NaN;
     const eventHasStarted =
@@ -3817,6 +3919,16 @@ const updateEvent = async (req, res) => {
             }
             event[key] = parsed;
           }
+        } else if (key === 'title') {
+          const titleCheck = validateEventTitle(req.body.title);
+          if (!titleCheck.ok) return sendError(res, 'VALIDATION_FAILED', titleCheck.error);
+          event.title = titleCheck.value;
+        } else if (key === 'description') {
+          const descriptionCheck = validateEventDescription(req.body.description);
+          if (!descriptionCheck.ok) {
+            return sendError(res, 'VALIDATION_FAILED', descriptionCheck.error);
+          }
+          event.description = descriptionCheck.value;
         } else if (key === 'timezone') {
           event.timezone = normalizeTimeZone(req.body.timezone || event.timezone || 'UTC');
         } else if (key === 'allowedEntryMedia') {
@@ -3838,9 +3950,17 @@ const updateEvent = async (req, res) => {
           }
           event[key] = req.body[key] || undefined;
         } else if (key === 'maxParticipants') {
-          event.maxParticipants = req.body.maxParticipants
-            ? Number(req.body.maxParticipants)
-            : null;
+          const maxCheck = validateMaxParticipantsInput(req.body.maxParticipants);
+          if (!maxCheck.ok) return sendError(res, 'VALIDATION_FAILED', maxCheck.error);
+          const registered = event.participantCount || 0;
+          if (maxCheck.value != null && maxCheck.value < registered) {
+            return sendError(
+              res,
+              'VALIDATION_FAILED',
+              `Max participants can’t be lower than the ${registered} already registered`
+            );
+          }
+          event.maxParticipants = maxCheck.value;
         } else if (key === 'teamSize') {
           event.teamSize = req.body.teamSize ? Number(req.body.teamSize) : null;
         } else if (key === 'coverImage') {
@@ -3861,7 +3981,11 @@ const updateEvent = async (req, res) => {
         }
       }
     }
-    if (req.body.location) event.location = req.body.location;
+    if (req.body.location) {
+      const locationCheck = validateEventLocation(req.body.location?.address);
+      if (!locationCheck.ok) return sendError(res, 'VALIDATION_FAILED', locationCheck.error);
+      event.location = { ...req.body.location, address: locationCheck.value };
+    }
 
     if (
       req.body.prizesEnabled !== undefined ||
@@ -3905,8 +4029,14 @@ const updateEvent = async (req, res) => {
       event.teamSize = 2;
     }
 
-    if (event.rulesEnabled && !String(event.rulesText || '').trim()) {
-      return sendError(res, 'VALIDATION_FAILED', 'Rules text is required when rules are enabled');
+    // Only re-validate rules when the host touched them, so unrelated updates (cancel, close
+    // registration…) on events saved before this validation existed are never blocked.
+    if (
+      event.rulesEnabled &&
+      (req.body.rulesEnabled !== undefined || req.body.rulesText !== undefined)
+    ) {
+      const rulesCheck = validateEventRulesText(event.rulesText);
+      if (!rulesCheck.ok) return sendError(res, 'VALIDATION_FAILED', rulesCheck.error);
     }
     if (!event.rulesEnabled) {
       event.rulesText = event.rulesText || '';
@@ -3917,6 +4047,10 @@ const updateEvent = async (req, res) => {
     }
     if (new Date(event.endsAt).getTime() <= new Date(event.startsAt).getTime()) {
       return sendError(res, 'VALIDATION_FAILED', 'endsAt must be after startsAt');
+    }
+    if (!eventHasStarted && (req.body.startsAt !== undefined || req.body.endsAt !== undefined)) {
+      const boundsError = validateEventScheduleBounds(event.startsAt, event.endsAt);
+      if (boundsError) return sendError(res, 'VALIDATION_FAILED', boundsError);
     }
 
     const teamCapacityError = validateTeamCapacity({
@@ -4007,6 +4141,14 @@ const updateEvent = async (req, res) => {
     } catch (reconcileErr) {
       logger.warn('reconcileEventParticipationChange failed:', reconcileErr?.message);
     }
+
+    await announceEventChanges({
+      event,
+      page,
+      actorUser: req.user,
+      before: changeBefore,
+      hasStarted: eventHasStarted,
+    });
 
     return sendSuccess(res, 200, 'Event updated', {
       event: await withResolvedEventMedia(serializeEvent(event)),
@@ -5364,6 +5506,7 @@ const upsertCompetition = async (req, res) => {
     const wasFrozen = !!competition?.frozen;
     const previousSubmissionsOpen = competition ? competition.submissionsOpen !== false : true;
     const previousEnabled = competition ? !!competition.enabled : false;
+    const competitionExistedBefore = !!competition;
 
     const mediaPreviewInput = hasField('allowedMedia')
       ? body.allowedMedia
@@ -5668,6 +5811,26 @@ const upsertCompetition = async (req, res) => {
           competitionDisabled,
           notifiedUserIds: [...notifyIds],
         };
+      }
+      // Scoring switched back ON after the event had begun: people who hit "not available" can go.
+      const reenabled =
+        competitionExistedBefore &&
+        !previousEnabled &&
+        nextEnabled &&
+        new Date(event.startsAt).getTime() <= Date.now();
+      if (reenabled) {
+        const ids = await activeRegistrantIds(eventId);
+        if (ids.length) {
+          await notifyEventSettingsUpdated({
+            event,
+            page,
+            fromUser: req.user,
+            userIds: ids,
+            title: 'Entries are open',
+            body: `${event.title || 'The event'} is now open for entries. You can take part now.`,
+            changeKind: 'competition_enabled',
+          });
+        }
       }
     } catch (reconcileErr) {
       logger.warn('competition settings notify failed:', reconcileErr?.message);
@@ -6629,8 +6792,13 @@ const uploadQuizImage = async (req, res) => {
     if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can upload quiz images');
     }
-    if (new Date(event.startsAt).getTime() <= Date.now()) {
-      return sendError(res, 'VALIDATION_FAILED', 'Cannot edit questions after the event has started');
+    const existingCount = await CommunityEventQuizQuestion.countDocuments({ eventId });
+    if (!canEditQuizQuestions(event, existingCount)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'Cannot edit questions once the quiz is live. Questions can only be changed before the start, or while the quiz is on hold.'
+      );
     }
     const file = req.file;
     if (!file) {
@@ -6674,11 +6842,12 @@ const listQuizQuestions = async (req, res) => {
         mapQuizQuestion(q, { includeCorrectKey: !!isHost, includeImageKey: !!isHost })
       )
     );
-    const beforeStart = new Date(event.startsAt).getTime() > Date.now();
+    const editable = canEditQuizQuestions(event, questions.length);
     return sendSuccess(res, 200, 'Quiz questions', {
       questions: mapped,
-      canEdit: !!isHost && beforeStart,
-      canEditCorrectAnswers: !!isHost && beforeStart,
+      canEdit: !!isHost && editable,
+      canEditCorrectAnswers: !!isHost && editable,
+      availability: isHost ? describeQuizAvailability(event, questions.length) : undefined,
     });
   } catch (error) {
     logger.error('listQuizQuestions error:', error);
@@ -6699,8 +6868,13 @@ const upsertQuizQuestions = async (req, res) => {
     if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
       return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can edit quiz questions');
     }
-    if (new Date(event.startsAt).getTime() <= Date.now()) {
-      return sendError(res, 'VALIDATION_FAILED', 'Cannot edit questions after the event has started');
+    const priorCount = await CommunityEventQuizQuestion.countDocuments({ eventId });
+    if (!canEditQuizQuestions(event, priorCount)) {
+      return sendError(
+        res,
+        'VALIDATION_FAILED',
+        'Cannot edit questions once the quiz is live. Questions can only be changed before the start, or while the quiz is on hold.'
+      );
     }
     const raw = Array.isArray(req.body?.questions) ? req.body.questions : [];
     if (!raw.length) {
@@ -6789,8 +6963,14 @@ const upsertQuizQuestions = async (req, res) => {
       competition.allowedMedia = ['quiz'];
       await competition.save();
     }
+    // Track readiness: first save stamps the time (decides auto-live vs. needs a manual release).
+    event.quizQuestionCount = saved.length;
+    if (!event.quizFirstQuestionsAt) event.quizFirstQuestionsAt = new Date();
+    await event.save();
+    const availability = describeQuizAvailability(event, saved.length);
     return sendSuccess(res, 200, 'Quiz questions saved', {
       count: saved.length,
+      availability,
       questions: await Promise.all(
         saved.map((q, i) =>
           mapQuizQuestion({ ...q, order: i }, { includeCorrectKey: true, includeImageKey: true })
@@ -6800,6 +6980,178 @@ const upsertQuizQuestions = async (req, res) => {
   } catch (error) {
     logger.error('upsertQuizQuestions error:', error);
     return sendError(res, 'SERVER_ERROR', 'Failed to save quiz questions');
+  }
+};
+
+/** Availability + the copy clients show (shared by status, list and save responses). */
+function describeQuizAvailability(event, questionCount, now = Date.now()) {
+  const a = quizAvailability(event, questionCount, now);
+  const message =
+    a.state === 'preparing'
+      ? QUIZ_COPY.preparing
+      : a.state === 'on_hold'
+        ? a.readyToRelease
+          ? QUIZ_COPY.onHoldReadyParticipant
+          : QUIZ_COPY.onHoldParticipant
+        : a.state === 'scheduled'
+          ? QUIZ_COPY.scheduled
+          : '';
+  return {
+    state: a.state,
+    questionCount,
+    hasQuestions: a.hasQuestions,
+    readyToRelease: a.readyToRelease,
+    graceEndsAt: a.graceEndsAt ? new Date(a.graceEndsAt).toISOString() : null,
+    releasedAt: event.quizReleasedAt || null,
+    extendedMs: event.quizHoldExtendedMs || 0,
+    message,
+  };
+}
+
+/** Anyone: is the quiz open? Hosts also learn what they need to do. */
+const getQuizStatus = async (req, res) => {
+  try {
+    const event = await CommunityEvent.findById(req.params.eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!isQuizOnlyMedia(event.allowedEntryMedia)) {
+      return sendError(res, 'VALIDATION_FAILED', 'This event is not a quiz event');
+    }
+    const count = await CommunityEventQuizQuestion.countDocuments({ eventId: event._id });
+    const page = await loadPage(event.connectPageId);
+    const isHost = !!page && (canManageCommunity(page, req.user._id) || isEventHost(event, req.user._id));
+    const availability = describeQuizAvailability(event, count);
+    const hostAction = !isHost
+      ? null
+      : availability.state === 'on_hold' && !availability.hasQuestions
+        ? 'upload_questions'
+        : availability.state === 'on_hold' && availability.readyToRelease
+          ? 'release'
+          : availability.state === 'preparing' || (availability.state === 'scheduled' && !availability.hasQuestions)
+            ? 'upload_questions'
+            : null;
+    return sendSuccess(res, 200, 'Quiz status', {
+      availability,
+      isHost,
+      hostAction,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+    });
+  } catch (error) {
+    logger.error('getQuizStatus error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load quiz status');
+  }
+};
+
+/** Host only: setup problems that would leave participants stuck (scoring off, nobody joined). */
+const getEventReadiness = async (req, res) => {
+  try {
+    const event = await CommunityEvent.findById(req.params.eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    const page = await loadPage(event.connectPageId);
+    const isHost = !!page && (canManageCommunity(page, req.user._id) || isEventHost(event, req.user._id));
+    if (!isHost) return sendSuccess(res, 200, 'Event readiness', { isHost: false, issues: [] });
+    const [competition, registrationCount] = await Promise.all([
+      CommunityEventCompetition.findOne({ eventId: event._id }).lean(),
+      CommunityEventRegistration.countDocuments({ eventId: event._id, status: 'active' }),
+    ]);
+    const issues = eventReadiness({
+      event,
+      competition,
+      registrationCount,
+      isQuiz: isQuizOnlyMedia(event.allowedEntryMedia),
+    });
+    return sendSuccess(res, 200, 'Event readiness', { isHost: true, issues });
+  } catch (error) {
+    logger.error('getEventReadiness error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to load event readiness');
+  }
+};
+
+/** Everyone who registered (individuals + team members) — used for quiz open / hold notices. */
+async function activeRegistrantIds(eventId) {
+  const regs = await CommunityEventRegistration.find({
+    eventId,
+    status: 'active',
+    userId: { $ne: null },
+  })
+    .select('userId')
+    .lean();
+  return [...new Set(regs.map((r) => String(r.userId?._id || r.userId)).filter(Boolean))];
+}
+
+/**
+ * Host: open a held quiz. Extends the end time by the delay so no participant loses time,
+ * tells the chats, and notifies every registrant.
+ */
+const releaseQuiz = async (req, res) => {
+  try {
+    const event = await CommunityEvent.findById(req.params.eventId);
+    if (!event) return sendError(res, 'RESOURCE_NOT_FOUND', 'Event not found');
+    if (!isQuizOnlyMedia(event.allowedEntryMedia)) {
+      return sendError(res, 'VALIDATION_FAILED', 'This event is not a quiz event');
+    }
+    const page = await loadPage(event.connectPageId);
+    if (!page || (!canManageCommunity(page, req.user._id) && !isEventHost(event, req.user._id))) {
+      return sendError(res, 'BUSINESS_INSUFFICIENT_PERMISSIONS', 'Only hosts can release the quiz');
+    }
+    if (event.status === 'cancelled') {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'This event was cancelled');
+    }
+    const count = await CommunityEventQuizQuestion.countDocuments({ eventId: event._id });
+    const current = quizAvailability(event, count);
+    if (current.state === 'live') {
+      return sendSuccess(res, 200, 'Quiz is already live', {
+        availability: describeQuizAvailability(event, count),
+      });
+    }
+    if (!current.hasQuestions) {
+      return sendError(res, 'VALIDATION_FAILED', 'Add the quiz questions before releasing the quiz');
+    }
+    if (current.state !== 'on_hold') {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', 'The quiz is not on hold');
+    }
+
+    const now = Date.now();
+    const startMs = new Date(event.startsAt).getTime();
+    const delayMs = Math.max(0, now - startMs);
+    event.quizReleasedAt = new Date(now);
+    event.quizHoldExtendedMs = delayMs;
+    if (event.endsAt) {
+      event.endsAt = new Date(new Date(event.endsAt).getTime() + delayMs);
+    }
+    await event.save();
+    // Competition overlay windows follow the event again.
+    await CommunityEventCompetition.updateOne(
+      { eventId: event._id },
+      { $set: { startsAt: null, endsAt: null } }
+    ).catch(() => null);
+
+    const endLabel = formatWhen(new Date(event.endsAt).getTime(), event.timezone);
+    const chatText = `Quiz is open · ${event.title}\nEnds: ${endLabel} (extended by the delay, so no time is lost)\nGood luck!`;
+    await appendSystemChatMessage(event.announcementChatId, chatText, req.user._id);
+    await appendSystemChatMessage(event.chatId, chatText, req.user._id);
+    try {
+      await notifyEventSettingsUpdated({
+        event,
+        page,
+        fromUser: req.user,
+        userIds: await activeRegistrantIds(event._id),
+        title: 'Quiz is now open',
+        body: `${event.title}: the host released the quiz. You have until ${endLabel}.`,
+        changeKind: 'quiz_released',
+        changeToken: String(now),
+      });
+    } catch (notifyErr) {
+      logger.warn('releaseQuiz notify failed:', notifyErr?.message);
+    }
+    return sendSuccess(res, 200, 'Quiz released', {
+      availability: describeQuizAvailability(event, count),
+      endsAt: event.endsAt,
+      extendedMs: delayMs,
+    });
+  } catch (error) {
+    logger.error('releaseQuiz error:', error);
+    return sendError(res, 'SERVER_ERROR', 'Failed to release quiz');
   }
 };
 
@@ -6818,8 +7170,28 @@ const startQuizAttempt = async (req, res) => {
     if (!Number.isFinite(start) || now < start) {
       return sendError(res, 'VALIDATION_FAILED', 'Quiz is not open yet');
     }
+    const questions = await CommunityEventQuizQuestion.find({ eventId })
+      .sort({ order: 1, createdAt: 1 })
+      .lean();
+    // Hold check comes BEFORE the window check: a held quiz is not "ended", it is waiting.
+    const availability = quizAvailability(event, questions.length, now);
+    if (availability.state === 'preparing') {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', QUIZ_COPY.preparing);
+    }
+    if (availability.state === 'on_hold') {
+      return sendError(
+        res,
+        'BUSINESS_INVALID_OPERATION',
+        availability.readyToRelease ? QUIZ_COPY.onHoldReadyParticipant : QUIZ_COPY.onHoldParticipant
+      );
+    }
     if (end != null && now > end) {
       return sendError(res, 'VALIDATION_FAILED', 'Quiz window has ended');
+    }
+    // Host turned scoring off: results would be lost, so wait rather than let people play for nothing.
+    const quizCompetition = await CommunityEventCompetition.findOne({ eventId }).select('enabled').lean();
+    if (quizCompetition && quizCompetition.enabled === false) {
+      return sendError(res, 'BUSINESS_INVALID_OPERATION', READINESS_COPY.participantWaiting);
     }
     const reg = await CommunityEventRegistration.findOne({
       eventId,
@@ -6829,9 +7201,6 @@ const startQuizAttempt = async (req, res) => {
     if (!reg) {
       return sendError(res, 'BUSINESS_RULE_VIOLATION', 'Register for the event before taking the quiz');
     }
-    const questions = await CommunityEventQuizQuestion.find({ eventId })
-      .sort({ order: 1, createdAt: 1 })
-      .lean();
     if (!questions.length) {
       return sendError(res, 'VALIDATION_FAILED', 'Quiz questions are not ready yet');
     }
@@ -6861,9 +7230,21 @@ const startQuizAttempt = async (req, res) => {
         status: 'in_progress',
         startedAt: new Date(),
         totalQuestions: questions.length,
+        questionOrder: resolveQuestionOrder(questions.map((q) => q._id), []),
         answers: [],
       });
+    } else {
+      const nextOrder = resolveQuestionOrder(
+        questions.map((q) => q._id),
+        attempt.questionOrder || []
+      );
+      const savedOrder = (attempt.questionOrder || []).map((id) => String(id));
+      if (savedOrder.join(',') !== nextOrder.join(',')) {
+        attempt.questionOrder = nextOrder;
+        await attempt.save();
+      }
     }
+    const orderedQuestions = orderQuestions(questions, attempt.questionOrder || []);
     return sendSuccess(res, 200, 'Quiz started', {
       attempt: {
         _id: attempt._id,
@@ -6871,7 +7252,9 @@ const startQuizAttempt = async (req, res) => {
         startedAt: attempt.startedAt,
         answeredCount: (attempt.answers || []).length,
       },
-      questions: await Promise.all(questions.map((q) => mapQuizQuestion(q))),
+      questions: await Promise.all(
+        orderedQuestions.map((q, index) => mapQuizQuestion({ ...q, order: index }))
+      ),
       hint: 'You can start and finish anytime between the event start and end time.',
     });
   } catch (error) {
@@ -7058,6 +7441,9 @@ module.exports = {
   publishCompetitionShowcase,
   getCompetitionShowcase,
   listQuizQuestions,
+  getQuizStatus,
+  getEventReadiness,
+  releaseQuiz,
   uploadQuizImage,
   upsertQuizQuestions,
   startQuizAttempt,
