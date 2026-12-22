@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   BackHandler,
-  Image,
   Platform,
   ScrollView,
   StyleSheet,
@@ -19,16 +18,19 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   getCommunityEvent,
+  getQuizStatus,
   startQuizAttempt,
   submitQuizAttempt,
   type CommunityEvent,
   type QuizAttemptSummary,
+  type QuizAvailability,
   type QuizQuestion,
 } from '../../../../services/community';
 import { connectEventPath } from '../../../../utils/connectRoutes';
 import { optimizeMediaUrl } from '../../../../utils/optimizeMediaUrl';
 import QuizBannerAds from '../../../../components/connect/event/QuizBannerAds';
 import QuizImageZoomModal from '../../../../components/connect/event/QuizImageZoomModal';
+import QuizQuestionImage from '../../../../components/connect/event/QuizQuestionImage';
 import { EVENT_DARK as C, formatDurationMs } from '../../../../components/connect/event/eventUi';
 
 /** Submit slightly before endsAt — the server rejects submissions after the window closes. */
@@ -94,7 +96,7 @@ const RemainingTimer = memo(function RemainingTimer({
   );
 });
 
-type Phase = 'loading' | 'error' | 'running' | 'submitting' | 'done';
+type Phase = 'loading' | 'error' | 'waiting' | 'running' | 'submitting' | 'done';
 
 export default function ConnectEventQuizScreen() {
   const router = useRouter();
@@ -105,6 +107,8 @@ export default function ConnectEventQuizScreen() {
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState<string | null>(null);
+  /** Quiz exists but is not open yet (starting soon / on hold). */
+  const [waiting, setWaiting] = useState<QuizAvailability | null>(null);
   const [event, setEvent] = useState<CommunityEvent | null>(null);
   const [attempt, setAttempt] = useState<QuizAttemptSummary | null>(null);
   const [questions, setQuestions] = useState<QuizQuestion[]>([]);
@@ -133,6 +137,7 @@ export default function ConnectEventQuizScreen() {
     }
     setPhase('loading');
     setError(null);
+    setWaiting(null);
     setReviewing(false);
     try {
       const [evRes, startRes] = await Promise.all([
@@ -169,10 +174,37 @@ export default function ConnectEventQuizScreen() {
       }
       setPhase('running');
     } catch (e: any) {
+      // Not an error: the quiz may simply be starting soon or on hold. Ask the server which.
+      try {
+        const status = await getQuizStatus(eventId);
+        const a = status.availability;
+        if (a.state === 'preparing' || a.state === 'on_hold') {
+          setWaiting(a);
+          setPhase('waiting');
+          return;
+        }
+      } catch {
+        /* fall through to the generic error */
+      }
       setError(typeof e?.message === 'string' ? e.message : 'Could not start the quiz');
       setPhase('error');
     }
   }, [eventId]);
+
+  // While waiting for the host, re-check quietly and open the quiz the moment it is released.
+  useEffect(() => {
+    if (phase !== 'waiting') return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const status = await getQuizStatus(eventId);
+        if (status.availability.state === 'live') void load();
+        else setWaiting(status.availability);
+      } catch {
+        /* keep waiting */
+      }
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [phase, eventId, load]);
 
   useEffect(() => {
     void load();
@@ -331,6 +363,39 @@ export default function ConnectEventQuizScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={C.green} />
           <Text style={styles.muted}>Getting your questions ready…</Text>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
+  if (phase === 'waiting') {
+    const held = waiting?.state === 'on_hold';
+    return (
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        {header}
+        <View style={styles.center}>
+          <View style={styles.msgCard}>
+            <Ionicons
+              name={held ? 'pause-circle-outline' : 'hourglass-outline'}
+              size={38}
+              color={C.gold}
+            />
+            <Text style={styles.msgTitle}>{held ? 'Quiz on hold' : 'Quiz starting soon'}</Text>
+            <Text style={styles.msgBody}>
+              {waiting?.message ||
+                'The host is getting the quiz ready. This page opens it automatically.'}
+            </Text>
+            <Text style={[styles.msgBody, { fontSize: 12 }]}>
+              Keep this page open — we check every few seconds and will open the quiz the moment it
+              is released.
+            </Text>
+            <TouchableOpacity style={styles.primary} onPress={() => void load()}>
+              <Text style={styles.primaryText}>Check again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => router.back()} style={{ marginTop: 12 }}>
+              <Text style={{ color: C.green, fontWeight: '700' }}>Go back</Text>
+            </TouchableOpacity>
+          </View>
         </View>
       </SafeAreaView>
     );
@@ -541,10 +606,10 @@ export default function ConnectEventQuizScreen() {
             accessibilityRole="imagebutton"
             accessibilityLabel="Zoom question image"
           >
-            <Image
-              source={{ uri: optimizeMediaUrl(imageUri, { width: 900, height: 520 }) }}
+            <QuizQuestionImage
+              uri={optimizeMediaUrl(imageUri, { width: 1200 })}
               style={styles.image}
-              resizeMode="contain"
+              backgroundColor="#0B2A28"
             />
             <View style={styles.zoomChip}>
               <Ionicons name="expand-outline" size={14} color="#fff" />
@@ -737,7 +802,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.1)',
   },
   fill: { height: '100%', borderRadius: 4 },
-  image: { width: '100%', height: 210, borderRadius: 18, backgroundColor: '#0B2A28' },
+  image: { width: '100%', borderRadius: 18 },
   zoomChip: {
     position: 'absolute',
     right: 10,

@@ -61,6 +61,9 @@ import {
   leaveEventTeam,
   createGroupChat,
   getCommunityEvent,
+  getQuizStatus,
+  getEventReadiness,
+  releaseQuiz,
   getCompetitionEntries,
   getCompetitionLeaderboard,
   getCompetitionShowcase,
@@ -87,6 +90,7 @@ import {
   updateCommunityEvent,
   upsertEventCompetition,
   type AllowedEntryMedia,
+  type EventReadinessIssue,
   type CommunityEvent,
   type CommunityGroupChat,
   type CommunityJoinRequest,
@@ -116,6 +120,11 @@ import { PrizeRulesEditor } from "./event/prize-rules-editor";
 import { EntryWindowChips, QuizScoringCard } from "./event/quiz-scoring-card";
 import { EventCreateHero, EventPanelHeader, EventWizardSteps } from "./event/event-sheet-header";
 import { QuizQuestionEditor } from "./event/quiz-question-editor";
+import { QuizStatusBanner, type QuizStatusInfo } from "./event/quiz-status-banner";
+import { EventReadinessBanner } from "./event/event-readiness-banner";
+import { LivePollCard } from "./event/live-poll-card";
+import { UnreadBadge } from "./event/unread-badge";
+import { useRoomUnread } from "@/hooks/use-room-unread";
 import { isQuizEventLike, resolvePrizePlaces } from "./event/event-ui";
 import { connectUploadContentImage } from "../../lib/connect-api";
 import { searchUsers } from "../../lib/api";
@@ -732,6 +741,9 @@ export function CommunityHub({
   const [manageEventId, setManageEventId] = React.useState<string | null>(null);
   const [groupChats, setGroupChats] = React.useState<CommunityGroupChat[]>([]);
   const [events, setEvents] = React.useState<CommunityEvent[]>([]);
+  const roomUnread = useRoomUnread(
+    events.flatMap((e) => [e.chatId, e.announcementChatId, e.myTeam?.chatId].filter(Boolean) as string[])
+  );
   const [eventScope, setEventScope] = React.useState<EventListScope>("active");
   const [members, setMembers] = React.useState<CommunityMember[]>([]);
   const [q, setQ] = React.useState("");
@@ -1552,6 +1564,176 @@ export function CommunityHub({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, initialEventId, tab, loading, entriesScreen, pageId]);
 
+  // --- Quiz readiness (starting soon / on hold / live) for the open detail or manage screen ---
+  const [quizStatus, setQuizStatus] = React.useState<(QuizStatusInfo & { eventId: string }) | null>(null);
+  const [releasingQuiz, setReleasingQuiz] = React.useState(false);
+  const quizAlertedRef = React.useRef<Set<string>>(new Set());
+  const detailQuizEventId = React.useMemo(() => {
+    if (!entriesScreen || !activeEventId) return null;
+    const ev = events.find((e) => e._id === activeEventId);
+    if (!ev) return null;
+    return isQuizMedia(normalizeAllowedMedia(ev.allowedEntryMedia || ev.competition?.allowedMedia))
+      ? activeEventId
+      : null;
+  }, [entriesScreen, activeEventId, events]);
+  const manageQuizEventId = React.useMemo(() => {
+    if (!manageEventId) return null;
+    const ev = events.find((e) => e._id === manageEventId);
+    if (!ev) return null;
+    return isQuizMedia(normalizeAllowedMedia(ev.allowedEntryMedia || ev.competition?.allowedMedia))
+      ? manageEventId
+      : null;
+  }, [manageEventId, events]);
+  const quizTargetId: string | null = manageQuizEventId || detailQuizEventId;
+
+  const refreshQuizStatus = React.useCallback(async (id: string) => {
+    try {
+      const r = await getQuizStatus(id);
+      const next = { eventId: id, availability: r.availability, isHost: r.isHost, hostAction: r.hostAction };
+      setQuizStatus(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // --- Host-only setup gaps (scoring off, nobody joined) for the open detail / manage screen ---
+  const [readiness, setReadiness] = React.useState<{ eventId: string; issues: EventReadinessIssue[] } | null>(null);
+  const [readinessBusy, setReadinessBusy] = React.useState<string | null>(null);
+  const readinessTargetId: string | null = manageEventId || (entriesScreen ? activeEventId : null);
+  const refreshReadiness = React.useCallback(async (id: string) => {
+    try {
+      const r = await getEventReadiness(id);
+      setReadiness({ eventId: id, issues: r.isHost ? r.issues || [] : [] });
+    } catch {
+      setReadiness(null);
+    }
+  }, []);
+  React.useEffect(() => {
+    if (!readinessTargetId) {
+      setReadiness(null);
+      return undefined;
+    }
+    void refreshReadiness(readinessTargetId);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void refreshReadiness(readinessTargetId);
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [readinessTargetId, refreshReadiness]);
+
+  const handleReadinessAction = async (eventId: string, issue: EventReadinessIssue) => {
+    if (issue.action !== "start_competition" || readinessBusy) return;
+    const ev = eventsRef.current.find((e) => e._id === eventId);
+    const media = normalizeAllowedMedia(ev?.allowedEntryMedia || ev?.competition?.allowedMedia);
+    const quizOnly = isQuizMedia(media);
+    // Non-quiz events with no scoring yet: the host must choose how entries are ranked.
+    if (!ev?.competition && !quizOnly) {
+      setManageEventId(eventId);
+      return;
+    }
+    setReadinessBusy(issue.code);
+    try {
+      await upsertEventCompetition(
+        eventId,
+        ev?.competition
+          ? { enabled: true, submissionsOpen: true }
+          : {
+              enabled: true,
+              scoringSystem: "quiz",
+              rankBy: "likes",
+              rankMode: "engagement",
+              judgeScoreMode: "scale_1_10",
+              judgeWeight: 50,
+              allowedMedia: media,
+              submissionsOpen: true,
+              rulesText: "Quiz · each correct answer = 1 point. Ties broken by fastest completion time.",
+            }
+      );
+      toast.success("Scoring is on — members can take part now.");
+      await load();
+      await refreshReadiness(eventId);
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setReadinessBusy(null);
+    }
+  };
+
+  const handleReleaseQuiz = async (id: string) => {
+    if (releasingQuiz) return;
+    setReleasingQuiz(true);
+    try {
+      const res = await releaseQuiz(id);
+      const mins = res?.extendedMs ? Math.max(1, Math.round(res.extendedMs / 60000)) : 0;
+      toast.success(
+        mins
+          ? `Quiz released — participants were notified. The end time moved out by ${mins} min.`
+          : "Quiz released — participants were notified."
+      );
+      await refreshQuizStatus(id);
+      void load();
+    } catch (e) {
+      toast.error(getFriendlyErrorMessage(e));
+    } finally {
+      setReleasingQuiz(false);
+    }
+  };
+
+  const confirmReleaseQuiz = async (id: string) => {
+    const ok = await confirm({
+      title: "Release the quiz?",
+      description:
+        "Everyone registered is notified right away and can start. The end time moves out by the time the quiz was on hold, so nobody loses time.",
+      confirmText: "Release quiz",
+      cancelText: "Not yet",
+    });
+    if (ok) await handleReleaseQuiz(id);
+  };
+
+  const openQuizEditorFor = (id: string) => {
+    const ev = eventsRef.current.find((e) => e._id === id);
+    setQuizEditorEvent({ id, title: ev?.title || "Quiz" });
+  };
+
+  // Keep the status fresh while a quiz event is open, and nudge the host ONCE per state.
+  React.useEffect(() => {
+    if (!quizTargetId) {
+      setQuizStatus(null);
+      return undefined;
+    }
+    let alive = true;
+    const check = async (announce: boolean) => {
+      const r = await refreshQuizStatus(quizTargetId);
+      if (!alive || !r || !announce || !r.isHost || !r.hostAction) return;
+      const key = `${quizTargetId}:${r.hostAction}:${r.availability.state}`;
+      if (quizAlertedRef.current.has(key)) return;
+      quizAlertedRef.current.add(key);
+      const releaseNow = r.hostAction === "release";
+      const ok = await confirm({
+        title: releaseNow ? "Quiz is waiting for you" : "Quiz questions missing",
+        description: releaseNow
+          ? "Your questions are saved, but participants are waiting. Release the quiz to open it for everyone."
+          : r.availability.state === "scheduled"
+            ? "This quiz has no questions yet. Add them before the start time so participants can begin on time."
+            : "This quiz has started without questions, so participants are waiting. Add them now — the end time moves out by the delay so nobody loses time.",
+        confirmText: releaseNow ? "Release quiz" : "Add questions",
+        cancelText: "Later",
+      });
+      if (!ok || !alive) return;
+      if (releaseNow) void handleReleaseQuiz(quizTargetId);
+      else openQuizEditorFor(quizTargetId);
+    };
+    void check(true);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void check(false);
+    }, 30000);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizTargetId, refreshQuizStatus]);
+
   if (!enabled) return null;
 
   const manageEvent = manageEventId ? events.find((e) => e._id === manageEventId) : undefined;
@@ -1624,6 +1806,7 @@ export function CommunityHub({
     manageEvent?.allowedEntryMedia || manageEvent?.competition?.allowedMedia
   );
   const manageQuiz = isQuizMedia(manageAllowedMedia);
+
   const manageOthersOnly = isOthersOnlyMedia(manageAllowedMedia);
 
   const tabs: { key: Tab; label: string; icon: React.ReactNode }[] = eventsFocus
@@ -2044,6 +2227,13 @@ export function CommunityHub({
                   current={createEventStep}
                   onPressStep={(idx) => goToEventStep(idx as EventFormStep)}
                 />
+                {editingEventId ? (
+                  <p className="mb-3 text-[11px] leading-relaxed text-slate-500 dark:text-zinc-400">
+                    {editAfterStartLocked
+                      ? "The event has started. Changes you save are announced in the event chat so everyone stays informed."
+                      : "When you save, everyone in the event chat gets a message listing what changed (time, venue, rules…)."}
+                  </p>
+                ) : null}
                 {eventFormError ? (
                   <div
                     role="alert"
@@ -3976,18 +4166,38 @@ export function CommunityHub({
                         {ev.chatId && (ev.isRegistered || teamReady || ev.canManage) ? (
                           <Link
                             href={`/chat/room/${ev.chatId}`}
-                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            onClick={() => roomUnread.clear(String(ev.chatId))}
+                            aria-label={roomUnread.counts[String(ev.chatId)] ? `Chat, ${roomUnread.counts[String(ev.chatId)]} unread` : undefined}
+                            className={cn(
+                              "flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs transition hover:bg-white dark:hover:bg-zinc-900",
+                              roomUnread.counts[String(ev.chatId)]
+                                ? "font-bold text-slate-900 dark:text-white"
+                                : "font-medium text-slate-500 dark:text-zinc-300"
+                            )}
                           >
-                            <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            <span className="relative">
+                              <MessageCircle className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                              <UnreadBadge count={roomUnread.counts[String(ev.chatId)]} />
+                            </span>
                             Chat
                           </Link>
                         ) : null}
                         {ev.myTeam?.chatId ? (
                           <Link
                             href={`/chat/room/${ev.myTeam.chatId}`}
-                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            onClick={() => roomUnread.clear(String(ev.myTeam?.chatId))}
+                            aria-label={roomUnread.counts[String(ev.myTeam?.chatId)] ? `Team, ${roomUnread.counts[String(ev.myTeam?.chatId)]} unread` : undefined}
+                            className={cn(
+                              "flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs transition hover:bg-white dark:hover:bg-zinc-900",
+                              roomUnread.counts[String(ev.myTeam?.chatId)]
+                                ? "font-bold text-slate-900 dark:text-white"
+                                : "font-medium text-slate-500 dark:text-zinc-300"
+                            )}
                           >
-                            <Users className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            <span className="relative">
+                              <Users className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                              <UnreadBadge count={roomUnread.counts[String(ev.myTeam?.chatId)]} />
+                            </span>
                             Team
                           </Link>
                         ) : null}
@@ -3995,9 +4205,19 @@ export function CommunityHub({
                         (ev.isRegistered || teamReady || ev.canManage) ? (
                           <Link
                             href={`/chat/room/${ev.announcementChatId}`}
-                            className="flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs font-medium text-slate-500 transition hover:bg-white dark:text-zinc-300 dark:hover:bg-zinc-900"
+                            onClick={() => roomUnread.clear(String(ev.announcementChatId))}
+                            aria-label={roomUnread.counts[String(ev.announcementChatId)] ? `Announce, ${roomUnread.counts[String(ev.announcementChatId)]} unread` : undefined}
+                            className={cn(
+                              "flex flex-col items-center gap-1 rounded-xl px-2 py-2 text-xs transition hover:bg-white dark:hover:bg-zinc-900",
+                              roomUnread.counts[String(ev.announcementChatId)]
+                                ? "font-bold text-slate-900 dark:text-white"
+                                : "font-medium text-slate-500 dark:text-zinc-300"
+                            )}
                           >
-                            <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                            <span className="relative">
+                              <Megaphone className="h-4 w-4 text-slate-400 dark:text-zinc-500" />
+                              <UnreadBadge count={roomUnread.counts[String(ev.announcementChatId)]} />
+                            </span>
                             Announce
                           </Link>
                         ) : null}
@@ -4526,6 +4746,13 @@ export function CommunityHub({
                   onClose={() => setManageEventId(null)}
                 />
                 <div className="space-y-4">
+                  {manageEventId && readiness?.eventId === manageEventId ? (
+                    <EventReadinessBanner
+                      issues={readiness.issues}
+                      busyCode={readinessBusy}
+                      onAction={(issue) => void handleReadinessAction(manageEventId, issue)}
+                    />
+                  ) : null}
                   <div className="grid grid-cols-2 gap-2">
                     <Button
                       size="sm"
@@ -4674,6 +4901,14 @@ export function CommunityHub({
 
                     {manageQuiz ? (
                       <div className="space-y-2.5 rounded-xl border border-emerald-300/60 bg-emerald-50 p-3 dark:border-emerald-700/50 dark:bg-emerald-950/30">
+                        {manageEventId && quizStatus?.eventId === manageEventId ? (
+                          <QuizStatusBanner
+                            status={quizStatus}
+                            onAddQuestions={() => openQuizEditorFor(manageEventId)}
+                            onRelease={() => void confirmReleaseQuiz(manageEventId)}
+                            releasing={releasingQuiz}
+                          />
+                        ) : null}
                         <QuizScoringCard note="Players can start any time between the event start and end." />
                         {manageEvent?.competition?.enabled ? null : (
                           <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-400">
@@ -4694,7 +4929,11 @@ export function CommunityHub({
                             }
                           >
                             <HelpCircle className="mr-1 h-3.5 w-3.5" />
-                            {new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
+                            {(
+                              quizStatus?.eventId === manageEventId
+                                ? quizStatus.availability.state !== "live"
+                                : new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
+                            )
                               ? "Add / edit quiz questions"
                               : "View quiz questions"}
                           </Button>
@@ -5595,6 +5834,20 @@ export function CommunityHub({
                             onCta: heroNone,
                           };
                         }
+                        const quizWaiting =
+                          quizStatus?.eventId === activeEv._id &&
+                          (quizStatus.availability.state === "on_hold" ||
+                            quizStatus.availability.state === "preparing")
+                            ? quizStatus.availability
+                            : null;
+                        if (submissionGate === "open" && quizWaiting) {
+                          return {
+                            label: quizWaiting.state === "on_hold" ? "Quiz on hold" : "Starting soon",
+                            disabled: true,
+                            hint: quizWaiting.message,
+                            onCta: heroNone,
+                          };
+                        }
                         if (submissionGate === "open") {
                           return {
                             label: "Start Quiz",
@@ -5605,12 +5858,19 @@ export function CommunityHub({
                           };
                         }
                         return {
-                          label: submissionGate === "not_started" ? "Registered" : "Quiz closed",
+                          label:
+                            submissionGate === "not_started"
+                              ? "Registered"
+                              : submissionGate === "unavailable"
+                                ? "Waiting for host"
+                                : "Quiz closed",
                           disabled: true,
                           hint:
                             submissionGate === "not_started"
                               ? "You’re in. The quiz opens at the start time."
-                              : eventSubmissionGateMessage(submissionGate),
+                              : submissionGate === "unavailable"
+                                ? "The host hasn’t opened this quiz yet. We’ll let you know the moment it opens."
+                                : eventSubmissionGateMessage(submissionGate),
                           onCta: heroNone,
                         };
                       }
@@ -5634,7 +5894,7 @@ export function CommunityHub({
                         onCta: heroNone,
                       };
                     }
-                    if (detailTeamForming || activeEv.myTeam) {
+                    if (regWindowOpen && (detailTeamForming || activeEv.myTeam)) {
                       return {
                         label: "Team in progress",
                         disabled: true,
@@ -5646,7 +5906,10 @@ export function CommunityHub({
                       return {
                         label: "Registration closed",
                         disabled: true,
-                        hint: "Registration closes when the event starts.",
+                        hint:
+                          activeEv.myTeam || detailTeamForming
+                            ? "Your team was not complete before the event started, so it can’t join now."
+                            : "Registration closes when the event starts.",
                         onCta: heroNone,
                       };
                     }
@@ -5692,6 +5955,26 @@ export function CommunityHub({
                             onCta={heroCta.onCta}
                             ctaHint={heroCta.hint}
                           />
+                          {readiness?.eventId === activeEv._id ? (
+                            <EventReadinessBanner
+                              className="mt-3"
+                              issues={readiness.issues}
+                              busyCode={readinessBusy}
+                              onAction={(issue) => void handleReadinessAction(activeEv._id, issue)}
+                            />
+                          ) : null}
+                          {activeEv.status !== "cancelled" ? (
+                            <LivePollCard className="mt-3" eventId={activeEv._id} eventTitle={activeEv.title} />
+                          ) : null}
+                          {detailIsQuiz && quizStatus?.eventId === activeEv._id ? (
+                            <QuizStatusBanner
+                              className="mt-3"
+                              status={quizStatus}
+                              onAddQuestions={() => openQuizEditorFor(activeEv._id)}
+                              onRelease={() => void confirmReleaseQuiz(activeEv._id)}
+                              releasing={releasingQuiz}
+                            />
+                          ) : null}
                         </div>
                       ) : null}
 
@@ -6935,7 +7218,16 @@ export function CommunityHub({
         eventId={quizEditorEvent?.id ?? null}
         eventTitle={quizEditorEvent?.title}
         onClose={() => setQuizEditorEvent(null)}
-        onSaved={() => void load()}
+        onSaved={(_count, availability) => {
+          void load();
+          const id = quizEditorEvent?.id;
+          if (!id) return;
+          void refreshQuizStatus(id);
+          if (availability?.readyToRelease) {
+            // Late upload: the quiz stays on hold until the host explicitly releases it.
+            window.setTimeout(() => void confirmReleaseQuiz(id), 400);
+          }
+        }}
       />
     </section>
   );

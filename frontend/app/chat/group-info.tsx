@@ -10,7 +10,6 @@ import {
   ActivityIndicator,
   TextInput,
   Platform,
-  ActionSheetIOS,
 } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -523,20 +522,7 @@ export default function GroupInfoScreen() {
       return;
     }
 
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          options: [...options.map((o) => o.label), 'Cancel'],
-          destructiveButtonIndex: options.findIndex((o) => o.destructive),
-          cancelButtonIndex: options.length,
-        },
-        (idx) => {
-          if (idx >= 0 && idx < options.length) options[idx].onPress();
-        }
-      );
-      return;
-    }
-
+    // In-app dialog on every platform (replaces the native iOS action sheet).
     Alert.alert(
       member.fullName || 'Member',
       undefined,

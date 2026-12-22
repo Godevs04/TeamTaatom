@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { SystemMessageCard } from "@/components/chat/system-message-card";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -612,13 +613,7 @@ export default function GroupChatRoomPage() {
             const text = msg.text ?? "";
 
             if (msg.isSystem) {
-              return (
-                <div key={msg._id} className="flex justify-center px-6 py-1">
-                  <p className="rounded-xl bg-slate-100 px-3 py-1.5 text-center text-xs text-slate-500 dark:bg-zinc-800 dark:text-zinc-400">
-                    {text}
-                  </p>
-                </div>
-              );
+              return <SystemMessageCard key={msg._id} text={text} />;
             }
 
             const postShare = !isDeleted ? parsePostShareMessage(text) : null;

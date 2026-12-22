@@ -108,6 +108,7 @@ router.post('/upload', authMiddleware, chatUpload.array('files', 5), chatControl
 router.post('/share-post', authMiddleware, chatController.sharePost);
 
 // Chat-by-ID routes (for connect_page group chats) — must come before /:otherUserId
+router.post('/rooms/unread', authMiddleware, chatController.getRoomUnreadCounts);
 router.get('/room/:chatId', authMiddleware, chatController.getChatByRoomId);
 router.get('/room/:chatId/messages', authMiddleware, chatController.getMessagesByRoomId);
 router.post('/room/:chatId/messages', authMiddleware, chatController.sendMessageToRoom);

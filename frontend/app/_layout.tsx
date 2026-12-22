@@ -17,6 +17,10 @@ import { connectPagePath } from '../utils/connectRoutes';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { SettingsProvider } from '../context/SettingsContext';
 import { AlertProvider, useAlert } from '../context/AlertContext';
+import { installAlertShim } from '../utils/installAlertShim';
+
+// Every Alert.alert(...) in the app now shows the in-app dialog (not the stock native popup).
+installAlertShim();
 import { ScrollProvider } from '../context/ScrollContext';
 import NetInfo from '@react-native-community/netinfo';
 import { socketService } from '../services/socket';

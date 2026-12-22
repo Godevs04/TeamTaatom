@@ -702,6 +702,23 @@ export type QuizQuestion = {
   correctKey?: string;
 };
 
+export type QuizState = "scheduled" | "preparing" | "on_hold" | "live";
+
+export type QuizAvailability = {
+  state: QuizState;
+  questionCount: number;
+  hasQuestions: boolean;
+  /** Questions were added late — the host must tap Release to open the quiz. */
+  readyToRelease: boolean;
+  graceEndsAt: string | null;
+  releasedAt?: string | null;
+  extendedMs?: number;
+  /** Friendly copy to show participants / hosts. */
+  message: string;
+};
+
+export type QuizHostAction = "upload_questions" | "release" | null;
+
 export type QuizAttemptSummary = {
   _id?: string;
   status: "in_progress" | "completed";
@@ -719,18 +736,122 @@ export async function listQuizQuestions(eventId: string) {
     questions: QuizQuestion[];
     canEdit?: boolean;
     canEditCorrectAnswers?: boolean;
+    availability?: QuizAvailability;
   }>(res);
+}
+
+/** Is the quiz open? Hosts also get what they need to do next. */
+export async function getQuizStatus(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/quiz/status`);
+  return unwrap<{
+    availability: QuizAvailability;
+    isHost: boolean;
+    hostAction: QuizHostAction;
+    startsAt: string;
+    endsAt: string | null;
+  }>(res);
+}
+
+export type EventReadinessIssue = {
+  code: "scoring_not_started" | "no_participants" | string;
+  severity: "warn" | "info";
+  title: string;
+  message: string;
+  action: "start_competition" | null;
+};
+
+/** Host: setup problems that would leave participants stuck (empty list for everyone else). */
+export async function getEventReadiness(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/readiness`);
+  return unwrap<{ isHost: boolean; issues: EventReadinessIssue[] }>(res);
+}
+
+/** Unread messages per chat room for the caller (Chat / Announce / Team badges). */
+export async function getRoomUnreadCounts(chatIds: string[]) {
+  const res = await api.post(`/chat/rooms/unread`, { chatIds });
+  return unwrap<{ counts: Record<string, number> }>(res);
+}
+
+/** Host: open a held quiz (end time moves out by the delay). */
+export async function releaseQuiz(eventId: string) {
+  const res = await api.post(`/connect/events/${eventId}/quiz/release`);
+  return unwrap<{ availability: QuizAvailability; endsAt?: string; extendedMs?: number }>(res);
 }
 
 export async function upsertQuizQuestions(eventId: string, questions: QuizQuestionInput[]) {
   const res = await api.put(`/connect/events/${eventId}/quiz/questions`, { questions });
-  return unwrap<{ count: number; questions: QuizQuestion[] }>(res);
+  return unwrap<{ count: number; questions: QuizQuestion[]; availability?: QuizAvailability }>(res);
 }
 
 export async function uploadQuizImage(eventId: string, file: File) {
   const form = new FormData();
   form.append("image", file);
   const res = await api.post(`/connect/events/${eventId}/quiz/image`, form, {
+    headers: { "Content-Type": undefined } as unknown as Record<string, string>,
+  });
+  return unwrap<{ storageKey: string; signedUrl: string }>(res);
+}
+
+// ---------- Live poll ----------
+export type LivePollOption = {
+  key: string;
+  text: string;
+  imageUrl: string;
+  votes: number;
+  percent: number;
+};
+export type LivePoll = {
+  _id: string;
+  eventId: string;
+  question: string;
+  options: LivePollOption[];
+  status: "live" | "closed";
+  totalVotes: number;
+  winnerKeys: string[];
+  myVote: string | null;
+  launchedAt: string;
+  closesAt: string | null;
+  closedAt: string | null;
+  closeReason: "host" | "timer" | "event_ended" | null;
+  serverNow: string;
+};
+export type LivePollState = {
+  poll: LivePoll | null;
+  canHost: boolean;
+  canVote: boolean;
+  eventLive: boolean;
+};
+export type LivePollInput = {
+  question: string;
+  options: { text: string; imageKey?: string }[];
+  durationSec?: number | null;
+};
+
+/** The live poll (or the latest finished one) for an event. */
+export async function getCurrentPoll(eventId: string) {
+  const res = await api.get(`/connect/events/${eventId}/polls/current`);
+  return unwrap<LivePollState>(res);
+}
+
+export async function createLivePoll(eventId: string, body: LivePollInput) {
+  const res = await api.post(`/connect/events/${eventId}/polls`, body);
+  return unwrap<{ poll: LivePoll }>(res);
+}
+
+export async function voteLivePoll(eventId: string, pollId: string, optionKey: string) {
+  const res = await api.post(`/connect/events/${eventId}/polls/${pollId}/vote`, { optionKey });
+  return unwrap<{ poll: LivePoll }>(res);
+}
+
+export async function closeLivePoll(eventId: string, pollId: string) {
+  const res = await api.post(`/connect/events/${eventId}/polls/${pollId}/close`);
+  return unwrap<{ poll: LivePoll }>(res);
+}
+
+export async function uploadPollImage(eventId: string, file: File) {
+  const form = new FormData();
+  form.append("image", file);
+  const res = await api.post(`/connect/events/${eventId}/polls/image`, form, {
     headers: { "Content-Type": undefined } as unknown as Record<string, string>,
   });
   return unwrap<{ storageKey: string; signedUrl: string }>(res);

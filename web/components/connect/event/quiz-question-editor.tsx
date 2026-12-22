@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { Expand, ImagePlus, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
+import { Expand, ImagePlus, Info, Loader2, Lock, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "../../../lib/utils";
 import { getFriendlyErrorMessage } from "../../../lib/auth-errors";
@@ -10,9 +10,14 @@ import {
   listQuizQuestions,
   upsertQuizQuestions,
   uploadQuizImage,
+  type QuizAvailability,
   type QuizQuestionInput,
 } from "../../../lib/community-api";
 import { QuizImageZoom } from "./quiz-image-zoom";
+
+/** Shown to hosts next to the image upload. */
+const QUIZ_IMAGE_TIP =
+  "Tip: use a landscape image, 16:10 (for example 1600 × 1000). Participants then see the whole picture without zooming.";
 
 const OPTION_KEYS = ["A", "B", "C", "D"] as const;
 
@@ -40,7 +45,7 @@ type Props = {
   eventTitle?: string;
   onClose: () => void;
   /** Called after questions were saved successfully. */
-  onSaved?: (count: number) => void;
+  onSaved?: (count: number, availability?: QuizAvailability) => void;
 };
 
 const inputCls =
@@ -52,6 +57,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
   const [saving, setSaving] = React.useState(false);
   const [uploadingIdx, setUploadingIdx] = React.useState<number | null>(null);
   const [canEdit, setCanEdit] = React.useState(true);
+  const [availability, setAvailability] = React.useState<QuizAvailability | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [zoomSrc, setZoomSrc] = React.useState("");
@@ -72,6 +78,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
     try {
       const res = await listQuizQuestions(eventId);
       setCanEdit(res.canEdit !== false);
+      setAvailability(res.availability || null);
       const mapped: Draft[] = (res.questions || []).map((q) => {
         const correctKey =
           q.correctKey && (OPTION_KEYS as readonly string[]).includes(q.correctKey)
@@ -183,7 +190,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
       const res = await upsertQuizQuestions(eventId, payload);
       const count = res?.count ?? payload.length;
       toast.success(`${count} question${count === 1 ? "" : "s"} saved`);
-      onSaved?.(count);
+      onSaved?.(count, res?.availability);
       onClose();
     } catch (e) {
       setError(getFriendlyErrorMessage(e) || "Could not save questions");
@@ -270,15 +277,22 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
               {!canEdit ? (
                 <div className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
                   <Lock className="h-4 w-4 shrink-0" />
-                  The event has started — questions can no longer be edited.
+                  The quiz is live — questions can no longer be edited.
                 </div>
-              ) : (
+              ) : null}
+              {canEdit && availability && (availability.state === "on_hold" || availability.state === "preparing") ? (
+                <div className="flex items-center gap-2 rounded-xl border border-amber-400/40 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-400/30 dark:bg-amber-400/10 dark:text-amber-200">
+                  <Info className="h-4 w-4 shrink-0" />
+                  Participants are waiting. Add your questions and save, then release the quiz.
+                </div>
+              ) : null}
+              {canEdit ? (
                 <p className="text-xs leading-5 text-slate-500 dark:text-[#94A9A4]">
                   {previewOpen
                     ? "This is how participants will see the quiz. Tap an image to zoom, then save when it looks right."
-                    : "Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the event starts."}
+                    : "Upload an image for every question. Tap A–D to mark the correct answer, then preview the quiz before saving. You can edit until the quiz goes live."}
                 </p>
-              )}
+              ) : null}
               {previewOpen
                 ? drafts.map((d, idx) => (
                     <div
@@ -299,7 +313,7 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                           <img
                             src={d.imagePreview}
                             alt=""
-                            className="max-h-56 w-full object-contain"
+                            className="max-h-80 w-full object-contain"
                           />
                           <span className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-1 text-[11px] font-bold text-white">
                             <Expand className="h-3 w-3" /> Tap to zoom
@@ -383,7 +397,11 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                               aria-label={`Zoom question ${idx + 1} image`}
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={d.imagePreview} alt="" className="h-40 w-full object-cover" />
+                              <img
+                                src={d.imagePreview}
+                                alt=""
+                                className="max-h-72 w-full bg-slate-100 object-contain dark:bg-black/30"
+                              />
                             </button>
                           ) : (
                             <div className="flex h-40 items-center justify-center text-xs font-semibold text-slate-500 dark:text-[#94A9A4]">
@@ -431,6 +449,9 @@ export function QuizQuestionEditor({ open, eventId, eventTitle, onClose, onSaved
                           {uploadingIdx === idx ? "Uploading image…" : "Upload question image"}
                           <span className="text-[11px] font-semibold text-slate-500 dark:text-[#94A9A4]">
                             Required
+                          </span>
+                          <span className="max-w-xs px-3 text-center text-[11px] font-medium text-slate-500 dark:text-[#94A9A4]">
+                            {QUIZ_IMAGE_TIP}
                           </span>
                         </button>
                       )}

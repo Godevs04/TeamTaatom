@@ -62,6 +62,9 @@ import {
   inviteToGroupChat,
   joinGroupChat,
   getCommunityEvent,
+  getQuizStatus,
+  getEventReadiness,
+  releaseQuiz,
   listCommunityEvents,
   listGroupChats,
   listGroupJoinRequests,
@@ -87,6 +90,7 @@ import {
   CompetitionCustomColumn,
   CompetitionEntry,
   CompetitionPointsConfig,
+  EventReadinessIssue,
   EntryEligibility,
   EventListScope,
   LeaderboardRow,
@@ -118,6 +122,11 @@ import EventSheetHeader, {
   eventSheetPalette,
 } from './event/EventSheetHeader';
 import QuizQuestionEditorModal from './event/QuizQuestionEditorModal';
+import QuizStatusBanner, { type QuizStatusInfo } from './event/QuizStatusBanner';
+import EventReadinessBanner from './event/EventReadinessBanner';
+import LivePollCard from './event/LivePollCard';
+import UnreadBadge from './event/UnreadBadge';
+import { useRoomUnread } from '../../hooks/useRoomUnread';
 import {
   EVENT_DARK,
   formatDurationMs,
@@ -709,6 +718,9 @@ export default function CommunityHub({
 
   const [groupChats, setGroupChats] = useState<CommunityGroupChat[]>([]);
   const [events, setEvents] = useState<CommunityEvent[]>([]);
+  const roomUnread = useRoomUnread(
+    events.flatMap((e) => [e.chatId, e.announcementChatId, e.myTeam?.chatId].filter(Boolean) as string[])
+  );
   const [eventScope, setEventScope] = useState<EventListScope>('active');
   const [members, setMembers] = useState<any[]>([]);
   const [staff, setStaff] = useState<StaffRow[]>([]);
@@ -761,6 +773,13 @@ export default function CommunityHub({
   const [quizEditorEvent, setQuizEditorEvent] = useState<{ id: string; title: string } | null>(
     null
   );
+  /** Quiz readiness (starting soon / on hold / live) for the open detail or manage screen. */
+  const [quizStatus, setQuizStatus] = useState<(QuizStatusInfo & { eventId: string }) | null>(null);
+  const [releasingQuiz, setReleasingQuiz] = useState(false);
+  const quizAlertedRef = useRef<Set<string>>(new Set());
+  /** Host-only setup gaps (scoring off, nobody joined) for the open detail / manage screen. */
+  const [readiness, setReadiness] = useState<{ eventId: string; issues: EventReadinessIssue[] } | null>(null);
+  const [readinessBusy, setReadinessBusy] = useState<string | null>(null);
   const [eventDetailId, setEventDetailId] = useState<string | null>(null);
   const [manageEventId, setManageEventId] = useState<string | null>(null);
   /** Re-open Manage after quiz editor (RN can't stack two Modals reliably). */
@@ -1803,6 +1822,163 @@ export default function CommunityHub({
   );
 
   const detailQuizEvent = isQuizEventLike(events.find((e) => e._id === eventDetailId));
+
+  const quizTargetId: string | null =
+    manageEventId && manageQuiz
+      ? manageEventId
+      : eventDetailId && detailQuizEvent
+        ? eventDetailId
+        : null;
+
+  const refreshQuizStatus = useCallback(async (id: string) => {
+    try {
+      const r = await getQuizStatus(id);
+      const next = { eventId: id, availability: r.availability, isHost: r.isHost, hostAction: r.hostAction };
+      setQuizStatus(next);
+      return next;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  // Keep the quiz readiness fresh while a quiz event is open, and nudge the host ONCE per state.
+  useEffect(() => {
+    if (!quizTargetId) {
+      setQuizStatus(null);
+      return undefined;
+    }
+    let alive = true;
+    const check = async (announce: boolean) => {
+      const r = await refreshQuizStatus(quizTargetId);
+      if (!alive || !r || !announce || !r.isHost || !r.hostAction) return;
+      const key = `${quizTargetId}:${r.hostAction}:${r.availability.state}`;
+      if (quizAlertedRef.current.has(key)) return;
+      quizAlertedRef.current.add(key);
+      const releaseNow = r.hostAction === 'release';
+      Alert.alert(
+        releaseNow ? 'Quiz is waiting for you' : 'Quiz questions missing',
+        releaseNow
+          ? 'Your questions are saved, but participants are waiting. Release the quiz to open it for everyone.'
+          : r.availability.state === 'scheduled'
+            ? 'This quiz has no questions yet. Add them before the start time so participants can begin on time.'
+            : 'This quiz has started without questions, so participants are waiting. Add them now — the end time moves out by the delay so nobody loses time.',
+        [
+          { text: 'Later', style: 'cancel' },
+          {
+            text: releaseNow ? 'Release quiz' : 'Add questions',
+            onPress: () => {
+              const ev = eventsRef.current.find((e) => String(e._id) === String(quizTargetId));
+              if (releaseNow) void handleReleaseQuizRef.current(quizTargetId);
+              else if (ev) openQuizEditor({ id: ev._id, title: ev.title });
+            },
+          },
+        ]
+      );
+    };
+    void check(true);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void check(false);
+    }, 30000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quizTargetId, refreshQuizStatus]);
+
+  const readinessTargetId: string | null = manageEventId || eventDetailId || null;
+  const refreshReadiness = useCallback(async (id: string) => {
+    try {
+      const r = await getEventReadiness(id);
+      setReadiness({ eventId: id, issues: r.isHost ? r.issues || [] : [] });
+    } catch {
+      setReadiness(null);
+    }
+  }, []);
+  useEffect(() => {
+    if (!readinessTargetId) {
+      setReadiness(null);
+      return undefined;
+    }
+    void refreshReadiness(readinessTargetId);
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void refreshReadiness(readinessTargetId);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [readinessTargetId, refreshReadiness]);
+
+  const handleReadinessAction = async (eventId: string, issue: EventReadinessIssue) => {
+    if (issue.action !== 'start_competition' || readinessBusy) return;
+    const ev = eventsRef.current.find((e) => String(e._id) === String(eventId));
+    const media = normalizeAllowedMedia(ev?.allowedEntryMedia || ev?.competition?.allowedMedia);
+    const quizOnly = isQuizMedia(media);
+    // Non-quiz events with no scoring yet: the host must choose how entries are ranked.
+    if (!ev?.competition && !quizOnly) {
+      setManageEventId(eventId);
+      return;
+    }
+    setReadinessBusy(issue.code);
+    try {
+      await upsertEventCompetition(
+        eventId,
+        ev?.competition
+          ? { enabled: true, submissionsOpen: true }
+          : {
+              enabled: true,
+              scoringSystem: 'quiz',
+              rankBy: 'likes',
+              rankMode: 'engagement',
+              judgeScoreMode: 'scale_1_10',
+              judgeWeight: 50,
+              allowedMedia: media,
+              submissionsOpen: true,
+              rulesText: 'Quiz · each correct answer = 1 point. Ties broken by fastest completion time.',
+            }
+      );
+      setManageFeedback({ type: 'success', text: 'Scoring is on — members can take part now.' });
+      await loadTab();
+      await refreshReadiness(eventId);
+    } catch (e: any) {
+      Alert.alert('Could not turn scoring on', e?.userMessage || e?.message || 'Try again in a moment.');
+    } finally {
+      setReadinessBusy(null);
+    }
+  };
+
+  const handleReleaseQuiz = async (id: string) => {
+    if (releasingQuiz) return;
+    setReleasingQuiz(true);
+    try {
+      const res = await releaseQuiz(id);
+      setManageFeedback({
+        type: 'success',
+        text: 'Quiz released — participants were notified and the end time was extended.',
+      });
+      await refreshQuizStatus(id);
+      void loadTab();
+      if (res?.extendedMs) {
+        const mins = Math.max(1, Math.round(res.extendedMs / 60000));
+        Alert.alert('Quiz released', `Participants were notified. The end time moved out by ${mins} min so nobody loses time.`);
+      }
+    } catch (e: any) {
+      Alert.alert('Could not release', e?.userMessage || e?.message || 'Try again in a moment.');
+    } finally {
+      setReleasingQuiz(false);
+    }
+  };
+  const handleReleaseQuizRef = useRef(handleReleaseQuiz);
+  handleReleaseQuizRef.current = handleReleaseQuiz;
+
+  const confirmReleaseQuiz = (id: string) => {
+    Alert.alert(
+      'Release the quiz?',
+      'Everyone registered is notified right away and can start. The end time moves out by the time the quiz was on hold, so nobody loses time.',
+      [
+        { text: 'Not yet', style: 'cancel' },
+        { text: 'Release quiz', onPress: () => void handleReleaseQuiz(id) },
+      ]
+    );
+  };
 
   // Quiz events have no media entries — land on the points table.
   useEffect(() => {
@@ -3589,31 +3765,93 @@ export default function CommunityHub({
                       {showChat ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(ev.chatId!)}
-                          accessibilityLabel="Event chat"
+                          onPress={() => {
+                            roomUnread.clear(ev.chatId!);
+                            openChat(ev.chatId!);
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[ev.chatId!]
+                              ? `Event chat, ${roomUnread.counts[ev.chatId!]} unread`
+                              : 'Event chat'
+                          }
                         >
-                          <Ionicons name="chatbubble-ellipses-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Chat</Text>
+                          <View>
+                            <Ionicons name="chatbubble-ellipses-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[ev.chatId!]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              { color: roomUnread.counts[ev.chatId!] ? (isDark ? '#E2E8F0' : '#0F172A') : muted },
+                              roomUnread.counts[ev.chatId!] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Chat
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       {showTeam ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(String(ev.myTeam!.chatId))}
-                          accessibilityLabel="Team chat"
+                          onPress={() => {
+                            roomUnread.clear(String(ev.myTeam!.chatId));
+                            openChat(String(ev.myTeam!.chatId));
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[String(ev.myTeam!.chatId)]
+                              ? `Team chat, ${roomUnread.counts[String(ev.myTeam!.chatId)]} unread`
+                              : 'Team chat'
+                          }
                         >
-                          <Ionicons name="people-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Team</Text>
+                          <View>
+                            <Ionicons name="people-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[String(ev.myTeam!.chatId)]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              {
+                                color: roomUnread.counts[String(ev.myTeam!.chatId)]
+                                  ? (isDark ? '#E2E8F0' : '#0F172A')
+                                  : muted,
+                              },
+                              roomUnread.counts[String(ev.myTeam!.chatId)] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Team
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       {showAnnounce ? (
                         <TouchableOpacity
                           style={styles.eventIconBtn}
-                          onPress={() => openChat(ev.announcementChatId!)}
-                          accessibilityLabel="Announcements"
+                          onPress={() => {
+                            roomUnread.clear(ev.announcementChatId!);
+                            openChat(ev.announcementChatId!);
+                          }}
+                          accessibilityLabel={
+                            roomUnread.counts[ev.announcementChatId!]
+                              ? `Announcements, ${roomUnread.counts[ev.announcementChatId!]} unread`
+                              : 'Announcements'
+                          }
                         >
-                          <Ionicons name="megaphone-outline" size={18} color={muted} />
-                          <Text style={[styles.eventIconLabel, { color: muted }]}>Announce</Text>
+                          <View>
+                            <Ionicons name="megaphone-outline" size={18} color={muted} />
+                            <UnreadBadge count={roomUnread.counts[ev.announcementChatId!]} />
+                          </View>
+                          <Text
+                            style={[
+                              styles.eventIconLabel,
+                              {
+                                color: roomUnread.counts[ev.announcementChatId!]
+                                  ? (isDark ? '#E2E8F0' : '#0F172A')
+                                  : muted,
+                              },
+                              roomUnread.counts[ev.announcementChatId!] ? { fontWeight: '800' } : null,
+                            ]}
+                          >
+                            Announce
+                          </Text>
                         </TouchableOpacity>
                       ) : null}
                       <TouchableOpacity
@@ -4003,6 +4241,13 @@ export default function CommunityHub({
                 onPressStep={(idx) => goToEventStep(idx as EventFormStep)}
               />
 
+              {editingEventId ? (
+                <Text style={{ color: muted, fontSize: 11, lineHeight: 15, marginHorizontal: 16, marginBottom: 6 }}>
+                  {editAfterStartLocked
+                    ? 'The event has started. Changes you save are announced in the event chat so everyone stays informed.'
+                    : 'When you save, everyone in the event chat gets a message listing what changed (time, venue, rules…).'}
+                </Text>
+              ) : null}
               {createEventFeedback ? (
                 <View
                   style={[
@@ -6373,6 +6618,16 @@ export default function CommunityHub({
                   gap: 8,
                 }}
               >
+            {manageEvent && readiness?.eventId === manageEvent._id ? (
+              <EventReadinessBanner
+                issues={readiness.issues}
+                isDark={isDark}
+                ink={ink}
+                muted={muted}
+                busyCode={readinessBusy}
+                onAction={(issue) => void handleReadinessAction(manageEvent._id, issue)}
+              />
+            ) : null}
             {manageFeedback ? (
               <View
                 style={{
@@ -6537,27 +6792,41 @@ export default function CommunityHub({
                     muted={muted}
                     note="Players can start any time between the event start and end."
                   />
-                  <TouchableOpacity
-                    style={[styles.manageRow, { borderColor: evHairline }]}
-                    onPress={() => {
-                      if (!manageEvent) return;
-                      openQuizEditor({ id: manageEvent._id, title: manageEvent.title });
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
-                        ? 'Add or edit quiz questions'
-                        : 'View quiz questions'
-                    }
-                  >
-                    <Ionicons name="help-circle-outline" size={18} color={evAccent} />
-                    <Text style={[styles.manageRowText, { color: ink }]}>
-                      {new Date(manageEvent?.startsAt || 0).getTime() > Date.now()
-                        ? 'Add / edit quiz questions'
-                        : 'View quiz questions'}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={muted} />
-                  </TouchableOpacity>
+                  {manageEvent && quizStatus?.eventId === manageEvent._id ? (
+                    <QuizStatusBanner
+                      status={quizStatus}
+                      isDark={isDark}
+                      ink={ink}
+                      muted={muted}
+                      onAddQuestions={() => openQuizEditor({ id: manageEvent._id, title: manageEvent.title })}
+                      onRelease={() => confirmReleaseQuiz(manageEvent._id)}
+                      releasing={releasingQuiz}
+                    />
+                  ) : null}
+                  {(() => {
+                    // Questions stay editable until the quiz is live (before start, or while on hold).
+                    const editable =
+                      manageEvent && quizStatus?.eventId === manageEvent._id
+                        ? quizStatus.availability.state !== 'live'
+                        : new Date(manageEvent?.startsAt || 0).getTime() > Date.now();
+                    return (
+                      <TouchableOpacity
+                        style={[styles.manageRow, { borderColor: evHairline }]}
+                        onPress={() => {
+                          if (!manageEvent) return;
+                          openQuizEditor({ id: manageEvent._id, title: manageEvent.title });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={editable ? 'Add or edit quiz questions' : 'View quiz questions'}
+                      >
+                        <Ionicons name="help-circle-outline" size={18} color={evAccent} />
+                        <Text style={[styles.manageRowText, { color: ink }]}>
+                          {editable ? 'Add / edit quiz questions' : 'View quiz questions'}
+                        </Text>
+                        <Ionicons name="chevron-forward" size={16} color={muted} />
+                      </TouchableOpacity>
+                    );
+                  })()}
                 </>
               ) : scoringSystemDraft === 'legacy' ? (
                 <>
@@ -7506,6 +7775,21 @@ export default function CommunityHub({
                           onPress: none,
                         };
                       }
+                      const waitingState =
+                        quizStatus?.eventId === detailEv._id &&
+                        (quizStatus.availability.state === 'on_hold' ||
+                          quizStatus.availability.state === 'preparing')
+                          ? quizStatus.availability
+                          : null;
+                      if (submissionGate === 'open' && waitingState) {
+                        return {
+                          label: waitingState.state === 'on_hold' ? 'Quiz on hold' : 'Starting soon',
+                          icon: waitingState.state === 'on_hold' ? 'pause-circle-outline' : 'hourglass-outline',
+                          disabled: true,
+                          hint: waitingState.message,
+                          onPress: none,
+                        };
+                      }
                       if (submissionGate === 'open') {
                         return {
                           label: 'Start Quiz',
@@ -7516,13 +7800,20 @@ export default function CommunityHub({
                         };
                       }
                       return {
-                        label: submissionGate === 'not_started' ? 'Registered' : 'Quiz closed',
+                        label:
+                          submissionGate === 'not_started'
+                            ? 'Registered'
+                            : submissionGate === 'unavailable'
+                              ? 'Waiting for host'
+                              : 'Quiz closed',
                         icon: 'checkmark-circle-outline',
                         disabled: true,
                         hint:
                           submissionGate === 'not_started'
                             ? 'You’re in. The quiz opens at the start time.'
-                            : eventSubmissionGateMessage(submissionGate),
+                            : submissionGate === 'unavailable'
+                              ? "The host hasn't opened this quiz yet. We'll let you know the moment it opens."
+                              : eventSubmissionGateMessage(submissionGate),
                         onPress: none,
                       };
                     }
@@ -7542,7 +7833,7 @@ export default function CommunityHub({
                   if (detailEv.joinRequestPending) {
                     return { label: 'Request pending', icon: 'hourglass-outline', disabled: true, hint: 'Waiting for host approval.', onPress: none };
                   }
-                  if (detailTeamForming || detailEv.myTeam) {
+                  if (regWindowOpen && (detailTeamForming || detailEv.myTeam)) {
                     return { label: 'Team in progress', icon: 'people-outline', disabled: true, hint: 'Finish your team roster in the registration card below.', onPress: none };
                   }
                   if (!regWindowOpen) {
@@ -7550,7 +7841,10 @@ export default function CommunityHub({
                       label: 'Registration closed',
                       icon: 'lock-closed-outline',
                       disabled: true,
-                      hint: 'Registration closes when the event starts.',
+                      hint:
+                        detailEv.myTeam || detailTeamForming
+                          ? 'Your team was not complete before the event started, so it can’t join now.'
+                          : 'Registration closes when the event starts.',
                       onPress: none,
                     };
                   }
@@ -7593,6 +7887,38 @@ export default function CommunityHub({
                       onCta={heroCta.onPress}
                       ctaHint={heroCta.hint}
                     />
+                    {detailEv && readiness?.eventId === detailEv._id ? (
+                      <EventReadinessBanner
+                        issues={readiness.issues}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                        busyCode={readinessBusy}
+                        onAction={(issue) => void handleReadinessAction(detailEv._id, issue)}
+                      />
+                    ) : null}
+                    {detailEv && detailEv.status !== 'cancelled' ? (
+                      <LivePollCard
+                        eventId={detailEv._id}
+                        eventTitle={detailEv.title}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                      />
+                    ) : null}
+                    {detailIsQuiz && quizStatus?.eventId === detailEv?._id ? (
+                      <QuizStatusBanner
+                        status={quizStatus}
+                        isDark={isDark}
+                        ink={ink}
+                        muted={muted}
+                        onAddQuestions={() =>
+                          detailEv && openQuizEditor({ id: detailEv._id, title: detailEv.title })
+                        }
+                        onRelease={() => detailEv && confirmReleaseQuiz(detailEv._id)}
+                        releasing={releasingQuiz}
+                      />
+                    ) : null}
                     <View
                       style={{
                         borderRadius: 22,
@@ -9203,12 +9529,31 @@ export default function CommunityHub({
         eventId={quizEditorEvent?.id ?? null}
         eventTitle={quizEditorEvent?.title}
         onClose={closeQuizEditor}
-        onSaved={(count) => {
+        onSaved={(count, availability) => {
           setManageFeedback({
             type: 'success',
             text: `${count} quiz question${count === 1 ? '' : 's'} saved.`,
           });
           void loadTab();
+          const id = quizEditorEvent?.id;
+          if (id) {
+            void refreshQuizStatus(id);
+            if (availability?.readyToRelease) {
+              // Late upload: the quiz stays on hold until the host explicitly releases it.
+              setTimeout(
+                () =>
+                  Alert.alert(
+                    'Questions saved — release the quiz?',
+                    'Participants are waiting. Release the quiz now to open it for everyone.',
+                    [
+                      { text: 'Not yet', style: 'cancel' },
+                      { text: 'Release quiz', onPress: () => void handleReleaseQuiz(id) },
+                    ]
+                  ),
+                400
+              );
+            }
+          }
         }}
       />
 

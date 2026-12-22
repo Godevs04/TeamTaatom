@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import CustomAlert from '../components/CustomAlert';
 import CustomOptions, { CustomOption } from '../components/CustomOptions';
+import AppDialogHost from '../components/AppDialogHost';
 import { sanitizeErrorForDisplay, sanitizeErrorMessage } from '../utils/errorSanitizer';
 import { registerGlobalAlertHandler } from '../utils/globalAlertHandler';
 
@@ -251,6 +252,7 @@ export const AlertProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         onCancel={alertState.onCancel}
         onClose={hideAlert}
       />
+      <AppDialogHost />
       <CustomOptions
         visible={optionsState.visible}
         title={optionsState.title}

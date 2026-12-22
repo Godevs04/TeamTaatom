@@ -2,14 +2,16 @@
 
 import * as React from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ChevronLeft, Clock, Loader2, Trophy } from "lucide-react";
+import { AlertCircle, ChevronLeft, Clock, Hourglass, Loader2, PauseCircle, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import {
   getCommunityEvent,
+  getQuizStatus,
   startQuizAttempt,
   submitQuizAttempt,
   type CommunityEvent,
   type QuizAttemptSummary,
+  type QuizAvailability,
   type QuizQuestion,
 } from "@/lib/community-api";
 import { connectEventPath } from "@/lib/connect-routes";
@@ -74,7 +76,7 @@ const RemainingTimer = React.memo(function RemainingTimer({
   );
 });
 
-type Phase = "loading" | "error" | "running" | "submitting" | "done";
+type Phase = "loading" | "error" | "waiting" | "running" | "submitting" | "done";
 
 export default function ConnectEventQuizPage() {
   const params = useParams<{ eventId: string }>();
@@ -94,6 +96,7 @@ export default function ConnectEventQuizPage() {
   const [answers, setAnswers] = React.useState<Record<string, string>>({});
   const [result, setResult] = React.useState<QuizAttemptSummary | null>(null);
   const [zoomSrc, setZoomSrc] = React.useState("");
+  const [waiting, setWaiting] = React.useState<QuizAvailability | null>(null);
 
   const submittingRef = React.useRef(false);
   const answersRef = React.useRef(answers);
@@ -154,10 +157,37 @@ export default function ConnectEventQuizPage() {
       }
       setPhase("running");
     } catch (e) {
+      // Not-ready quizzes are a waiting state, not a dead end: explain it and keep polling.
+      try {
+        const st = await getQuizStatus(eventId);
+        if (st.availability.state === "preparing" || st.availability.state === "on_hold") {
+          setWaiting(st.availability);
+          setPhase("waiting");
+          return;
+        }
+      } catch {
+        /* fall through to the generic error */
+      }
       setError(getFriendlyErrorMessage(e) || "Could not start the quiz");
       setPhase("error");
     }
   }, [eventId]);
+
+  // While waiting, re-check every 20s and open automatically once the host releases it.
+  React.useEffect(() => {
+    if (phase !== "waiting") return undefined;
+    const timer = window.setInterval(async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const st = await getQuizStatus(eventId);
+        if (st.availability.state === "live") void load();
+        else setWaiting(st.availability);
+      } catch {
+        /* keep waiting */
+      }
+    }, 20000);
+    return () => window.clearInterval(timer);
+  }, [phase, eventId, load]);
 
   React.useEffect(() => {
     void load();
@@ -359,6 +389,42 @@ export default function ConnectEventQuizPage() {
     );
   }
 
+  if (phase === "waiting") {
+    const onHold = waiting?.state === "on_hold";
+    const Icon = onHold ? PauseCircle : Hourglass;
+    return shell(
+      <div className="flex flex-1 items-center justify-center p-6">
+        <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-white/5 p-6 text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-400/15">
+            <Icon className="h-7 w-7 animate-pulse text-amber-400" />
+          </div>
+          <h2 className="mt-4 text-lg font-extrabold text-white">
+            {onHold ? "Quiz on hold" : "Quiz starting soon"}
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-[#94A9A4]">{waiting?.message}</p>
+          <p className="mt-3 text-xs text-[#94A9A4]/80">
+            Keep this page open — we’ll let you in the moment the host releases the quiz. The end time moves out by the
+            delay, so you won’t lose any time.
+          </p>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="mt-5 h-11 w-full rounded-full bg-white text-sm font-extrabold text-[#042F2E]"
+          >
+            Check again
+          </button>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="mt-3 text-sm font-bold text-[#50C878]"
+          >
+            Go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === "error") {
     return shell(
       <div className="flex flex-1 items-center justify-center p-6">
@@ -415,7 +481,7 @@ export default function ConnectEventQuizPage() {
 
   const imageUri =
     current?.imageUrl && /^https?:\/\//i.test(current.imageUrl)
-      ? optimizeMediaUrl(current.imageUrl, { width: 900, quality: 80 })
+      ? optimizeMediaUrl(current.imageUrl, { width: 1200, quality: 80 })
       : "";
   const progress = total ? (answeredCount / total) * 100 : 0;
 
@@ -560,7 +626,7 @@ export default function ConnectEventQuizPage() {
                 <img
                   src={imageUri}
                   alt=""
-                  className="max-h-64 w-full object-contain"
+                  className="max-h-96 w-full object-contain"
                 />
                 <span className="absolute bottom-2 right-2 rounded-full bg-black/60 px-2 py-1 text-[11px] font-bold text-white">
                   Tap to zoom
