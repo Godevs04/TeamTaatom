@@ -422,7 +422,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   statusBadge: {
@@ -435,7 +435,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   statusText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   pausedActions: {

@@ -143,7 +143,7 @@ export const MediaManagerModal = ({
                     }}
                   >
                     <Ionicons name="add" size={32} color="#0095F6" />
-                    <Text style={{ fontSize: 10, color: '#0095F6', fontWeight: '600', marginTop: 4 }}>Add More</Text>
+                    <Text style={{ fontSize: 12, color: '#0095F6', fontWeight: '600', marginTop: 4 }}>Add More</Text>
                   </TouchableOpacity>
                 )}
               </View>

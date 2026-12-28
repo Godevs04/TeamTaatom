@@ -1,6 +1,7 @@
 import React, { useEffect, useState, Suspense, useRef, useCallback } from 'react';
 import { View, StyleSheet, Text, TouchableOpacity, AppState, Platform } from 'react-native';
 import LoadingGlobe from '../components/LoadingGlobe';
+import WebSeo from '../components/WebSeo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -58,6 +59,7 @@ import { testAPIConnectivity } from '../utils/connectivity';
 import Constants from 'expo-constants';
 import { runStartupDiagnostics } from '../utils/startupDiagnostics';
 import { getCachedAuthToken } from '../utils/authTokenCache';
+import { readRawStoredUserData } from '../utils/secureUserStorage';
 import { shortCodeFromPath, wasShortLinkOpenedRecently } from '../utils/shortLinkIntent';
 
 const extra = Constants.expoConfig?.extra || {};
@@ -796,7 +798,7 @@ function RootLayoutInner() {
         // Fallback: check if we have stored user data
         try {
           const token = await getCachedAuthToken();
-          const userData = await AsyncStorage.getItem('userData');
+          const userData = await readRawStoredUserData();
           logger.debug('[RootLayoutInner] Fallback', { hasToken: !!token, hasUserData: !!userData });
           
           if (token && userData) {
@@ -844,7 +846,7 @@ function RootLayoutInner() {
     const checkAuthState = async () => {
       try {
         const token = await getCachedAuthToken();
-        const userData = await AsyncStorage.getItem('userData');
+        const userData = await readRawStoredUserData();
         
         // If we think we're authenticated but storage is cleared, user signed out
         if (isAuthenticated && !token && !userData) {
@@ -999,7 +1001,7 @@ function RootLayoutInner() {
       // Double-check storage before trusting isAuthenticated state
       // This ensures we detect signout even if state hasn't updated yet
       const token = await getCachedAuthToken();
-      const userData = await AsyncStorage.getItem('userData');
+      const userData = await readRawStoredUserData();
       const hasAuthData = !!(token || userData);
       
       // If state says authenticated but storage is cleared, user signed out
@@ -1296,7 +1298,7 @@ function RootLayoutInner() {
     const interval = setInterval(async () => {
       try {
         const token = await getCachedAuthToken();
-        const userData = await AsyncStorage.getItem('userData');
+        const userData = await readRawStoredUserData();
         
         if (!token || !userData) {
           if (process.env.NODE_ENV === 'development') {
@@ -1471,6 +1473,7 @@ export default Sentry.wrap(function RootLayout() {
                   <JourneyProvider>
                     <SubscriptionProvider>
                       <View style={styles.rootContainer}>
+                        <WebSeo />
                         <RootLayoutInner />
                         <BackgroundLocationDisclosureHost />
                         <BrandCampaignHost />

@@ -65,7 +65,12 @@ export const setCachedAuthToken = async (token: string | null): Promise<void> =>
 
   try {
     if (token) {
-      await SecureStore.setItemAsync('authToken', token);
+      try {
+        await SecureStore.setItemAsync('authToken', token);
+      } catch {
+        // Retry a transient secure-storage failure before using the compatibility fallback.
+        await SecureStore.setItemAsync('authToken', token);
+      }
       await AsyncStorage.removeItem('authToken');
     } else {
       await SecureStore.deleteItemAsync('authToken');

@@ -3,7 +3,7 @@ import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
+  FlatList,
   TouchableOpacity,
   RefreshControl,
   Image,
@@ -294,7 +294,7 @@ export default function ManagePostsScreen() {
           <LoadingGlobe size="large" color={theme.colors.primary} />
         </View>
       ) : (
-        <ScrollView
+        <FlatList
           style={styles.scrollView}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
@@ -306,30 +306,13 @@ export default function ManagePostsScreen() {
               tintColor={theme.colors.primary}
             />
           }
-        >
-          {!hasPosts ? (
-            <View style={styles.emptyContainer}>
-              <Ionicons
-                name={searchQuery.trim() ? 'search-outline' : (activeTab === 'archived' ? 'archive-outline' : 'eye-off-outline')}
-                size={64}
-                color={theme.colors.textSecondary}
-              />
-              <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
-                {searchQuery.trim() 
-                  ? 'No posts found' 
-                  : `No ${activeTab === 'archived' ? 'archived' : 'hidden'} posts`}
-              </Text>
-              <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
-                {searchQuery.trim()
-                  ? 'Try adjusting your search terms'
-                  : (activeTab === 'archived'
-                      ? 'Posts you archive will appear here'
-                      : 'Posts you hide will appear here')}
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.postsContainer}>
-              {currentPosts.map((post) => (
+          data={currentPosts}
+          keyExtractor={(post) => post._id}
+          contentContainerStyle={hasPosts ? styles.postsContainer : undefined}
+          initialNumToRender={10}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          renderItem={({ item: post }) => (
                 <View
                   key={post._id}
                   style={[styles.postCard, { backgroundColor: theme.colors.surface }]}
@@ -381,8 +364,31 @@ export default function ManagePostsScreen() {
                     </LinearGradient>
                   </TouchableOpacity>
                 </View>
-              ))}
-              
+          )}
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <Ionicons
+                name={searchQuery.trim() ? 'search-outline' : (activeTab === 'archived' ? 'archive-outline' : 'eye-off-outline')}
+                size={64}
+                color={theme.colors.textSecondary}
+              />
+              <Text style={[styles.emptyText, { color: theme.colors.textSecondary }]}>
+                {searchQuery.trim()
+                  ? 'No posts found'
+                  : `No ${activeTab === 'archived' ? 'archived' : 'hidden'} posts`}
+              </Text>
+              <Text style={[styles.emptySubtext, { color: theme.colors.textSecondary }]}>
+                {searchQuery.trim()
+                  ? 'Try adjusting your search terms'
+                  : (activeTab === 'archived'
+                      ? 'Posts you archive will appear here'
+                      : 'Posts you hide will appear here')}
+              </Text>
+            </View>
+          }
+          ListFooterComponent={
+            hasPosts ? (
+              <>
               {/* Load More Button */}
               {hasMore && !searchQuery.trim() && (
                 <TouchableOpacity
@@ -397,9 +403,10 @@ export default function ManagePostsScreen() {
                   )}
                 </TouchableOpacity>
               )}
-            </View>
-          )}
-        </ScrollView>
+              </>
+            ) : null
+          }
+        />
       )}
 
       {/* Success/Error Alert */}

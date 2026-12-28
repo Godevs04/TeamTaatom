@@ -664,7 +664,7 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
     borderRadius: 999,
   },
-  quizPillText: { color: '#042F2E', fontWeight: '900', fontSize: 10, letterSpacing: 0.6 },
+  quizPillText: { color: '#042F2E', fontWeight: '900', fontSize: 12, letterSpacing: 0.6 },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   dateText: { fontSize: 13, fontWeight: '500', flexShrink: 1 },
   statRow: {
@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   ringCaption: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.8,
     textTransform: 'uppercase',
@@ -711,7 +711,7 @@ const styles = StyleSheet.create({
   ringTime: { fontSize: 22, fontWeight: '700', fontVariant: ['tabular-nums'] },
   ringEnded: { fontSize: 26, fontWeight: '700' },
   ringUnits: { flexDirection: 'row', gap: 18, marginTop: 2 },
-  ringUnit: { fontSize: 9 },
+  ringUnit: { fontSize: 12 },
   metaChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
   metaChip: {
     flexDirection: 'row',
@@ -722,7 +722,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
   },
-  metaChipText: { fontSize: 11, fontWeight: '600' },
+  metaChipText: { fontSize: 12, fontWeight: '600' },
   tabs: {
     flexDirection: 'row',
     alignSelf: 'stretch',
@@ -758,7 +758,7 @@ const styles = StyleSheet.create({
   },
   podiumBubbleTop: { paddingVertical: 9, minWidth: 64 },
   podiumBubbleAmt: { fontWeight: '800', fontSize: 12 },
-  podiumBubblePlace: { fontSize: 9 },
+  podiumBubblePlace: { fontSize: 12 },
   podiumBlock: {
     width: '100%',
     borderTopLeftRadius: 12,
@@ -790,7 +790,7 @@ const styles = StyleSheet.create({
   },
   morePrizePlace: { fontSize: 12, fontWeight: '600' },
   morePrizeAmt: { fontSize: 13, fontWeight: '700' },
-  displayOnly: { fontSize: 10, textAlign: 'center', marginTop: 10 },
+  displayOnly: { fontSize: 12, textAlign: 'center', marginTop: 10 },
   emptyTab: { fontSize: 13, textAlign: 'center', paddingVertical: 18 },
   rulesBox: {
     alignSelf: 'stretch',
@@ -810,5 +810,5 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   ctaText: { fontWeight: '800', fontSize: 16 },
-  ctaHint: { fontSize: 11, textAlign: 'center', lineHeight: 16 },
+  ctaHint: { fontSize: 12, textAlign: 'center', lineHeight: 16 },
 });

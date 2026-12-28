@@ -6,9 +6,8 @@ import {
 } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "About Taatom",
-  description:
-    "Learn who builds Taatom, why travel storytelling needs better place context, and how our product helps travelers journal trips with privacy controls.",
+  title: "About Taatom and Our Travel Community",
+  description: "Learn who builds Taatom, why we connect travel stories with the places behind them, and how our platform helps travelers journal and share trips privately.",
   path: "/about",
 });
 

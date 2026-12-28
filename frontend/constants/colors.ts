@@ -37,7 +37,7 @@ export const colors = {
   text: '#FFFFFF',
   textSecondary: '#8E9AA8', // Slate Gray
   textMuted: '#6C7A89',
-  textPassive: '#4A5568',
+  textPassive: '#94A3B8',
   iconPassive: '#4A5568',
 
   // Lines / hairlines

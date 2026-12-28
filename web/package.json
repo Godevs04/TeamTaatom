@@ -15,6 +15,10 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.1",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.303.0",
+    "@opentelemetry/resources": "^3.2.0",
+    "@opentelemetry/sdk-logs": "^3.2.0",
     "@radix-ui/react-slot": "^1.2.4",
     "@tanstack/react-query": "^5.90.1",
     "axios": "^1.16.0",
@@ -28,6 +32,7 @@
     "maplibre-gl": "^5.24.1",
     "next": "14.2.20",
     "next-themes": "^0.4.6",
+    "posthog-js": "^1.467.13",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-easy-crop": "^5.5.6",

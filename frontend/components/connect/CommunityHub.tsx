@@ -2572,7 +2572,7 @@ export default function CommunityHub({
                         </Text>
                         {g.isDefault ? (
                           <View style={[styles.badge, { backgroundColor: isDark ? 'rgba(80,200,120,0.18)' : 'rgba(16,124,65,0.1)' }]}>
-                            <Text style={{ color: isDark ? '#7DDEA3' : '#107C41', fontSize: 10, fontWeight: '700' }}>
+                            <Text style={{ color: isDark ? '#7DDEA3' : '#107C41', fontSize: 12, fontWeight: '700' }}>
                               MAIN
                             </Text>
                           </View>
@@ -2590,7 +2590,7 @@ export default function CommunityHub({
                           hitSlop={8}
                           style={[styles.ghostChip, { borderColor: hairline }]}
                         >
-                          <Text style={{ color: muted, fontSize: 11, fontWeight: '600' }}>Requests</Text>
+                          <Text style={{ color: muted, fontSize: 12, fontWeight: '600' }}>Requests</Text>
                         </TouchableOpacity>
                       ) : null}
                       {canModerate && g.privacy === 'invite' ? (
@@ -2603,7 +2603,7 @@ export default function CommunityHub({
                           hitSlop={8}
                           style={[styles.ghostChip, { borderColor: hairline }]}
                         >
-                          <Text style={{ color: accent, fontSize: 11, fontWeight: '700' }}>Invite</Text>
+                          <Text style={{ color: accent, fontSize: 12, fontWeight: '700' }}>Invite</Text>
                         </TouchableOpacity>
                       ) : null}
                       {canOpen ? (
@@ -2984,7 +2984,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: isDark ? '#FBBF24' : '#B45309',
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                 }}
                               >
@@ -3015,7 +3015,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: isDark ? '#7DDEA3' : '#107C41',
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                 }}
                                 numberOfLines={1}
@@ -3049,7 +3049,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: isDark ? '#FBBF24' : '#B45309',
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                 }}
                               >
@@ -3076,7 +3076,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: isDark ? '#FBBF24' : '#B45309',
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                 }}
                               >
@@ -3116,7 +3116,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: isDark ? '#CBD5E1' : '#475569',
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                 }}
                               >
@@ -3134,7 +3134,7 @@ export default function CommunityHub({
                                 },
                               ]}
                             >
-                              <Text style={{ color: muted, fontSize: 10, fontWeight: '700' }}>
+                              <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                                 {ev.status === 'cancelled'
                                   ? 'Cancelled'
                                   : regClosedByStart
@@ -3447,7 +3447,7 @@ export default function CommunityHub({
                                   </LinearGradient>
                                 </TouchableOpacity>
                                 {!ev.myTeam.canJoinCompetition ? (
-                                  <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                                  <Text style={{ color: muted, fontSize: 12, lineHeight: 16 }}>
                                     {regOpen
                                       ? 'Join Competition stays disabled until every teammate accepts and any community approvals land.'
                                       : 'Competition started — invitations and replacements are closed.'}
@@ -3959,7 +3959,7 @@ export default function CommunityHub({
                       }}
                       style={[styles.ghostChip, { borderColor: hairline }]}
                     >
-                      <Text style={{ color: theme.colors.error, fontSize: 11, fontWeight: '700' }}>Revoke</Text>
+                      <Text style={{ color: theme.colors.error, fontSize: 12, fontWeight: '700' }}>Revoke</Text>
                     </TouchableOpacity>
                   </View>
                 ))}
@@ -4035,7 +4035,7 @@ export default function CommunityHub({
                           }}
                           style={[styles.ghostChip, { borderColor: hairline }]}
                         >
-                          <Text style={{ color: accent, fontSize: 11, fontWeight: '700' }}>Admin</Text>
+                          <Text style={{ color: accent, fontSize: 12, fontWeight: '700' }}>Admin</Text>
                         </TouchableOpacity>
                         <TouchableOpacity
                           onPress={async () => {
@@ -4049,7 +4049,7 @@ export default function CommunityHub({
                           }}
                           style={[styles.ghostChip, { borderColor: hairline }]}
                         >
-                          <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>Mod</Text>
+                          <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>Mod</Text>
                         </TouchableOpacity>
                       </View>
                     ) : canManageStaff && isStaff ? (
@@ -4072,7 +4072,7 @@ export default function CommunityHub({
                         }}
                         style={[styles.ghostChip, { borderColor: hairline }]}
                       >
-                        <Text style={{ color: theme.colors.error, fontSize: 11, fontWeight: '700' }}>Revoke</Text>
+                        <Text style={{ color: theme.colors.error, fontSize: 12, fontWeight: '700' }}>Revoke</Text>
                       </TouchableOpacity>
                     ) : (
                       <Ionicons name="chevron-forward" size={16} color={muted} />
@@ -4276,7 +4276,7 @@ export default function CommunityHub({
               />
 
               {editingEventId ? (
-                <Text style={{ color: muted, fontSize: 11, lineHeight: 15, marginHorizontal: 16, marginBottom: 6 }}>
+                <Text style={{ color: muted, fontSize: 12, lineHeight: 16, marginHorizontal: 16, marginBottom: 6 }}>
                   {editAfterStartLocked
                     ? 'The event has started. Changes you save are announced in the event chat so everyone stays informed.'
                     : 'When you save, everyone in the event chat gets a message listing what changed (time, venue, rules…).'}
@@ -4373,7 +4373,7 @@ export default function CommunityHub({
                   </TouchableOpacity>
                   <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
                     <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>Event image</Text>
-                    <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                    <Text style={{ color: muted, fontSize: 12, lineHeight: 16 }}>
                       Optional. Defaults to the community profile photo if you skip this.
                     </Text>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -4439,10 +4439,10 @@ export default function CommunityHub({
                         ]}
                       />
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginBottom: 8 }}>
-                        <Text style={{ flex: 1, color: showTitleError ? errColor : muted, fontSize: 11, lineHeight: 15 }}>
+                        <Text style={{ flex: 1, color: showTitleError ? errColor : muted, fontSize: 12, lineHeight: 16 }}>
                           {showTitleError && !titleCheck.ok ? titleCheck.error : 'Required · at least 3 characters'}
                         </Text>
-                        <Text style={{ color: muted, fontSize: 11 }}>
+                        <Text style={{ color: muted, fontSize: 12 }}>
                           {eventTitle.length}/{EVENT_LIMITS.TITLE_MAX}
                         </Text>
                       </View>
@@ -4469,10 +4469,10 @@ export default function CommunityHub({
                         ]}
                       />
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                        <Text style={{ flex: 1, color: showDescError ? errColor : muted, fontSize: 11, lineHeight: 15 }}>
+                        <Text style={{ flex: 1, color: showDescError ? errColor : muted, fontSize: 12, lineHeight: 16 }}>
                           {showDescError && !descCheck.ok ? descCheck.error : ' '}
                         </Text>
-                        <Text style={{ color: muted, fontSize: 11 }}>
+                        <Text style={{ color: muted, fontSize: 12 }}>
                           {eventDescription.length}/{EVENT_LIMITS.DESCRIPTION_MAX}
                         </Text>
                       </View>
@@ -4492,7 +4492,7 @@ export default function CommunityHub({
               >
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>When & where</Text>
                 {editAfterStartLocked ? (
-                  <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 16 }}>
+                  <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                     Start and end times are locked — the event has already started.
                   </Text>
                 ) : null}
@@ -4540,7 +4540,7 @@ export default function CommunityHub({
                   open={showTimeZonePicker}
                   onOpenChange={setShowTimeZonePicker}
                 />
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 16 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   Preview:{' '}
                   <Text style={{ color: ink, fontWeight: '700' }}>
                     {formatEventDateTime(
@@ -4549,7 +4549,7 @@ export default function CommunityHub({
                     )}
                   </Text>
                 </Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   {editAfterStartLocked
                     ? 'Schedule is fixed after the event starts. Timezone label still shows on the card.'
                     : 'Event times use this timezone (12-hour). You can reschedule until the event starts.'}
@@ -4579,7 +4579,7 @@ export default function CommunityHub({
                         ]}
                       />
                       {showLocError && !locCheck.ok ? (
-                        <Text style={{ color: theme.colors.error, fontSize: 11, lineHeight: 15 }}>
+                        <Text style={{ color: theme.colors.error, fontSize: 12, lineHeight: 16 }}>
                           {locCheck.error}
                         </Text>
                       ) : null}
@@ -4598,7 +4598,7 @@ export default function CommunityHub({
                 ]}
               >
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Capacity</Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   Total people who can join. Leave blank for unlimited. For teams, this must
                   match members per team × number of teams.
                 </Text>
@@ -4634,7 +4634,7 @@ export default function CommunityHub({
                       ]}
                       onFocus={() => ensureInputVisible('create')}
                     />
-                    <Text style={{ color: muted, fontSize: 11, marginTop: 4 }}>
+                    <Text style={{ color: muted, fontSize: 12, marginTop: 4 }}>
                       Max participants
                     </Text>
                   </View>
@@ -4654,7 +4654,7 @@ export default function CommunityHub({
                 {(() => {
                   const maxCheck = validateMaxParticipants(eventMaxParticipants);
                   return !maxCheck.ok ? (
-                    <Text style={{ color: theme.colors.error, fontSize: 11, marginTop: 8, fontWeight: '600' }}>
+                    <Text style={{ color: theme.colors.error, fontSize: 12, marginTop: 8, fontWeight: '600' }}>
                       {maxCheck.error}
                     </Text>
                   ) : null;
@@ -4671,7 +4671,7 @@ export default function CommunityHub({
                 ]}
               >
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Who can see it</Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   Visibility for the event page. Joining still requires being a community member
                   (and an open registration).
                 </Text>
@@ -4704,7 +4704,7 @@ export default function CommunityHub({
                         <Text style={{ color: active ? evAccent : ink, fontWeight: '700', fontSize: 12 }}>
                           {opt.label}
                         </Text>
-                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                        <Text style={{ color: muted, fontSize: 12 }}>{opt.hint}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -4727,7 +4727,7 @@ export default function CommunityHub({
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>
                   Allowed entries
                 </Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   {editAfterStartLocked
                     ? 'Entry types are locked after the event starts.'
                     : 'Defaults to Others. Tap a type to allow it, then set how many of that type each member can upload. Quiz is exclusive — it can’t be combined with other types.'}
@@ -4813,7 +4813,7 @@ export default function CommunityHub({
                         >
                           {opt.label}
                         </Text>
-                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                        <Text style={{ color: muted, fontSize: 12 }}>{opt.hint}</Text>
                         {active && opt.key !== 'quiz' && !editAfterStartLocked ? (
                           <View
                             style={styles.perTypeStepper}
@@ -4871,7 +4871,7 @@ export default function CommunityHub({
                     </Text>
                   </View>
                 ) : (
-                  <Text style={{ color: muted, fontSize: 11, marginTop: 8 }}>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 8 }}>
                     Per type · {formatEntryQuotaHint()}
                   </Text>
                 )}
@@ -4879,7 +4879,7 @@ export default function CommunityHub({
                 <Text style={[styles.formSectionTitle, { color: muted, marginTop: 12 }]}>
                   Who can join
                 </Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                   {editAfterStartLocked
                     ? 'Who can join is locked after the event starts.'
                     : isQuizMedia(eventAllowedMedia)
@@ -4921,7 +4921,7 @@ export default function CommunityHub({
                         <Text style={{ color: active ? evAccent : ink, fontWeight: '700', fontSize: 12 }}>
                           {opt.label}
                         </Text>
-                        <Text style={{ color: muted, fontSize: 10 }}>{opt.hint}</Text>
+                        <Text style={{ color: muted, fontSize: 12 }}>{opt.hint}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -4932,7 +4932,7 @@ export default function CommunityHub({
                     <Text style={[styles.formSectionTitle, { color: evAccentText }]}>
                       Members per team
                     </Text>
-                    <Text style={{ color: muted, fontSize: 11, marginBottom: 8, lineHeight: 15 }}>
+                    <Text style={{ color: muted, fontSize: 12, marginBottom: 8, lineHeight: 16 }}>
                       {editAfterStartLocked
                         ? 'Team size is locked after the event starts.'
                         : 'Every team must have this many people. Max participants must be a multiple of this number.'}
@@ -4980,7 +4980,7 @@ export default function CommunityHub({
                           ]}
                           onFocus={() => ensureInputVisible('create')}
                         />
-                        <Text style={{ color: muted, fontSize: 11, marginTop: 4 }}>
+                        <Text style={{ color: muted, fontSize: 12, marginTop: 4 }}>
                           People per team
                         </Text>
                       </View>
@@ -5005,7 +5005,7 @@ export default function CommunityHub({
                           <Text
                             style={{
                               color: isDark ? '#7DDEA3' : '#107C41',
-                              fontSize: 11,
+                              fontSize: 12,
                               marginTop: 8,
                               fontWeight: '600',
                             }}
@@ -5020,7 +5020,7 @@ export default function CommunityHub({
                           <Text
                             style={{
                               color: theme.colors.error,
-                              fontSize: 11,
+                              fontSize: 12,
                               marginTop: 8,
                               fontWeight: '600',
                             }}
@@ -5031,7 +5031,7 @@ export default function CommunityHub({
                         );
                       }
                       return (
-                        <Text style={{ color: muted, fontSize: 11, marginTop: 8 }}>
+                        <Text style={{ color: muted, fontSize: 12, marginTop: 8 }}>
                           Tip: set max participants to {size * 2}, {size * 3}, or {size * 5} so teams
                           fill evenly.
                         </Text>
@@ -5040,7 +5040,7 @@ export default function CommunityHub({
                   </View>
                 ) : null}
 
-                <Text style={{ color: muted, fontSize: 11, marginTop: 10, lineHeight: 15 }}>
+                <Text style={{ color: muted, fontSize: 12, marginTop: 10, lineHeight: 16 }}>
                   Registration stays open after create. Close it anytime from Manage event.
                 </Text>
               </View>
@@ -5059,7 +5059,7 @@ export default function CommunityHub({
                 ]}
               >
                 <Text style={[styles.formSectionTitle, { color: evAccentText }]}>Competition</Text>
-                <Text style={{ color: muted, fontSize: 11, marginBottom: 10, lineHeight: 16 }}>
+                <Text style={{ color: muted, fontSize: 12, marginBottom: 10, lineHeight: 16 }}>
                   Same options as Manage event — set ranking now so entries can open with the event.
                 </Text>
                 <TouchableOpacity
@@ -5080,7 +5080,7 @@ export default function CommunityHub({
                     <Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>
                       Enable scoring system
                     </Text>
-                    <Text style={{ color: muted, fontSize: 11, marginTop: 2 }}>
+                    <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>
                       Leaderboard, entries gallery, and ranking
                     </Text>
                   </View>
@@ -5096,7 +5096,7 @@ export default function CommunityHub({
                     {/* NEXT RELEASE: uncomment Scoring system tabs (Ranking | Points table). */}
                     {false && (
                     <>
-                    <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                    <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                       Scoring system
                     </Text>
                     <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -5204,7 +5204,7 @@ export default function CommunityHub({
                           );
                         })}
                         {isOthersOnlyMedia(eventAllowedMedia) ? (
-                          <Text style={{ color: muted, fontSize: 11, lineHeight: 16 }}>
+                          <Text style={{ color: muted, fontSize: 12, lineHeight: 16 }}>
                             Others-only events are ranked by judge scores. Judges can enter any
                             number they want (e.g. 1, 2, 3, 10) and update scores live while the
                             competition is running.
@@ -5230,7 +5230,7 @@ export default function CommunityHub({
                         <Text style={{ color: muted, fontSize: 12, lineHeight: 17 }}>
                           Set places, point values, and which axes count. Saved with the event.
                         </Text>
-                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                           Quick start
                         </Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -5266,7 +5266,7 @@ export default function CommunityHub({
                                 borderColor: evHairline,
                               }}
                             >
-                              <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
+                              <Text style={{ color: ink, fontSize: 12, fontWeight: '600' }}>
                                 {preset.label}
                               </Text>
                             </TouchableOpacity>
@@ -5385,7 +5385,7 @@ export default function CommunityHub({
                             </View>
                           ))}
                         </View>
-                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                        <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                           Which axes earn place points?
                         </Text>
                         {(
@@ -5447,7 +5447,7 @@ export default function CommunityHub({
                                         <Text
                                           style={{
                                             color: on ? evAccent : muted,
-                                            fontSize: 11,
+                                            fontSize: 12,
                                             fontWeight: '700',
                                             textTransform: 'capitalize',
                                           }}
@@ -5482,7 +5482,7 @@ export default function CommunityHub({
                             Creative axis (score entries later)
                           </Text>
                         </TouchableOpacity>
-                        <Text style={{ color: muted, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                        <Text style={{ color: muted, fontSize: 12, fontWeight: '700', marginTop: 4 }}>
                           Custom columns ({(pointsConfigDraft.customColumns || []).length}/
                           {MAX_CUSTOM_COLUMNS})
                         </Text>
@@ -6889,7 +6889,7 @@ export default function CommunityHub({
                     </Text>
                   </TouchableOpacity>
                   {manageOthersOnly ? (
-                    <Text style={{ color: muted, fontSize: 11, lineHeight: 16 }}>
+                    <Text style={{ color: muted, fontSize: 12, lineHeight: 16 }}>
                       Others-only events are ranked by judge scores. Judges can enter any number and
                       update it live while the event runs.
                     </Text>
@@ -6959,7 +6959,7 @@ export default function CommunityHub({
                     values, and pick which axes count. Final rank = sum of place points (e.g. 1st
                     views 30 + 3rd likes-ratio 10 = 40).
                   </Text>
-                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                     Quick start (then edit freely)
                   </Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
@@ -6993,7 +6993,7 @@ export default function CommunityHub({
                           borderColor: evHairline,
                         }}
                       >
-                        <Text style={{ color: ink, fontSize: 11, fontWeight: '600' }}>
+                        <Text style={{ color: ink, fontSize: 12, fontWeight: '600' }}>
                           {preset.label}
                         </Text>
                       </TouchableOpacity>
@@ -7048,10 +7048,10 @@ export default function CommunityHub({
                         backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
                       }}
                     >
-                      <Text style={{ flex: 1, color: muted, fontSize: 11, fontWeight: '700' }}>
+                      <Text style={{ flex: 1, color: muted, fontSize: 12, fontWeight: '700' }}>
                         Place
                       </Text>
-                      <Text style={{ width: 88, color: muted, fontSize: 11, fontWeight: '700', textAlign: 'right' }}>
+                      <Text style={{ width: 88, color: muted, fontSize: 12, fontWeight: '700', textAlign: 'right' }}>
                         Points
                       </Text>
                     </View>
@@ -7098,7 +7098,7 @@ export default function CommunityHub({
                       </View>
                     ))}
                   </View>
-                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: muted, fontSize: 12, fontWeight: '700' }}>
                     Which axes earn place points?
                   </Text>
                   {(
@@ -7155,7 +7155,7 @@ export default function CommunityHub({
                                   <Text
                                     style={{
                                       color: on ? evAccent : muted,
-                                      fontSize: 11,
+                                      fontSize: 12,
                                       fontWeight: '700',
                                       textTransform: 'capitalize',
                                     }}
@@ -7189,7 +7189,7 @@ export default function CommunityHub({
                     </Text>
                   </TouchableOpacity>
 
-                  <Text style={{ color: muted, fontSize: 11, fontWeight: '700', marginTop: 4 }}>
+                  <Text style={{ color: muted, fontSize: 12, fontWeight: '700', marginTop: 4 }}>
                     Your columns ({(pointsConfigDraft.customColumns || []).length}/
                     {MAX_CUSTOM_COLUMNS})
                   </Text>
@@ -7307,7 +7307,7 @@ export default function CommunityHub({
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <Text style={{ color: muted, fontSize: 11 }}>
+                    <Text style={{ color: muted, fontSize: 12 }}>
                       Max {MAX_CUSTOM_COLUMNS} custom columns. Remove one to add another.
                     </Text>
                   )}
@@ -7998,7 +7998,7 @@ export default function CommunityHub({
                         }}
                       >
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={{ color: muted, fontSize: 11, fontWeight: '800', letterSpacing: 0.8 }}>
+                          <Text style={{ color: muted, fontSize: 12, fontWeight: '800', letterSpacing: 0.8 }}>
                             EVENT DETAILS
                           </Text>
                           {eventDetailsOpen ? null : (
@@ -8059,7 +8059,7 @@ export default function CommunityHub({
                               <Text
                                 style={{
                                   color: muted,
-                                  fontSize: 10,
+                                  fontSize: 12,
                                   fontWeight: '700',
                                   letterSpacing: 0.5,
                                   textTransform: 'uppercase',
@@ -8321,7 +8321,7 @@ export default function CommunityHub({
                               </LinearGradient>
                             </TouchableOpacity>
                             {!detailEv.myTeam.canJoinCompetition ? (
-                              <Text style={{ color: muted, fontSize: 11, lineHeight: 15 }}>
+                              <Text style={{ color: muted, fontSize: 12, lineHeight: 16 }}>
                                 {regWindowOpen
                                   ? 'Join Competition stays disabled until every teammate accepts and any community approvals land.'
                                   : 'Competition started — invitations and replacements are closed.'}
@@ -8534,7 +8534,7 @@ export default function CommunityHub({
                                 <Text
                                   style={{
                                     color: 'rgba(255,255,255,0.82)',
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     marginTop: 2,
                                   }}
                                 >
@@ -8787,7 +8787,7 @@ export default function CommunityHub({
                                 : 'rgba(15,23,42,0.6)',
                             }}
                           >
-                            <Text style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>
+                            <Text style={{ color: '#fff', fontSize: 12, fontWeight: '800' }}>
                               {kind}
                               {entry.isMine ? ' · You' : ''}
                             </Text>
@@ -8805,7 +8805,7 @@ export default function CommunityHub({
                             }}
                           >
                             <Text
-                              style={{ color: '#FDE68A', fontSize: 9, fontWeight: '800' }}
+                              style={{ color: '#FDE68A', fontSize: 12, fontWeight: '800' }}
                               numberOfLines={1}
                             >
                               {eventLabel}
@@ -8817,14 +8817,14 @@ export default function CommunityHub({
                             {name}
                           </Text>
                           {entry.mode !== 'team' && entry.user?.username ? (
-                            <Text style={{ color: muted, fontSize: 10 }} numberOfLines={1}>
+                            <Text style={{ color: muted, fontSize: 12 }} numberOfLines={1}>
                               @{String(entry.user.username).replace(/^@/, '')}
                             </Text>
                           ) : null}
                           <Text
                             style={{
                               color: isDark ? '#FBBF24' : '#B45309',
-                              fontSize: 10,
+                              fontSize: 12,
                               fontWeight: '700',
                               marginTop: 2,
                             }}
@@ -8833,7 +8833,7 @@ export default function CommunityHub({
                             {pageLabel} · Event entry
                           </Text>
                           {entry.post?.caption ? (
-                            <Text style={{ color: muted, fontSize: 11, marginTop: 2 }} numberOfLines={2}>
+                            <Text style={{ color: muted, fontSize: 12, marginTop: 2 }} numberOfLines={2}>
                               {entry.post.caption}
                             </Text>
                           ) : null}
@@ -9048,7 +9048,7 @@ export default function CommunityHub({
                             style={{
                               width: 28,
                               color: muted,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: '800',
                             }}
                           >
@@ -9058,7 +9058,7 @@ export default function CommunityHub({
                             style={{
                               width: 168,
                               color: muted,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: '800',
                             }}
                           >
@@ -9070,7 +9070,7 @@ export default function CommunityHub({
                               style={{
                                 width: col.width,
                                 color: muted,
-                                fontSize: 11,
+                                fontSize: 12,
                                 fontWeight: '800',
                                 textAlign: 'center',
                               }}
@@ -9083,7 +9083,7 @@ export default function CommunityHub({
                             style={{
                               width: 132,
                               color: muted,
-                              fontSize: 11,
+                              fontSize: 12,
                               fontWeight: '800',
                               paddingLeft: 6,
                             }}
@@ -9173,7 +9173,7 @@ export default function CommunityHub({
                                         ? ' (Me)'
                                         : ''}
                                     </Text>
-                                    <Text style={{ color: muted, fontSize: 10 }} numberOfLines={1}>
+                                    <Text style={{ color: muted, fontSize: 12 }} numberOfLines={1}>
                                       {rowHandle(row) ? `${rowHandle(row)} · ` : ''}
                                       {row.awaitingEntry || row.rank == null
                                         ? 'Awaiting'
@@ -9238,7 +9238,7 @@ export default function CommunityHub({
                                       <Text
                                         style={{
                                           color: theme.colors.error,
-                                          fontSize: 11,
+                                          fontSize: 12,
                                           fontWeight: '700',
                                         }}
                                       >
@@ -9273,7 +9273,7 @@ export default function CommunityHub({
                                   }}
                                 >
                                   {thumbs.length === 0 || row.awaitingEntry ? (
-                                    <Text style={{ color: muted, fontSize: 10, fontWeight: '600' }}>
+                                    <Text style={{ color: muted, fontSize: 12, fontWeight: '600' }}>
                                       Awaiting entry
                                     </Text>
                                   ) : (
@@ -9369,7 +9369,7 @@ export default function CommunityHub({
                                           <Text
                                             style={{
                                               color: accent,
-                                              fontSize: 11,
+                                              fontSize: 12,
                                               fontWeight: '700',
                                             }}
                                           >
@@ -9408,7 +9408,7 @@ export default function CommunityHub({
                                             <Text
                                               style={{
                                                 color: accent,
-                                                fontSize: 11,
+                                                fontSize: 12,
                                                 fontWeight: '700',
                                               }}
                                             >
@@ -9637,7 +9637,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   shellEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.1,
     textTransform: 'uppercase',
@@ -9713,7 +9713,7 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
   },
   manageSectionLabel: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
@@ -9837,10 +9837,10 @@ const styles = StyleSheet.create({
     lineHeight: 14,
   },
   eventDateChipMonth: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.4,
-    lineHeight: 11,
+    lineHeight: 16,
   },
   eventHeroBody: { flex: 1, minWidth: 0 },
   eventTitleRow: {
@@ -9997,7 +9997,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   eventIconLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   manageRow: {
@@ -10126,7 +10126,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   formSectionTitle: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,
     textTransform: 'uppercase',

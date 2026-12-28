@@ -1,3 +1,4 @@
+import { removeStoredUserData } from '../utils/secureUserStorage';
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
@@ -248,7 +249,7 @@ api.interceptors.response.use(
         // Refresh endpoint failed - clear auth
         // Clear token from AsyncStorage (mobile) or rely on backend to clear httpOnly cookie (web)
         await clearCachedAuthToken();
-        await AsyncStorage.removeItem('userData');
+        await removeStoredUserData();
         return Promise.reject(error);
       }
       
@@ -337,7 +338,7 @@ api.interceptors.response.use(
             // For web: Backend should clear httpOnly cookie, but also clear AsyncStorage
             // For mobile: Clear AsyncStorage
             await clearCachedAuthToken();
-            await AsyncStorage.removeItem('userData');
+            await removeStoredUserData();
             
             // Disconnect socket
             try {
@@ -541,7 +542,7 @@ api.interceptors.response.use(
       // For web: Backend should clear httpOnly cookie, but also clear AsyncStorage
       // For mobile: Clear AsyncStorage
       await clearCachedAuthToken();
-      await AsyncStorage.removeItem('userData');
+      await removeStoredUserData();
     }
     return Promise.reject(error);
   }

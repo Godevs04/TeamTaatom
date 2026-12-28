@@ -1187,7 +1187,7 @@ export default function WatchDetailScreen() {
                 <Text
                   style={{
                     color: isDark ? 'rgba(253,230,138,0.75)' : '#B45309',
-                    fontSize: 11,
+                    fontSize: 12,
                     marginTop: 1,
                     fontWeight: '600',
                   }}
@@ -1587,7 +1587,7 @@ const styles = StyleSheet.create({
   },
   headerCenter: { flex: 1, alignItems: 'center' },
   kicker: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.5,
   },
@@ -1669,7 +1669,7 @@ const styles = StyleSheet.create({
   },
   chromeTime: {
     color: 'rgba(255,255,255,0.9)',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     minWidth: 72,
   },
@@ -1806,7 +1806,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   actionValue: { fontSize: 14, fontWeight: '800' },
-  actionHint: { fontSize: 11, fontWeight: '600' },
+  actionHint: { fontSize: 12, fontWeight: '600' },
   sectionHead: {
     marginTop: 22,
     marginBottom: 10,
@@ -1856,7 +1856,7 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   commentName: { fontSize: 13, fontWeight: '800', flexShrink: 1 },
-  commentTime: { fontSize: 11, fontWeight: '600' },
+  commentTime: { fontSize: 12, fontWeight: '600' },
   commentText: { fontSize: 13, lineHeight: 19 },
   viewAllBtn: {
     marginTop: 4,

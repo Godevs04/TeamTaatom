@@ -1663,7 +1663,7 @@ function initMap(){
                 {isApproximate && approximateLabel && (
                   <View style={[styles.locationRow, { marginTop: 4, backgroundColor: theme.colors.primary + '15', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, marginBottom: 0 }]}>
                     <Ionicons name="information-circle-outline" size={14} color={theme.colors.primary} />
-                    <Text style={[styles.locationText, { color: theme.colors.primary, fontSize: 11, marginLeft: 4 }]} numberOfLines={1}>
+                    <Text style={[styles.locationText, { color: theme.colors.primary, fontSize: 12, marginLeft: 4 }]} numberOfLines={1}>
                       Showing nearest: {approximateLabel}
                     </Text>
                   </View>

@@ -109,5 +109,5 @@ const styles = StyleSheet.create({
   label: { width: 92, fontSize: 12 },
   value: { flex: 1, fontSize: 12.5, lineHeight: 18 },
   note: { fontSize: 12, lineHeight: 17 },
-  footer: { fontSize: 11, marginTop: 2, opacity: 0.8 },
+  footer: { fontSize: 12, marginTop: 2, opacity: 0.8 },
 });

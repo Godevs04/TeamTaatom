@@ -571,7 +571,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     borderRadius: isTablet ? 24 : 20,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 2.4,
     textTransform: 'uppercase' as const,
     color: theme.colors.textSecondary,

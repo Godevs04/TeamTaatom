@@ -7,7 +7,7 @@ import { ProfileHeaderCard } from "../../../../components/profile/profile-header
 import { RotatingGlobe } from "../../../../components/profile/rotating-globe";
 import { ProfileContentTabs, type ProfileTab } from "../../../../components/profile/profile-content-tabs";
 import type { User } from "../../../../types/user";
-import { createMetadata } from "../../../../lib/seo";
+import { breadcrumbJsonLd, createMetadata, seoUrl, serializeJsonLd } from "../../../../lib/seo";
 
 async function getProfile(id: string) {
   const res = await fetchWithAuth(`${API_V1_ABS}/profile/${id}`);
@@ -18,10 +18,24 @@ async function getProfile(id: string) {
 export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
   const profileRes = await getProfile(params.id);
   const u = profileRes?.profile;
-  const title = u ? `${u.fullName || u.username || "Traveler"} · Profile` : "Profile";
-  const description = u?.bio ?? "View profile on Taatom";
+  const name = u?.fullName || u?.username || "Traveler";
+  const title = u ? `${name} · Travel profile` : "Profile not found";
+  const bio = u?.bio?.replace(/\s+/g, " ").trim() || "";
+  const description = u
+    ? bio.length >= 120
+      ? bio
+      : bio
+        ? `${bio}${/[.!?…]$/.test(bio) ? "" : "."} Explore travel stories, photos, and destinations shared by ${name} on Taatom.`
+        : `Explore travel stories, photos, and destinations shared by ${name} on Taatom. Follow ${name} to discover more trips and travel inspiration.`
+    : "This traveler profile could not be found on Taatom.";
   const image = u?.profilePic;
-  return createMetadata({ title, description, image: image ?? null, path: `/profile/${params.id}` });
+  return createMetadata({
+    title,
+    description,
+    image: image ?? null,
+    path: `/profile/${params.id}`,
+    noIndex: !u || u.profileVisibility === "private" || u.profileVisibility === "followers",
+  });
 }
 
 function parseTab(raw: string | string[] | undefined): ProfileTab {
@@ -75,6 +89,37 @@ export default async function ProfilePage({
         followRequestSent={u.followRequestSent}
         initialTab={parseTab(searchParams?.tab)}
       />
+      {u.profileVisibility !== "private" && u.profileVisibility !== "followers" ? (
+        <>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: serializeJsonLd({
+                "@context": "https://schema.org",
+                "@type": "ProfilePage",
+                url: seoUrl(`/profile/${params.id}`),
+                mainEntity: {
+                  "@type": "Person",
+                  name: u.fullName || u.username || "Traveler",
+                  url: seoUrl(`/profile/${params.id}`),
+                  ...(u.username ? { alternateName: `@${u.username}` } : {}),
+                  ...(u.bio?.trim() ? { description: u.bio.trim() } : {}),
+                },
+              }),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: serializeJsonLd(
+                breadcrumbJsonLd([
+                  { name: u.fullName || u.username || "Traveler", path: `/profile/${params.id}` },
+                ])
+              ),
+            }}
+          />
+        </>
+      ) : null}
     </div>
   );
 }

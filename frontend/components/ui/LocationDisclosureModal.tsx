@@ -226,10 +226,10 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   note: {
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
     marginBottom: 24,
-    lineHeight: 15,
+    lineHeight: 16,
   },
   buttonContainer: {
     alignSelf: 'stretch',

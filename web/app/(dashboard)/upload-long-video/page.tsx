@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { Ban, Camera, Check, Film, ImagePlus, Loader2, Lock, UploadCloud, X } from "lucide-react";
 import { getVideoCreatorStatus, uploadLongVideo } from "../../../lib/api";
 import { newClientRequestId } from "../../../lib/client-request-id";
@@ -233,6 +234,11 @@ export default function UploadLongVideoPage() {
       setProgress(100);
       setUploadedId(post?._id ?? "");
       setWasEventEntry(!!eventEntry);
+      posthog.capture("long_video_uploaded", {
+        post_id: post?._id,
+        duration_seconds: video.duration,
+        is_event_entry: !!eventEntry,
+      });
       toast.success(
         eventEntry
           ? "Entered — your video is now your event entry."

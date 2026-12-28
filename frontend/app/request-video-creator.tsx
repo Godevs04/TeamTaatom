@@ -352,7 +352,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700' },
   scroll: { padding: 16, paddingBottom: 40 },
   hero: { borderRadius: 20, padding: 18, marginBottom: 16, borderWidth: 1 },
-  heroEyebrow: { fontSize: 11, fontWeight: '800', letterSpacing: 1.4 },
+  heroEyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.4 },
   heroTitle: { marginTop: 8, fontSize: 22, fontWeight: '800', letterSpacing: -0.3 },
   heroBody: { marginTop: 8, fontSize: 13, lineHeight: 19 },
   fieldBlock: { marginBottom: 16 },

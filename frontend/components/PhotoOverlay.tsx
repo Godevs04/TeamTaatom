@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
   },
   label: {
     marginTop: 4,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: '#333',
     maxWidth: 80,

@@ -702,7 +702,7 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
   },
   uploadTitle: { fontWeight: '800', fontSize: 14 },
-  uploadHint: { fontSize: 11, fontWeight: '600' },
+  uploadHint: { fontSize: 12, fontWeight: '600' },
   previewImage: { width: '100%', borderRadius: 14 },
   zoomChip: {
     position: 'absolute',
@@ -716,7 +716,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  zoomChipText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  zoomChipText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   previewPrompt: { fontSize: 18, fontWeight: '800', lineHeight: 24 },
   previewOption: {
     flexDirection: 'row',
@@ -737,7 +737,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   keyText: { fontWeight: '800' },
-  correctHint: { fontSize: 11 },
+  correctHint: { fontSize: 12 },
   addBtn: {
     flexDirection: 'row',
     alignItems: 'center',

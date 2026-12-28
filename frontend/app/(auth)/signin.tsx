@@ -342,7 +342,7 @@ const getStyles = (theme: any, isDark: boolean) => StyleSheet.create({
     textAlign: 'center',
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     letterSpacing: 2.4,
     textTransform: 'uppercase',
     color: theme.colors.textSecondary,

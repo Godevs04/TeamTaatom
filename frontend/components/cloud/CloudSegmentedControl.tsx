@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000',
   },
   label: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   lightShadow: {

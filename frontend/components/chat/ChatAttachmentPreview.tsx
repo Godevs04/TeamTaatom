@@ -113,12 +113,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   fileName: {
-    fontSize: 10,
+    fontSize: 12,
     marginTop: 2,
     textAlign: 'center',
   },
   fileSize: {
-    fontSize: 9,
+    fontSize: 12,
   },
   removeButton: {
     position: 'absolute',

@@ -1,17 +1,39 @@
 import Link from "next/link";
-import { createMetadata } from "@/lib/seo";
+import { breadcrumbJsonLd, createMetadata, seoUrl, serializeJsonLd } from "@/lib/seo";
 import { GUIDES } from "@/lib/guides";
 import { PublicArticleShell } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "Travel guides & product tips",
-  description:
-    "Original Taatom guides on trip journaling, TripScore, privacy, Connect communities, creator monetization, Navigate safety, and Shorts.",
+  title: "Travel Journaling Guides and Tips",
+  description: "Read practical travel journaling guides from Taatom on documenting trips, protecting location privacy, building travel communities, and creating better Shorts.",
   path: "/guides",
 });
 
 export default function GuidesIndexPage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: "Travel guides",
+        url: seoUrl("/guides"),
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: GUIDES.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: item.title,
+            url: seoUrl(`/guides/${item.slug}`),
+          })),
+        },
+      },
+    ],
+  };
+
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd([{ name: "Travel guides", path: "/guides" }])) }} />
     <PublicArticleShell
       eyebrow="Guides"
       title="Travel storytelling guides from the Taatom team"
@@ -51,5 +73,6 @@ export default function GuidesIndexPage() {
         ))}
       </ul>
     </PublicArticleShell>
+    </>
   );
 }

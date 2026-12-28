@@ -1136,7 +1136,7 @@ export const SongSelector: React.FC<SongSelectorProps> = ({
           <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary }}>
             {formatDuration(startTime)}
           </Text>
-          <Text style={{ fontSize: 11, color: theme.colors.textSecondary + '80' }}>
+          <Text style={{ fontSize: 12, color: theme.colors.textSecondary + '80' }}>
             Scroll to select · Drag handles to trim
           </Text>
           <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.textSecondary }}>
@@ -1692,7 +1692,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   timeDisplayLabel: {
-    fontSize: 11,
+    fontSize: 12,
     marginBottom: 4,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1824,9 +1824,9 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   helpText: {
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
-    lineHeight: 14,
+    lineHeight: 16,
   },
   floatingBadge: {
     position: 'absolute',
@@ -1869,7 +1869,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   limitWarningText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#FFFFFF',
   },

@@ -1,6 +1,6 @@
 import type { ComponentRef } from 'react';
 import React from 'react';
-import { View, StyleSheet, Pressable, Animated } from 'react-native';
+import { View, StyleSheet, Pressable, Animated, Platform, useWindowDimensions } from 'react-native';
 import { BottomTabBarProps } from 'expo-router/js-tabs';
 import { Ionicons } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
@@ -10,6 +10,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useJourney } from '../../context/JourneyContext';
 import { shortsEvents } from '../../utils/shortsEvents';
 import { setTabBarGeometry } from '../../utils/tabBarGeometry';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 // expo-router 58 passes `emitter` + `navigateToTab` to custom tab bars instead of
 // the React Navigation 7 `navigation` prop, so accept either shape.
@@ -20,7 +21,12 @@ type TabBarEmitterProps = {
 };
 
 export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterProps) {
-  const { state, descriptors, emitter, navigateToTab, navigation } = props;
+  const { state, descriptors, emitter, navigateToTab, navigation, insets } = props;
+  const { width: windowWidth } = useWindowDimensions();
+  const minimumTarget = Platform.OS === 'android' ? 48 : 44;
+  const availableWidth = windowWidth - 8 - (insets?.left ?? 0) - (insets?.right ?? 0);
+  // Five inactive tabs, the active circle, and the gaps between the groups.
+  const tabWidth = Math.max(38, Math.min(minimumTarget, Math.floor((availableWidth - 68) / 5)));
   const emitTabEvent = (event: any): { defaultPrevented?: boolean } =>
     (emitter ?? navigation).emit(event);
   const goToTab = (route: any) => {
@@ -33,10 +39,11 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
   const { isTracking, isPaused } = useJourney();
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
   const outerRef = React.useRef<ComponentRef<typeof View>>(null);
+  const reducedMotion = useReducedMotion();
 
   React.useEffect(() => {
     let animation: Animated.CompositeAnimation | null = null;
-    if (isTracking && !isPaused) {
+    if (isTracking && !isPaused && !reducedMotion) {
       animation = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -60,7 +67,7 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
         animation.stop();
       }
     };
-  }, [isTracking, isPaused]);
+  }, [isTracking, isPaused, reducedMotion]);
 
   // Hide the tab bar on post screen
   const isPostScreen = pathname === '/post' || pathname === '/(tabs)/post' || pathname?.endsWith('/post');
@@ -128,6 +135,8 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
         key={route.key}
         accessibilityRole="button"
         accessibilityLabel={options.tabBarAccessibilityLabel}
+        accessibilityState={{ selected: false }}
+        android_ripple={{ color: isDark ? 'rgba(255,255,255,0.16)' : 'rgba(28,115,180,0.16)' }}
         onPress={onPress}
         onLongPress={onLongPress}
         style={styles.tabItem}
@@ -212,7 +221,7 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
   return (
     <View
       ref={outerRef}
-      style={styles.outerContainer}
+      style={[styles.outerContainer, { bottom: Math.max(25, insets?.bottom ?? 0) }]}
       onLayout={() => {
         outerRef.current?.measureInWindow((x, y, width, height) => {
           if (width > 0 && height > 0) setTabBarGeometry({ x, y, width, height });
@@ -220,13 +229,13 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
       }}
     >
       {leftRoutes.length > 0 && (
-        <View style={[styles.shadowWrapper, tabShadowStyle, { width: leftRoutes.length * 38, marginRight: 6 }]}>
+        <View style={[styles.shadowWrapper, tabShadowStyle, { width: leftRoutes.length * tabWidth, height: minimumTarget, borderRadius: minimumTarget / 2, marginRight: 6 }]}>
           <BlurView
             intensity={95}
             tint={isDark ? 'dark' : 'light'}
             style={[
               styles.inactivePill,
-              { width: '100%' },
+              { width: '100%', height: minimumTarget, borderRadius: minimumTarget / 2 },
               isDark ? styles.pillDark : styles.pillLight,
             ]}
           >
@@ -238,13 +247,13 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
       {renderActiveTab(activeRoute, activeIndex)}
 
       {rightRoutes.length > 0 && (
-        <View style={[styles.shadowWrapper, tabShadowStyle, { width: rightRoutes.length * 38, marginLeft: 6 }]}>
+        <View style={[styles.shadowWrapper, tabShadowStyle, { width: rightRoutes.length * tabWidth, height: minimumTarget, borderRadius: minimumTarget / 2, marginLeft: 6 }]}>
           <BlurView
             intensity={95}
             tint={isDark ? 'dark' : 'light'}
             style={[
               styles.inactivePill,
-              { width: '100%' },
+              { width: '100%', height: minimumTarget, borderRadius: minimumTarget / 2 },
               isDark ? styles.pillDark : styles.pillLight,
             ]}
           >
@@ -256,6 +265,9 @@ export default function FloatingTabBar(props: BottomTabBarProps & TabBarEmitterP
       {showIndicator && (
         <Pressable
           onPress={handleIndicatorPress}
+          accessibilityRole="button"
+          accessibilityLabel={isPaused ? "Journey tracking paused. Open journey tracking" : "Open journey tracking"}
+          hitSlop={8}
           style={[
             styles.trackingIndicator,
             {

@@ -5,6 +5,7 @@ import { createMetadata } from "../../../../lib/seo";
 import { API_V1_ABS } from "../../../../lib/constants";
 import { fetchWithAuth } from "../../../../lib/server-fetch";
 import type { Post } from "../../../../types/post";
+import { getPostCoverUrl } from "../../../../lib/post-utils";
 
 async function fetchLongVideo(id: string): Promise<Post | null> {
   try {
@@ -25,16 +26,21 @@ export async function generateMetadata({
   const id = typeof params?.id === "string" ? params.id : "";
   if (!id) return createMetadata({ title: "Watch", path: "/watch" });
   const post = await fetchLongVideo(id);
-  const title = post?.caption ? post.caption.slice(0, 60) : "Now playing";
-  const image = post?.thumbnailUrl || post?.imageUrl;
+  const title = post?.caption?.trim() || "Travel video";
+  const image = getPostCoverUrl(post);
+  const visibility = post?.user?.profileVisibility;
   return createMetadata({
     title,
-    description: "Long-form video on Taatom Videos",
-    image: image ?? null,
+    description: post?.caption?.trim()
+      ? `${post.caption.trim()} — Watch this travel video on Taatom.`
+      : "Watch travel videos on Taatom and discover destinations, journeys, and stories shared by travelers around the world.",
+    image: image || null,
     path: `/watch/${id}`,
     openGraphType: "article",
-    ogImageSize: { width: 1200, height: 630 },
     ogImageAlt: title,
+    publishedTime: post?.createdAt,
+    modifiedTime: post?.updatedAt,
+    noIndex: !post || visibility === "private" || visibility === "followers",
   });
 }
 

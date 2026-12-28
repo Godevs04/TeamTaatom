@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import posthog from "posthog-js";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 
@@ -8,6 +9,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
   React.useEffect(() => {
     // eslint-disable-next-line no-console
     console.error(error);
+    posthog.captureException(error);
   }, [error]);
 
   return (

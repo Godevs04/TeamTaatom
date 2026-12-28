@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useReducedMotion } from '../hooks/useReducedMotion';
 
 const ALERT_RED = '#EF4444';
 const ACTION_BLUE = '#3B82F6';
@@ -46,6 +47,7 @@ export default function JourneyStatusBar({
   const { theme } = useTheme();
   const insets = useSafeAreaInsets();
   const [pulseAnimation] = useState(new Animated.Value(1));
+  const reducedMotion = useReducedMotion();
   const [formattedDistance, setFormattedDistance] = useState('0 km');
   const [formattedDuration, setFormattedDuration] = useState('0m');
 
@@ -117,18 +119,18 @@ export default function JourneyStatusBar({
 
   // Pulse animation for active recording
   useEffect(() => {
-    if (isTracking && !isPaused) {
+    if (isTracking && !isPaused && !reducedMotion) {
       const animation = Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnimation, {
             toValue: 1.3,
             duration: 1000,
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
           Animated.timing(pulseAnimation, {
             toValue: 1,
             duration: 1000,
-            useNativeDriver: false,
+            useNativeDriver: true,
           }),
         ])
       );
@@ -137,7 +139,7 @@ export default function JourneyStatusBar({
     } else {
       pulseAnimation.setValue(1);
     }
-  }, [isTracking, isPaused, pulseAnimation]);
+  }, [isTracking, isPaused, pulseAnimation, reducedMotion]);
 
   if (!isTracking && !isPaused) {
     return null;
@@ -313,7 +315,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   metricSeparator: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '400',
   },
   actionsContainer: {

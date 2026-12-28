@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   tile: { borderRadius: 16, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 82 },
   tileValue: { fontSize: 28, fontWeight: '900', letterSpacing: -0.8, lineHeight: 32 },
   tileLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  tileLabel: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  tileLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
   path: { flexDirection: 'row', alignItems: 'flex-start' },
   step: { flex: 1, alignItems: 'center', gap: 6 },
   stepIcon: {
@@ -211,9 +211,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   arrowWrap: { height: 38, width: 18, alignItems: 'center', justifyContent: 'center' },
-  pathText: { fontSize: 11.5, fontWeight: '700', textAlign: 'center', lineHeight: 14 },
+  pathText: { fontSize: 12, fontWeight: '700', textAlign: 'center', lineHeight: 16 },
   noteRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  note: { flex: 1, fontSize: 11.5, lineHeight: 16 },
+  note: { flex: 1, fontSize: 12, lineHeight: 16 },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   windowChip: {
     flexDirection: 'row',
@@ -224,5 +224,5 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  windowChipText: { fontSize: 11, fontWeight: '700' },
+  windowChipText: { fontSize: 12, fontWeight: '700' },
 });

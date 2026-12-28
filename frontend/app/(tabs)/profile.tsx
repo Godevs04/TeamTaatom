@@ -2400,7 +2400,7 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   headerBadgeText: {
-    fontSize: 8,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
     includeFontPadding: false,
@@ -2519,7 +2519,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   badgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -2864,7 +2864,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   tripScoreLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.8,
   },
@@ -3135,7 +3135,7 @@ const styles = StyleSheet.create({
   },
   viewCountText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

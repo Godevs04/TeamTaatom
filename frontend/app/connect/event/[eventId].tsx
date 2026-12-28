@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   },
   headerAvatarImage: { width: '100%', height: '100%' },
   eyebrow: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.2,
     marginBottom: 2,
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   gateEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.1,
     textTransform: 'uppercase',

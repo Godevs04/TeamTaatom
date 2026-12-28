@@ -5,8 +5,7 @@ import { createMetadata } from "@/lib/seo";
 
 export const metadata = createMetadata({
   title: "Download Taatom for iOS & Android",
-  description:
-    "Install Taatom on iPhone or Android for trip journaling, Navigate tracking, Shorts, Connect communities, and privacy-first travel storytelling. Full feature overview and FAQs.",
+  description: "Download Taatom for iPhone or Android to journal your trips, track routes with Navigate, watch Shorts, and share travel stories with privacy controls.",
   path: "/download",
 });
 

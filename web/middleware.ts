@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { BACKEND_ORIGIN } from "./lib/constants";
+import { API_V1_ABS, BACKEND_ORIGIN } from "./lib/constants";
 
 // Auth routes that logged-in users should not see (redirect to feed)
 const AUTH_ROUTES = ["/auth/login", "/auth/register"];
@@ -189,6 +189,40 @@ export async function middleware(req: NextRequest) {
     url.pathname = next && next.startsWith("/") && !next.startsWith("//") ? next : "/feed";
     url.search = "";
     return NextResponse.redirect(url);
+  }
+
+  // Check before streaming starts so missing destinations return a real HTTP 404.
+  const localeMatch = pathname.match(/^\/locale\/([^/]+)\/?$/);
+  if (localeMatch && (req.method === "GET" || req.method === "HEAD")) {
+    const id = localeMatch[1];
+    let missing = false;
+    let decoded = id;
+    try {
+      decoded = decodeURIComponent(id);
+    } catch {
+      missing = true;
+    }
+    if (!/^[a-f0-9]{24}$/i.test(decoded) && new TextEncoder().encode(decoded).length !== 12) {
+      missing = true;
+    }
+    if (!missing) {
+      try {
+        const res = await fetch(`${API_V1_ABS}/locales/${encodeURIComponent(decoded)}`, {
+          signal: AbortSignal.timeout(3000),
+          cache: "no-store",
+        });
+        missing = res.status === 404 || res.status === 410;
+        void res.body?.cancel();
+      } catch {
+        // Let the page handle temporary backend failures.
+      }
+    }
+    if (missing) {
+      const url = req.nextUrl.clone();
+      url.pathname = "/_destination-not-found";
+      url.search = "";
+      return NextResponse.rewrite(url);
+    }
   }
 
   if (!isProtected(pathname)) return NextResponse.next();

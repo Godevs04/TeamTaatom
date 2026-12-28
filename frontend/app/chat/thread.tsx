@@ -1475,7 +1475,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
     },
     postShareWatchBadgeText: {
       color: '#fff',
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: '700',
       letterSpacing: 0.6,
     },
@@ -1495,7 +1495,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
     },
     postShareOverlayCaption: {
       color: 'rgba(255,255,255,0.85)',
-      fontSize: 11,
+      fontSize: 12,
       marginTop: 1,
     },
     postShareCardFooter: {
@@ -1868,7 +1868,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                     backgroundColor: isDark ? 'rgba(245, 158, 11, 0.2)' : 'rgba(217, 119, 6, 0.15)',
                   }}
                 >
-                  <Text style={{ fontSize: 10, fontWeight: '700', color: isDark ? '#F59E0B' : '#D97706' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: isDark ? '#F59E0B' : '#D97706' }}>
                     {senderGroupRole === 'owner' ? 'Owner' : 'Admin'}
                   </Text>
                 </View>
@@ -1996,7 +1996,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                             gap: 3,
                           }}
                         >
-                          <Text style={{ fontSize: 10, color: theme.colors.textSecondary }}>
+                          <Text style={{ fontSize: 12, color: theme.colors.textSecondary }}>
                             {item.timestamp
                               ? new Date(item.timestamp).toLocaleTimeString([], {
                                   hour: '2-digit',
@@ -2129,7 +2129,7 @@ function ChatWindow({ otherUser, onClose, messages, onSendMessage, chatId, chatT
                             marginTop: 4,
                             gap: 3,
                           }}>
-                            <Text style={{ fontSize: 10, color: theme.colors.textSecondary, textAlign: 'right' }}>
+                            <Text style={{ fontSize: 12, color: theme.colors.textSecondary, textAlign: 'right' }}>
                               {item.timestamp ? new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
                             </Text>
                             {isOwn && (

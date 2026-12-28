@@ -1783,7 +1783,7 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   cardStatLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1863,7 +1863,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 1,
     textAlign: 'center',
@@ -1950,7 +1950,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   tripScoreLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.8,
   },
@@ -2068,7 +2068,7 @@ const styles = StyleSheet.create({
   },
   viewCountText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },

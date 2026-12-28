@@ -573,7 +573,7 @@ const styles = StyleSheet.create({
   },
   headerCenter: { flex: 1, alignItems: 'center' },
   kicker: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 1.6,
   },
@@ -652,7 +652,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepNum: { fontSize: 11, fontWeight: '700' },
+  stepNum: { fontSize: 12, fontWeight: '700' },
   stepLabel: { fontSize: 12, letterSpacing: 0.1 },
   stage: {
     borderRadius: 26,
@@ -788,7 +788,7 @@ const styles = StyleSheet.create({
   },
   counter: {
     alignSelf: 'flex-end',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 4,
   },

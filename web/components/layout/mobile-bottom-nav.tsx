@@ -55,7 +55,7 @@ export function MobileBottomNav() {
     <>
       {/* Bottom nav — visible only when sidebar is hidden (lg:hidden in shell) */}
       <nav
-        className="fixed bottom-4 left-4 right-4 z-30 grid grid-cols-7 border border-white/25 bg-white/55 px-1 py-1.5 rounded-2xl shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] backdrop-blur-lg dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)] lg:hidden"
+        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom,0px))] left-1 right-1 sm:left-4 sm:right-4 z-30 grid grid-cols-7 border border-white/25 bg-white/55 px-1 py-1.5 rounded-2xl shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] backdrop-blur-lg dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)] lg:hidden"
         aria-label="Main navigation"
       >
         {mainNav.map((item) => {
@@ -69,7 +69,7 @@ export function MobileBottomNav() {
               key={item.href}
               href={href}
               className={cn(
-                "flex min-w-0 flex-col items-center justify-center gap-0.5 py-2 px-1 rounded-xl transition-all duration-200",
+                "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 py-2 px-0 sm:px-1 rounded-xl transition-all duration-200",
                 active
                   ? "text-primary scale-105 font-semibold"
                   : "text-slate-500 hover:bg-white/30 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/30 dark:hover:text-zinc-100"
@@ -88,18 +88,18 @@ export function MobileBottomNav() {
               ) : (
                 <Icon className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
               )}
-              <span className="truncate w-full text-center text-[10px] font-medium leading-tight">{item.label}</span>
+              <span className="truncate w-full text-center text-xs font-medium leading-tight">{item.label}</span>
             </Link>
           );
         })}
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-slate-500 transition-all duration-200 hover:bg-white/30 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/30 dark:hover:text-zinc-100"
+          className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0 sm:px-1 py-2 text-slate-500 transition-all duration-200 hover:bg-white/30 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/30 dark:hover:text-zinc-100"
           aria-label="More options"
         >
           <MoreHorizontal className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
-          <span className="truncate w-full text-center text-[10px] font-medium leading-tight">More</span>
+          <span className="truncate w-full text-center text-xs font-medium leading-tight">More</span>
         </button>
       </nav>
 
@@ -123,7 +123,7 @@ export function MobileBottomNav() {
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
-                className="rounded-full p-2 text-slate-500 hover:bg-white/20 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/20 dark:hover:text-zinc-100"
+                className="flex h-11 w-11 items-center justify-center rounded-full p-2 text-slate-500 hover:bg-white/20 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/20 dark:hover:text-zinc-100"
                 aria-label="Close"
               >
                 <X className="h-5 w-5" />

@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
-import { config } from "../lib/config";
+import { getSeoBaseUrl } from "../lib/seo";
 import { API_V1_ABS } from "../lib/constants";
 
 /** Rebuild the sitemap at most hourly. */
 export const revalidate = 3600;
 
 const LOCALE_PAGE_SIZE = 100;
-const MAX_LOCALE_PAGES = 50;
+// Leave room for trips, profiles, and editorial pages within the 50,000-URL sitemap limit.
+const MAX_LOCALE_PAGES = 450;
 const POST_PAGE_SIZE = 50;
 const MAX_POST_PAGES = 20;
 const FETCH_TIMEOUT_MS = 10_000;
@@ -14,6 +15,7 @@ const FETCH_TIMEOUT_MS = 10_000;
 type SitemapLocale = { _id: string; updatedAt?: string; createdAt?: string };
 type SitemapPost = {
   _id: string;
+  type?: string;
   createdAt?: string;
   updatedAt?: string;
   user?: { _id?: string } | string;
@@ -36,17 +38,23 @@ async function getJson<T>(path: string): Promise<T | null> {
 
 async function fetchAllLocales(): Promise<SitemapLocale[]> {
   const all: SitemapLocale[] = [];
+  const seenCursors = new Set<string>();
   let cursor: string | null = null;
   for (let page = 0; page < MAX_LOCALE_PAGES; page += 1) {
     const qs = new URLSearchParams({ limit: String(LOCALE_PAGE_SIZE) });
     if (cursor) qs.set("cursor", cursor);
-    const data = await getJson<{
+    type LocalePage = {
       locales?: SitemapLocale[];
       pagination?: { hasMore?: boolean; nextCursor?: string | null };
-    }>(`/locales?${qs.toString()}`);
-    all.push(...(data?.locales ?? []));
+    };
+    const path = `/locales?${qs.toString()}`;
+    const data = (await getJson<LocalePage>(path)) ?? (await getJson<LocalePage>(path));
+    for (const locale of data?.locales ?? []) {
+      all.push({ _id: locale._id, updatedAt: locale.updatedAt, createdAt: locale.createdAt });
+    }
     cursor = data?.pagination?.hasMore ? data.pagination.nextCursor ?? null : null;
-    if (!cursor) break;
+    if (!cursor || seenCursors.has(cursor)) break;
+    seenCursors.add(cursor);
   }
   return all;
 }
@@ -69,49 +77,33 @@ function toDate(value?: string): Date | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d;
 }
 
-function canonicalSiteOrigin(): string {
-  const raw = (config.webUrl || "").trim();
-  try {
-    const origin = new URL(
-      raw.startsWith("http://") || raw.startsWith("https://") ? raw : `https://${raw}`
-    ).origin.replace(/\/$/, "");
-    if (/localhost|127\.0\.0\.1|0\.0\.0\.0/i.test(origin)) {
-      return "https://taatom.com";
-    }
-    return origin;
-  } catch {
-    return "https://taatom.com";
-  }
-}
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Must match the Search Console property host (https://taatom.com). Localhost
   // entries cause "URL not allowed" on every sitemap URL.
-  const base = canonicalSiteOrigin();
-  const now = new Date();
+  const base = getSeoBaseUrl();
 
   const staticEntries: MetadataRoute.Sitemap = [
-    { url: base, lastModified: now, changeFrequency: "weekly", priority: 1 },
-    { url: `${base}/locale`, lastModified: now, changeFrequency: "daily", priority: 0.9 },
-    { url: `${base}/guides`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },
-    { url: `${base}/features`, lastModified: now, changeFrequency: "monthly", priority: 0.85 },
-    { url: `${base}/blog`, lastModified: now, changeFrequency: "weekly", priority: 0.85 },
-    { url: `${base}/about`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/help`, lastModified: now, changeFrequency: "monthly", priority: 0.8 },
-    { url: `${base}/editorial-standards`, lastModified: now, changeFrequency: "monthly", priority: 0.75 },
-    { url: `${base}/download`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
-    { url: `${base}/community-guidelines`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
-    { url: `${base}/contact`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
-    { url: `${base}/privacy`, lastModified: now, changeFrequency: "yearly", priority: 0.4 },
-    { url: `${base}/terms`, lastModified: now, changeFrequency: "yearly", priority: 0.4 },
-    { url: `${base}/copyrights`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
-    { url: `${base}/child-safety`, lastModified: now, changeFrequency: "yearly", priority: 0.3 },
+    { url: base, changeFrequency: "weekly", priority: 1 },
+    { url: `${base}/locale`, changeFrequency: "daily", priority: 0.9 },
+    { url: `${base}/guides`, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${base}/features`, changeFrequency: "monthly", priority: 0.85 },
+    { url: `${base}/blog`, changeFrequency: "weekly", priority: 0.85 },
+    { url: `${base}/about`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/help`, changeFrequency: "monthly", priority: 0.8 },
+    { url: `${base}/editorial-standards`, changeFrequency: "monthly", priority: 0.75 },
+    { url: `${base}/download`, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/community-guidelines`, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${base}/contact`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${base}/privacy`, changeFrequency: "yearly", priority: 0.4 },
+    { url: `${base}/terms`, changeFrequency: "yearly", priority: 0.4 },
+    { url: `${base}/copyrights`, changeFrequency: "yearly", priority: 0.3 },
+    { url: `${base}/child-safety`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
   const { GUIDES } = await import("../lib/guides");
   const guideEntries: MetadataRoute.Sitemap = GUIDES.map((g) => ({
     url: `${base}/guides/${g.slug}`,
-    lastModified: toDate(g.updatedAt) ?? now,
+    lastModified: toDate(g.updatedAt),
     changeFrequency: "monthly" as const,
     priority: 0.85,
   }));
@@ -119,7 +111,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { BLOG_POSTS } = await import("../lib/blog");
   const blogEntries: MetadataRoute.Sitemap = BLOG_POSTS.map((post) => ({
     url: `${base}/blog/${post.slug}`,
-    lastModified: toDate(post.updatedAt) ?? now,
+    lastModified: toDate(post.updatedAt),
     changeFrequency: "monthly" as const,
     priority: 0.8,
   }));
@@ -129,38 +121,41 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const localeEntries: MetadataRoute.Sitemap = locales
     .filter((l) => typeof l._id === "string" && l._id)
     .map((l) => ({
-      url: `${base}/locale/${l._id}`,
-      lastModified: toDate(l.updatedAt) ?? toDate(l.createdAt) ?? now,
+      url: `${base}/locale/${encodeURIComponent(l._id)}`,
+      lastModified: toDate(l.updatedAt) ?? toDate(l.createdAt),
       changeFrequency: "weekly",
       priority: 0.8,
     }));
 
   const tripEntries: MetadataRoute.Sitemap = posts
-    .filter((p) => typeof p._id === "string" && p._id)
+    // Long videos redirect to /watch, which requires sign-in and is disallowed by robots.
+    .filter((p) => typeof p._id === "string" && p._id && p.type !== "long_video")
     .map((p) => ({
-      url: `${base}/trip/${p._id}`,
-      lastModified: toDate(p.updatedAt) ?? toDate(p.createdAt) ?? now,
+      url: `${base}/trip/${encodeURIComponent(p._id)}`,
+      lastModified: toDate(p.updatedAt) ?? toDate(p.createdAt),
       changeFrequency: "monthly",
       priority: 0.6,
     }));
 
   // Public profiles = authors of the public posts above (most recent activity wins).
-  const profileLastActive = new Map<string, Date>();
+  const profileLastActive = new Map<string, Date | undefined>();
   for (const p of posts) {
     const userId = typeof p.user === "string" ? p.user : p.user?._id;
     if (!userId) continue;
-    const when = toDate(p.createdAt) ?? now;
+    const when = toDate(p.updatedAt) ?? toDate(p.createdAt);
     const prev = profileLastActive.get(userId);
-    if (!prev || when > prev) profileLastActive.set(userId, when);
+    if (!profileLastActive.has(userId) || (when && (!prev || when > prev))) {
+      profileLastActive.set(userId, when);
+    }
   }
   const profileEntries: MetadataRoute.Sitemap = Array.from(profileLastActive, ([userId, lastModified]) => ({
-    url: `${base}/profile/${userId}`,
+    url: `${base}/profile/${encodeURIComponent(userId)}`,
     lastModified,
     changeFrequency: "weekly",
     priority: 0.5,
   }));
 
-  return [
+  const entries = [
     ...staticEntries,
     ...guideEntries,
     ...blogEntries,
@@ -168,4 +163,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...tripEntries,
     ...profileEntries,
   ];
+  const seen = new Set<string>();
+  const deduped = entries.filter((entry) => {
+    if (seen.has(entry.url)) return false;
+    seen.add(entry.url);
+    return true;
+  });
+
+  // PostHog Logs: counts only, no URLs or user data. Never blocks or fails the sitemap.
+  try {
+    const { emitPosthogLog } = await import("../lib/posthog-logs");
+    void emitPosthogLog(
+      locales.length === 0 && posts.length === 0 ? "warn" : "info",
+      locales.length === 0 && posts.length === 0
+        ? "sitemap generated without backend data (locales and posts fetch returned nothing)"
+        : "sitemap generated",
+      { "sitemap.entries": deduped.length, "sitemap.locales": locales.length, "sitemap.posts": posts.length }
+    );
+  } catch {
+    // ignore
+  }
+  return deduped;
 }

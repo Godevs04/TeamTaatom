@@ -325,7 +325,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     marginHorizontal: 18,
     marginBottom: 4,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
@@ -347,6 +347,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   city: { fontSize: 15, fontWeight: '600' },
-  meta: { fontSize: 11, marginTop: 2 },
+  meta: { fontSize: 12, marginTop: 2 },
   offset: { fontSize: 13, fontWeight: '700' },
 });

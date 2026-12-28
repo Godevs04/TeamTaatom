@@ -321,7 +321,7 @@ const getStyles = (theme: any) => StyleSheet.create({
   },
   badgeText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
     includeFontPadding: false,

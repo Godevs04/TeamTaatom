@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     borderRadius: 2.5,
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.3,
@@ -262,7 +262,7 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   scoreText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   chevronWrap: {

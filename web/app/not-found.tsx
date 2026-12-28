@@ -1,11 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { createMetadata } from "../lib/seo";
 import { Compass } from "lucide-react";
 import { Button } from "../components/ui/button";
 
-export const metadata = {
+export const metadata: Metadata = createMetadata({
   title: "Page not found",
   description: "The page you're looking for doesn't exist.",
-};
+  noIndex: true,
+});
 
 export default function NotFound() {
   return (

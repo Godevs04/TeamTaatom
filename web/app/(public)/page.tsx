@@ -1,39 +1,49 @@
 import { LandingPage } from "@/components/landing/landing-page";
-import { createMetadata } from "@/lib/seo";
+import { createMetadata, DEFAULT_OG_IMAGE, getSeoBaseUrl, serializeJsonLd } from "@/lib/seo";
+import { getSocialLinks } from "@/lib/social";
 
 export const metadata = createMetadata({
   title: null,
   description:
-    "Taatom helps travelers journal trips with photos, Shorts, places, Connect communities, and privacy controls. Read our guides, explore destinations, and download the app.",
+    "Keep a travel journal with photos, Shorts, places, and music on Taatom. Explore destinations, read travel guides, and share your stories with privacy controls.",
   path: "/",
 });
 
 export default function HomePage() {
+  const base = getSeoBaseUrl();
+  const sameAs = getSocialLinks()
+    .map((link) => link.href)
+    .filter((href) => {
+      try {
+        const url = new URL(href);
+        return url.pathname.replace(/\/+$/, "") !== "";
+      } catch {
+        return false;
+      }
+    });
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "Organization",
-        "@id": "https://taatom.com/#organization",
+        "@id": `${base}/#organization`,
         name: "Taatom",
-        url: "https://taatom.com",
+        url: base,
         email: "contact@taatom.com",
-        logo: "https://taatom.com/icon.png",
-        sameAs: ["https://taatom.com/download"],
+        logo: `${base}/icon.png`,
+        image: `${base}${DEFAULT_OG_IMAGE}`,
+        ...(sameAs.length ? { sameAs } : {}),
         description:
           "Travel storytelling platform for journaling trips with place context, communities, and privacy controls.",
       },
       {
         "@type": "WebSite",
-        "@id": "https://taatom.com/#website",
-        url: "https://taatom.com",
+        "@id": `${base}/#website`,
+        url: base,
         name: "Taatom",
-        publisher: { "@id": "https://taatom.com/#organization" },
-        potentialAction: {
-          "@type": "SearchAction",
-          target: "https://taatom.com/locale",
-          "query-input": "required name=search_term_string",
-        },
+        inLanguage: "en",
+        publisher: { "@id": `${base}/#organization` },
       },
     ],
   };
@@ -42,7 +52,7 @@ export default function HomePage() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <LandingPage />
     </>

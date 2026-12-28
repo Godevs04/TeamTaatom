@@ -7,11 +7,13 @@ import { ConditionalSiteFooter } from "../components/layout/conditional-site-foo
 import { Analytics } from "../components/analytics";
 import { AdSenseScript } from "../components/ads/adsense-script";
 import { PwaRegister } from "../components/pwa/pwa-register";
-import { createMetadata } from "../lib/seo";
+import { PublicPageSchema } from "../components/content/public-page-schema";
+import { createMetadata, DEFAULT_SEO_TITLE, getSeoBaseUrl } from "../lib/seo";
 
 const inter = Inter({
   variable: "--font-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 const fraunces = Fraunces({
@@ -29,9 +31,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  ...createMetadata({}),
+  ...createMetadata({ omitCanonical: true }),
   title: {
-    default: "Taatom — Travel stories that feel alive",
+    default: DEFAULT_SEO_TITLE,
     template: "%s · Taatom",
   },
   icons: {
@@ -57,6 +59,7 @@ export default function RootLayout({
           <AppProviders>
             <PwaRegister />
             <SiteHeader />
+            <PublicPageSchema base={getSeoBaseUrl()} />
             <main className="min-h-[calc(100vh-3.5rem)] w-full">{children}</main>
             <ConditionalSiteFooter />
           </AppProviders>

@@ -484,7 +484,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   actionSub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
   },

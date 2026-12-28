@@ -3,9 +3,8 @@ import { createMetadata } from "@/lib/seo";
 import { ArticleSection, PublicArticleShell } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "Features",
-  description:
-    "A tour of Taatom: Journeys, TripScore, Connect, Navigate, Shorts and videos, and the privacy controls that keep you in charge of what you share.",
+  title: "Travel Journal App Features",
+  description: "Explore Taatom's travel journal features, including Journeys, TripScore, Connect communities, Navigate, Shorts, and privacy controls for sharing your trips.",
   path: "/features",
 });
 

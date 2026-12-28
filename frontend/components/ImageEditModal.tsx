@@ -184,7 +184,7 @@ export default function ImageEditModal({
                               alignItems: 'center',
                             }}
                           >
-                            <Text style={{ color: '#FFF', fontSize: 11, fontWeight: '700' }}>{idx + 1}</Text>
+                            <Text style={{ color: '#FFF', fontSize: 12, fontWeight: '700' }}>{idx + 1}</Text>
                           </View>
                         </TouchableOpacity>
                       );
@@ -513,7 +513,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   comingSoon: {
-    fontSize: 10,
+    fontSize: 12,
     marginLeft: 2,
   },
   doneBtn: {

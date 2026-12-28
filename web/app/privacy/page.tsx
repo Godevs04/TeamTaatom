@@ -4,8 +4,7 @@ import { createMetadata } from "@/lib/seo";
 
 export const metadata = createMetadata({
   title: "Privacy Policy",
-  description:
-    "How Taatom collects, uses, and protects personal data, including cookies, analytics, and Google AdSense advertising disclosures.",
+  description: "Learn how Taatom collects, uses, and protects personal information, including location data, cookies, analytics, and advertising, and how to manage privacy.",
   path: "/privacy",
 });
 

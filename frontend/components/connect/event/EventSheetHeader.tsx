@@ -507,7 +507,7 @@ const styles = StyleSheet.create({
   },
   badgeFill: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   titleCol: { flex: 1, minWidth: 0 },
-  eyebrow: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
+  eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, textTransform: 'uppercase' },
   eyebrowChip: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -518,7 +518,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: StyleSheet.hairlineWidth,
   },
-  eyebrowChipText: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.1, textTransform: 'uppercase' },
+  eyebrowChipText: { fontSize: 12, fontWeight: '800', letterSpacing: 1.1, textTransform: 'uppercase' },
   heroTitle: { fontSize: 24, fontWeight: '900', letterSpacing: -0.7, marginTop: 6 },
   title: { fontSize: 21, fontWeight: '800', letterSpacing: -0.5, marginTop: 1 },
   subtitle: { fontSize: 12, marginTop: 2 },
@@ -545,5 +545,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepLabel: { fontSize: 11, marginTop: 6, letterSpacing: 0.2 },
+  stepLabel: { fontSize: 12, marginTop: 6, letterSpacing: 0.2 },
 });

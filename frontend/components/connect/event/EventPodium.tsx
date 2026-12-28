@@ -228,7 +228,7 @@ function PodiumSlot({
         {mine ? ' (Me)' : ''}
       </Text>
       {rowHandle(row) ? (
-        <Text style={{ color: muted, fontSize: 10, fontWeight: '600' }} numberOfLines={1}>
+        <Text style={{ color: muted, fontSize: 12, fontWeight: '600' }} numberOfLines={1}>
           {rowHandle(row)}
         </Text>
       ) : null}
@@ -337,7 +337,7 @@ const styles = StyleSheet.create({
   },
   multiWrap: { paddingTop: 8, paddingBottom: 14, gap: 8 },
   multiCaption: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
@@ -377,7 +377,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'rgba(0,0,0,0.35)',
   },
-  rankBadgeText: { color: '#04201F', fontWeight: '900', fontSize: 11 },
+  rankBadgeText: { color: '#04201F', fontWeight: '900', fontSize: 12 },
   avatar: {
     overflow: 'hidden',
     borderWidth: 3,
@@ -398,6 +398,6 @@ const styles = StyleSheet.create({
   },
   slotScore: { fontWeight: '800', fontSize: 14, marginTop: 6 },
   slotTime: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 },
-  slotTimeText: { fontSize: 10, fontWeight: '600' },
-  slotPrize: { color: C.green, fontSize: 11, fontWeight: '800', marginTop: 2 },
+  slotTimeText: { fontSize: 12, fontWeight: '600' },
+  slotPrize: { color: C.green, fontSize: 12, fontWeight: '800', marginTop: 2 },
 });

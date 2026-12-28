@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   currentBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
     ...(isWeb && {

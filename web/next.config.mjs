@@ -1,6 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   experimental: {
+    // Next 14 only runs instrumentation.ts (server boot hook, PostHog log export) with this flag.
+    instrumentationHook: true,
     // Rewrites proxy to the API. The default 30s proxy timeout cuts off long-video uploads while
     // the server is still saving/probing a large file (the browser then sees a failed upload).
     proxyTimeout: 15 * 60 * 1000,
@@ -9,7 +11,39 @@ const nextConfig = {
   trailingSlash: false,
   transpilePackages: ["hls.js"],
   async headers() {
+    const privateRoutes = [
+      "auth",
+      "onboarding",
+      "feed",
+      "shorts",
+      "watch",
+      "search",
+      "chat",
+      "create",
+      "notifications",
+      "saved",
+      "settings",
+      "activity",
+      "discover",
+      "navigate",
+      "collections",
+      "creator-monetization",
+      "upload-long-video",
+      "journeys",
+      "connect/dashboard",
+    ];
+    const privateHeaders = privateRoutes.flatMap((route) =>
+      [`/${route}`, `/${route}/:path*`].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      }))
+    );
     return [
+      ...privateHeaders,
+      {
+        source: "/profile/:id/followers",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       {
         source: "/.well-known/assetlinks.json",
         headers: [
@@ -70,7 +104,7 @@ const nextConfig = {
       .replace(/^(https?:\/\/)+/i, (m) =>
         /https:\/\//i.test(m) ? "https://" : "http://"
       );
-    return [
+    const apiRewrites = [
       {
         source: "/api/v1/:path*",
         destination: `${base}/api/v1/:path*`,
@@ -83,6 +117,14 @@ const nextConfig = {
         destination: `${base}/api/auth/:path*`,
       },
     ];
+    if (process.env.NODE_ENV === "development") {
+      return {
+        beforeFiles: [{ source: "/sw.js", destination: "/sw-dev.js" }],
+        afterFiles: apiRewrites,
+        fallback: [],
+      };
+    }
+    return apiRewrites;
   },
 };
 

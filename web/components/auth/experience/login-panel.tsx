@@ -7,6 +7,7 @@ import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { Lock, Mail } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { useConfirm } from "@/context/confirm-context";
@@ -46,6 +47,7 @@ export function LoginPanel({
     try {
       onSignedIn();
       const user = await signIn({ email: values.email.trim(), password: values.password });
+      posthog.capture("user_signed_in", { method: "password" });
       toast.success("Welcome back", { duration: 1200 });
       router.replace(getPostSignInPath(user, nextUrl));
     } catch (e: unknown) {

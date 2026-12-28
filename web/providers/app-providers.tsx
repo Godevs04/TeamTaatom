@@ -7,6 +7,8 @@ import { AuthProvider } from "../context/auth-context";
 import { ConfirmProvider } from "../context/confirm-context";
 import { ForceLightTheme } from "../components/force-light-theme";
 import { Toaster } from "sonner";
+import { MotionConfig } from "framer-motion";
+import PostHogInit from "./posthog-init";
 
 function ToasterAfterMount() {
   const [mounted, setMounted] = React.useState(false);
@@ -17,17 +19,20 @@ function ToasterAfterMount() {
 
 export default function AppProviders({ children }: { children: React.ReactNode }) {
   return (
-    <ThemeProvider>
-      <ForceLightTheme />
-      <QueryProvider>
-        <AuthProvider>
-          <ConfirmProvider>
-            {children}
-            <ToasterAfterMount />
-          </ConfirmProvider>
-        </AuthProvider>
-      </QueryProvider>
-    </ThemeProvider>
+    <MotionConfig reducedMotion="user">
+      <PostHogInit />
+      <ThemeProvider>
+        <ForceLightTheme />
+        <QueryProvider>
+          <AuthProvider>
+            <ConfirmProvider>
+              {children}
+              <ToasterAfterMount />
+            </ConfirmProvider>
+          </AuthProvider>
+        </QueryProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }
 

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import {
   Loader2,
   LayoutDashboard,
@@ -138,6 +139,10 @@ export default function ConnectPageDetailPage() {
         })
       );
       setCheckoutOpen(false);
+      posthog.capture("connect_purchase_checkout_started", {
+        connect_page_id: id,
+        item_id: selectedItem._id,
+      });
       window.location.href = cashfreeCheckoutUrl(result.paymentSessionId);
     } catch (err) {
       toast.error(getFriendlyErrorMessage(err));
@@ -310,6 +315,7 @@ export default function ConnectPageDetailPage() {
           cashfreeOrderId: pending?.cashfreeOrderId,
           cashfreePaymentId,
         });
+        posthog.capture("connect_purchase_completed", { connect_page_id: id });
         toast.success("Payment verified. Your order is confirmed.");
       } catch (e) {
         toast.error(getFriendlyErrorMessage(e));
@@ -376,6 +382,10 @@ export default function ConnectPageDetailPage() {
         toast.success(followRequestPending ? "Request cancelled" : "Unfollowed");
       } else {
         const result = await connectFollowPage(page._id);
+        posthog.capture("connect_page_followed", {
+          connect_page_id: page._id,
+          is_request: !!(result.followRequestPending || result.status === "pending"),
+        });
         if (result.followRequestPending || result.status === "pending") {
           toast.success("Join request sent");
         } else {
@@ -397,6 +407,7 @@ export default function ConnectPageDetailPage() {
     try {
       const res = await connectSubscribe(page._id);
       if (res.paymentSessionId) {
+        posthog.capture("connect_subscription_checkout_started", { connect_page_id: page._id });
         await openCashfreeSubscriptionCheckout(res.paymentSessionId);
         toast.message("Complete payment on the Cashfree page, then return here if needed.");
       }

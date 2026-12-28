@@ -12,6 +12,7 @@ import { Input } from "../ui/input";
 import { Button } from "../ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import type { Comment } from "../../types/post";
 import { useMentionAutocomplete } from "../../hooks/useMentionAutocomplete";
 import { MentionSuggestions, mentionOptionId } from "../mention-suggestions";
@@ -77,6 +78,7 @@ export function TripComments({ postId }: { postId: string }) {
     onSuccess: async (data) => {
       setText("");
       setReplyTo(null);
+      posthog.capture("comment_added", { post_id: postId, is_reply: data.wasReply });
       toast.success(data.wasReply ? "Reply added" : "Comment added");
       await qc.invalidateQueries({ queryKey: ["post", postId] });
     },

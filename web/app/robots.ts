@@ -1,12 +1,9 @@
 import type { MetadataRoute } from "next";
-import { config } from "../lib/config";
+import { getSeoBaseUrl } from "../lib/seo";
 
 export default function robots(): MetadataRoute.Robots {
-  // Same host rules as sitemap — never advertise localhost to Googlebot.
-  let base = config.webUrl;
-  if (/localhost|127\.0\.0\.1|0\.0\.0\.0/i.test(base)) {
-    base = "https://taatom.com";
-  }
+  // Same host rules as sitemap — never advertise local hosts to Googlebot.
+  const base = getSeoBaseUrl();
   const privatePaths = [
     "/api/",
     "/auth/",
@@ -26,6 +23,10 @@ export default function robots(): MetadataRoute.Robots {
     "/collections",
     "/creator-monetization",
     "/upload-long-video",
+    "/journeys",
+    "/connect/dashboard",
+    "/locale/*/navigate",
+    "/profile/*/followers",
   ];
 
   return {

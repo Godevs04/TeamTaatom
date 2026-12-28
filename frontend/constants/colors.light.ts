@@ -28,8 +28,8 @@ export const lightColors = {
   // Content
   text: '#000000',
   textSecondary: '#64748B', // Slate Gray Light
-  textMuted: '#94A3B8',
-  textPassive: '#CBD5E1',
+  textMuted: '#526174',
+  textPassive: '#526174',
   iconPassive: '#CBD5E1',
 
   // Lines / hairlines

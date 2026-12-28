@@ -3,9 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import { createMetadata } from "@/lib/seo";
 
 export const metadata = createMetadata({
-  title: "Child safety",
-  description:
-    "How Taatom protects young travelers, moderates content, and how parents or guardians can report concerns.",
+  title: "Child Safety",
+  description: "Learn how Taatom protects young travelers, moderates content, and helps parents and guardians report child safety concerns to the Taatom support team.",
   path: "/child-safety",
 });
 

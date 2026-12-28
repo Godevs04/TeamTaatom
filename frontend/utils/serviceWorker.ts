@@ -19,8 +19,28 @@ export const registerServiceWorker = async (): Promise<ServiceWorkerRegistration
   }
 
   try {
+    if (__DEV__) {
+      const existing = await navigator.serviceWorker.getRegistrations();
+      const hasExistingWorker = existing.some((registration) => {
+        const worker =
+          registration.active || registration.waiting || registration.installing;
+        if (!worker) return false;
+        const url = new URL(worker.scriptURL);
+        return url.origin === window.location.origin && url.pathname === '/sw.js';
+      });
+      if (hasExistingWorker) {
+        // This worker removes stale development caches and unregisters itself.
+        await navigator.serviceWorker.register('/sw.js?dev=1', {
+          scope: '/',
+          updateViaCache: 'none',
+        });
+      }
+      return null;
+    }
+
     const registration = await navigator.serviceWorker.register('/sw.js', {
       scope: '/',
+      updateViaCache: 'none',
     });
 
     logger.info('Service Worker registered successfully');

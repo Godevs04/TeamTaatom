@@ -385,11 +385,11 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   markerLabelText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   activeSubtitleText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 1,
   },

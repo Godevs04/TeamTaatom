@@ -7,14 +7,21 @@ import { isRateLimitError, handleRateLimitError } from '../utils/rateLimitHandle
 import { parseError } from '../utils/errorCodes';
 import { clearCachedAuthToken, getCachedAuthToken, setCachedAuthToken } from '../utils/authTokenCache';
 import { getLoginLocationHint, LoginLocationHint } from '../utils/loginLocation';
-import { encryptData, decryptData } from '../utils/crypto';
+import { decryptData } from '../utils/crypto';
+import {
+  decryptSecureUserData,
+  isSecureUserData,
+  migrateStoredUserData,
+  removeStoredUserData,
+  waitForUserStorage,
+  writeStoredUserData,
+} from '../utils/secureUserStorage';
 import { PROFILE_ONBOARDING_VERSION } from '../constants/profileOnboarding';
 
 export const saveUserToStorage = async (user: UserType): Promise<void> => {
   try {
     const serialized = JSON.stringify(user);
-    const encrypted = encryptData(serialized);
-    await AsyncStorage.setItem('userData', encrypted);
+    await writeStoredUserData(serialized);
   } catch (error) {
     logger.error('saveUserToStorage', error);
   }
@@ -272,7 +279,7 @@ export const getCurrentUser = async (): Promise<UserType | null | 'network-error
   }
 };
 
-// Decrypting is a JS-thread XOR loop; memoize it by the raw stored string so
+// Memoize decrypted user data by the raw stored string so
 // repeated reads (every feed card, polling, navigation) stay cheap and still
 // reflect any external writes/removals of 'userData'.
 let lastRawUserData: string | null = null;
@@ -281,6 +288,7 @@ let lastDecryptedUserData: string | null = null;
 // Get user from storage
 export const getUserFromStorage = async (): Promise<UserType | null> => {
   try {
+    await waitForUserStorage();
     const rawData = await AsyncStorage.getItem('userData');
     if (!rawData) return null;
 
@@ -288,12 +296,23 @@ export const getUserFromStorage = async (): Promise<UserType | null> => {
       return JSON.parse(lastDecryptedUserData);
     }
 
+    if (isSecureUserData(rawData)) {
+      const decrypted = await decryptSecureUserData(rawData);
+      const parsedUser = JSON.parse(decrypted);
+      lastRawUserData = rawData;
+      lastDecryptedUserData = decrypted;
+      return parsedUser;
+    }
+
     // Try to parse directly (backward compatibility for unencrypted storage)
     try {
       const parsed = JSON.parse(rawData);
       if (parsed && typeof parsed === 'object') {
         // Plaintext found, encrypt it in the background for security
-        saveUserToStorage(parsed).catch(err => {
+        const migration = isWeb
+          ? saveUserToStorage(parsed)
+          : migrateStoredUserData(rawData, JSON.stringify(parsed));
+        migration.catch(err => {
           logger.warn('Failed to encrypt legacy user storage in background:', err);
         });
         return parsed;
@@ -307,6 +326,11 @@ export const getUserFromStorage = async (): Promise<UserType | null> => {
     const parsedUser = JSON.parse(decrypted);
     lastRawUserData = rawData;
     lastDecryptedUserData = decrypted;
+    if (!isWeb && parsedUser && typeof parsedUser === 'object') {
+      migrateStoredUserData(rawData, JSON.stringify(parsedUser)).catch(err => {
+        logger.warn('Failed to migrate legacy user storage in background:', err);
+      });
+    }
     return parsedUser;
   } catch (error) {
     logger.error('getUserFromStorage', error);
@@ -471,7 +495,7 @@ export const signOut = async (): Promise<void> => {
     
     // Clear local storage (mobile) or as fallback (web)
     await clearCachedAuthToken();
-    await AsyncStorage.removeItem('userData');
+    await removeStoredUserData();
     
     // Clear any other auth-related data
     await AsyncStorage.removeItem('onboarding_completed');
@@ -510,7 +534,7 @@ export const signOut = async (): Promise<void> => {
     // Still try to clear storage even if other operations fail
     try {
       await clearCachedAuthToken();
-      await AsyncStorage.removeItem('userData');
+      await removeStoredUserData();
       await AsyncStorage.removeItem('onboarding_completed');
       await AsyncStorage.removeItem('taatom_shorts_liked_ids');
       await AsyncStorage.removeItem('taatom_posts_liked_ids');

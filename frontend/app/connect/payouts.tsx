@@ -83,7 +83,7 @@ const badgeStyles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   text: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily(),
     fontWeight: '600',
   },
@@ -153,7 +153,7 @@ const breakdownStyles = StyleSheet.create({
     fontSize: 14,
   },
   hint: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily(),
     marginTop: 2,
   },
@@ -333,7 +333,7 @@ const cardStyles = StyleSheet.create({
     gap: 6,
   },
   method: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily(),
   },
   headerRight: {
@@ -347,7 +347,7 @@ const cardStyles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   subscriberCount: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily(),
     marginTop: 2,
   },

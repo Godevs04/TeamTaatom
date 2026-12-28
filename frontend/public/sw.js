@@ -4,8 +4,10 @@
  */
 
 const CACHE_NAME = 'taatom-v1';
-const STATIC_CACHE_NAME = 'taatom-static-v1';
+const STATIC_CACHE_NAME = 'taatom-static-v2';
 const API_CACHE_NAME = 'taatom-api-v1';
+const IS_DEVELOPMENT =
+  new URL(self.location.href).searchParams.get('dev') === '1';
 
 // Assets to cache on install
 const STATIC_ASSETS = [
@@ -24,6 +26,10 @@ const CACHEABLE_API_PATTERNS = [
 
 // Install event - cache static assets
 self.addEventListener('install', (event) => {
+  if (IS_DEVELOPMENT) {
+    self.skipWaiting();
+    return;
+  }
   event.waitUntil(
     caches.open(STATIC_CACHE_NAME).then((cache) => {
       return cache.addAll(STATIC_ASSETS).catch((error) => {
@@ -36,6 +42,27 @@ self.addEventListener('install', (event) => {
 
 // Activate event - clean up old caches
 self.addEventListener('activate', (event) => {
+  if (IS_DEVELOPMENT) {
+    event.waitUntil(
+      (async () => {
+        await Promise.all(
+          [
+            CACHE_NAME,
+            'taatom-static-v1',
+            STATIC_CACHE_NAME,
+            API_CACHE_NAME,
+          ].map((name) => caches.delete(name))
+        );
+        await self.clients.claim();
+        await self.registration.unregister();
+        const clients = await self.clients.matchAll({ type: 'window' });
+        for (const client of clients) {
+          client.navigate(client.url).catch(() => {});
+        }
+      })()
+    );
+    return;
+  }
   event.waitUntil(
     caches.keys().then((cacheNames) => {
       return Promise.all(
@@ -56,6 +83,7 @@ self.addEventListener('activate', (event) => {
 
 // Fetch event - serve from cache, fallback to network
 self.addEventListener('fetch', (event) => {
+  if (IS_DEVELOPMENT) return;
   const { request } = event;
   const url = new URL(request.url);
 
@@ -148,19 +176,23 @@ async function handleApiRequest(request) {
 async function handleStaticRequest(request) {
   const cache = await caches.open(STATIC_CACHE_NAME);
   const cachedResponse = await cache.match(request);
-
-  if (cachedResponse) {
-    return cachedResponse;
-  }
-
-  // Not in cache, fetch from network
+  // Prefer fresh content for files whose URLs can stay the same across builds.
   try {
     const response = await fetch(request);
-    if (response.ok) {
-      cache.put(request, response.clone());
+    const cacheControl = response.headers.get('Cache-Control') || '';
+    if (
+      response.status === 200 &&
+      !/\b(no-store|private)\b/i.test(cacheControl)
+    ) {
+      try {
+        await cache.put(request, response.clone());
+      } catch (error) {
+        // Caching is optional; still return the network response.
+      }
     }
     return response;
   } catch (error) {
+    if (cachedResponse) return cachedResponse;
     // Network failed, return offline page or error
     return new Response('Offline', {
       status: 503,

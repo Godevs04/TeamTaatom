@@ -14,6 +14,15 @@ try {
   // Haptics not available
 }
 
+function runHaptic(action: () => Promise<void> | void): void {
+  const result = action();
+  if (result && typeof result.catch === 'function') {
+    result.catch(() => {
+      // Haptic feedback is optional and must not interrupt the user's action.
+    });
+  }
+}
+
 /**
  * Trigger haptic feedback
  */
@@ -26,25 +35,25 @@ export const triggerHaptic = (type: 'light' | 'medium' | 'heavy' | 'success' | '
   try {
     switch (type) {
       case 'light':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        runHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
         break;
       case 'medium':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        runHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
         break;
       case 'heavy':
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        runHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy));
         break;
       case 'success':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        runHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
         break;
       case 'warning':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        runHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning));
         break;
       case 'error':
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+        runHaptic(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error));
         break;
       default:
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        runHaptic(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
     }
   } catch (error) {
     // Haptics might not be available on all devices

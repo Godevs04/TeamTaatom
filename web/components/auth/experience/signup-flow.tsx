@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { AtSign, Camera, Check, Lock, Mail, MailCheck, User2 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/lib/axios";
@@ -152,6 +153,7 @@ function DetailsStep({
         termsAccepted: true,
       });
       const email = (created?.email || created?.data?.email || values.email).trim().toLowerCase();
+      posthog.capture("user_signed_up", { method: "password" });
       onCreated(email, values.username.trim());
     } catch (e: unknown) {
       const msg = getFriendlyAuthErrorMessage(e);
@@ -325,6 +327,7 @@ function VerifyStep({
         return;
       }
       setStatus("success");
+      posthog.capture("account_verified");
       setPreview({ verified: true });
       try {
         beforeSignIn();

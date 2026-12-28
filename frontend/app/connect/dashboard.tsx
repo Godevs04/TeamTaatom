@@ -232,7 +232,7 @@ const chartStyles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   dateLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     fontFamily: getFontFamily('500'),
   },
@@ -933,7 +933,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
   },
   heroEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('700'),
     fontWeight: '700',
     letterSpacing: 1.2,
@@ -1154,7 +1154,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   subscriberStatus: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
   },

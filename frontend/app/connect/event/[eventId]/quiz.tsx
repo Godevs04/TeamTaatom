@@ -745,7 +745,7 @@ const styles = StyleSheet.create({
   },
   progressTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   progressTitle: { color: '#fff', fontWeight: '800', fontSize: 14, flex: 1 },
-  captureNote: { color: '#CFE9DD', fontSize: 11, fontWeight: '600' },
+  captureNote: { color: '#CFE9DD', fontSize: 12, fontWeight: '600' },
   progressMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   reviewLink: { color: C.green, fontSize: 12, fontWeight: '800' },
   reviewSummary: { color: '#fff', fontSize: 14, fontWeight: '700' },
@@ -815,7 +815,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  zoomChipText: { color: '#fff', fontSize: 11, fontWeight: '700' },
+  zoomChipText: { color: '#fff', fontSize: 12, fontWeight: '700' },
   prompt: { color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 27 },
   option: {
     flexDirection: 'row',

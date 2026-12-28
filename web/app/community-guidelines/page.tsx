@@ -7,8 +7,7 @@ import {
 
 export const metadata = createMetadata({
   title: "Community Guidelines",
-  description:
-    "Taatom community rules for respectful travel storytelling: safety, hate, spam, copyright, minors, and enforcement.",
+  description: "Read Taatom's community guidelines for respectful travel storytelling, including rules on safety, hate speech, spam, copyright, minors, and enforcement.",
   path: "/community-guidelines",
 });
 

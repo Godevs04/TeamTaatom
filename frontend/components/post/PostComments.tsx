@@ -965,7 +965,7 @@ const styles = StyleSheet.create({
     minWidth: 28,
   },
   likeCount: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
     fontWeight: '500',
   },

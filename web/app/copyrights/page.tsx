@@ -3,9 +3,8 @@ import { ArrowLeft } from "lucide-react";
 import { createMetadata } from "@/lib/seo";
 
 export const metadata = createMetadata({
-  title: "Copyright consent & user responsibility",
-  description:
-    "How Taatom handles copyright, user-generated content, and takedown requests — and what you are responsible for when you post.",
+  title: "Copyright and Takedown Policy",
+  description: "Learn about Taatom's copyright policy, your responsibilities when sharing photos, videos, and music, and how to report infringement or request a takedown.",
   path: "/copyrights",
 });
 

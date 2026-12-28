@@ -411,7 +411,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pageColorPlaceholder: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
   },
   palette: {

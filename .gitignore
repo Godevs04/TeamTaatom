@@ -105,3 +105,7 @@ Tool/verify-ledger.js
 .antigravity/memory/modules/tripscore_verification.md
 backend/src/__tests__/geocoder.test.js
 
+
+# Android signing keystores
+*.jks
+*.keystore

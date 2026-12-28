@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../../../components/ui/card";
@@ -401,6 +402,12 @@ export default function CreateTripPage() {
 
       const res = await createPost(fd, setProgress);
       const entered = !!res?.eventEntry || eventScoped;
+      posthog.capture("post_created", {
+        post_id: res?.post?._id,
+        image_count: files.length,
+        has_location: !!detectedPlace,
+        is_event_entry: entered,
+      });
       toast.success(
         entered
           ? "Entered — your post is now your event entry. Likes start fresh."
@@ -481,6 +488,12 @@ export default function CreateTripPage() {
 
       const res = await createShort(fd, setProgress);
       const entered = !!res?.eventEntry || eventScoped;
+      posthog.capture("short_created", {
+        short_id: res?.short?._id,
+        has_location: !!detectedPlace,
+        uses_library_song: usingLibrarySong,
+        is_event_entry: entered,
+      });
       toast.success(
         entered
           ? "Entered — your short is now your event entry. Views start fresh."

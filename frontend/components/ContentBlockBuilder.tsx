@@ -439,7 +439,7 @@ export default function ContentBlockBuilder({
                 updateBlockField(index, { type: newType, align: newType === 'heading' ? 'center' : (block.align || 'left') } as any);
               }}
             >
-              <Text style={{ fontSize: 11, fontWeight: '700', color: block.type === 'heading' ? theme.colors.primary : theme.colors.textSecondary }}>H</Text>
+              <Text style={{ fontSize: 12, fontWeight: '700', color: block.type === 'heading' ? theme.colors.primary : theme.colors.textSecondary }}>H</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.fmtChip, { borderColor: theme.colors.border }, block.bold && { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary }]}
@@ -461,7 +461,7 @@ export default function ContentBlockBuilder({
               const active = (block.fontSize || 'normal') === s;
               return (
                 <TouchableOpacity key={s} style={[styles.fmtChip, { borderColor: theme.colors.border }, active && { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary }]} onPress={() => updateBlockField(index, { fontSize: s })}>
-                  <Text style={[{ fontSize: 11, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }, s === 'small' && { fontSize: 9 }, s === 'large' && { fontSize: 14 }]}>{s === 'small' ? 'S' : s === 'normal' ? 'M' : 'L'}</Text>
+                  <Text style={[{ fontSize: 12, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }, s === 'small' && { fontSize: 9 }, s === 'large' && { fontSize: 14 }]}>{s === 'small' ? 'S' : s === 'normal' ? 'M' : 'L'}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -520,7 +520,7 @@ export default function ContentBlockBuilder({
                 const active = (block.padding || '') === p || (!block.padding && p === 'none');
                 return (
                   <TouchableOpacity key={p} style={[styles.fmtChip, { borderColor: theme.colors.border }, active && { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary }]} onPress={() => updateBlockField(index, { padding: p })}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }}>{p === 'none' ? '0' : p === 'small' ? 'S' : p === 'medium' ? 'M' : 'L'}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }}>{p === 'none' ? '0' : p === 'small' ? 'S' : p === 'medium' ? 'M' : 'L'}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -532,7 +532,7 @@ export default function ContentBlockBuilder({
                 const active = (block.borderRadius || '') === r || (!block.borderRadius && r === 'none');
                 return (
                   <TouchableOpacity key={r} style={[styles.fmtChip, { borderColor: theme.colors.border }, active && { backgroundColor: theme.colors.primary + '15', borderColor: theme.colors.primary }]} onPress={() => updateBlockField(index, { borderRadius: r })}>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }}>{r === 'none' ? '0' : r === 'small' ? 'S' : r === 'medium' ? 'M' : 'L'}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: active ? theme.colors.primary : theme.colors.textSecondary }}>{r === 'none' ? '0' : r === 'small' ? 'S' : r === 'medium' ? 'M' : 'L'}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -746,18 +746,18 @@ const styles = StyleSheet.create({
 
   // Grid preview
   gridPreview: { borderWidth: 1, borderRadius: themeConstants.borderRadius.sm, padding: 8, gap: 4 },
-  gridTitle: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+  gridTitle: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
   gridRow: { flexDirection: 'row', gap: 4 },
 
   // Block cards (inside grid)
   card: { flex: 1, borderWidth: 1, borderRadius: 8, overflow: 'hidden', minHeight: 56 },
   cardEmpty: { flex: 1, minHeight: 56, justifyContent: 'center', alignItems: 'center', gap: 2 },
-  cardEmptyText: { fontSize: 9, fontWeight: '600' },
+  cardEmptyText: { fontSize: 12, fontWeight: '600' },
   cardImage: { width: '100%', height: 52 },
   cardPlaceholder: { flex: 1, minHeight: 40, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
-  cardText: { fontSize: 10, textAlign: 'center' },
+  cardText: { fontSize: 12, textAlign: 'center' },
   cardLabel: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 2, borderTopWidth: StyleSheet.hairlineWidth },
-  cardLabelText: { fontSize: 8, fontWeight: '600' },
+  cardLabelText: { fontSize: 12, fontWeight: '600' },
 
   // Editor panel
   editor: { borderWidth: 2, borderRadius: themeConstants.borderRadius.sm, overflow: 'hidden' },
@@ -770,16 +770,16 @@ const styles = StyleSheet.create({
   // Controls
   controlRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', paddingHorizontal: 8, paddingVertical: 6, gap: 4 },
   chip: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 14, borderWidth: 1 },
-  chipText: { fontSize: 11, fontWeight: '600' },
+  chipText: { fontSize: 12, fontWeight: '600' },
   fmtChip: { width: 28, height: 26, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   divider: { width: 1, height: 16, marginHorizontal: 1 },
 
   // Advanced
   advancedToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingVertical: 6, borderTopWidth: StyleSheet.hairlineWidth },
-  advancedToggleText: { fontSize: 11, fontWeight: '600' },
+  advancedToggleText: { fontSize: 12, fontWeight: '600' },
   advancedPanel: { paddingHorizontal: 8, paddingBottom: 8, gap: 6, borderTopWidth: StyleSheet.hairlineWidth },
   advRow: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: 4 },
-  advLabel: { fontSize: 9, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3, width: 42 },
+  advLabel: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3, width: 42 },
 
   // Content inputs
   headingInput: { paddingHorizontal: 12, paddingVertical: 10, fontSize: isTablet ? 22 : 20, fontFamily: getFontFamily('700'), fontWeight: '700', textAlign: 'center', minHeight: 44, ...(isWeb && { fontFamily: 'Inter, -apple-system, BlinkMacSystemFont, sans-serif', outlineStyle: 'none' } as any) },
@@ -808,7 +808,7 @@ const styles = StyleSheet.create({
   gridLayoutOption: { width: '47%', borderWidth: 1, borderRadius: 10, padding: 10, alignItems: 'center', gap: 6 },
   gridLayoutThumb: { flexDirection: 'row', gap: 3, width: '100%', height: 24 },
   gridLayoutBlock: { borderRadius: 4 },
-  gridLayoutLabel: { fontSize: 10, fontWeight: '600' },
+  gridLayoutLabel: { fontSize: 12, fontWeight: '600' },
   singleBlockPicker: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   singleBlockOption: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1 },
   singleBlockLabel: { fontSize: 12, fontWeight: '600' },
@@ -823,7 +823,7 @@ const styles = StyleSheet.create({
 
   // Color picker
   colorSwatchBtn: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  colorSwatchLabel: { fontSize: 10, fontWeight: '700' },
+  colorSwatchLabel: { fontSize: 12, fontWeight: '700' },
   colorPopover: { position: 'absolute', top: 32, right: 0, width: 220, padding: 10, borderRadius: 10, borderWidth: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 6, zIndex: 100, elevation: 8, shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.15, shadowRadius: 6 },
   swatchOption: { width: 28, height: 28, borderRadius: 14, borderWidth: 1 },
   clearSwatch: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },

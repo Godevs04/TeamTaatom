@@ -7,6 +7,7 @@ import { z } from "zod";
 import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { motion } from "framer-motion";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,6 +74,7 @@ export default function VerifyOtpClient({ email: emailProp }: { email?: string }
     try {
       await authVerifyOtp({ email, otp: values.otp });
       setStatus("success");
+      posthog.capture("account_verified");
       toast.success("Account verified. Please sign in.");
       window.setTimeout(finishVerified, 900);
     } catch (e: unknown) {

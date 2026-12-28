@@ -714,7 +714,7 @@ const styles = StyleSheet.create({
     marginRight: 4,
   },
   comingSoonText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
     ...(isWeb && {
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   verificationText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
     ...(isWeb && {

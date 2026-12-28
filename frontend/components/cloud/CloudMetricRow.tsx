@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   lbl: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
     marginTop: 2,
     textAlign: 'center',

@@ -4,8 +4,7 @@ import { createMetadata } from "@/lib/seo";
 
 export const metadata = createMetadata({
   title: "Terms of Service",
-  description:
-    "Taatom Terms of Service covering accounts, content rules, acceptable use, and contact information.",
+  description: "Read the Taatom Terms of Service to understand the rules for creating an account, sharing travel content, using the platform responsibly, and contacting us.",
   path: "/terms",
 });
 

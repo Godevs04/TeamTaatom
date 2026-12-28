@@ -22,6 +22,7 @@ import type { Post } from "../../types/post";
 import { Button } from "../ui/button";
 import { cn, getLikedPostIds, setLikedPostIds, getSavedPostIds, setSavedPostIds } from "../../lib/utils";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { useAuth } from "../../context/auth-context";
 import { useConfirm } from "../../context/confirm-context";
 import { AddToCollectionModal } from "./AddToCollectionModal";
@@ -356,6 +357,7 @@ export function PostCard({
       }
 
       const liked = data?.isLiked ?? !post.isLiked;
+      if (liked) posthog.capture("post_liked", { post_id: post._id });
       const ids = getLikedPostIds();
       const next = new Set(ids);
       if (liked) next.add(post._id);
@@ -669,7 +671,7 @@ export function PostCard({
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+            className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
             onClick={() => likeMutation.mutate()}
             aria-label={post.isLiked ? "Unlike" : "Like"}
           >
@@ -693,7 +695,7 @@ export function PostCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+              className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
               aria-label="Comments"
               onClick={() => onOpenComments(post)}
             >
@@ -703,7 +705,7 @@ export function PostCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+              className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
               aria-label="Comments"
               asChild
             >
@@ -720,7 +722,7 @@ export function PostCard({
             <Button
               variant="ghost"
               size="icon"
-              className="h-10 w-10 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+              className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
               aria-label={post.isSaved ? "Remove from saved" : "Save post"}
               onClick={handleSave}
             >
@@ -738,7 +740,7 @@ export function PostCard({
           <Button
             variant="ghost"
             size="icon"
-            className="h-10 w-10 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
+            className="h-11 w-11 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800"
             aria-label="Share"
             onClick={() => setShareModalOpen(true)}
           >

@@ -28,6 +28,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
+import posthog from "posthog-js";
 import { useConfirm } from "../../context/confirm-context";
 import { cn } from "../../lib/utils";
 
@@ -78,6 +79,12 @@ export function ProfileFollowButtons({ profile }: { profile: User }) {
     onSuccess: (data) => {
       if (data?.followRequestSent !== undefined) setFollowRequestSent(data.followRequestSent);
       if (data?.isFollowing !== undefined) setIsFollowing(data.isFollowing);
+      if (data?.isFollowing || data?.followRequestSent) {
+        posthog.capture("user_followed", {
+          followed_user_id: profile._id,
+          is_request: !!data.followRequestSent,
+        });
+      }
       queryClient.invalidateQueries({ queryKey: ["profile", profile._id] });
       queryClient.invalidateQueries({ queryKey: ["posts", "feed"] });
       // Unlock/lock posts, shorts, and long videos when follow state changes.

@@ -2295,7 +2295,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   previewDate: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   previewTypeBadge: {
@@ -2304,7 +2304,7 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   previewTypeBadgeText: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '700',
   },
   previewActionRow: {
@@ -2526,7 +2526,7 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     marginTop: 1,
     letterSpacing: 0.5,
@@ -2562,7 +2562,7 @@ const styles = StyleSheet.create({
   },
   markerText: {
     color: 'white',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   floatingHeaderContainer: {
@@ -2639,7 +2639,7 @@ const styles = StyleSheet.create({
     color: '#121212',
   },
   lightStatLbl: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '600',
     color: '#667085',
   },
@@ -2775,7 +2775,7 @@ const styles = StyleSheet.create({
     elevation: 6,
   },
   journeyRepText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     maxWidth: 140,
   },

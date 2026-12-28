@@ -814,7 +814,7 @@ function SongPlayerComponent({ post, isVisible = true, shouldPreload = false, au
     },
     songArtist: {
       color: 'rgba(255, 255, 255, 0.85)',
-      fontSize: 11,
+      fontSize: 12,
       marginTop: 2,
       textShadowColor: 'rgba(0, 0, 0, 0.5)',
       textShadowOffset: { width: 0, height: 1 },

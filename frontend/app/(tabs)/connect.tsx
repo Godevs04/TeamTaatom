@@ -1038,9 +1038,9 @@ export default function ConnectHubScreen() {
                     style={{
                       color: isDark ? '#FCD34D' : '#D97706',
                       fontWeight: '700',
-                      fontSize: 9,
+                      fontSize: 12,
                       letterSpacing: 0.4,
-                      lineHeight: 11,
+                      lineHeight: 16,
                     }}
                   >
                     {mon}
@@ -1058,7 +1058,7 @@ export default function ConnectHubScreen() {
               {item.location?.address ? ` · ${item.location.address}` : ''}
             </Text>
             {formatFeedCreatedAt(item.createdAt) ? (
-              <Text style={{ color: muted, fontSize: 11, marginTop: 1 }} numberOfLines={1}>
+              <Text style={{ color: muted, fontSize: 12, marginTop: 1 }} numberOfLines={1}>
                 Created {formatFeedCreatedAt(item.createdAt)}
               </Text>
             ) : null}
@@ -1077,7 +1077,7 @@ export default function ConnectHubScreen() {
                     backgroundColor: isDark ? 'rgba(80,200,120,0.18)' : 'rgba(16,124,65,0.1)',
                   }}
                 >
-                  <Text style={{ color: isDark ? '#7DDEA3' : '#107C41', fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: isDark ? '#7DDEA3' : '#107C41', fontSize: 12, fontWeight: '700' }}>
                     You're in
                   </Text>
                 </View>
@@ -1091,7 +1091,7 @@ export default function ConnectHubScreen() {
                     backgroundColor: isDark ? 'rgba(245,158,11,0.18)' : 'rgba(245,158,11,0.12)',
                   }}
                 >
-                  <Text style={{ color: isDark ? '#FBBF24' : '#B45309', fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: isDark ? '#FBBF24' : '#B45309', fontSize: 12, fontWeight: '700' }}>
                     Waitlist
                   </Text>
                 </View>
@@ -1109,7 +1109,7 @@ export default function ConnectHubScreen() {
                   }}
                 >
                   <Ionicons name="trophy" size={11} color={isDark ? '#FBBF24' : '#C2410C'} />
-                  <Text style={{ color: isDark ? '#FBBF24' : '#C2410C', fontSize: 11, fontWeight: '700' }}>
+                  <Text style={{ color: isDark ? '#FBBF24' : '#C2410C', fontSize: 12, fontWeight: '700' }}>
                     Competition
                   </Text>
                 </View>
@@ -1123,7 +1123,7 @@ export default function ConnectHubScreen() {
                     backgroundColor: isDark ? 'rgba(56,189,248,0.14)' : 'rgba(28,115,180,0.08)',
                   }}
                 >
-                  <Text style={{ color: accent, fontSize: 11, fontWeight: '700' }}>{countdown}</Text>
+                  <Text style={{ color: accent, fontSize: 12, fontWeight: '700' }}>{countdown}</Text>
                 </View>
               ) : null}
             </View>

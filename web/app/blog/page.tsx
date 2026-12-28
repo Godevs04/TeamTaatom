@@ -1,17 +1,39 @@
 import Link from "next/link";
-import { createMetadata } from "@/lib/seo";
+import { breadcrumbJsonLd, createMetadata, seoUrl, serializeJsonLd } from "@/lib/seo";
 import { BLOG_POSTS } from "@/lib/blog";
 import { PublicArticleShell } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "Taatom blog",
-  description:
-    "Notes from the Taatom team on journaling trips, writing better captions, planning return visits, and the thinking behind the product.",
+  title: "Travel Writing and Photography Blog",
+  description: "Read travel blog posts from the Taatom team about keeping a travel journal, taking better photos, writing captions, and planning your next trip with care.",
   path: "/blog",
 });
 
 export default function BlogIndexPage() {
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        name: "Blog",
+        url: seoUrl("/blog"),
+        mainEntity: {
+          "@type": "ItemList",
+          itemListElement: BLOG_POSTS.map((item, index) => ({
+            "@type": "ListItem",
+            position: index + 1,
+            name: item.title,
+            url: seoUrl(`/blog/${item.slug}`),
+          })),
+        },
+      },
+    ],
+  };
+
   return (
+    <>
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }} />
+    <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(breadcrumbJsonLd([{ name: "Blog", path: "/blog" }])) }} />
     <PublicArticleShell
       eyebrow="Blog"
       title="Notes from the Taatom team"
@@ -47,5 +69,6 @@ export default function BlogIndexPage() {
         ))}
       </ul>
     </PublicArticleShell>
+    </>
   );
 }

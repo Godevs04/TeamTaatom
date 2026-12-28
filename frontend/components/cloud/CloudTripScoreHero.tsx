@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   label: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     color: 'rgba(255,255,255,0.7)',
     letterSpacing: 1,
@@ -65,7 +65,7 @@ const styles = StyleSheet.create({
     lineHeight: 36,
   },
   sub: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     color: 'rgba(255,255,255,0.65)',
     marginTop: 2,

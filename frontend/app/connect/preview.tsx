@@ -1350,7 +1350,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   heroEyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.2,
     textTransform: 'uppercase',
@@ -1535,7 +1535,7 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   liveText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
   },
@@ -1688,7 +1688,7 @@ const styles = StyleSheet.create({
     } as any),
   },
   subscribeNote: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('400'),
     marginTop: 10,
     fontStyle: 'italic',

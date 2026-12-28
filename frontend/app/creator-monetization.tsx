@@ -733,7 +733,7 @@ const styles = StyleSheet.create({
   error: { color: '#B91C1C' },
   identityHead: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
   verifyBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 4 },
-  verifyText: { fontSize: 11, fontWeight: '800' },
+  verifyText: { fontSize: 12, fontWeight: '800' },
   blockTitle: { fontSize: 15, fontWeight: '800', marginTop: 4 },
   segment: { flexDirection: 'row', borderRadius: 14, padding: 4, gap: 4 },
   segmentBtn: { flex: 1, borderRadius: 12, paddingVertical: 10, alignItems: 'center' },

@@ -66,6 +66,7 @@ export function ProfileHeaderCard({ profile, isOwnProfile }: { profile: User; is
 
   return (
     <section className="relative rounded-2xl border border-[rgba(28,115,180,0.15)] bg-white/85 px-[18px] py-4 backdrop-blur dark:border-white/10 dark:bg-black/75">
+      <h1 className="sr-only">{fullName}</h1>
       <div className="absolute right-3 top-3 flex items-center gap-1">
         {isOwnProfile ? (
           <Link

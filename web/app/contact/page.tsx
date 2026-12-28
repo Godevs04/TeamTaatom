@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send } from "lucide-react";
+import posthog from "posthog-js";
 
 export default function ContactPage() {
   const [fullName, setFullName] = useState("");
@@ -30,6 +31,7 @@ export default function ContactPage() {
         return;
       }
       setStatus("success");
+      posthog.capture("contact_form_submitted");
       setFullName("");
       setEmail("");
       setSubject("");

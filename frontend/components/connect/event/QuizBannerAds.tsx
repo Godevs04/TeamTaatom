@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     zIndex: 2,
   },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  badgeText: { color: '#fff', fontSize: 12, fontWeight: '800' },
   body: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   title: { color: '#fff', fontWeight: '800', fontSize: 14 },
-  sub: { color: 'rgba(255,255,255,0.85)', fontSize: 11, marginTop: 1 },
+  sub: { color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: 1 },
   cta: {
     backgroundColor: '#fff',
     paddingHorizontal: 12,

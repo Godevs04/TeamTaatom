@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     marginTop: 1,
   },
   typingTextSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#3498db',
     marginTop: 1,

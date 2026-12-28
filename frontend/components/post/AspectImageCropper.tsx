@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   hint: {
-    fontSize: 11,
+    fontSize: 12,
     textAlign: 'center',
     marginTop: 6,
     color: 'rgba(255,255,255,0.7)',

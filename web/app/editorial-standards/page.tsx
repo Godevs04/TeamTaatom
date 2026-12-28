@@ -6,9 +6,8 @@ import {
 } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "Editorial standards",
-  description:
-    "How the Taatom team researches, writes, updates, and maintains original travel guides and essays on taatom.com — our public quality bar.",
+  title: "Editorial Standards",
+  description: "Learn how the Taatom team researches, writes, reviews, and updates original travel guides and essays, and how to contact our editors about published content.",
   path: "/editorial-standards",
 });
 

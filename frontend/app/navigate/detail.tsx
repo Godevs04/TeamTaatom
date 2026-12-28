@@ -1175,7 +1175,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   mapPointPreviewSubtitle: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 2,
   },
@@ -1200,11 +1200,11 @@ const styles = StyleSheet.create({
   },
   mapPointPrimaryText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   mapPointOutlineText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   mapPointCloseBtn: {
@@ -1262,7 +1262,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   statLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   statDivider: {
@@ -1316,7 +1316,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   postMetaText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     textTransform: 'capitalize',
   },

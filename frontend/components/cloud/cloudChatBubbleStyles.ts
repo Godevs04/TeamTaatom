@@ -76,20 +76,20 @@ export function createCloudChatBubbleStyles(
       flexShrink: 1,
     },
     senderName: {
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '700',
       color: theme.colors.textSecondary,
       marginBottom: 4,
       marginLeft: 36,
     },
     timeIn: {
-      fontSize: 10,
+      fontSize: 12,
       color: theme.colors.textSecondary,
       textAlign: 'right',
       includeFontPadding: false,
     },
     timeOut: {
-      fontSize: 10,
+      fontSize: 12,
       color: 'rgba(255,255,255,0.65)',
       textAlign: 'right',
       includeFontPadding: false,

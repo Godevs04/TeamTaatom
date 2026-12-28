@@ -562,7 +562,7 @@ const styles = StyleSheet.create({
   },
   followingText: {
     color: '#FFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   captionCard: {
@@ -599,7 +599,7 @@ const styles = StyleSheet.create({
   },
   tagText: {
     color: '#00E5FF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   inlineBadge: {

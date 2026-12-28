@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   durationChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
   actionButton: {

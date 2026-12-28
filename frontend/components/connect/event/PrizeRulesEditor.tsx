@@ -130,7 +130,7 @@ export default function PrizeRulesEditor({
             {lockedAmounts?.length ? (
               <View style={styles.lockRow}>
                 <Ionicons name="lock-closed" size={12} color={muted} />
-                <Text style={{ color: muted, fontSize: 11 }}>Places and amounts can only go up now</Text>
+                <Text style={{ color: muted, fontSize: 12 }}>Places and amounts can only go up now</Text>
               </View>
             ) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
@@ -183,7 +183,7 @@ export default function PrizeRulesEditor({
                       m ? { backgroundColor: m } : { backgroundColor: onTint, borderWidth: StyleSheet.hairlineWidth, borderColor: hairline },
                     ]}
                   >
-                    <Text style={{ color: m ? '#1F2937' : accent, fontWeight: '900', fontSize: 11 }}>
+                    <Text style={{ color: m ? '#1F2937' : accent, fontWeight: '900', fontSize: 12 }}>
                       {ordinal(idx + 1)}
                     </Text>
                   </View>
@@ -199,7 +199,7 @@ export default function PrizeRulesEditor({
                     placeholderTextColor={muted}
                     style={[styles.amountInput, { color: ink, borderColor: hairline, backgroundColor: inputBg }]}
                   />
-                  {floor != null ? <Text style={{ color: muted, fontSize: 10 }}>min {floor}</Text> : null}
+                  {floor != null ? <Text style={{ color: muted, fontSize: 12 }}>min {floor}</Text> : null}
                 </View>
               );
             })}
@@ -260,7 +260,7 @@ function FeatureTile({
         <Ionicons name={icon} size={20} color={on ? '#fff' : muted} />
       </View>
       <Text style={{ color: ink, fontWeight: '800', fontSize: 15, marginTop: 10 }}>{title}</Text>
-      <Text style={{ color: muted, fontSize: 11.5, marginTop: 2 }}>{sub}</Text>
+      <Text style={{ color: muted, fontSize: 12, marginTop: 2 }}>{sub}</Text>
       <View style={[styles.tileBadge, { borderColor: on ? accent : hairline, backgroundColor: on ? accent : 'transparent' }]}>
         <Animated.View style={{ transform: [{ scale: check }], opacity: check }}>
           <Ionicons name="checkmark" size={13} color="#fff" />

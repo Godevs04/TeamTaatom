@@ -4650,7 +4650,7 @@ const createStyles = () => {
     zIndex: 10,
   },
   distanceText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('500'),
     fontWeight: '500',
     color: '#FFFFFF',
@@ -4697,7 +4697,7 @@ const createStyles = () => {
   },
   filterBadgeText: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   clearButton: {
@@ -4881,7 +4881,7 @@ const createStyles = () => {
   },
   filterButtonBadgeText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   clearFiltersButton: {

@@ -385,7 +385,7 @@ const styles = StyleSheet.create({
     marginTop: -38,
   },
   eyebrow: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 1.6,
     textTransform: 'uppercase',

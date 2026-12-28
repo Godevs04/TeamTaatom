@@ -19,5 +19,21 @@ export async function register() {
     if (!result.server) {
       logger.warn("Server env validation reported issues. Check .env.local and .env.example.");
     }
+
+    // PostHog Logs: only the lines added here and in app/sitemap.ts are exported (not lib/logger output).
+    // Fire-and-forget so a slow PostHog host never delays boot; flush only at shutdown.
+    const { emitPosthogLog, flushPosthogLogs } = await import("./lib/posthog-logs");
+    void emitPosthogLog("info", "taatom web server started", {
+      "app.env": process.env.APP_ENV ?? process.env.NODE_ENV ?? "development",
+    });
+    if (!result.server) {
+      void emitPosthogLog("warn", "server env validation reported issues at startup");
+    }
+    process.once("SIGTERM", () => {
+      void flushPosthogLogs().finally(() => {
+        // Our listener replaces Node's default SIGTERM exit; restore it if nothing else handles the signal.
+        if (process.listenerCount("SIGTERM") === 0) process.kill(process.pid, "SIGTERM");
+      });
+    });
   }
 }

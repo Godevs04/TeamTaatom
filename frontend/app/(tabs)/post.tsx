@@ -4319,7 +4319,7 @@ export default function PostScreen() {
                       justifyContent: 'center',
                       zIndex: 5,
                     }}>
-                      <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '600' }}>
+                      <Text style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '600' }}>
                         Using Background Music (Original Video Muted)
                       </Text>
                     </View>
@@ -5683,7 +5683,7 @@ export default function PostScreen() {
                 </Text>
                 <Text style={{
                   color: mode === 'dark' ? 'rgba(255, 255, 255, 0.45)' : 'rgba(18, 34, 54, 0.45)',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: '500',
                   textAlign: 'center',
                 }}>
@@ -5742,7 +5742,7 @@ export default function PostScreen() {
                 </Text>
                 <Text style={{
                   color: mode === 'dark' ? 'rgba(255, 255, 255, 0.45)' : 'rgba(18, 34, 54, 0.45)',
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: '500',
                   textAlign: 'center',
                 }}>

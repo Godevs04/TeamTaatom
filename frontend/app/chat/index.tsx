@@ -883,7 +883,7 @@ export default function ChatModal() {
       backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
     },
     groupHintText: {
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: '600',
       letterSpacing: 0.2,
       color: theme.colors.textSecondary,
@@ -924,7 +924,7 @@ export default function ChatModal() {
     },
     unreadText: {
       color: '#fff',
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '700',
       textAlign: 'center',
       includeFontPadding: false,

@@ -1056,7 +1056,7 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   comingSoonBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600' as const,
     letterSpacing: 0.3,
   },
@@ -1103,7 +1103,7 @@ const styles = StyleSheet.create({
     } as any),
   },
   priceHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('400'),
     marginTop: 6,
     ...(isWeb && {
@@ -1115,7 +1115,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   buttonPreviewLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('400'),
     marginBottom: 10,
     ...(isWeb && {
@@ -1141,7 +1141,7 @@ const styles = StyleSheet.create({
     } as any),
   },
   buttonPreviewNote: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('400'),
     marginTop: 8,
     fontStyle: 'italic',
@@ -1200,7 +1200,7 @@ const styles = StyleSheet.create({
     } as any),
   },
   payoutFieldHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: getFontFamily('400'),
     marginTop: 6,
     fontStyle: 'italic',

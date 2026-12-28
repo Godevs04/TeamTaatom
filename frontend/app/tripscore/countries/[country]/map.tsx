@@ -900,7 +900,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   previewMeta: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -923,7 +923,7 @@ const styles = StyleSheet.create({
     borderWidth: 0,
   },
   previewButtonText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   previewClose: {

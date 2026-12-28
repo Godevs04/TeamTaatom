@@ -6,9 +6,8 @@ import {
 } from "@/components/content/public-article-shell";
 
 export const metadata = createMetadata({
-  title: "Help Center",
-  description:
-    "Public Taatom help: sharing trips, Connect, Navigate, music on Shorts, creator monetization, privacy, and how to contact support.",
+  title: "Travel Journal and Taatom Help Center",
+  description: "Find answers about sharing trips on Taatom, using Connect and Navigate, adding music to Shorts, managing privacy, and contacting the Taatom support team.",
   path: "/help",
 });
 

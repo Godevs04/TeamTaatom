@@ -17,7 +17,7 @@ import { ExpandableText } from "../../../../components/ui/expandable-text";
 import { PostDetailMenu } from "../../../../components/trip/post-detail-menu";
 import { PostDetailActionBar } from "../../../../components/trip/post-detail-action-bar";
 import { PostDetailMedia } from "../../../../components/trip/post-detail-media";
-import { createMetadata } from "../../../../lib/seo";
+import { breadcrumbJsonLd, createMetadata, seoUrl, serializeJsonLd, truncateSeoText } from "../../../../lib/seo";
 import { MapPin, Music } from "lucide-react";
 import { ContentViewPing } from "../../../../components/content-view-ping";
 
@@ -28,45 +28,81 @@ async function fetchPost(id: string): Promise<Post | null> {
   return data.post ?? null;
 }
 
+function getSeoLocation(post: Post): string {
+  const clean = (value?: string | null): string => {
+    if (!value) return "";
+    let parts = value
+      .split(",")
+      .map((part) =>
+        part
+          .replace(/\b[23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3}\b/gi, "")
+          .replace(/\b\d{5,6}\b/g, "")
+          .replace(/\s+/g, " ")
+          .trim()
+      )
+      .filter((part) => {
+        if (!part) return false;
+        if (/^(unknown location|event entry|unnamed road)$/i.test(part)) return false;
+        // Street numbers, building numbers, and raw coordinates.
+        if (/^[\d\s/#.\-]+$/.test(part)) return false;
+        if (value.includes(",") && /^\d+[a-z]?(?:[/-]\d+[a-z]?)?\s/i.test(part)) return false;
+        return true;
+      });
+    const seen = new Set<string>();
+    parts = parts.filter((part) => {
+      const key = part.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (parts.length > 3) parts = parts.slice(-3);
+    return parts.join(", ");
+  };
+
+  return clean(getPostDisplayLocation(post));
+}
+
 export async function generateMetadata({ params }: { params: { id?: string } }): Promise<Metadata> {
   const id = typeof params?.id === "string" ? params.id : "";
-  if (!id) return createMetadata({ title: "Trip", path: "/trip" });
+  if (!id) return createMetadata({ title: "Trip", path: "/trip", noIndex: true });
   const post = await fetchPost(id);
-  if (post?.type === "long_video") {
-    const title = post?.caption ? post.caption.slice(0, 60) : "Now playing";
-    return createMetadata({
-      title,
-      description: "Long-form video on Taatom Videos",
-      image: post.thumbnailUrl || post.imageUrl || null,
-      path: `/watch/${id}`,
-      openGraphType: "article",
-      ogImageSize: { width: 1200, height: 630 },
-      ogImageAlt: title,
-    });
+  if (!post) return createMetadata({ title: "Trip not found", path: `/trip/${id}`, noIndex: true });
+
+  const location = getSeoLocation(post);
+  const hasLocation = location.length > 0;
+  const caption = post.caption?.replace(/\s+/g, " ").trim() || "";
+  const author = post.user?.fullName || post.user?.username || "A traveler";
+  const fallbackTitle =
+    post.type === "long_video"
+      ? "Travel video"
+      : post.type === "short"
+        ? "Travel short"
+        : hasLocation
+          ? `Travel story from ${location}`
+          : "Travel story";
+  const title = caption || fallbackTitle;
+  const intro =
+    post.type === "long_video" || post.type === "short"
+      ? `Watch ${author}'s travel video${hasLocation ? ` from ${location}` : ""} on Taatom.`
+      : `Read ${author}'s travel story${hasLocation ? ` from ${location}` : ""} on Taatom.`;
+  let description = caption ? `${caption}${/[.!?…]$/.test(caption) ? "" : "."} ${intro}` : intro;
+  if (description.length < 120) {
+    description += " Discover more travel photos, destinations, and memories shared by travelers around the world.";
   }
-  if (post?.type === "short") {
-    const title = post?.caption ? post.caption.slice(0, 60) : "Short on Taatom";
-    return createMetadata({
-      title,
-      description: "Watch this short on Taatom",
-      image: post.thumbnailUrl || post.imageUrl || null,
-      path: `/trip/${id}`,
-      openGraphType: "article",
-      ogImageSize: { width: 1200, height: 630 },
-      ogImageAlt: title,
-    });
-  }
-  const title = post?.caption ? post.caption.slice(0, 60) : "Trip";
-  const description = getPostDisplayLocation(post) !== "Unknown location" ? getPostDisplayLocation(post) : "Trip on Taatom";
-  const image = post?.imageUrl || post?.thumbnailUrl;
+  const image = getPostCoverUrl(post);
+  const visibility = post.user?.profileVisibility;
+  const noIndex = visibility === "private" || visibility === "followers";
+
   return createMetadata({
     title,
     description,
-    image: image ?? null,
-    path: `/trip/${id}`,
+    image: image || null,
+    path: post.type === "long_video" ? `/watch/${id}` : `/trip/${id}`,
     openGraphType: "article",
-    ogImageSize: { width: 1200, height: 630 },
     ogImageAlt: title,
+    publishedTime: post.createdAt,
+    modifiedTime: post.updatedAt,
+    noIndex,
   });
 }
 
@@ -111,6 +147,58 @@ export default async function TripDetailPage({ params }: { params: { id: string 
 
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-6 pb-16">
+      {user?.profileVisibility !== "private" && user?.profileVisibility !== "followers" ? (
+        <>
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: serializeJsonLd({
+                "@context": "https://schema.org",
+                "@type": "SocialMediaPosting",
+                headline: truncateSeoText(post.caption?.trim() || (getSeoLocation(post) ? `Travel story from ${getSeoLocation(post)}` : "Travel story"), 110),
+                ...(post.caption?.trim() ? { articleBody: post.caption.trim() } : {}),
+                url: seoUrl(`/trip/${id}`),
+                mainEntityOfPage: seoUrl(`/trip/${id}`),
+                ...(post.createdAt ? { datePublished: post.createdAt } : {}),
+                ...(post.updatedAt ? { dateModified: post.updatedAt } : {}),
+                ...(images.length ? { image: images } : {}),
+                ...(user?._id
+                  ? {
+                      author: {
+                        "@type": "Person",
+                        name: user.fullName || user.username || "Traveler",
+                        url: seoUrl(`/profile/${user._id}`),
+                      },
+                    }
+                  : {}),
+                ...(getSeoLocation(post)
+                  ? { contentLocation: { "@type": "Place", name: getSeoLocation(post) } }
+                  : {}),
+              }),
+            }}
+          />
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{
+              __html: serializeJsonLd(
+                breadcrumbJsonLd([
+                  ...(user?._id
+                    ? [{ name: user.fullName || user.username || "Traveler", path: `/profile/${user._id}` }]
+                    : []),
+                  { name: truncateSeoText(post.caption?.trim() || "Travel story", 100), path: `/trip/${id}` },
+                ])
+              ),
+            }}
+          />
+        </>
+      ) : null}
+      <h1 className="sr-only">
+        {post.caption?.trim()
+          ? truncateSeoText(post.caption, 100)
+          : getSeoLocation(post)
+            ? `Travel story from ${getSeoLocation(post)}`
+            : "Travel story"}
+      </h1>
       {isShort ? <ContentViewPing postId={post._id} delayMs={1000} watchMs={1000} /> : null}
       {/* Top Header Card */}
       <div className="flex flex-col gap-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-premium dark:border-zinc-800/80 dark:bg-zinc-900/90 sm:p-6">
@@ -122,6 +210,8 @@ export default async function TripDetailPage({ params }: { params: { id: string 
                 <img
                   src={user.profilePic}
                   alt={user.fullName || "User"}
+                  width={48}
+                  height={48}
                   className="h-full w-full object-cover transition group-hover:scale-105"
                 />
               ) : (
@@ -186,9 +276,9 @@ export default async function TripDetailPage({ params }: { params: { id: string 
                 <Music className="h-4 w-4" />
                 Attached Soundtrack
               </div>
-              <h3 className="mt-1 font-semibold text-slate-900 dark:text-zinc-50">
+              <h2 className="mt-1 font-semibold text-slate-900 dark:text-zinc-50">
                 {post.song?.title || "Track"}
-              </h3>
+              </h2>
               {post.song?.artist && (
                 <p className="text-xs text-slate-500 dark:text-zinc-400">{post.song.artist}</p>
               )}
@@ -202,9 +292,9 @@ export default async function TripDetailPage({ params }: { params: { id: string 
                 <MapPin className="h-4 w-4" />
                 Location
               </div>
-              <h3 className="mt-1 font-semibold text-slate-900 dark:text-zinc-50 truncate">
+              <h2 className="mt-1 font-semibold text-slate-900 dark:text-zinc-50 truncate">
                 {locationText}
-              </h3>
+              </h2>
               <div className="mt-4 overflow-hidden rounded-2xl border border-slate-100 dark:border-zinc-800">
                 <TripLocationMap
                   latitude={coords.lat}

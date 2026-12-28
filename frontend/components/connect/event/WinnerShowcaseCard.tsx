@@ -188,8 +188,8 @@ const styles = StyleSheet.create({
   },
   rankText: { color: '#fff', fontWeight: '800', fontSize: 12 },
   overlay: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 10, paddingTop: 30 },
-  meta: { color: '#FDE68A', fontWeight: '800', fontSize: 11 },
+  meta: { color: '#FDE68A', fontWeight: '800', fontSize: 12 },
   name: { color: '#fff', fontSize: 14, fontWeight: '800', marginTop: 1 },
-  handle: { color: 'rgba(255,255,255,0.78)', fontSize: 11, fontWeight: '600', marginTop: 1 },
-  caption: { fontSize: 11, paddingHorizontal: 10, paddingVertical: 8 },
+  handle: { color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '600', marginTop: 1 },
+  caption: { fontSize: 12, paddingHorizontal: 10, paddingVertical: 8 },
 });

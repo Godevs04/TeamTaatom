@@ -910,7 +910,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   journeyTitleSub: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     marginTop: 1,
   },
@@ -1006,7 +1006,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   statLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,

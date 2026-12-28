@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   hintText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   moreButton: {

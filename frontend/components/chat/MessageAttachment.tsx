@@ -528,7 +528,7 @@ const styles = StyleSheet.create({
   },
   durationText: {
     color: '#fff',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
   },
   fileContainer: {
@@ -555,7 +555,7 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   fileSize: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   richCardContainer: {
@@ -605,7 +605,7 @@ const styles = StyleSheet.create({
   },
   watchCardBadgeText: {
     color: '#fff',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.6,
   },
@@ -631,7 +631,7 @@ const styles = StyleSheet.create({
   },
   watchCardOverlayCaption: {
     color: 'rgba(255,255,255,0.85)',
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 1,
   },
   watchCardFooter: {

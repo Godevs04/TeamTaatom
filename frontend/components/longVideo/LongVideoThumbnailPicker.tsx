@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   },
   hint: {
     marginTop: 8,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     textAlign: 'center',
   },
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   chipLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
   },
   glyphBox: {
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   },
   tileTagText: {
     color: '#fff',
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
   },
   uploadTile: {
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   uploadText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
   },
   pendingTile: {

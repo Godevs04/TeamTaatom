@@ -199,6 +199,10 @@ jobs:
         working-directory: ./frontend
         run: npm run lint
 
+      - name: Mobile regression tests
+        working-directory: ./frontend
+        run: npm test
+
       - name: Build web
         working-directory: ./frontend
         env:

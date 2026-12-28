@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { isAxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
+import posthog from "posthog-js";
 import { AuthPageShell } from "@/components/auth/auth-page-shell";
 import { exchangeGoogleSession, googleSignInErrorMessage } from "@/lib/better-auth-client";
 import { applyWebAuthSession } from "@/lib/auth-session";
@@ -28,6 +29,7 @@ export default function GoogleCallbackClient({ nextUrl }: { nextUrl?: string }) 
         const res = await exchangeGoogleSession();
         applyWebAuthSession(res.token ?? null);
         qc.setQueryData(["auth", "me"], { user: res.user });
+        posthog.capture("user_signed_in", { method: "google" });
         // Full navigation so middleware and every provider see the new cookie.
         window.location.replace(getPostSignInPath(res.user, nextUrl));
       } catch (e) {

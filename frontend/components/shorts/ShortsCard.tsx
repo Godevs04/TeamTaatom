@@ -62,7 +62,7 @@ interface ShortsCardProps {
   onError?: (shortId: string, error: any) => void;
 }
 
-export default function ShortsCard({
+function ShortsCard({
   item,
   isThumbnail = false,
   isSelected = false,
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
   },
   viewCountText: {
     color: '#FFFFFF',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.2,
   },
@@ -349,3 +349,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+export default React.memo(ShortsCard);

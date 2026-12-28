@@ -295,7 +295,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.1,
   },
   rowHint: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   check: {

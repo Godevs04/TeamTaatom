@@ -96,14 +96,14 @@ const TimeZoneResults = memo(function TimeZoneResults({
                   >
                     {item.label}
                   </Text>
-                  <Text style={{ color: muted, fontSize: 11, marginTop: 2 }} numberOfLines={1}>
+                  <Text style={{ color: muted, fontSize: 12, marginTop: 2 }} numberOfLines={1}>
                     {item.short} · {item.offset}
                   </Text>
                 </View>
                 {active ? (
                   <Ionicons name="checkmark" size={18} color={accent} />
                 ) : (
-                  <Text style={{ color: muted, fontSize: 11, fontWeight: '500' }}>
+                  <Text style={{ color: muted, fontSize: 12, fontWeight: '500' }}>
                     {item.offset.replace('UTC', '')}
                   </Text>
                 )}
@@ -270,7 +270,7 @@ export default function TimeZoneInlinePicker({
             <Text style={{ color: accent, fontWeight: '600', fontSize: 13, flex: 1 }}>
               Current device · {timeZoneCityLabel(deviceTz)}
             </Text>
-            <Text style={{ color: muted, fontSize: 11 }}>{getTimeZoneOffsetLabel(deviceTz)}</Text>
+            <Text style={{ color: muted, fontSize: 12 }}>{getTimeZoneOffsetLabel(deviceTz)}</Text>
           </TouchableOpacity>
 
           <View style={[styles.divider, { backgroundColor: hairline }]} />
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   valueText: { fontSize: 14, fontWeight: '600' },
-  metaText: { fontSize: 11, marginTop: 2 },
+  metaText: { fontSize: 12, marginTop: 2 },
   panel: {
     marginTop: 8,
     borderWidth: StyleSheet.hairlineWidth,
@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   },
   divider: { height: StyleSheet.hairlineWidth, marginHorizontal: 12 },
   regionLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.3,
     paddingHorizontal: 14,

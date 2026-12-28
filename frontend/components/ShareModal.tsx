@@ -1269,7 +1269,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   previewUrl: {
-    fontSize: 10,
+    fontSize: 12,
     flex: 1,
   },
   loadingIndicator: {
@@ -1401,7 +1401,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   horizontalName: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 6,
     textAlign: 'center',
     fontWeight: '400',
@@ -1471,7 +1471,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gridName: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 6,
     textAlign: 'center',
     fontWeight: '400',
@@ -1513,7 +1513,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   bottomRailText: {
-    fontSize: 10,
+    fontSize: 12,
     textAlign: 'center',
     fontWeight: '400',
   },

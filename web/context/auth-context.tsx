@@ -3,6 +3,7 @@
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import posthog from "posthog-js";
 import { authLogout, authMe, authSignIn, getProfile, getGlobalSubscriptionStatus } from "../lib/api";
 import { applyWebAuthSession, clearWebAuthSession } from "../lib/auth-session";
 import { getLoginLocationHint } from "../lib/login-location";
@@ -195,6 +196,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, [authUser, qc]);
 
+  // Identify with the stable user id (never email/username) once the session's
+  // user is known — covers fresh sign-in and page reloads of an existing session.
+  // Email/name/username go on the person, not on events.
+  const identifiedId = authUser?._id;
+  const authEmail = authUser?.email;
+  const authFullName = authUser?.fullName;
+  const authUsername = authUser?.username;
+  React.useEffect(() => {
+    if (!identifiedId || !posthog.__loaded) return;
+    if (posthog.get_distinct_id() === identifiedId) return;
+    posthog.identify(identifiedId, {
+      ...(authEmail ? { email: authEmail } : {}),
+      ...(authFullName ? { name: authFullName } : {}),
+      ...(authUsername ? { username: authUsername } : {}),
+    });
+  }, [identifiedId, authEmail, authFullName, authUsername]);
+
   const user: User | null = React.useMemo(() => {
     if (!authUser) return null;
     const profilePic =
@@ -245,6 +263,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       clearWebAuthSession();
       disconnectSocket();
+      if (posthog.__loaded) posthog.reset();
       qc.removeQueries({ queryKey: ["auth"] });
       qc.removeQueries({ queryKey: ["profile"] });
       qc.clear();

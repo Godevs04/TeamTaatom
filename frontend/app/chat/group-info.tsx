@@ -1086,7 +1086,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   permHint: {
-    fontSize: 11,
+    fontSize: 12,
     marginTop: 2,
   },
   sectionTitle: {
@@ -1124,7 +1124,7 @@ const styles = StyleSheet.create({
   roleAdmin: { backgroundColor: 'rgba(28,115,180,0.16)' },
   rolePending: { backgroundColor: 'rgba(120,120,120,0.18)' },
   roleChipText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: '#1C73B4',
   },

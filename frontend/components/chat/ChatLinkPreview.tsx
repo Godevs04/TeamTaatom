@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   site: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     textTransform: 'lowercase',
   },

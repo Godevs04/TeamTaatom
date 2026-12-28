@@ -1962,7 +1962,7 @@ export default function ConnectPageDetailScreen() {
                   }}
                 >
                   <Ionicons name="time-outline" size={12} color="#fff" />
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#fff', letterSpacing: 0.4 }} numberOfLines={1}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: '#fff', letterSpacing: 0.4 }} numberOfLines={1}>
                     Coming Soon
                   </Text>
                 </LinearGradient>
@@ -3973,10 +3973,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   adminBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: getFontFamily('600'),
     fontWeight: '600',
-    lineHeight: 14,
+    lineHeight: 16,
   },
   followerUsername: {
     fontSize: isTablet ? 14 : 13,

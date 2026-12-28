@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment } from "react";
 import { ArrowRight, ArrowDown, BookOpen } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { LandingHeroScene } from "./landing-hero-scene";
@@ -32,19 +33,20 @@ export function LandingHero() {
 
           <h1 className="landing-hero-title font-display mt-6 text-[var(--landing-ink)]">
             {HEADLINE.map((word, i) => (
-              <motion.span
-                key={word}
-                className="mr-[0.22em] inline-block"
-                initial={{ opacity: 0, y: "0.4em" }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.7, delay: 0.1 + i * 0.08, ease }}
-              >
-                {word}
-              </motion.span>
+              <Fragment key={word}>
+                <motion.span
+                  className="inline-block"
+                  initial={false}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.7, delay: 0.1 + i * 0.08, ease }}
+                >
+                  {word}
+                </motion.span>{" "}
+              </Fragment>
             ))}
             <motion.span
               className="landing-hero-accent inline-block italic"
-              initial={{ opacity: 0, y: "0.4em" }}
+              initial={false}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.8, delay: 0.1 + HEADLINE.length * 0.08, ease }}
             >

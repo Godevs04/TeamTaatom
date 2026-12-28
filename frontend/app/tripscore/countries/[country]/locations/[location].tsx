@@ -1960,7 +1960,7 @@ const createStyles = () => {
     position: 'absolute',
     top: 44,
     left: 20,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     letterSpacing: 0.6,
     textTransform: 'uppercase',

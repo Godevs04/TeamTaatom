@@ -371,7 +371,7 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   distText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
   },
   dataPanel: {
@@ -390,7 +390,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   name: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '800',
     color: cloudDesign.textDark,
   },
@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   sub: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '600',
     color: cloudDesign.textMuted,
     marginTop: 2,

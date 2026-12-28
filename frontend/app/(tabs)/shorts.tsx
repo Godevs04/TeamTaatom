@@ -3422,7 +3422,7 @@ const styles = StyleSheet.create({
   },
   scrubberTooltipText: {
     color: '#fff',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   modalContentStyle: {
