@@ -20,7 +20,7 @@ export default function ChildSafetyPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-6 shadow-soft sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Child Safety
@@ -51,7 +51,7 @@ export default function ChildSafetyPage() {
       </section>
 
       {/* Executive Summary */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+      <section className="elegant-panel rounded-3xl border p-6 md:p-8">
         <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Executive Summary</h2>
         <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">
           Taatom is a travel‑focused social media app that enables users to share photos, videos,
@@ -88,7 +88,7 @@ export default function ChildSafetyPage() {
       </section>
 
       {/* Age Restrictions & COPPA */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+      <section className="elegant-panel rounded-3xl border p-6 md:p-8">
         <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
           Age Restrictions &amp; COPPA Compliance
         </h2>
@@ -117,7 +117,7 @@ export default function ChildSafetyPage() {
       </section>
 
       {/* Child Safety Features */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+      <section className="elegant-panel rounded-3xl border p-6 md:p-8">
         <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Child Safety Features</h2>
 
         <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-zinc-50">Content Guidelines</h3>
@@ -159,7 +159,7 @@ export default function ChildSafetyPage() {
       </section>
 
       {/* Location & Privacy */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+      <section className="elegant-panel rounded-3xl border p-6 md:p-8">
         <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Location &amp; Privacy</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-zinc-300">
           <li>Location tagging on posts is optional.</li>
@@ -175,7 +175,7 @@ export default function ChildSafetyPage() {
       </section>
 
       {/* Parent & Reporting */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+      <section className="elegant-panel rounded-3xl border p-6 md:p-8">
         <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
           Guidance for Parents &amp; Guardians
         </h2>

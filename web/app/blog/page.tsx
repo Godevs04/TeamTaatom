@@ -45,20 +45,20 @@ export default function BlogIndexPage() {
           <li key={post.slug}>
             <Link
               href={`/blog/${post.slug}`}
-              className="block rounded-3xl border border-slate-200/80 bg-white/95 p-5 shadow-soft transition hover:border-sky-300 dark:border-zinc-800/80 dark:bg-zinc-900/95 dark:hover:border-sky-700"
+              className="block rounded-3xl border border-border bg-card p-5 transition-colors duration-200 hover:border-primary sm:p-7"
             >
               <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
                 <time dateTime={post.updatedAt}>Updated {post.updatedAt}</time>
                 <span aria-hidden>·</span>
                 <span>{post.readingMinutes} min read</span>
               </div>
-              <h2 className="mt-2 text-lg font-semibold text-slate-900 dark:text-zinc-50">{post.title}</h2>
+              <h2 className="mt-2 font-display text-2xl font-medium text-slate-900 dark:text-zinc-50">{post.title}</h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-zinc-400">{post.description}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {post.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+                    className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-secondary-foreground"
                   >
                     {tag}
                   </span>

@@ -17,12 +17,13 @@ export function LandingHero() {
   };
 
   return (
-    <section id="explore" className="relative scroll-mt-24 overflow-hidden pt-28 sm:pt-32 lg:pt-36">
+    <section id="explore" className="landing-hero-elegant relative scroll-mt-24 overflow-hidden pt-28 sm:pt-32 lg:pt-36">
+      <div className="landing-hero-frame" aria-hidden />
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 pb-16 sm:px-6 sm:pb-20 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:px-8 lg:pb-24">
-        <motion.div variants={staggerContainer} initial="hidden" animate="show" className="max-w-[36rem]">
+        <motion.div variants={staggerContainer} initial={false} animate="show" className="relative max-w-[38rem]">
           <motion.p
             variants={fadeUpItem}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--landing-border)] bg-white/70 px-3.5 py-1.5 text-[12px] font-medium text-[var(--landing-muted)]"
+            className="inline-flex items-center gap-2 rounded-full border border-[var(--landing-border)] bg-white/90 px-3.5 py-1.5 text-[12px] font-medium text-[var(--landing-muted)]"
           >
             <span className="relative flex h-2 w-2" aria-hidden>
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
@@ -75,7 +76,7 @@ export function LandingHero() {
             </MagneticButton>
           </motion.div>
 
-          <motion.div variants={fadeUpItem} className="mt-10 flex items-center gap-4">
+          <motion.div variants={fadeUpItem} className="mt-10 flex items-center gap-4 border-t border-[var(--landing-border)] pt-6">
             <span
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--landing-border)] bg-white/70 text-[var(--landing-accent)]"
               aria-hidden
@@ -90,6 +91,7 @@ export function LandingHero() {
         </motion.div>
 
         <motion.div
+          className="relative"
           initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.9, delay: 0.15, ease }}

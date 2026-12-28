@@ -78,7 +78,7 @@ export function AuthPageShell({ cardEyebrow, cardTitle, cardSubtitle, children }
             initial={{ opacity: 0, y: 22, scale: 0.985 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={{ duration: 0.6, ease: easeOut, delay: 0.1 }}
-            className="w-full max-w-md rounded-[1.75rem] border border-slate-200/80 bg-white/80 p-6 shadow-premium backdrop-blur-xl dark:border-white/10 dark:bg-[#0A1220]/80 sm:p-8"
+            className="elegant-panel w-full max-w-md rounded-[1.75rem] border p-6 sm:p-8"
           >
             <motion.div
               initial={{ opacity: 0, y: 8 }}

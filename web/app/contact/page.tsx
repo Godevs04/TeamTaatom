@@ -56,7 +56,7 @@ export default function ContactPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-6 shadow-soft sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Contact Taatom

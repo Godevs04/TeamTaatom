@@ -56,21 +56,21 @@ export function LandingNav() {
         animate={{ opacity: 1, y: 0, scale: scrolled ? 0.97 : 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1], scale: spring }}
         className={cn(
-          "pointer-events-auto relative flex w-full max-w-5xl items-center justify-between gap-3 rounded-2xl border px-3 sm:px-5",
-          "border-white/30 bg-white/50 shadow-[0_12px_40px_rgba(15,23,42,0.06)]",
-          "backdrop-blur-[20px] supports-[backdrop-filter]:bg-white/55",
-          scrolled && "border-white/45 shadow-[0_16px_48px_rgba(15,23,42,0.09)] supports-[backdrop-filter]:bg-white/70",
+          "pointer-events-auto relative flex w-full max-w-6xl items-center justify-between gap-3 rounded-full border px-3 sm:px-5",
+          "border-[var(--landing-border)] bg-white/95 shadow-[0_8px_30px_rgba(15,23,42,0.06)]",
+          "backdrop-blur-[20px] supports-[backdrop-filter]:bg-white/95",
+          scrolled && "shadow-[0_12px_36px_rgba(15,23,42,0.10)] supports-[backdrop-filter]:bg-white",
           scrolled ? "py-2" : "py-2.5 sm:py-3"
         )}
         style={{ WebkitBackdropFilter: "blur(20px)" }}
       >
-        <span className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/50" aria-hidden />
+        <span className="pointer-events-none absolute inset-0 rounded-full ring-1 ring-inset ring-white/50" aria-hidden />
 
         <Link href="/" className="relative z-10 flex shrink-0 items-center gap-2 pl-0.5">
           <motion.div animate={{ scale: scrolled ? 0.92 : 1 }} transition={spring}>
             <Image src="/icon.png" alt="" width={28} height={28} className="h-7 w-7 rounded-lg object-contain" priority />
           </motion.div>
-          <span className="font-display text-[0.9375rem] font-medium tracking-tight text-[var(--landing-ink)]">
+          <span className="font-display text-xl font-medium tracking-tight text-[var(--landing-ink)]">
             Taatom
           </span>
         </Link>
@@ -86,7 +86,7 @@ export function LandingNav() {
                 key={s.id}
                 href={`#${s.id}`}
                 className={cn(
-                  "relative rounded-lg px-3 py-2 text-[13px] font-medium transition-colors duration-200",
+                  "relative rounded-full px-3 py-2 text-[13px] hover:bg-sky-50 font-medium transition-colors duration-200",
                   isActive ? "text-[var(--landing-ink)]" : "text-[var(--landing-muted)] hover:text-[var(--landing-ink)]"
                 )}
               >
@@ -131,7 +131,7 @@ export function LandingNav() {
           <Link
             href="/auth/register"
             className={cn(
-              "rounded-full bg-[var(--landing-ink)] font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(20,20,20,0.18)]",
+              "rounded-full bg-[var(--landing-accent)] font-semibold text-white transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(20,20,20,0.18)]",
               scrolled ? "px-3.5 py-1.5 text-[12px]" : "px-4 py-2 text-[13px]"
             )}
           >
@@ -139,7 +139,7 @@ export function LandingNav() {
           </Link>
           <button
             type="button"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--landing-border)] md:hidden"
+            className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--landing-border)] md:hidden"
             aria-label="Menu"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
@@ -152,7 +152,7 @@ export function LandingNav() {
       </motion.header>
 
       {open ? (
-        <div className="pointer-events-auto absolute left-4 right-4 top-[4.5rem] rounded-2xl border border-[var(--landing-border)] bg-white/95 p-4 shadow-lg backdrop-blur-[20px] md:hidden">
+        <div className="pointer-events-auto absolute left-4 right-4 top-[5.5rem] max-h-[calc(100dvh-6.5rem)] overflow-y-auto rounded-2xl border border-[var(--landing-border)] bg-white p-4 shadow-elevated md:hidden">
           {SECTIONS.map((s) => (
             <a key={s.id} href={`#${s.id}`} className="block py-2.5 text-sm font-medium" onClick={() => setOpen(false)}>
               {s.label}

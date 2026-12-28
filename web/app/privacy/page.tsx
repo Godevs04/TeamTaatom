@@ -20,7 +20,7 @@ export default function PrivacyPage() {
       </Link>
 
       {/* Hero / Header */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-6 shadow-soft sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Privacy Policy
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
 
       <div className="space-y-6 md:space-y-8">
         {/* Information We Collect */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             Information We Collect
           </h2>
@@ -99,7 +99,7 @@ export default function PrivacyPage() {
         </section>
 
         {/* How We Use Your Information */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             How We Use Your Information
           </h2>
@@ -130,7 +130,7 @@ export default function PrivacyPage() {
 
         {/* Information Sharing & Security */}
         <section className="grid gap-6 md:grid-cols-2">
-          <div className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+          <div className="elegant-panel rounded-3xl border p-6 md:p-8">
             <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Information Sharing</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
               We do <strong>not</strong> sell your personal information. We may share it:
@@ -154,7 +154,7 @@ export default function PrivacyPage() {
             </ul>
           </div>
 
-          <div className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+          <div className="elegant-panel rounded-3xl border p-6 md:p-8">
             <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Data Security</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
               We implement technical and organisational measures to protect your data:
@@ -169,7 +169,7 @@ export default function PrivacyPage() {
         </section>
 
         {/* Your Rights, Children, Transfers */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Your Rights</h2>
           <p className="mt-2 text-sm text-slate-600 dark:text-zinc-400">
             Depending on your region, you may have the right to:
@@ -206,7 +206,7 @@ export default function PrivacyPage() {
         </section>
 
         {/* Advertising / AdSense */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             Advertising, cookies, and Google AdSense
           </h2>

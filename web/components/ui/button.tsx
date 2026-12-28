@@ -6,15 +6,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../../lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-xl text-sm font-semibold transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
-        default: "bg-primary text-on-primary hover:opacity-95",
+        default: "bg-primary text-on-primary shadow-sm hover:bg-[#18669f]",
         secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
         outline:
-          "border border-input bg-background text-slate-900 hover:bg-slate-50 dark:text-zinc-100 dark:hover:bg-zinc-800",
-        ghost: "text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
+          "border border-input bg-card text-slate-900 hover:bg-secondary dark:text-zinc-100 dark:hover:bg-secondary",
+        ghost: "text-slate-700 hover:bg-secondary hover:text-slate-900 dark:text-zinc-300 dark:hover:bg-secondary dark:hover:text-zinc-50",
         destructive: "bg-destructive text-on-primary hover:opacity-95",
       },
       size: {

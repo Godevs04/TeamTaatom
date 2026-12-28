@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ImageStyle, Dimensions, Animated } from 'react-native';
+import { View, Text, Platform, StyleSheet, TouchableOpacity, ImageStyle, Dimensions, Animated } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -395,8 +395,9 @@ const styles = StyleSheet.create({
     color: cloudDesign.textDark,
   },
   nameHero: {
-    fontSize: 16,
-    fontWeight: '900',
+    fontSize: 18,
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    fontWeight: '500',
   },
   sub: {
     fontSize: 12,

@@ -55,7 +55,7 @@ export function MobileBottomNav() {
     <>
       {/* Bottom nav — visible only when sidebar is hidden (lg:hidden in shell) */}
       <nav
-        className="fixed bottom-[max(1rem,env(safe-area-inset-bottom,0px))] left-1 right-1 sm:left-4 sm:right-4 z-30 grid grid-cols-7 border border-white/25 bg-white/55 px-1 py-1.5 rounded-2xl shadow-[0_8px_32px_0_rgba(31,38,135,0.08)] backdrop-blur-lg dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.45)] lg:hidden"
+        className="elegant-mobile-nav fixed bottom-[max(1rem,env(safe-area-inset-bottom,0px))] left-2 right-2 sm:left-4 sm:right-4 z-30 grid grid-cols-7 border border-border bg-card/95 px-1 py-1.5 rounded-2xl shadow-elevated backdrop-blur-lg lg:hidden"
         aria-label="Main navigation"
       >
         {mainNav.map((item) => {
@@ -71,13 +71,13 @@ export function MobileBottomNav() {
               className={cn(
                 "flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 py-2 px-0 sm:px-1 rounded-xl transition-all duration-200",
                 active
-                  ? "text-primary scale-105 font-semibold"
-                  : "text-slate-500 hover:bg-white/30 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/30 dark:hover:text-zinc-100"
+                  ? "bg-secondary text-primary font-semibold"
+                  : "text-slate-600 hover:bg-secondary hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-secondary dark:hover:text-zinc-100"
               )}
               aria-current={active ? "page" : undefined}
             >
               {item.href === "/create" ? (
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary shadow-lg shadow-primary/25 sm:h-10 sm:w-10">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary shadow-sm sm:h-10 sm:w-10">
                   <PlusSquare className="h-4 w-4 sm:h-5 sm:w-5" />
                 </span>
               ) : item.href === "/chat" ? (
@@ -95,7 +95,7 @@ export function MobileBottomNav() {
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0 sm:px-1 py-2 text-slate-500 transition-all duration-200 hover:bg-white/30 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800/30 dark:hover:text-zinc-100"
+          className="flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0 sm:px-1 py-2 text-slate-500 transition-all duration-200 hover:bg-secondary hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-secondary dark:hover:text-zinc-100"
           aria-label="More options"
         >
           <MoreHorizontal className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" />
@@ -113,13 +113,13 @@ export function MobileBottomNav() {
           />
           <div
             style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 0px))" }}
-            className="fixed bottom-0 left-0 right-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-white/20 bg-white/60 shadow-2xl backdrop-blur-xl dark:border-zinc-800/40 dark:bg-zinc-900/60 lg:hidden"
+            className="fixed bottom-0 left-0 right-0 z-50 max-h-[70vh] overflow-y-auto rounded-t-3xl border-t border-border bg-card shadow-2xl lg:hidden"
             role="dialog"
             aria-modal="true"
             aria-label="More options"
           >
-            <div className="sticky top-0 flex items-center justify-between border-b border-white/10 bg-transparent px-4 py-3">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-50">More</h2>
+            <div className="sticky top-0 flex items-center justify-between border-b border-border bg-transparent px-4 py-3">
+              <h2 className="font-display text-xl font-medium text-slate-900 dark:text-zinc-50">More</h2>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
@@ -129,7 +129,7 @@ export function MobileBottomNav() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <ul className="divide-y divide-white/10 p-2">
+            <ul className="divide-y divide-border p-2">
               {moreNav.map((item) => {
                 const Icon = item.icon;
                 const href = item.href;

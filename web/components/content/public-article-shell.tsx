@@ -22,8 +22,8 @@ export function PublicArticleShell({
   backLabel = "Back to Home",
 }: PublicArticleShellProps) {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-50">
-      <div className="mx-auto w-full max-w-3xl space-y-6 px-3 py-6 sm:px-4 sm:py-10 md:px-6">
+    <div className="elegant-editorial min-h-screen text-foreground">
+      <div className="mx-auto w-full max-w-4xl space-y-6 px-3 py-6 sm:px-4 sm:py-12 md:px-6">
         <Link
           href={backHref}
           className="inline-flex items-center gap-2 text-sm text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -32,16 +32,16 @@ export function PublicArticleShell({
           {backLabel}
         </Link>
 
-        <header className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8">
+        <header className="elegant-banner overflow-hidden rounded-[28px] px-5 py-8 sm:px-10 sm:py-12">
           <div className="max-w-3xl text-slate-50">
             {eyebrow ? (
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
                 {eyebrow}
               </p>
             ) : null}
-            <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
+            <h1 className="mt-3 font-display text-3xl font-medium leading-tight tracking-tight sm:text-5xl">{title}</h1>
             {description ? (
-              <p className="mt-3 text-sm leading-relaxed text-white sm:text-base">
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-white">
                 {description}
               </p>
             ) : null}
@@ -102,8 +102,8 @@ export function ArticleSection({
 }) {
   return (
     <section className="rounded-3xl border border-slate-200/80 bg-white/95 p-6 shadow-soft dark:border-zinc-800/80 dark:bg-zinc-900/95 md:p-8">
-      <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">{heading}</h2>
-      <div className="mt-3 space-y-3 text-sm leading-relaxed text-slate-700 dark:text-zinc-300 sm:text-[15px]">
+      <h2 className="font-display text-xl font-medium text-slate-900 md:text-2xl dark:text-zinc-50">{heading}</h2>
+      <div className="mt-3 space-y-3 text-base leading-7 text-slate-700 dark:text-zinc-300">
         {children}
       </div>
     </section>

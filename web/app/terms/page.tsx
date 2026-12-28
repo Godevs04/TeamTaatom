@@ -20,7 +20,7 @@ export default function TermsPage() {
       </Link>
 
       {/* Hero / Header */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-6 shadow-soft sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Terms of Service
@@ -37,7 +37,7 @@ export default function TermsPage() {
 
       <div className="space-y-6 md:space-y-8">
         {/* Agreement & Description */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Agreement to Terms</h2>
           <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">
             By using Taatom, you agree to these Terms of Service (&quot;Terms&quot;). You should
@@ -57,7 +57,7 @@ export default function TermsPage() {
         </section>
 
         {/* User Accounts */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">User Accounts</h2>
           <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-zinc-50">Account Creation</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-zinc-300">
@@ -77,7 +77,7 @@ export default function TermsPage() {
         </section>
 
         {/* User Content */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">User Content</h2>
           <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-zinc-50">Content Ownership</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-zinc-300">
@@ -111,7 +111,7 @@ export default function TermsPage() {
         </section>
 
         {/* Copyright & Prohibited Activities */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             Copyright &amp; Intellectual Property
           </h2>
@@ -139,7 +139,7 @@ export default function TermsPage() {
         </section>
 
         {/* Termination & Disclaimers */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Termination</h2>
           <p className="mt-2 text-sm text-slate-700 dark:text-zinc-300">
             We may terminate or suspend your account immediately, without prior notice, if you:

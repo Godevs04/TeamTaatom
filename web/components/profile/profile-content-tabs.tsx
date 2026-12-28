@@ -224,7 +224,7 @@ function PillTabs<T extends string>({
               "flex flex-1 items-center justify-center gap-1.5 rounded-[22px] font-semibold transition-colors",
               small ? "py-1.5 text-xs" : "py-2.5 text-sm",
               selected
-                ? "bg-gradient-to-r from-taatom-ocean to-taatom-emerald text-white"
+                ? "bg-primary text-on-primary"
                 : "text-slate-500 hover:text-slate-700 dark:text-zinc-400 dark:hover:text-zinc-200"
             )}
           >

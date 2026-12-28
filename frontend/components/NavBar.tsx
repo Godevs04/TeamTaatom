@@ -87,8 +87,8 @@ export default function NavBar(props: NavBarProps) {
           style={{
             flex: 1,
             fontSize: isTablet ? theme.typography.h2.fontSize : 22,
-            fontFamily: isWeb ? 'Inter, -apple-system, BlinkMacSystemFont, sans-serif' : (isIOS ? 'System' : 'Roboto'),
-            fontWeight: 'bold',
+            fontFamily: isIOS ? 'Georgia' : 'serif',
+            fontWeight: '500',
             color: titleColor,
             textAlign: 'center',
             letterSpacing: isIOS ? 0.5 : 0.3,

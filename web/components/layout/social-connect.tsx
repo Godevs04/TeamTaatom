@@ -94,7 +94,7 @@ export function SocialConnect({
   return (
     <section
       className={cn(
-        "rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white via-slate-50/40 to-white p-6 shadow-premium border-premium dark:border-zinc-800/80 dark:from-zinc-900 dark:via-zinc-900/90 dark:to-zinc-950",
+        "elegant-panel rounded-2xl border p-5",
         className
       )}
     >

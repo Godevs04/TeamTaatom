@@ -35,20 +35,20 @@ export default async function LocalePage() {
       {destinations.length > 0 ? (
         <nav
           aria-labelledby="destination-directory-heading"
-          className="mx-auto mt-6 w-full max-w-3xl rounded-2xl border border-slate-200 bg-white/95 p-5 dark:border-zinc-800 dark:bg-zinc-900/95"
+          className="elegant-panel mx-auto mt-6 w-full max-w-5xl rounded-2xl border p-5 sm:p-6"
         >
           <h2
             id="destination-directory-heading"
-            className="text-lg font-bold text-slate-900 dark:text-zinc-50"
+            className="font-display text-2xl font-medium text-slate-900 dark:text-zinc-50"
           >
             Destination directory
           </h2>
-          <ul className="mt-3 grid gap-x-5 gap-y-2 sm:grid-cols-2">
+          <ul className="mt-4 grid gap-x-5 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
             {destinations.map((destination) => (
               <li key={destination._id}>
                 <Link
                   href={`/locale/${encodeURIComponent(destination._id)}`}
-                  className="text-sm text-sky-700 hover:underline dark:text-sky-300"
+                  className="block rounded-lg px-2 py-2 text-sm text-primary transition-colors hover:bg-secondary hover:underline"
                 >
                   {destination.name}
                   {destination.city && destination.city !== destination.name

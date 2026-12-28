@@ -146,7 +146,7 @@ export default async function TripDetailPage({ params }: { params: { id: string 
   const locationText = getPostDisplayLocation(post);
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6 pb-16">
+    <div className="elegant-trip mx-auto grid w-full max-w-4xl gap-6 pb-16">
       {user?.profileVisibility !== "private" && user?.profileVisibility !== "followers" ? (
         <>
           <script

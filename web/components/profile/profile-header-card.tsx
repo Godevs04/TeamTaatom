@@ -53,7 +53,7 @@ export function ProfileHeaderCard({ profile, isOwnProfile }: { profile: User; is
 
   const nameRow = (colorClass: string) => (
     <div className="flex min-w-0 max-w-full items-center">
-      <span className={`truncate text-[15px] font-bold tracking-[-0.2px] ${colorClass}`}>{fullName}</span>
+      <span className={`truncate font-display text-2xl font-medium tracking-[-0.2px] ${colorClass}`}>{fullName}</span>
       {flag ? (
         <span className="ml-2 shrink-0 text-lg leading-none" role="img" aria-label={profile.nationality}>
           {flag}
@@ -65,7 +65,7 @@ export function ProfileHeaderCard({ profile, isOwnProfile }: { profile: User; is
   const handle = profile.username ? `@${profile.username}` : null;
 
   return (
-    <section className="relative rounded-2xl border border-[rgba(28,115,180,0.15)] bg-white/85 px-[18px] py-4 backdrop-blur dark:border-white/10 dark:bg-black/75">
+    <section className="elegant-panel relative rounded-3xl border px-5 py-6 sm:px-7">
       <h1 className="sr-only">{fullName}</h1>
       <div className="absolute right-3 top-3 flex items-center gap-1">
         {isOwnProfile ? (

@@ -233,7 +233,7 @@ export function AuthExperience({
     return (
       <div className="auth-atmosphere min-h-[calc(100vh-3.5rem)] px-3 py-4 sm:px-6 sm:py-8">
         <motion.div
-          className="mx-auto w-full max-w-xl rounded-[26px] bg-white/90 p-2.5 shadow-premium ring-1 ring-slate-200/70 backdrop-blur-xl dark:bg-zinc-950/85 dark:ring-white/10"
+          className="mx-auto w-full max-w-xl rounded-[26px] bg-card p-2.5 shadow-premium ring-1 ring-border"
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: EASE_OUT }}
@@ -264,7 +264,7 @@ export function AuthExperience({
       <div className="pointer-events-none absolute -right-24 bottom-0 h-96 w-96 rounded-full bg-emerald-400/10 blur-3xl" />
 
       <motion.div
-        className="relative mx-auto w-full max-w-[1180px] rounded-[32px] bg-white/85 p-3 shadow-[0_40px_120px_-40px_rgba(8,47,84,0.35)] ring-1 ring-slate-200/70 backdrop-blur-xl dark:bg-zinc-950/80 dark:ring-white/10"
+        className="relative mx-auto w-full max-w-[1180px] rounded-[32px] bg-card p-3 shadow-[0_40px_120px_-40px_rgba(8,47,84,0.35)] ring-1 ring-border"
         initial={{ opacity: 0, y: 26, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.8, ease: EASE_OUT }}

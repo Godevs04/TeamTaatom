@@ -55,12 +55,12 @@ export function LocaleCard({
   return (
     <Link
       href={`/locale/${locale._id}`}
-      className="group relative block overflow-hidden rounded-2xl shadow-soft transition-shadow hover:shadow-card"
+      className="group relative block overflow-hidden rounded-2xl border border-border bg-card shadow-soft transition-shadow duration-200 hover:shadow-card"
     >
       <LocaleImage
         src={locale.imageUrl || locale.imageUrls?.[0]}
         alt={locale.name}
-        className="aspect-[16/10] w-full [&_img]:transition-transform [&_img]:duration-700 group-hover:[&_img]:scale-105"
+        className="aspect-[4/3] w-full [&_img]:transition-transform [&_img]:duration-300 motion-safe:group-hover:[&_img]:scale-105"
       />
       {onUnsave ? (
         <button
@@ -76,12 +76,12 @@ export function LocaleCard({
           <BookmarkMinus className="h-4 w-4" />
         </button>
       ) : null}
-      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-black/55 px-4 py-3 backdrop-blur-sm">
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 bg-gradient-to-t from-[#0c1424]/95 via-[#0c1424]/80 to-transparent px-4 pb-4 pt-12">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-bold text-white">{locale.name}</h3>
-          <p className="truncate text-xs font-medium text-white/80">{locale.countryCode}</p>
+          <h3 className="truncate font-display text-xl font-medium text-white">{locale.name}</h3>
+          <p className="truncate text-xs font-medium text-white">{locale.countryCode}</p>
           {showDescription && locale.description ? (
-            <p className="mt-0.5 line-clamp-1 text-xs text-white/70">{locale.description}</p>
+            <p className="mt-0.5 line-clamp-1 text-xs text-white">{locale.description}</p>
           ) : null}
         </div>
         {distanceLoading ? (

@@ -15,7 +15,7 @@ export default function DownloadPage() {
   const appStoreUrl = "https://apps.apple.com/app/id6757185352";
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950">
+    <div className="elegant-editorial min-h-screen">
       <div className="mx-auto w-full max-w-5xl space-y-6 px-3 py-6 sm:px-4 sm:py-10 md:px-6">
         <Link
           href="/"
@@ -25,7 +25,7 @@ export default function DownloadPage() {
           Back to Home
         </Link>
 
-        <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-8 text-center shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-12 md:px-10">
+        <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-8 text-center shadow-soft sm:px-8 sm:py-12 md:px-10">
           <div className="mx-auto max-w-2xl text-slate-50">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
               Get the App

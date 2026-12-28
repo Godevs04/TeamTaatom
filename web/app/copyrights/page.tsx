@@ -20,7 +20,7 @@ export default function CopyrightsPage() {
       </Link>
 
       {/* Hero */}
-      <div className="overflow-hidden rounded-[28px] bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-6 shadow-2xl shadow-slate-900/25 sm:px-8 sm:py-8 md:px-10">
+      <div className="overflow-hidden rounded-[28px] elegant-banner px-5 py-6 shadow-soft sm:px-8 sm:py-8 md:px-10">
         <div className="max-w-3xl text-slate-50">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white">
             Copyright Consent &amp; User Responsibility
@@ -37,7 +37,7 @@ export default function CopyrightsPage() {
 
       <div className="space-y-6 md:space-y-8">
         {/* Your responsibilities */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             Your Copyright Responsibilities
           </h2>
@@ -60,7 +60,7 @@ export default function CopyrightsPage() {
         </section>
 
         {/* Taatom's position */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">Taatom&apos;s Position</h2>
           <h3 className="mt-3 text-sm font-semibold text-slate-900 dark:text-zinc-50">
             We Do Not Provide Copyrighted Music
@@ -82,7 +82,7 @@ export default function CopyrightsPage() {
         </section>
 
         {/* Violations & reporting */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             What Happens If You Violate Copyright
           </h2>
@@ -107,7 +107,7 @@ export default function CopyrightsPage() {
         </section>
 
         {/* Reporting & best practices */}
-        <section className="rounded-3xl border border-slate-200/80 bg-white/95 dark:border-zinc-800/80 dark:bg-zinc-900/95 p-6 shadow-soft md:p-8">
+        <section className="elegant-panel rounded-3xl border p-6 md:p-8">
           <h2 className="text-lg font-semibold text-slate-900 md:text-xl dark:text-zinc-50">
             How to Report Copyright Infringement
           </h2>

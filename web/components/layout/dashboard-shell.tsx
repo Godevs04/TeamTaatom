@@ -64,24 +64,16 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const profileHref = mounted && user?._id ? `/profile/${user._id}` : "/feed";
 
   return (
-    <div className="relative flex min-h-[calc(100vh-3.5rem)] w-full bg-gradient-to-b from-slate-50/90 via-[#f8fafc] to-slate-100/40 dark:from-zinc-950 dark:via-zinc-900 dark:to-zinc-950 overflow-hidden">
-      {/* Liquid morphing background orbs to enhance frosted glass blur contrast */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="feed-orb absolute left-[8%] top-[12%] h-[24rem] w-[24rem] rounded-full bg-primary/10 blur-3xl opacity-50 dark:bg-primary/5" />
-        <div className="feed-orb-delayed absolute right-[12%] top-[8%] h-[28rem] w-[28rem] rounded-full bg-accent/15 blur-3xl opacity-45 dark:bg-accent/8" />
-        <div className="feed-orb-late absolute left-[22%] bottom-[12%] h-80 w-80 rounded-full bg-violet-400/10 blur-3xl opacity-35 dark:bg-violet-500/5" />
-        <div className="feed-orb absolute right-[5%] bottom-[5%] h-96 w-96 rounded-full bg-pink-500/5 blur-3xl opacity-25 dark:bg-pink-600/3" />
-      </div>
-
+    <div className="elegant-dashboard relative flex min-h-[calc(100vh-3.5rem)] w-full overflow-hidden">
       {/* Left sidebar — premium card style */}
       <aside className={cn("hidden w-[280px] shrink-0 flex-col lg:flex z-10", isShortsRoute && "lg:hidden")}>
-        <div className="sticky top-20 flex flex-col gap-6 p-5">
+        <div className="sticky top-20 flex flex-col gap-5 p-5">
           {/* Profile block */}
           <Link
             href={profileHref}
-            className="ui-panel group flex items-center gap-4 rounded-2xl border border-slate-200/80 dark:border-zinc-800/80 p-4 shadow-premium transition-all duration-300 hover:shadow-premium-hover hover:scale-[1.01] hover:border-slate-300/80 dark:hover:border-zinc-700/80"
+            className="ui-panel elegant-panel group flex items-center gap-4 rounded-2xl border p-4 transition-colors duration-200 hover:border-primary/40"
           >
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-gradient-to-br from-primary/20 via-primary/10 to-violet-500/20 ring-1 ring-black/5 dark:ring-white/10">
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-secondary ring-1 ring-black/5 dark:ring-white/10">
               {mounted && user?.profilePic ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
@@ -107,7 +99,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </Link>
 
           {/* Nav */}
-          <nav className="space-y-1">
+          <nav className="elegant-panel space-y-1 rounded-2xl border p-2">
             {leftNav.map((item) => {
               const active = pathname === item.href || (item.href !== "/feed" && pathname?.startsWith(item.href));
               const Icon = item.icon;
@@ -116,10 +108,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   key={item.href}
                   href={item.href === "/profile" ? profileHref : item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-4 py-3 text-[15px] font-medium transition-all duration-200",
+                    "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors duration-200",
                     active
-                      ? "bg-primary text-on-primary shadow-lg shadow-primary/20 [&_svg]:text-white"
-                      : "border border-transparent text-slate-600 hover:border-premium hover:bg-white hover:text-slate-900 hover:shadow-premium dark:text-zinc-300 dark:hover:border-zinc-700/80 dark:hover:bg-zinc-800/90 dark:hover:text-white dark:hover:shadow-premium"
+                      ? "bg-primary text-on-primary shadow-sm [&_svg]:text-white"
+                      : "border border-transparent text-slate-600 hover:bg-secondary hover:text-foreground dark:text-zinc-300 dark:hover:bg-secondary dark:hover:text-white"
                   )}
                 >
                   <Icon className="h-5 w-5 shrink-0 opacity-90" />
@@ -129,20 +121,20 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             })}
             <Link
               href="/settings"
-              className="flex items-center gap-3 rounded-xl border border-transparent px-4 py-3 text-[15px] font-medium text-slate-600 transition-all duration-200 hover:bg-white/40 hover:text-slate-900 hover:shadow-premium hover:border-white/20 dark:text-zinc-300 dark:hover:bg-zinc-800/40 dark:hover:text-white dark:hover:border-zinc-850/30"
+              className="mt-2 flex items-center gap-3 rounded-xl border-t border-border px-3 py-2.5 text-sm font-medium text-slate-600 transition-colors duration-200 hover:bg-secondary hover:text-foreground dark:text-zinc-300 dark:hover:bg-secondary dark:hover:text-white"
             >
               <Settings className="h-5 w-5 shrink-0" />
               Settings
             </Link>
           </nav>
 
-          <div className="rounded-2xl border border-white/20 ui-panel px-4 py-3 shadow-premium dark:border-zinc-800/40 dark:bg-zinc-900/45 transition-all duration-300">
+          <div className="rounded-2xl border ui-panel elegant-panel px-4 py-3">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-slate-500 dark:text-zinc-400">Follow</p>
             <SocialConnect variant="toolbar" className="justify-start" />
           </div>
 
           {/* Download app — show on smaller viewports; hide on xl for desktop web-first feel */}
-          <div className="rounded-2xl border border-white/25 ui-panel p-5 shadow-premium dark:border-zinc-800/40 dark:bg-zinc-900/40 transition-all duration-300 xl:hidden">
+          <div className="rounded-2xl border ui-panel elegant-panel p-5 xl:hidden">
             <div className="flex items-center gap-2.5">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
                 <Smartphone className="h-5 w-5 text-primary" />
@@ -160,7 +152,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href="https://apps.apple.com/app/id6757185352"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-white/50 px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-white/80 hover:shadow-md dark:border-zinc-700/50 dark:bg-zinc-800/50 dark:text-zinc-100 dark:hover:border-primary/40 dark:hover:bg-zinc-700/60"
+                className="flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-slate-800 transition-colors duration-200 hover:bg-secondary dark:text-zinc-100"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
                   <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z" />
@@ -171,7 +163,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 href="https://play.google.com/store/apps/details?id=com.taatom.app&pcampaignid=web_share"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2.5 rounded-xl border border-white/25 bg-white/50 px-4 py-3 text-sm font-semibold text-slate-800 shadow-sm transition-all duration-200 hover:border-primary/30 hover:bg-white/80 hover:shadow-md dark:border-zinc-700/50 dark:bg-zinc-800/50 dark:text-zinc-100 dark:hover:border-primary/40 dark:hover:bg-zinc-700/60"
+                className="flex items-center justify-center gap-2.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold text-slate-800 transition-colors duration-200 hover:bg-secondary dark:text-zinc-100"
               >
                 <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden>
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -193,7 +185,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main content — desktop-first: use horizontal space (YouTube-web style) */}
-      <div className={cn("flex-1 overflow-auto", isShortsRoute && "overflow-hidden")}>
+      <div className={cn("elegant-content relative z-10 min-w-0 flex-1 overflow-auto", isShortsRoute && "overflow-hidden")}>
         <div
           className={cn(
             "mx-auto w-full max-w-2xl px-3 py-6 pb-24 sm:px-4 sm:py-8 md:max-w-4xl md:px-6 lg:max-w-5xl lg:px-10 lg:pb-8 xl:max-w-6xl xl:px-12",
@@ -201,13 +193,13 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           )}
         >
           {isGuest ? (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">
+            <div className="elegant-panel mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 sm:px-5">
               <p className="text-sm text-slate-700 dark:text-zinc-200">
                 You&apos;re browsing Taatom as a guest. Sign in to like, comment, save and follow travelers.
               </p>
               <Link
                 href={`/auth/login?next=${encodeURIComponent(pathname || "/feed")}`}
-                className="rounded-full bg-primary px-4 py-1.5 text-sm font-semibold text-on-primary hover:opacity-90"
+                className="inline-flex min-h-9 items-center rounded-full bg-primary px-5 py-1.5 text-sm font-semibold text-on-primary transition-colors hover:bg-[#18669f]"
               >
                 Sign in
               </Link>
@@ -221,10 +213,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       {!isShortsRoute && <MobileBottomNav />}
 
       {/* Right sidebar — Suggestions & Recommendations */}
-      <aside className={cn("hidden w-[320px] shrink-0 flex-col gap-8 p-6 xl:flex z-10", isShortsRoute && "xl:hidden")}>
-        <section className="rounded-2xl border border-white/20 ui-panel p-6 shadow-premium dark:border-zinc-800/40 dark:bg-zinc-900/45 transition-all duration-300">
+      <aside className={cn("hidden w-[300px] shrink-0 flex-col gap-5 p-5 xl:flex z-10", isShortsRoute && "xl:hidden")}>
+        <section className="rounded-2xl border ui-panel elegant-panel p-5">
           <div className="mb-4 flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-amber-500" />
+            <Sparkles className="h-4 w-4 text-primary" />
             <h3 className="text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-zinc-400">
               Discover
             </h3>
@@ -245,7 +237,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-white/20 ui-panel p-6 shadow-premium dark:border-zinc-800/40 dark:bg-zinc-900/45 transition-all duration-300">
+        <section className="rounded-2xl border ui-panel elegant-panel p-5">
           <h3 className="mb-4 text-xs font-semibold uppercase tracking-widest text-slate-500 dark:text-zinc-400">
             Recommendations
           </h3>
@@ -257,7 +249,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                   key={rec.label}
                   href={rec.href}
                   className={cn(
-                    "group flex flex-col items-center justify-center gap-3 rounded-2xl border border-white/10 bg-gradient-to-br py-6 transition-all duration-200 hover:shadow-premium-hover dark:border-zinc-700/50",
+                    "group flex flex-col items-center justify-center gap-3 rounded-xl border border-border bg-gradient-to-br py-5 transition-shadow duration-200 hover:shadow-soft",
                     rec.color
                   )}
                 >

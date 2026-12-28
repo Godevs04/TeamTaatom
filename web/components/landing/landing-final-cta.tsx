@@ -62,7 +62,7 @@ export function LandingFinalCta() {
           sizes="100vw"
           priority={false}
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#141414]/85 via-[#141414]/40 to-[#141414]/15" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0c1424]/95 via-[#0c1424]/70 to-[#0c1424]/45" aria-hidden />
 
         <SectionReveal className="relative flex min-h-[520px] flex-col justify-center py-20 sm:min-h-[580px] sm:py-24">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -131,21 +131,21 @@ export function LandingFinalCta() {
         </SectionReveal>
       </div>
 
-      <footer className="relative z-10 border-t border-white/10 bg-[#0f1419] text-white/65">
+      <footer className="relative z-10 border-t border-white/10 bg-[#0f1419] text-[#e2e8f0]">
         <div className="mx-auto grid max-w-7xl grid-cols-2 gap-x-6 gap-y-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_repeat(3,1fr)] lg:px-8">
           <div className="col-span-2 max-w-xs lg:col-span-1">
             <Link href="/" className="inline-flex items-center gap-2">
               <Image src="/icon.png" alt="" width={28} height={28} className="h-7 w-7 rounded-md" />
               <span className="font-display text-[1.0625rem] font-medium text-white">Taatom</span>
             </Link>
-            <p className="mt-4 text-[13px] leading-relaxed text-white/55">
+            <p className="mt-4 text-[13px] leading-relaxed text-[#cbd5e1]">
               A travel journal for places, music and moments — on iOS, Android and the web.
             </p>
           </div>
 
           {FOOTER_COLUMNS.map((col) => (
             <nav key={col.title} aria-label={col.title}>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/40">{col.title}</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#cbd5e1]">{col.title}</p>
               <ul className="mt-4 space-y-2.5 text-[13px]">
                 {col.links.map((link) => (
                   <li key={link.href}>
@@ -159,7 +159,7 @@ export function LandingFinalCta() {
           ))}
         </div>
         <div className="border-t border-white/10">
-          <p className="mx-auto max-w-7xl px-4 py-5 text-center text-[12px] text-white/40 sm:px-6 sm:text-left lg:px-8">
+          <p className="mx-auto max-w-7xl px-4 py-5 text-center text-[12px] text-[#cbd5e1] sm:px-6 sm:text-left lg:px-8">
             © {new Date().getFullYear()} Taatom. All rights reserved.
           </p>
         </div>

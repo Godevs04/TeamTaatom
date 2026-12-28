@@ -29,7 +29,7 @@ export const Field = React.forwardRef<
       </label>
       <div
         className={cn(
-          "group relative flex h-11 items-center rounded-xl border bg-slate-50/80 transition-[border-color,box-shadow,background-color] duration-300",
+          "group relative flex h-11 items-center rounded-xl border bg-background transition-[border-color,box-shadow,background-color] duration-300",
           "focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(28,115,180,0.12)] dark:bg-white/[0.04] dark:focus-within:bg-white/[0.06]",
           showError || state === "error"
             ? "border-red-400/80 focus-within:border-red-400 focus-within:shadow-[0_0_0_4px_rgba(239,68,68,0.12)]"
@@ -153,7 +153,7 @@ export function ModeSwitch({
   disabled?: boolean;
 }) {
   return (
-    <div className="relative grid grid-cols-2 rounded-xl bg-slate-100 p-1 dark:bg-white/[0.06]" role="tablist" aria-label="Choose sign in or sign up">
+    <div className="relative grid grid-cols-2 rounded-xl bg-secondary p-1 dark:bg-white/[0.06]" role="tablist" aria-label="Choose sign in or sign up">
       {(["login", "signup"] as const).map((m) => (
         <button
           key={m}

@@ -203,11 +203,13 @@ export default function LocalePage() {
   const currentSearch = activeTab === "locale" ? searchInput : savedSearch;
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5">
-      <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">
-        Travel destinations and places to visit
-      </h1>
-      <div className="flex gap-2" role="tablist">
+    <div className="mx-auto w-full max-w-5xl space-y-5">
+      <div className="elegant-banner mb-6 rounded-3xl px-5 py-8 sm:px-8 sm:py-10">
+        <h1 className="max-w-2xl font-display text-3xl font-medium leading-tight tracking-tight text-white sm:text-4xl lg:text-5xl">
+          Travel destinations and places to visit
+        </h1>
+      </div>
+      <div className="elegant-panel flex gap-1 rounded-full border p-1" role="tablist">
         {(["locale", "saved"] as const).map((tab) => (
           <button
             key={tab}
@@ -216,10 +218,10 @@ export default function LocalePage() {
             aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
             className={cn(
-              "flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors",
+              "min-h-11 flex-1 rounded-full py-2.5 text-sm font-semibold transition-colors duration-200",
               activeTab === tab
-                ? "bg-gradient-to-r from-taatom-ocean to-taatom-emerald text-white"
-                : "border border-slate-200 bg-white/70 text-slate-600 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300"
+                ? "bg-primary text-on-primary shadow-sm"
+                : "text-slate-600 hover:bg-secondary dark:text-zinc-300 dark:hover:bg-secondary"
             )}
           >
             {tab === "locale" ? "Locale" : `Saved${savedList.length ? ` (${savedList.length})` : ""}`}
@@ -229,20 +231,20 @@ export default function LocalePage() {
 
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden />
+          <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500 dark:text-zinc-400" aria-hidden />
           <input
             type="search"
             value={currentSearch}
             onChange={(e) => (activeTab === "locale" ? setSearchInput(e.target.value) : setSavedSearch(e.target.value))}
             placeholder="Search destinations"
             aria-label="Search destinations"
-            className="w-full rounded-full border border-slate-200 bg-white/90 py-2.5 pl-10 pr-4 text-sm shadow-sm outline-none focus:ring-2 focus:ring-primary/40 dark:border-zinc-700 dark:bg-zinc-900/80"
+            className="h-12 w-full rounded-full border border-input bg-card py-2.5 pl-11 pr-4 text-base text-foreground shadow-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring sm:text-sm"
           />
         </div>
         <Button
           type="button"
           variant="outline"
-          className="relative rounded-full px-4"
+          className="relative h-12 rounded-full px-4"
           onClick={() => setFilterOpen(true)}
           aria-label={`Filters${filterCount ? ` (${filterCount} active)` : ""}`}
         >
@@ -256,7 +258,7 @@ export default function LocalePage() {
       </div>
 
       {!coords && permission !== "unsupported" ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-secondary/60 px-4 py-3">
           <p className="text-sm text-slate-600 dark:text-zinc-300">
             {permission === "denied"
               ? "Location is blocked. Allow it in your browser settings to see distances."
@@ -271,8 +273,8 @@ export default function LocalePage() {
         </div>
       ) : null}
 
-      <h2 className="text-lg font-bold text-slate-900 dark:text-zinc-50">
-        {activeTab === "locale" ? "Featured Locales" : "Saved Locales 🔖"}
+      <h2 className="pt-2 font-display text-2xl font-medium tracking-tight text-slate-900 dark:text-zinc-50">
+        {activeTab === "locale" ? "Featured Locales" : "Saved Locales"}
         {activeTab === "saved" && refreshingSaved ? <Loader2 className="ml-2 inline h-4 w-4 animate-spin text-slate-500" /> : null}
       </h2>
 
@@ -282,8 +284,8 @@ export default function LocalePage() {
         </div>
       ) : activeTab === "locale" ? (
         localesQ.isPending ? (
-          <div className="space-y-4">
-            {Array.from({ length: 3 }).map((_, i) => (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {Array.from({ length: 4 }).map((_, i) => (
               <Skeleton key={i} className="aspect-[16/10] w-full rounded-2xl" />
             ))}
           </div>
@@ -301,7 +303,7 @@ export default function LocalePage() {
             <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Try adjusting your filters or search radius.</p>
           </div>
         ) : (
-          <div className={cn("space-y-4 transition-opacity", localesQ.isPlaceholderData && "opacity-60")}>
+          <div className={cn("grid gap-4 transition-opacity sm:grid-cols-2", localesQ.isPlaceholderData && "opacity-60")}>
             {visibleLocales.map((locale) => (
               <LocaleCard
                 key={locale._id}
@@ -311,7 +313,7 @@ export default function LocalePage() {
               />
             ))}
             {canLoadMore ? (
-              <div className="flex justify-center pt-2">
+              <div className="flex justify-center pt-2 sm:col-span-2">
                 <Button
                   variant="outline"
                   className="gap-2 rounded-full"
@@ -337,7 +339,7 @@ export default function LocalePage() {
           <p className="mt-1 text-sm text-slate-500 dark:text-zinc-400">Try adjusting your filters or search radius.</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           {visibleSaved.map((locale) => (
             <LocaleCard
               key={locale._id}
@@ -353,15 +355,15 @@ export default function LocalePage() {
 
       <nav
         aria-label="Travel planning resources"
-        className="flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-200 pt-4 text-sm dark:border-zinc-800"
+        className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border pt-5 text-sm"
       >
-        <Link href="/guides/using-public-place-pages-on-taatom" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+        <Link href="/guides/using-public-place-pages-on-taatom" className="font-medium text-primary hover:underline">
           How to plan with public place pages
         </Link>
-        <Link href="/guides/destination-journaling-best-practices" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+        <Link href="/guides/destination-journaling-best-practices" className="font-medium text-primary hover:underline">
           Destination journaling tips
         </Link>
-        <Link href="/guides" className="font-medium text-sky-700 hover:underline dark:text-sky-300">
+        <Link href="/guides" className="font-medium text-primary hover:underline">
           All travel guides
         </Link>
       </nav>

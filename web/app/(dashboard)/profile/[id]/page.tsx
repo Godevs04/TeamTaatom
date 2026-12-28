@@ -71,7 +71,7 @@ export default async function ProfilePage({
   const canViewLocations = isOwnProfile || u.canViewLocations !== false;
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6 pb-8">
+    <div className="elegant-profile mx-auto w-full max-w-2xl space-y-6 pb-8">
       <ProfileHeaderCard profile={u} isOwnProfile={isOwnProfile} />
 
       <ProfileJourneyAccess profile={u} />

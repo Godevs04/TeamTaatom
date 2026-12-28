@@ -20,7 +20,7 @@
   --ambient-center: rgba(255, 255, 255, 0.8);
   --landing-body-size: 1.0625rem;
   --landing-body-leading: 1.72;
-  --landing-hero-size: 4.75rem;
+  --landing-hero-size: 5.5rem;
   position: relative;
   isolation: isolate;
   background-color: var(--landing-bg);
@@ -309,4 +309,40 @@
   .landing-marquee__track {
     animation: none;
   }
+}
+/* Editorial hero framing */
+.landing-hero-elegant {
+  isolation: isolate;
+}
+
+.landing-hero-frame {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 60% at 76% 48%, rgba(186, 220, 245, 0.55), transparent 75%),
+    radial-gradient(ellipse 40% 50% at 5% 15%, rgba(239, 230, 214, 0.75), transparent 75%);
+}
+
+@media (min-width: 1024px) {
+  .landing-hero-frame::after {
+    content: "";
+    position: absolute;
+    right: max(4rem, calc((100% - 1280px) / 2 + 7rem));
+    top: 8rem;
+    bottom: 5rem;
+    width: min(36%, 480px);
+    border: 1px solid rgba(28, 115, 180, 0.18);
+    border-radius: 48% 48% 24px 24px / 30% 30% 24px 24px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(239, 230, 214, 0.45));
+  }
+}
+
+.landing-page .landing-hero-title {
+  font-weight: 400;
+}
+
+.landing-page .landing-h2 {
+  font-weight: 400;
 }

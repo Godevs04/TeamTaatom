@@ -404,7 +404,7 @@ export function PostCard({
       : rawLocation;
 
   return (
-    <article className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-premium transition-shadow duration-200 hover:shadow-premium-hover border-premium dark:border-zinc-800/80 dark:bg-zinc-900/95">
+    <article className="elegant-panel flex h-full min-h-0 w-full flex-col overflow-hidden rounded-3xl border border-border bg-card transition-shadow duration-200 hover:shadow-premium-hover">
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 sm:px-6 sm:py-4">
         <div className="flex min-w-0 items-center gap-4">

@@ -254,7 +254,7 @@ export default function LocaleDetailPage({ initialLocale }: { initialLocale?: Lo
   const spotTypes = locale.spotTypes?.filter(Boolean) ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5 pb-8">
+    <div className="elegant-detail mx-auto w-full max-w-3xl space-y-5 pb-8">
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="icon" className="rounded-xl" asChild>
           <Link href="/locale" aria-label="Back to locales">
@@ -262,7 +262,7 @@ export default function LocaleDetailPage({ initialLocale }: { initialLocale?: Lo
           </Link>
         </Button>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-2xl font-bold tracking-tight text-slate-900 dark:text-zinc-50">{locale.name}</h1>
+          <h1 className="truncate font-display text-3xl font-medium tracking-tight text-slate-900 dark:text-zinc-50 sm:text-4xl">{locale.name}</h1>
           <p className="truncate text-sm text-slate-500 dark:text-zinc-400">
             {[locale.city, locale.stateProvince, locale.country || locale.countryCode].filter(Boolean).join(", ")}
           </p>
@@ -323,7 +323,7 @@ export default function LocaleDetailPage({ initialLocale }: { initialLocale?: Lo
       </section>
 
       <section className="rounded-2xl border border-slate-200/80 bg-white p-5 dark:border-zinc-800/80 dark:bg-zinc-900/90">
-        <h2 className="text-lg font-semibold text-slate-900 dark:text-zinc-50">About This Place</h2>
+        <h2 className="font-display text-2xl font-medium text-slate-900 dark:text-zinc-50">About This Place</h2>
         <p className="mt-2 whitespace-pre-line text-[15px] leading-6 text-slate-700 dark:text-zinc-300">
           {locale.description?.trim() || `${locale.name} is a beautiful destination`}
         </p>

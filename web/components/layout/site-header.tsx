@@ -35,29 +35,21 @@ export function SiteHeader() {
   };
   const isLanding = pathname === "/";
   if (isLanding) return null;
-  const isAuthMarketing =
-    pathname === "/auth/login" ||
-    pathname === "/auth/register" ||
-    pathname === "/auth/forgot";
-  const softHeader = isLanding || isAuthMarketing;
   const isAuthPage = isLanding || (pathname?.startsWith("/auth") ?? false);
   const showAppNav = mounted && user && !isAuthPage;
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 w-full backdrop-blur-lg transition-all duration-300",
-        softHeader
-          ? "border-b border-white/20 bg-white/45 shadow-none dark:border-zinc-850/30 dark:bg-zinc-950/45"
-          : "border-b border-white/25 bg-white/55 shadow-[0_8px_32px_0_rgba(31,38,135,0.04)] dark:border-zinc-800/40 dark:bg-zinc-950/55 dark:shadow-black/15"
+        "elegant-header sticky top-0 z-40 w-full border-b border-border bg-background/95 backdrop-blur-lg transition-colors duration-200"
       )}
     >
-      <div className="mx-auto flex h-14 min-h-[3.5rem] max-w-6xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
+      <div className="mx-auto flex h-14 min-h-[3.5rem] max-w-7xl items-center justify-between gap-2 px-3 sm:px-4 md:px-6">
         <div className="flex min-w-0 flex-shrink items-center gap-3 sm:gap-6">
           <Link href={mounted && user ? "/feed" : "/"} className="flex items-center gap-2.5 font-semibold tracking-tight text-slate-900 dark:text-zinc-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/icon.png?v=2" alt="Taatom" className="h-8 w-8 rounded-xl object-contain" />
-            <span className="text-sm sm:text-base">Taatom</span>
+            <span className="font-display text-xl font-medium tracking-tight">Taatom</span>
           </Link>
           {showAppNav && (
             <nav className="hidden items-center gap-1 sm:flex sm:gap-1.5">
@@ -75,13 +67,13 @@ export function SiteHeader() {
                     {active && (
                       <motion.span
                         layoutId="nav-pill"
-                        className="absolute inset-0 -z-10 rounded-full bg-slate-100 dark:bg-zinc-800"
+                        className="absolute inset-0 -z-10 rounded-full bg-secondary"
                       />
                     )}
                     {active && !mounted && (
                       <span
                         aria-hidden
-                        className="absolute inset-0 -z-10 rounded-full bg-slate-100 dark:bg-zinc-800"
+                        className="absolute inset-0 -z-10 rounded-full bg-secondary"
                       />
                     )}
                     {item.label}
@@ -99,7 +91,7 @@ export function SiteHeader() {
                 <SocialConnect variant="toolbar" />
               </div>
               <Link href="/create">
-                <Button className="gap-2 rounded-xl px-3 shadow-lg shadow-primary/20 sm:px-4">
+                <Button className="gap-2 rounded-full px-3 shadow-sm sm:px-4">
                   <PlusSquare className="h-4 w-4 shrink-0" />
                   <span className="hidden sm:inline">Create</span>
                 </Button>
@@ -157,7 +149,7 @@ export function SiteHeader() {
                     </Button>
                   </Link>
                   <Link href="/auth/register">
-                    <Button variant="outline" className="rounded-full">
+                    <Button className="rounded-full">
                       Create account
                     </Button>
                   </Link>

@@ -37,8 +37,8 @@ export function MagneticButton({ href, onClick, children, className, variant = "
 
   const base =
     variant === "primary"
-      ? "bg-[var(--landing-ink)] text-white shadow-[0_8px_30px_rgba(17,24,39,0.18)] hover:shadow-[0_14px_40px_rgba(17,24,39,0.22)]"
-      : "border border-[var(--landing-border)] bg-white text-[var(--landing-ink)] shadow-[var(--landing-card-shadow)] hover:border-[var(--landing-accent)]/30";
+      ? "bg-[var(--landing-accent)] text-white shadow-[0_8px_24px_rgba(28,115,180,0.16)] hover:bg-[#18669f] hover:shadow-[0_12px_30px_rgba(28,115,180,0.20)]"
+      : "border border-[var(--landing-border)] bg-white text-[var(--landing-ink)] shadow-sm hover:border-[var(--landing-accent)]/30";
 
   const inner = (
     <motion.div
