@@ -1595,6 +1595,10 @@ router.patch('/posts/:id/flag', authenticateSuperAdmin, async (req, res) => {
  *         name: priority
  *         schema:
  *           type: string
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
  *     responses:
  *       200:
  *         description: Paginated reports list
@@ -1619,6 +1623,30 @@ router.get('/reports', checkPermission('canManageContent'), async (req, res) => 
     
     if (priority && priority !== 'all') {
       query.priority = priority
+    }
+
+    if (search && typeof search === 'string' && search.trim().length > 0) {
+      const searchTerm = escapeRegex(search.trim().substring(0, 100))
+      const User = require('../models/User')
+      const matchingUsers = await User.find({
+        $or: [
+          { fullName: { $regex: searchTerm, $options: 'i' } },
+          { email: { $regex: searchTerm, $options: 'i' } },
+          { username: { $regex: searchTerm, $options: 'i' } }
+        ]
+      }).select('_id').lean()
+      const userIds = matchingUsers.map((user) => user._id)
+
+      query.$or = [
+        { type: { $regex: searchTerm, $options: 'i' } },
+        { reason: { $regex: searchTerm, $options: 'i' } }
+      ]
+      if (userIds.length > 0) {
+        query.$or.push(
+          { reportedBy: { $in: userIds } },
+          { reportedUser: { $in: userIds } }
+        )
+      }
     }
     
     const reports = await Report.find(query)

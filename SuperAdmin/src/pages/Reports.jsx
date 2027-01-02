@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/Cards/in
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/Tables/index.jsx'
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '../components/Modals/index.jsx'
 import { formatDate, getStatusColor } from '../utils/formatDate'
-import { Search, Filter, MoreHorizontal, CheckCircle, XCircle, Eye, AlertTriangle, RefreshCw, Download, Clock, User, Undo2 } from 'lucide-react'
+import { Search, Filter, CheckCircle, XCircle, Eye, AlertTriangle, RefreshCw, Download, User } from 'lucide-react'
 import { useRealTime } from '../context/RealTimeContext'
 import { useAuth } from '../context/AuthContext'
 import toast from 'react-hot-toast'
@@ -15,7 +15,6 @@ import { handleError } from '../utils/errorCodes'
 // Memoized Report Row Component for performance
 const ReportRow = memo(({ 
   report, 
-  index,
   selectedReports,
   onSelect,
   onActionClick,
@@ -227,8 +226,8 @@ const PRIORITY_ORDER = { critical: 4, high: 3, medium: 2, low: 1 }
 const Reports = () => {
   const { reports, fetchReports, isConnected } = useRealTime()
   const { user: currentAdmin } = useAuth()
-  const [isInitialLoad, setIsInitialLoad] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('')
   const [selectedReport, setSelectedReport] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [filterStatus, setFilterStatus] = useState('all')
@@ -266,6 +265,7 @@ const Reports = () => {
   // Lifecycle safety
   useEffect(() => {
     isMountedRef.current = true
+    const inactivityTimerRefAtMount = inactivityTimerRef
     return () => {
       isMountedRef.current = false
       if (abortControllerRef.current) {
@@ -275,18 +275,11 @@ const Reports = () => {
       lockedReports.forEach((lock) => {
         if (lock.timeoutId) clearTimeout(lock.timeoutId)
       })
-      if (inactivityTimerRef.current) clearTimeout(inactivityTimerRef.current)
+      if (inactivityTimerRefAtMount.current) clearTimeout(inactivityTimerRefAtMount.current)
       if (searchDebounceTimerRef.current) clearTimeout(searchDebounceTimerRef.current)
       if (undoState?.timeoutId) clearTimeout(undoState.timeoutId)
     }
   }, [lockedReports, undoState])
-
-  // Handle initial load state
-  useEffect(() => {
-    if (reports && reports.length > 0 && isMountedRef.current) {
-      setIsInitialLoad(false)
-    }
-  }, [reports])
   
   // Auto-release locks on inactivity
   useEffect(() => {
@@ -308,14 +301,14 @@ const Reports = () => {
     
     const interval = setInterval(checkInactivity, 60000) // Check every minute
     return () => clearInterval(interval)
-  }, [])
+  }, [LOCK_TIMEOUT_MS])
   
   // Auto-release lock when navigating away from modal
   useEffect(() => {
     if (!showModal && selectedReport) {
       releaseLock(selectedReport._id || selectedReport.id)
     }
-  }, [showModal, selectedReport])
+  }, [showModal, selectedReport, releaseLock])
 
   // Soft locking functions
   const acquireLock = useCallback((reportId) => {
@@ -347,7 +340,7 @@ const Reports = () => {
       return updated
     })
     return true
-  }, [currentAdmin])
+  }, [currentAdmin, LOCK_TIMEOUT_MS])
   
   const releaseLock = useCallback((reportId) => {
     if (!reportId) return
@@ -372,12 +365,37 @@ const Reports = () => {
     return lock && lock.reviewerEmail !== currentAdmin.email
   }, [currentAdmin, lockedReports])
   
+  const buildReportParams = useCallback((page = currentPage) => {
+    const params = {
+      page,
+      limit: itemsPerPage
+    }
+
+    if (filterStatus !== 'all') {
+      params.status = filterStatus
+    }
+
+    if (typeFilter !== 'all') {
+      params.type = typeFilter
+    }
+
+    if (priorityFilter !== 'all') {
+      params.priority = priorityFilter
+    }
+
+    if (debouncedSearchTerm.trim()) {
+      params.search = debouncedSearchTerm.trim()
+    }
+
+    return params
+  }, [currentPage, itemsPerPage, filterStatus, typeFilter, priorityFilter, debouncedSearchTerm])
+
   // Reset to page 1 when filters change (except search which is handled separately)
   useEffect(() => {
     if (isMountedRef.current) {
       setCurrentPage(1)
     }
-  }, [filterStatus, typeFilter, priorityFilter, sortBy, sortOrder])
+  }, [filterStatus, typeFilter, priorityFilter, sortBy, sortOrder, debouncedSearchTerm])
 
   // Fetch reports data on component mount and when filters change (with deduplication)
   useEffect(() => {
@@ -401,27 +419,7 @@ const Reports = () => {
       }
       
       try {
-        const params = {
-          page: currentPage,
-          limit: itemsPerPage
-        }
-        
-        // Only add status filter if not 'all'
-        if (filterStatus !== 'all') {
-          params.status = filterStatus
-        }
-        
-        // Add type filter if not 'all'
-        if (typeFilter !== 'all') {
-          params.type = typeFilter
-        }
-        
-        // Add priority filter if not 'all'
-        if (priorityFilter !== 'all') {
-          params.priority = priorityFilter
-        }
-        
-        const data = await fetchReports(params)
+        const data = await fetchReports(buildReportParams())
         if (isMountedRef.current && data?.pagination) {
           setServerPages(Math.max(1, data.pagination.pages || 1))
           setServerTotal(data.pagination.total || 0)
@@ -449,7 +447,7 @@ const Reports = () => {
         abortControllerRef.current.abort()
       }
     }
-  }, [fetchReports, currentPage, filterStatus, sortBy, sortOrder, typeFilter, priorityFilter, itemsPerPage])
+  }, [fetchReports, currentPage, filterStatus, sortBy, sortOrder, typeFilter, priorityFilter, itemsPerPage, buildReportParams])
 
   // Handle search with debouncing (standardized 500ms delay)
   useEffect(() => {
@@ -458,8 +456,9 @@ const Reports = () => {
     }
     
     searchDebounceTimerRef.current = setTimeout(() => {
-      if (isMountedRef.current && searchTerm !== '') {
-        setCurrentPage(1) // Reset to first page when searching
+      if (isMountedRef.current) {
+        setDebouncedSearchTerm(searchTerm.trim())
+        setCurrentPage(1)
       }
     }, 500) // Standardized debounce delay: 500ms
 
@@ -469,6 +468,30 @@ const Reports = () => {
       }
     }
   }, [searchTerm])
+
+  // Undo action (client-side only, calls API to revert)
+  const handleUndo = useCallback(async (reportId, previousStatus) => {
+    if (!isMountedRef.current) return
+    
+    try {
+      await api.patch(`/api/v1/superadmin/reports/${reportId}`, {
+        status: previousStatus,
+        adminNotes: 'Action undone by admin'
+      })
+      
+      // Clear undo state
+      if (undoState?.timeoutId) clearTimeout(undoState.timeoutId)
+      setUndoState(null)
+      
+      toast.success('Action undone successfully')
+      
+      // Refresh reports
+      await fetchReports(buildReportParams())
+    } catch (error) {
+      logger.error('Undo error:', error)
+      handleError(error, toast, 'Failed to undo action')
+    }
+  }, [undoState, fetchReports, buildReportParams])
 
   // Handle report actions with optimistic updates and undo
   const handleReportAction = useCallback(async (reportId, action) => {
@@ -537,24 +560,7 @@ const Reports = () => {
       
       // Refresh reports after action (non-blocking)
       if (isMountedRef.current) {
-        const params = {
-          page: currentPage,
-          limit: itemsPerPage
-        }
-        
-        if (filterStatus !== 'all') {
-          params.status = filterStatus
-        }
-        
-        if (typeFilter !== 'all') {
-          params.type = typeFilter
-        }
-        
-        if (priorityFilter !== 'all') {
-          params.priority = priorityFilter
-        }
-        
-        fetchReports(params).catch(err => {
+        fetchReports(buildReportParams()).catch(err => {
           logger.error('Refresh error:', err)
         })
       }
@@ -568,48 +574,7 @@ const Reports = () => {
     } finally {
       actionInProgressRef.current.delete(reportId)
     }
-  }, [reports, currentPage, filterStatus, typeFilter, priorityFilter, fetchReports, releaseLock])
-  
-  // Undo action (client-side only, calls API to revert)
-  const handleUndo = useCallback(async (reportId, previousStatus) => {
-    if (!isMountedRef.current) return
-    
-    try {
-      await api.patch(`/api/v1/superadmin/reports/${reportId}`, {
-        status: previousStatus,
-        adminNotes: 'Action undone by admin'
-      })
-      
-      // Clear undo state
-      if (undoState?.timeoutId) clearTimeout(undoState.timeoutId)
-      setUndoState(null)
-      
-      toast.success('Action undone successfully')
-      
-      // Refresh reports
-      const params = {
-        page: currentPage,
-        limit: itemsPerPage
-      }
-      
-      if (filterStatus !== 'all') {
-        params.status = filterStatus
-      }
-      
-      if (typeFilter !== 'all') {
-        params.type = typeFilter
-      }
-      
-      if (priorityFilter !== 'all') {
-        params.priority = priorityFilter
-      }
-      
-      await fetchReports(params)
-    } catch (error) {
-      logger.error('Undo error:', error)
-      handleError(error, toast, 'Failed to undo action')
-    }
-  }, [undoState, currentPage, filterStatus, typeFilter, priorityFilter, fetchReports])
+  }, [reports, fetchReports, releaseLock, buildReportParams, handleUndo, UNDO_WINDOW_MS])
   
   // Handle report selection
   const handleReportSelect = (reportId) => {
@@ -631,23 +596,14 @@ const Reports = () => {
   }
 
   // Get filtered and sorted reports (with auto-sort by priority and age)
-  const reportsArray = Array.isArray(reports) ? reports : (reports?.reports || [])
+  const reportsArray = useMemo(
+    () => (Array.isArray(reports) ? reports : (reports?.reports || [])),
+    [reports]
+  )
   
   // Filter reports
   const filteredReports = useMemo(() => {
-    let filtered = reportsArray.filter(report => {
-      if (searchTerm) {
-        const matchesSearch = report.type?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          report.reason?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          report.reportedBy?.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          report.reportedBy?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          report.reportedUser?.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          report.reportedUser?.email?.toLowerCase().includes(searchTerm.toLowerCase())
-        
-        if (!matchesSearch) return false
-      }
-      return true
-    })
+    let filtered = [...reportsArray]
     
     // Auto-sort by priority and age (if sortBy is 'priority' or default)
     if (sortBy === 'priority' || (!sortBy || sortBy === 'createdAt')) {
@@ -686,7 +642,7 @@ const Reports = () => {
     }
     
     return filtered
-  }, [reportsArray, searchTerm, sortBy, sortOrder])
+  }, [reportsArray, sortBy, sortOrder])
 
   // Pagination
   const totalPages = serverPages
@@ -698,24 +654,7 @@ const Reports = () => {
   const handleRefresh = async () => {
     setLoading(true)
     try {
-      const params = {
-        page: currentPage,
-        limit: itemsPerPage
-      }
-      
-      if (filterStatus !== 'all') {
-        params.status = filterStatus
-      }
-      
-      if (typeFilter !== 'all') {
-        params.type = typeFilter
-      }
-      
-      if (priorityFilter !== 'all') {
-        params.priority = priorityFilter
-      }
-      
-      await fetchReports(params)
+      await fetchReports(buildReportParams())
       toast.success('Reports refreshed successfully')
     } catch (error) {
       toast.error('Failed to refresh reports')
@@ -1102,7 +1041,6 @@ const Reports = () => {
                   <ReportRow
                     key={report.id || report._id || `report-${index}`}
                     report={report}
-                    index={index}
                     selectedReports={selectedReports}
                     onSelect={handleReportSelect}
                     onActionClick={handleReportActionClick}
@@ -1391,7 +1329,7 @@ const Reports = () => {
             {selectedReports.length === 0 && (
               <div className="bg-yellow-50 border border-yellow-200 rounded-md p-3">
                 <p className="text-sm text-yellow-800">
-                  <strong>No reports selected.</strong> Please select at least one report to export selected reports, or choose "Export All Reports" to export all.
+                  <strong>No reports selected.</strong> Please select at least one report to export selected reports, or choose Export All Reports to export all.
                 </p>
               </div>
             )}
