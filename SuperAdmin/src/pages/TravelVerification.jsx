@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, memo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/Cards/index.jsx'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/Tables/index.jsx'
+import { Table, TableBody, TableCell, TableHead, TableRow } from '../components/Tables/index.jsx'
 import { Modal, ModalHeader, ModalContent, ModalFooter } from '../components/Modals/index.jsx'
 import { formatDate } from '../utils/formatDate'
 import {
@@ -8,20 +8,14 @@ import {
   XCircle,
   AlertTriangle,
   MapPin,
-  User,
-  Calendar,
   RefreshCw,
   Eye,
-  MessageSquare,
   Search,
-  Filter,
   Globe,
-  Camera,
-  Clock
+  Camera
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import SafeComponent from '../components/SafeComponent'
-import { api } from '../services/api'
 import {
   getPendingApprovals,
   approveVerification,
@@ -182,25 +176,29 @@ const TravelVerification = () => {
     try {
       setLoading(true)
       const data = await getPendingApprovals(page, pagination.limit)
-
-      if (data?.reviews) {
-        setReviews(data.reviews)
-        setPagination({
-          page: data.pagination.page,
-          limit: data.pagination.limit,
-          total: data.pagination.total,
-          totalPages: data.pagination.totalPages
-        })
-
-        // Update stats
-        setStats(prev => ({
-          ...prev,
-          totalPending: data.pagination.total
-        }))
+      const nextReviews = Array.isArray(data?.reviews) ? data.reviews : []
+      const nextPagination = data?.pagination || {
+        page,
+        limit: pagination.limit,
+        total: nextReviews.length,
+        totalPages: 1
       }
+
+      setReviews(nextReviews)
+      setPagination({
+        page: nextPagination.page || page,
+        limit: nextPagination.limit || pagination.limit,
+        total: nextPagination.total || 0,
+        totalPages: nextPagination.totalPages || 1
+      })
+
+      setStats(prev => ({
+        ...prev,
+        totalPending: nextPagination.total || 0
+      }))
     } catch (error) {
       logger.error('Error fetching pending reviews:', error)
-      handleError(error)
+      handleError(error, toast, 'Failed to fetch pending reviews')
     } finally {
       setLoading(false)
     }
@@ -209,7 +207,7 @@ const TravelVerification = () => {
   // Initial fetch
   useEffect(() => {
     fetchPendingReviews(1)
-  }, [])
+  }, [fetchPendingReviews])
 
   // Handle approve
   const handleApprove = useCallback(async (contentId) => {
@@ -221,23 +219,21 @@ const TravelVerification = () => {
 
       toast.success('Verification approved')
 
-      // Refresh the list
-      setReviews(prev => prev.filter(r => r._id !== contentId))
-
-      // Update stats
       setStats(prev => ({
         ...prev,
         approvedToday: prev.approvedToday + 1,
         totalPending: Math.max(0, prev.totalPending - 1)
       }))
+      await fetchPendingReviews(pagination.page)
     } catch (error) {
       logger.error('Error approving verification:', error)
-      handleError(error)
+      handleError(error, toast, 'Failed to approve verification')
+      await fetchPendingReviews(pagination.page)
     } finally {
       actionBusyRef.current = false
       setActionLoading(null)
     }
-  }, [])
+  }, [fetchPendingReviews, pagination.page])
 
   // Handle reject
   const handleReject = useCallback(async () => {
@@ -250,28 +246,25 @@ const TravelVerification = () => {
 
       toast.success('Verification rejected')
 
-      // Refresh the list
-      setReviews(prev => prev.filter(r => r._id !== rejectContentId))
-
-      // Update stats
       setStats(prev => ({
         ...prev,
         rejectedToday: prev.rejectedToday + 1,
         totalPending: Math.max(0, prev.totalPending - 1)
       }))
 
-      // Close modal and reset
       setIsRejectModalOpen(false)
       setRejectReason('')
       setRejectContentId(null)
+      await fetchPendingReviews(pagination.page)
     } catch (error) {
       logger.error('Error rejecting verification:', error)
-      handleError(error)
+      handleError(error, toast, 'Failed to reject verification')
+      await fetchPendingReviews(pagination.page)
     } finally {
       actionBusyRef.current = false
       setActionLoading(null)
     }
-  }, [rejectContentId, rejectReason])
+  }, [rejectContentId, rejectReason, fetchPendingReviews, pagination.page])
 
   // Handle view
   const handleView = useCallback((review) => {

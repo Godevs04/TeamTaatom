@@ -22,7 +22,9 @@ const { getIO } = require('../socket');
 const getPendingReviews = async (req, res) => {
   try {
     const { page = 1, limit = 20 } = req.query;
-    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 200);
+    const skip = (pageNum - 1) * limitNum;
 
     // Build query for pending reviews
     // Include both explicitly pending reviews AND unverified/manual locations that should be reviewed
@@ -76,7 +78,7 @@ const getPendingReviews = async (req, res) => {
         .populate('post', 'caption imageUrl images createdAt storageKey storageKeys type')
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(parseInt(limit))
+        .limit(limitNum)
         .lean();
     } catch (queryError) {
       logger.error('[Admin Debug] Query error:', queryError);
@@ -94,7 +96,7 @@ const getPendingReviews = async (req, res) => {
         .populate('post', 'caption imageUrl images createdAt storageKey storageKeys type')
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(parseInt(limit))
+        .limit(limitNum)
         .lean();
     }
 
@@ -221,14 +223,19 @@ const getPendingReviews = async (req, res) => {
       };
     }));
 
+    const pagination = {
+      page: pageNum,
+      limit: limitNum,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / limitNum) || 1)
+    };
+
+    // sendSuccess spreads payload fields onto the response. Keep `data` nested as well
+    // so older admin clients that read response.data.data still succeed.
     return sendSuccess(res, 200, 'Pending reviews fetched successfully', {
       reviews,
-      pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
-        total,
-        totalPages: Math.ceil(total / parseInt(limit))
-      }
+      pagination,
+      data: { reviews, pagination }
     });
   } catch (error) {
     logger.error('Get pending reviews error:', error);

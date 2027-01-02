@@ -51,6 +51,31 @@ export interface VerificationApiResponse {
   data?: unknown
 }
 
+const unwrapPendingReviews = (payload: unknown): PendingReviewsResponse => {
+  const body = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>
+  const nested = body.data && typeof body.data === 'object' ? (body.data as Record<string, unknown>) : null
+  const source = Array.isArray(nested?.reviews) ? nested : body
+  const reviews = Array.isArray(source.reviews) ? (source.reviews as PendingReview[]) : null
+
+  if (!reviews) {
+    throw new Error('Invalid response format')
+  }
+
+  const paginationSource = (source.pagination && typeof source.pagination === 'object'
+    ? source.pagination
+    : {}) as Record<string, unknown>
+
+  return {
+    reviews,
+    pagination: {
+      page: Number(paginationSource.page) || 1,
+      limit: Number(paginationSource.limit) || 20,
+      total: Number(paginationSource.total) || reviews.length,
+      totalPages: Number(paginationSource.totalPages) || 1
+    }
+  }
+}
+
 /**
  * Fetch pending travel verifications for admin review
  */
@@ -63,11 +88,7 @@ export const getPendingApprovals = async (
       params: { page, limit }
     })
 
-    if (!response?.data?.data) {
-      throw new Error('Invalid response format')
-    }
-
-    return response.data.data
+    return unwrapPendingReviews(response?.data)
   } catch (error) {
     logger.error('Failed to fetch pending approvals:', error)
     throw parseError(error)

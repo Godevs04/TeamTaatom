@@ -121,7 +121,10 @@ export const getPendingReviews = async (options = {}) => {
     const params = { page, limit }
     
     const response = await api.get('/api/v1/superadmin/tripscore/review/pending', { params })
-    return response.data
+    const body = response.data || {}
+    if (Array.isArray(body.reviews)) return body
+    if (Array.isArray(body.data?.reviews)) return { ...body, reviews: body.data.reviews, pagination: body.data.pagination || body.pagination }
+    return body
   } catch (error) {
     logger.error('Failed to fetch pending reviews:', error)
     throw error
