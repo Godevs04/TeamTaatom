@@ -248,6 +248,8 @@ const TravelContent = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [itemsPerPage, setItemsPerPage] = useState(20)
+  const [serverPages, setServerPages] = useState(1)
+  const [serverTotal, setServerTotal] = useState(0)
   const [sortBy, setSortBy] = useState('createdAt')
   const [sortOrder, setSortOrder] = useState('desc')
   const [selectedPosts, setSelectedPosts] = useState([])
@@ -373,7 +375,7 @@ const TravelContent = () => {
         
         const fetchParams = {
           page: currentPage,
-          limit: itemsPerPage
+          limit: itemsPerPage,
         }
         
         // Add search if provided
@@ -389,7 +391,11 @@ const TravelContent = () => {
         // Add status filter
         fetchParams.status = statusFilter
         
-        await fetchPosts(fetchParams)
+        const data = await fetchPosts(fetchParams)
+        if (isMountedRef.current && data?.pagination) {
+          setServerPages(Math.max(1, data.pagination.pages || 1))
+          setServerTotal(data.pagination.total || 0)
+        }
         
         // Cache the result
         if (isMountedRef.current) {
@@ -435,6 +441,7 @@ const TravelContent = () => {
           toast.success('Post deleted successfully')
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -452,6 +459,7 @@ const TravelContent = () => {
           toast.success('Post flagged successfully')
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -485,6 +493,7 @@ const TravelContent = () => {
           
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -511,6 +520,7 @@ const TravelContent = () => {
           
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -556,6 +566,7 @@ const TravelContent = () => {
           }
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -572,6 +583,7 @@ const TravelContent = () => {
           }
           await fetchPosts({
             page: currentPage,
+          limit: itemsPerPage,
             search: debouncedSearchTerm,
             type: filterType === 'all' ? undefined : filterType,
             status: statusFilter
@@ -614,16 +626,10 @@ const TravelContent = () => {
   }, [postsArray, debouncedSearchTerm])
   
   // Memoized pagination
-  const currentContent = useMemo(() => {
-    const totalPages = Math.ceil(filteredContent.length / itemsPerPage)
-    const startIndex = (currentPage - 1) * itemsPerPage
-    const endIndex = startIndex + itemsPerPage
-    return filteredContent.slice(startIndex, endIndex)
-  }, [filteredContent, currentPage, itemsPerPage])
+  // Server already returns one page of the chosen size.
+  const currentContent = filteredContent
   
-  const totalPages = useMemo(() => {
-    return Math.ceil(filteredContent.length / itemsPerPage)
-  }, [filteredContent.length, itemsPerPage])
+  const totalPages = serverPages
 
 
   const handleRefresh = useCallback(async () => {
@@ -641,6 +647,7 @@ const TravelContent = () => {
     try {
       await fetchPosts({
         page: currentPage,
+        limit: itemsPerPage,
         search: debouncedSearchTerm,
         type: filterType === 'all' ? undefined : filterType,
         status: statusFilter
@@ -753,6 +760,7 @@ const TravelContent = () => {
         setBulkActionType(null)
         await fetchPosts({
           page: currentPage,
+          limit: itemsPerPage,
           search: debouncedSearchTerm,
           type: filterType === 'all' ? undefined : filterType,
           status: statusFilter
@@ -788,6 +796,7 @@ const TravelContent = () => {
         setSelectedPosts([])
         await fetchPosts({
           page: currentPage,
+          limit: itemsPerPage,
           search: debouncedSearchTerm,
           type: filterType === 'all' ? undefined : filterType,
           status: statusFilter
@@ -1078,7 +1087,7 @@ const TravelContent = () => {
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-4">
                 <div className="text-sm text-gray-600">
-                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredContent.length)} of {filteredContent.length} content items
+                  Showing {serverTotal === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, serverTotal)} of {serverTotal} content items
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-600">Per page:</span>
@@ -1095,6 +1104,7 @@ const TravelContent = () => {
                     <option value={50}>50</option>
                     <option value={75}>75</option>
                     <option value={100}>100</option>
+                    <option value={200}>200</option>
                   </select>
                 </div>
               </div>

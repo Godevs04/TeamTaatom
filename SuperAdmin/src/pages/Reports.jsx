@@ -235,6 +235,8 @@ const Reports = () => {
   const [currentPage, setCurrentPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [itemsPerPage, setItemsPerPage] = useState(20)
+  const [serverPages, setServerPages] = useState(1)
+  const [serverTotal, setServerTotal] = useState(0)
   const [sortBy, setSortBy] = useState('priority') // Default to priority sort
   const [sortOrder, setSortOrder] = useState('desc')
   const [showMoreFilters, setShowMoreFilters] = useState(false)
@@ -401,7 +403,7 @@ const Reports = () => {
       try {
         const params = {
           page: currentPage,
-          limit: 20
+          limit: itemsPerPage
         }
         
         // Only add status filter if not 'all'
@@ -419,7 +421,11 @@ const Reports = () => {
           params.priority = priorityFilter
         }
         
-        await fetchReports(params)
+        const data = await fetchReports(params)
+        if (isMountedRef.current && data?.pagination) {
+          setServerPages(Math.max(1, data.pagination.pages || 1))
+          setServerTotal(data.pagination.total || 0)
+        }
       } catch (error) {
         if (error.name === 'AbortError' || error.name === 'CanceledError') {
           return
@@ -443,7 +449,7 @@ const Reports = () => {
         abortControllerRef.current.abort()
       }
     }
-  }, [fetchReports, currentPage, filterStatus, sortBy, sortOrder, typeFilter, priorityFilter])
+  }, [fetchReports, currentPage, filterStatus, sortBy, sortOrder, typeFilter, priorityFilter, itemsPerPage])
 
   // Handle search with debouncing (standardized 500ms delay)
   useEffect(() => {
@@ -533,7 +539,7 @@ const Reports = () => {
       if (isMountedRef.current) {
         const params = {
           page: currentPage,
-          limit: 20
+          limit: itemsPerPage
         }
         
         if (filterStatus !== 'all') {
@@ -583,7 +589,7 @@ const Reports = () => {
       // Refresh reports
       const params = {
         page: currentPage,
-        limit: 20
+        limit: itemsPerPage
       }
       
       if (filterStatus !== 'all') {
@@ -683,17 +689,18 @@ const Reports = () => {
   }, [reportsArray, searchTerm, sortBy, sortOrder])
 
   // Pagination
-  const totalPages = Math.ceil(filteredReports.length / itemsPerPage)
+  const totalPages = serverPages
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const currentReports = filteredReports.slice(startIndex, endIndex)
+  // Server already returns this page. Do not slice again.
+  const currentReports = filteredReports
 
   const handleRefresh = async () => {
     setLoading(true)
     try {
       const params = {
         page: currentPage,
-        limit: 20
+        limit: itemsPerPage
       }
       
       if (filterStatus !== 'all') {
@@ -1137,7 +1144,7 @@ const Reports = () => {
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-4">
                 <div className="text-sm text-gray-600">
-                  Showing {startIndex + 1} to {Math.min(endIndex, filteredReports.length)} of {filteredReports.length} reports
+                  Showing {serverTotal === 0 ? 0 : startIndex + 1} to {Math.min(endIndex, serverTotal)} of {serverTotal} reports
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-600">Per page:</span>
@@ -1154,6 +1161,7 @@ const Reports = () => {
                     <option value={50}>50</option>
                     <option value={75}>75</option>
                     <option value={100}>100</option>
+                    <option value={200}>200</option>
                   </select>
                 </div>
               </div>

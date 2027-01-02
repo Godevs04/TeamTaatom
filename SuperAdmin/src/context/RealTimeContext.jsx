@@ -255,6 +255,7 @@ export const RealTimeProvider = ({ children }) => {
         const usersData = Array.isArray(response.data) ? response.data : (response.data?.users || [])
         setUsers(usersData)
         setLastUpdate(new Date())
+        return response.data
       }
     } catch (error) {
       if (error.name !== 'CanceledError' && error.name !== 'AbortError') {
@@ -281,6 +282,7 @@ export const RealTimeProvider = ({ children }) => {
         // Handle both array and object responses
         const postsData = Array.isArray(response.data) ? response.data : (response.data?.posts || [])
         setPosts(postsData)
+        return response.data
       }
     } catch (error) {
       if (error.name !== 'CanceledError' && error.name !== 'AbortError') {
@@ -307,6 +309,7 @@ export const RealTimeProvider = ({ children }) => {
         // Handle both array and object responses
         const reportsData = Array.isArray(response.data) ? response.data : (response.data?.reports || [])
         setReports(reportsData)
+        return response.data
       }
     } catch (error) {
       if (error.name !== 'CanceledError' && error.name !== 'AbortError') {

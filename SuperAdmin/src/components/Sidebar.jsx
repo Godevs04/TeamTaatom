@@ -70,19 +70,21 @@ const Sidebar = ({ isOpen = true, onClose = () => {}, isMobile = false }) => {
       )}
 
       <aside
-        className={`fixed top-0 left-0 z-50 h-full w-64 bg-slate-800 text-white flex flex-col shadow-2xl transition-transform duration-300 ${
+        className={`fixed top-0 left-0 z-50 h-full w-64 bg-[#10201c] text-white flex flex-col transition-transform duration-300 ${
           isMobile ? (isOpen ? 'translate-x-0' : '-translate-x-full') : 'hidden lg:flex lg:translate-x-0 lg:z-40'
         }`}
       >
-        <div className="p-3 sm:p-4 md:p-5 lg:p-6 flex items-center justify-between border-b border-white/10">
+        <div className="px-5 py-6 flex items-center justify-between border-b border-white/10">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center space-x-1.5 sm:space-x-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-md flex-shrink-0">
-                <span className="text-white font-bold text-xs sm:text-sm">T</span>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 bg-[#1b5e54] flex items-center justify-center flex-shrink-0">
+                <span className="text-white font-bold text-sm">T</span>
               </div>
-              <h1 className="text-base sm:text-lg md:text-xl font-bold truncate">Taatom</h1>
+              <div className="min-w-0">
+                <h1 className="admin-display text-xl truncate">Taatom</h1>
+                <p className="text-[#9bb0a8] text-xs mt-0.5 truncate">SuperAdmin</p>
+              </div>
             </div>
-            <p className="text-gray-400 text-[10px] sm:text-xs md:text-sm mt-0.5 sm:mt-1 truncate">SuperAdmin Dashboard</p>
           </div>
           {isMobile && (
             <button
@@ -102,10 +104,10 @@ const Sidebar = ({ isOpen = true, onClose = () => {}, isMobile = false }) => {
                 key={name}
                 to={href}
                 className={({ isActive }) =>
-                  `flex items-center space-x-2 sm:space-x-3 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+                  `flex items-center gap-3 px-3 py-2 text-sm ${
                     isActive
-                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/40'
-                      : 'text-gray-300 hover:bg-gray-700/70 hover:text-white'
+                      ? 'bg-[#1b5e54] text-white'
+                      : 'text-[#c5d4ce] hover:bg-white/5 hover:text-white'
                   }`
                 }
               >
@@ -116,18 +118,18 @@ const Sidebar = ({ isOpen = true, onClose = () => {}, isMobile = false }) => {
           </div>
         </nav>
 
-        <div className="p-2 sm:p-3 md:p-4 border-t border-gray-700 mt-auto bg-slate-900/40">
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 bg-blue-600 rounded-full flex items-center justify-center shadow-inner flex-shrink-0">
-              <span className="text-white font-bold text-xs sm:text-sm">
+        <div className="px-5 py-4 border-t border-white/10 mt-auto">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 bg-[#1b5e54] flex items-center justify-center flex-shrink-0">
+              <span className="text-white font-bold text-sm">
                 {(user?.email?.[0] || 'A').toUpperCase()}
               </span>
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs sm:text-sm font-semibold text-white truncate">
+              <p className="text-sm font-semibold text-white truncate">
                 {user?.email || 'User'}
               </p>
-              <p className="text-[10px] sm:text-xs text-gray-400 capitalize truncate">
+              <p className="text-xs text-[#9bb0a8] capitalize truncate">
                 {user?.role || 'Admin'}
               </p>
             </div>

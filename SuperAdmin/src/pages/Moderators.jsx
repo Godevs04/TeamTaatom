@@ -249,8 +249,8 @@ const Moderators = () => {
         }
         
         setModeratorsList(filtered)
-        setTotal(filtered.length)
-        setTotalPages(Math.ceil(filtered.length / itemsPerPage))
+        setTotal(response.data.total ?? filtered.length)
+        setTotalPages(Math.max(1, response.data.totalPages || 1))
         cachedModeratorsRef.current = filtered
       }
     } catch (error) {
@@ -732,7 +732,8 @@ const Moderators = () => {
   // Pagination - defined before useCallback that depends on it
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
-  const currentModerators = useMemo(() => moderatorsList.slice(startIndex, endIndex), [moderatorsList, startIndex, endIndex])
+  // Server already returns this page.
+  const currentModerators = moderatorsList
 
   const handleSelectAll = useCallback(() => {
     if (!isMountedRef.current) return
@@ -1286,6 +1287,7 @@ const Moderators = () => {
                     <option value={50}>50</option>
                     <option value={75}>75</option>
                     <option value={100}>100</option>
+                    <option value={200}>200</option>
                   </select>
                 </div>
               </div>

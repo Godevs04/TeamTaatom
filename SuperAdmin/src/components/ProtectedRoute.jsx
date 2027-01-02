@@ -23,11 +23,10 @@ const ProtectedRoute = ({ children }) => {
   // Show loading spinner while initializing or loading
   if ((loading || !isInitialized) && !fallbackTimeout) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="min-h-screen flex items-center justify-center bg-[#eef2f0]">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-32 w-32 border-b-2 border-blue-600 mx-auto"></div>
-          <p className="mt-4 text-gray-600">Loading SuperAdmin Dashboard...</p>
-          <p className="mt-2 text-sm text-gray-500">This may take a moment...</p>
+          <div className="animate-spin rounded-full h-16 w-16 border-b-2 border-[#1b5e54] mx-auto"></div>
+          <p className="mt-4 text-[#13241f]">Loading SuperAdmin</p>
         </div>
       </div>
     )

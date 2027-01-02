@@ -201,6 +201,8 @@ const Users = () => {
   const [loading, setLoading] = useState(false)
   const [selectedUsers, setSelectedUsers] = useState([])
   const [itemsPerPage, setItemsPerPage] = useState(20)
+  const [serverPages, setServerPages] = useState(1)
+  const [serverTotal, setServerTotal] = useState(0)
   const [showBulkActions, setShowBulkActions] = useState(false)
   const [sortBy, setSortBy] = useState('createdAt')
   const [sortOrder, setSortOrder] = useState('desc')
@@ -315,13 +317,18 @@ const Users = () => {
       }
       
       try {
-        await fetchUsers({
+        const data = await fetchUsers({
           page: currentPage,
+          limit: itemsPerPage,
           search: debouncedSearchTerm,
           status: filterStatus === 'all' ? undefined : filterStatus,
           sortBy,
           sortOrder
         })
+        if (isMountedRef.current && data?.pagination) {
+          setServerPages(Math.max(1, data.pagination.pages || 1))
+          setServerTotal(data.pagination.total || 0)
+        }
         
         // Cache the result
         if (isMountedRef.current) {
@@ -348,7 +355,7 @@ const Users = () => {
     }
 
     fetchData()
-  }, [fetchUsers, currentPage, debouncedSearchTerm, filterStatus, sortBy, sortOrder])
+  }, [fetchUsers, currentPage, debouncedSearchTerm, filterStatus, sortBy, sortOrder, itemsPerPage])
 
   // Toggle expand for activity snapshot
   const handleToggleExpand = useCallback((userId) => {
@@ -439,6 +446,7 @@ const Users = () => {
         // Refresh users
         await fetchUsers({
           page: currentPage,
+          limit: itemsPerPage,
           search: debouncedSearchTerm,
           status: filterStatus === 'all' ? undefined : filterStatus,
           sortBy,
@@ -504,6 +512,7 @@ const Users = () => {
         // Refresh users after action
         await fetchUsers({
           page: currentPage,
+          limit: itemsPerPage,
           search: debouncedSearchTerm,
           status: filterStatus === 'all' ? undefined : filterStatus,
           sortBy,
@@ -566,16 +575,10 @@ const Users = () => {
   }, [usersArray, debouncedSearchTerm, filterStatus])
 
   // Memoized pagination
-  const currentUsers = useMemo(() => {
-    const totalPages = Math.ceil(filteredUsers.length / itemsPerPage)
-    const startIndex = (currentPage - 1) * itemsPerPage
-    const endIndex = startIndex + itemsPerPage
-    return filteredUsers.slice(startIndex, endIndex)
-  }, [filteredUsers, currentPage, itemsPerPage])
+  // The server already returns one page. Slicing again hid rows and broke Next.
+  const currentUsers = filteredUsers
   
-  const totalPages = useMemo(() => {
-    return Math.ceil(filteredUsers.length / itemsPerPage)
-  }, [filteredUsers.length, itemsPerPage])
+  const totalPages = serverPages
 
   const handleUserAction = useCallback((user, action) => {
     if (!isMountedRef.current) return
@@ -629,6 +632,7 @@ const Users = () => {
             // Refresh users
             await fetchUsers({
               page: currentPage,
+              limit: itemsPerPage,
               search: debouncedSearchTerm,
               status: filterStatus === 'all' ? undefined : filterStatus,
               sortBy,
@@ -670,6 +674,7 @@ const Users = () => {
             // Refresh users
             await fetchUsers({
               page: currentPage,
+              limit: itemsPerPage,
               search: debouncedSearchTerm,
               status: filterStatus === 'all' ? undefined : filterStatus,
               sortBy,
@@ -734,13 +739,18 @@ const Users = () => {
     }
     
     try {
-      await fetchUsers({
+      const data = await fetchUsers({
         page: currentPage,
+        limit: itemsPerPage,
         search: debouncedSearchTerm,
         status: filterStatus === 'all' ? undefined : filterStatus,
         sortBy,
         sortOrder
       })
+      if (isMountedRef.current && data?.pagination) {
+        setServerPages(Math.max(1, data.pagination.pages || 1))
+        setServerTotal(data.pagination.total || 0)
+      }
       if (isMountedRef.current) {
         toast.success('Users refreshed successfully')
       }
@@ -1268,7 +1278,7 @@ const Users = () => {
             <div className="flex items-center justify-between flex-wrap gap-4">
               <div className="flex items-center gap-4">
                 <div className="text-sm text-gray-600">
-                  Showing {((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, filteredUsers.length)} of {filteredUsers.length} users
+                  Showing {serverTotal === 0 ? 0 : ((currentPage - 1) * itemsPerPage) + 1} to {Math.min(currentPage * itemsPerPage, serverTotal)} of {serverTotal} users
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-600">Per page:</span>
@@ -1285,6 +1295,7 @@ const Users = () => {
                     <option value={50}>50</option>
                     <option value={75}>75</option>
                     <option value={100}>100</option>
+                    <option value={200}>200</option>
                   </select>
                 </div>
               </div>

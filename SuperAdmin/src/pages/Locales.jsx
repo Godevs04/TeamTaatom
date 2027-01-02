@@ -23,7 +23,6 @@ import {
   Eye,
   Edit2,
   Image as ImageIcon,
-  AlertTriangle,
   ChevronDown,
   ChevronUp,
   Loader2,
@@ -31,9 +30,9 @@ import {
   LayoutList
 } from 'lucide-react'
 import toast from 'react-hot-toast'
-import { getLocales, uploadLocale, deleteLocale, toggleLocaleStatus, updateLocale, getLocaleById, getUniqueCountries } from '../services/localeService'
-import { motion, AnimatePresence } from 'framer-motion'
-import { searchPlace, geocodeAddress, areCoordinatesNearby, buildAddressString } from '../utils/geocoding'
+import { uploadLocale, deleteLocale, toggleLocaleStatus, updateLocale, getLocaleById, getUniqueCountries } from '../services/localeService'
+import { motion } from 'framer-motion'
+import { searchPlace } from '../utils/geocoding'
 import LocalesWorldMap from '../components/LocalesWorldMap.jsx'
 
 // Search/filter uses z-[10052] to sit above the world map; modals must sit above that toolbar.
@@ -69,7 +68,7 @@ const normalizeString = (str) => {
 }
 
 // Helper function to check if two strings are similar (Levenshtein-like simple check)
-const areSimilarNames = (name1, name2, threshold = 0.8) => {
+const areSimilarNames = (name1, name2) => {
   const n1 = normalizeString(name1)
   const n2 = normalizeString(name2)
   if (n1 === n2) return true
@@ -80,6 +79,173 @@ const areSimilarNames = (name1, name2, threshold = 0.8) => {
   return false
 }
 
+const LocaleRow = memo(function LocaleRow({
+  locale,
+  isSelected,
+  onSelect,
+  onToggleStatus,
+  onPreview,
+  onEdit,
+  onDelete,
+  onExpand,
+  isExpanded,
+  duplicateHints,
+  hasInvalidCoordinates,
+  isReviewed,
+  onReview
+}) {
+  const hasDuplicates = duplicateHints.has(locale._id)
+  const duplicates = duplicateHints.get(locale._id) || []
+
+  return (
+    <>
+      <tr
+        className={`border-b border-[#e4ebe7] ${
+          isReviewed ? 'bg-[#f4f8f6]' : 'bg-white'
+        }`}
+      >
+        <TableCell>
+          <input
+            type="checkbox"
+            checked={isSelected}
+            onChange={(e) => onSelect(locale._id, e.target.checked)}
+            className="rounded border-[#b7c4be] text-[#1b5e54] focus:ring-[#1b5e54]"
+            aria-label={`Select ${locale.name}`}
+          />
+        </TableCell>
+        <TableCell>
+          <button
+            type="button"
+            onClick={() => onExpand(locale._id)}
+            className="p-1 rounded hover:bg-[#eef3f0]"
+            title={isExpanded ? 'Hide details' : 'Show details'}
+          >
+            {isExpanded ? (
+              <ChevronUp className="w-4 h-4 text-[#3d524c]" />
+            ) : (
+              <ChevronDown className="w-4 h-4 text-[#3d524c]" />
+            )}
+          </button>
+        </TableCell>
+        <TableCell>
+          <div className="flex items-center gap-3 min-w-[260px]">
+            {locale.imageUrl ? (
+              <img
+                src={locale.imageUrl}
+                alt=""
+                className="w-11 h-11 rounded-md object-cover bg-[#e7eee9]"
+              />
+            ) : (
+              <div className="w-11 h-11 rounded-md bg-[#e7eee9]" />
+            )}
+            <div className="min-w-0">
+              <p className={`font-medium leading-snug ${locale.isActive ? 'text-[#13241f]' : 'text-[#6d7c76]'}`}>
+                {locale.name}
+              </p>
+              {hasDuplicates && (
+                <p className="mt-1 text-xs text-[#8a4b2f]">Possible duplicate</p>
+              )}
+            </div>
+          </div>
+        </TableCell>
+        <TableCell className="text-[#2c433d]">{locale.country || '—'}</TableCell>
+        <TableCell>
+          <span className="text-xs font-semibold tracking-wide text-[#3d524c]">{locale.countryCode}</span>
+        </TableCell>
+        <TableCell className="text-[#2c433d]">{locale.stateProvince || '—'}</TableCell>
+        <TableCell className="tabular-nums text-[#2c433d]">{locale.displayOrder || 0}</TableCell>
+        <TableCell className="text-sm text-[#4d615b] whitespace-nowrap">{formatDate(locale.createdAt)}</TableCell>
+        <TableCell>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onToggleStatus(locale._id, locale.isActive)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full ${
+                locale.isActive ? 'bg-[#1f6a5c]' : 'bg-[#c5d0cb]'
+              }`}
+              title={locale.isActive ? 'Deactivate' : 'Activate'}
+            >
+              <span
+                className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                  locale.isActive ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+            <span className={`text-xs font-medium ${locale.isActive ? 'text-[#1f6a5c]' : 'text-[#8a4b2f]'}`}>
+              {locale.isActive ? 'Active' : 'Inactive'}
+            </span>
+            {hasInvalidCoordinates && (
+              <span className="text-xs text-[#8a4b2f]">No coordinates</span>
+            )}
+          </div>
+        </TableCell>
+        <TableCell>
+          <button
+            type="button"
+            aria-pressed={!!isReviewed}
+            onClick={() => onReview(locale._id, !isReviewed)}
+            className="review-stamp"
+            title={isReviewed ? 'You reviewed this locale' : 'Mark that you reviewed this locale'}
+          >
+            <span className="review-stamp-mark" aria-hidden="true" />
+            {isReviewed ? 'Reviewed' : 'I reviewed this'}
+          </button>
+        </TableCell>
+        <TableCell>
+          <div className="flex items-center justify-end gap-1">
+            <button type="button" onClick={() => onPreview(locale)} className="p-2 rounded-md hover:bg-[#eef3f0]" title="View">
+              <Eye className="w-4 h-4 text-[#1f6a5c]" />
+            </button>
+            <button type="button" onClick={() => onEdit(locale)} className="p-2 rounded-md hover:bg-[#eef3f0]" title="Edit">
+              <Edit2 className="w-4 h-4 text-[#1f4e6a]" />
+            </button>
+            <button type="button" onClick={() => onDelete(locale)} className="p-2 rounded-md hover:bg-[#f8eee8]" title="Delete">
+              <Trash2 className="w-4 h-4 text-[#8a4b2f]" />
+            </button>
+          </div>
+        </TableCell>
+      </tr>
+      {isExpanded && (
+        <tr className="bg-[#f7faf8]">
+          <TableCell colSpan={10} className="p-4">
+            <div className="space-y-3">
+              {locale.fullDataLoaded ? (
+                <>
+                  {locale.description && (
+                    <div>
+                      <p className="text-sm font-semibold text-[#17302b] mb-1">Description</p>
+                      <p className="text-sm text-[#3d524c]">{locale.description}</p>
+                    </div>
+                  )}
+                  {isValidCoordinate(locale.latitude, locale.longitude) ? (
+                    <p className="text-sm text-[#3d524c]">
+                      {locale.latitude.toFixed(6)}, {locale.longitude.toFixed(6)}
+                    </p>
+                  ) : (
+                    <p className="text-sm text-[#8a4b2f]">Coordinates missing or invalid</p>
+                  )}
+                  {hasDuplicates && (
+                    <ul className="text-sm text-[#8a4b2f] space-y-1">
+                      {duplicates.map(dup => (
+                        <li key={dup.id}>{dup.name} ({dup.reason})</li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-center py-2 text-sm text-[#6d7c76]">
+                  <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                  Loading details
+                </div>
+              )}
+            </div>
+          </TableCell>
+        </tr>
+      )}
+    </>
+  )
+})
+
 const Locales = () => {
   const [locales, setLocales] = useState([])
   const [loading, setLoading] = useState(false)
@@ -89,6 +255,21 @@ const Locales = () => {
   const [selectedCountryCode, setSelectedCountryCode] = useState('all')
   const [currentPage, setCurrentPage] = useState(1)
   const currentPageRef = useRef(1) // Ref to track current page for fetch operations
+  const [pageSize, setPageSize] = useState(() => {
+    const saved = Number(localStorage.getItem('taatom.admin.locales.pageSize'))
+    return [20, 50, 100, 200].includes(saved) ? saved : 20
+  })
+  const [reviewFilter, setReviewFilter] = useState('all') // all | unchecked | checked
+  const reviewFilterRef = useRef('all')
+  const [reviewChecks, setReviewChecks] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('taatom.admin.localeReview.v1') || '{}') || {}
+    } catch {
+      return {}
+    }
+  })
+  const reviewChecksRef = useRef(reviewChecks)
+  const fetchSeqRef = useRef(0)
   const [totalPages, setTotalPages] = useState(1)
   const [totalLocales, setTotalLocales] = useState(0)
   const [backendStatistics, setBackendStatistics] = useState(null) // Statistics from backend (total, active, inactive)
@@ -136,7 +317,6 @@ const Locales = () => {
   const debounceTimeoutRef = useRef(null) // Track debounce timer for cleanup
   const trackedFetchKeysRef = useRef(new Set()) // Track analytics events per fetchKey
   const hasInitialFetchRef = useRef(false) // Track if initial fetch has been performed
-  const FETCH_LIMIT = 20 // Fixed limit for fetchKey consistency
   const [formData, setFormData] = useState({
     name: '',
     country: '',
@@ -234,521 +414,167 @@ const Locales = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCountryCode, sortField, sortOrder]) // Removed currentPage to prevent loop
 
-  // Shared fetch function - used by both automatic and manual fetches
-  // Handles 304 responses as complete no-ops
-  const performFetch = useCallback(async (fetchKey, params, forceFetch = false) => {
-    const { searchQuery: sq, selectedCountryCode: scc, currentPage: cp } = params
-    
-    // Hard guard: if already fetching, abort (unless forcing)
-    if (isFetchingRef.current && !forceFetch) {
-      console.debug('[Locales] Fetch blocked: already in progress')
-      return
-    }
-    
-    // If forcing, abort any in-flight requests and reset guards
-    if (forceFetch) {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
-      isFetchingRef.current = false
-      console.debug('[Locales] Force fetch: resetting guards')
-    }
-    
-    // Abort previous request if exists
+  const mapLocaleRow = (locale) => ({
+    _id: locale._id,
+    name: locale.name,
+    country: locale.country,
+    countryCode: locale.countryCode,
+    stateProvince: locale.stateProvince,
+    city: locale.city,
+    displayOrder: locale.displayOrder,
+    createdAt: locale.createdAt,
+    isActive: locale.isActive ?? true,
+    imageUrl: locale.imageUrl,
+    imageUrls: locale.imageUrls,
+    latitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.latitude : null,
+    longitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.longitude : null,
+    description: locale.description || null,
+    spotTypes: Array.isArray(locale.spotTypes) ? locale.spotTypes : (locale.spotTypes ? [locale.spotTypes] : []),
+    travelInfo: locale.travelInfo || 'Drivable',
+    fullDataLoaded: false
+  })
+
+  // One fetch path for the list. A new request always wins, so Next cannot be skipped
+  // because an older request was still running.
+  const fetchLocaleList = useCallback(async ({ page = 1, review = 'all' } = {}) => {
+    const seq = ++fetchSeqRef.current
     if (abortControllerRef.current) {
       abortControllerRef.current.abort()
     }
-    
     abortControllerRef.current = new AbortController()
-    isFetchingRef.current = true // Set immediately before fetch
-    
-    if (isMountedRef.current) {
-      setLoading(true)
-    }
-    
+    const signal = abortControllerRef.current.signal
+    const keepRowsVisible = Array.isArray(cachedLocalesRef.current) && cachedLocalesRef.current.length > 0
+    if (isMountedRef.current && !keepRowsVisible) setLoading(true)
+
     try {
-      // Make API call - use getLocales but intercept to check for 304
-      // We need to use axios directly to access response status
       const api = (await import('../services/api')).default
-      const paramsObj = new URLSearchParams()
-      if (sq) paramsObj.append('search', sq)
-      if (scc && scc !== 'all') paramsObj.append('countryCode', scc)
-      paramsObj.append('page', cp.toString())
-      paramsObj.append('limit', FETCH_LIMIT.toString())
-      paramsObj.append('includeInactive', 'true')
-      
-      const response = await api.get(`/api/v1/locales?${paramsObj.toString()}`, {
-        signal: abortControllerRef.current.signal,
-        validateStatus: (status) => status === 200 || status === 304 // Accept both 200 and 304
-      })
-      
-      if (abortControllerRef.current?.signal?.aborted || !isMountedRef.current) {
-        return
+      const baseParams = () => {
+        const paramsObj = new URLSearchParams()
+        if (searchQuery.trim()) paramsObj.append('search', searchQuery.trim())
+        if (selectedCountryCode && selectedCountryCode !== 'all') paramsObj.append('countryCode', selectedCountryCode)
+        paramsObj.append('includeInactive', 'true')
+        paramsObj.append('sort', sortField)
+        paramsObj.append('order', sortOrder)
+        return paramsObj
       }
-      
-      // STRICT 304 NO-OP HANDLING
-      if (response.status === 304) {
-        console.debug('[Locales] Fetch ignored (304)')
-        // Complete no-op: do NOT update state, refs, or analytics
-        return
-      }
-      
-      // Only process 200 responses
-      const result = response.data
-      
-      if (abortControllerRef.current?.signal?.aborted || !isMountedRef.current) {
-        return
-      }
-      
-        // Handle both response structures: direct data or nested in data property
-        const locales = result.locales || result.data?.locales || []
-        const pagination = result.pagination || result.data?.pagination
-        const statistics = result.statistics || result.data?.statistics
-        
-        console.debug('[Locales] Response parsed:', { 
-          hasLocales: !!locales, 
-          localesCount: locales?.length || 0,
-          resultKeys: Object.keys(result),
-          pagination: pagination ? { totalPages: pagination.totalPages, total: pagination.total } : null,
-          statistics: statistics
-        })
-        
-        if (locales && Array.isArray(locales)) {
-          const minimalLocales = locales.map(locale => ({
-          _id: locale._id,
-          name: locale.name,
-          country: locale.country,
-          countryCode: locale.countryCode,
-          stateProvince: locale.stateProvince,
-          city: locale.city,
-          displayOrder: locale.displayOrder,
-          createdAt: locale.createdAt,
-          isActive: locale.isActive ?? true,
-          imageUrl: locale.imageUrl,
-          latitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.latitude : null,
-          longitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.longitude : null,
-          description: null,
-          fullDataLoaded: false
-        }))
-        
-        console.debug('[Locales] Setting locales:', minimalLocales.length)
-        setLocales(minimalLocales)
-        setTotalPages(pagination?.totalPages || 1)
-        setTotalLocales(pagination?.total || 0)
-        if (statistics) {
-          setBackendStatistics(statistics)
-        }
-        cachedLocalesRef.current = minimalLocales
-        
-        // Analytics: track only once per fetchKey on successful 200 response
-        if (!trackedFetchKeysRef.current.has(fetchKey)) {
-          trackedFetchKeysRef.current.add(fetchKey)
-          // Analytics tracking would go here if needed - decoupled from locales array
-          // Example: trackListViewed(fetchKey) - but NOT depending on locales state
-        }
+
+      let rows = []
+      let pages = 1
+      let total = 0
+      let statistics = null
+
+      if (review === 'all') {
+        const paramsObj = baseParams()
+        paramsObj.append('page', String(page))
+        paramsObj.append('limit', String(pageSize))
+        const { data } = await api.get(`/api/v1/locales?${paramsObj}`, { signal, timeout: 45000 })
+        if (seq !== fetchSeqRef.current || !isMountedRef.current) return
+        rows = (data.locales || data.data?.locales || []).map(mapLocaleRow)
+        const pagination = data.pagination || data.data?.pagination
+        pages = Math.max(1, pagination?.totalPages || 1)
+        total = pagination?.total || rows.length
+        statistics = data.statistics || data.data?.statistics || null
       } else {
-        logger.error('Unexpected response structure:', { result, locales, pagination })
-        console.error('[Locales] Failed to parse response:', { 
-          result, 
-          hasLocales: !!locales, 
-          localesType: typeof locales,
-          isArray: Array.isArray(locales)
+        const idParams = baseParams()
+        idParams.append('idsOnly', 'true')
+        const { data: idData } = await api.get(`/api/v1/locales?${idParams}`, { signal, timeout: 45000 })
+        if (seq !== fetchSeqRef.current || !isMountedRef.current) return
+        const ids = idData.ids || idData.data?.ids || []
+        const reviewMap = reviewChecksRef.current
+        const filteredIds = ids.filter((id) => {
+          const checked = !!reviewMap[id]?.checked
+          return review === 'checked' ? checked : !checked
         })
-        if (isMountedRef.current) {
-          setLocales([])
-          setTotalPages(1)
-          setTotalLocales(0)
-          setBackendStatistics(null)
+        total = filteredIds.length
+        pages = Math.max(1, Math.ceil(total / pageSize) || 1)
+        const safePage = Math.min(page, pages)
+        const slice = filteredIds.slice((safePage - 1) * pageSize, safePage * pageSize)
+        if (slice.length) {
+          const rowParams = baseParams()
+          rowParams.append('page', '1')
+          rowParams.append('limit', String(slice.length))
+          rowParams.append('ids', slice.join(','))
+          const { data } = await api.get(`/api/v1/locales?${rowParams}`, { signal, timeout: 45000 })
+          if (seq !== fetchSeqRef.current || !isMountedRef.current) return
+          rows = (data.locales || data.data?.locales || []).map(mapLocaleRow)
+          statistics = data.statistics || data.data?.statistics || null
         }
+      }
+
+      setLocales(rows)
+      setTotalPages(pages)
+      setTotalLocales(total)
+      if (statistics) setBackendStatistics(statistics)
+      cachedLocalesRef.current = rows
+      if (page > pages) {
+        setCurrentPage(pages)
+        currentPageRef.current = pages
       }
     } catch (error) {
-      if (abortControllerRef.current?.signal?.aborted || error.name === 'AbortError' || error.name === 'CanceledError' || !isMountedRef.current) {
+      if (signal.aborted || error.name === 'AbortError' || error.name === 'CanceledError' || !isMountedRef.current) {
         return
       }
-      
-      // Check if error is 304 (shouldn't happen with validateStatus, but defensive)
-      if (error.response?.status === 304) {
-        console.debug('[Locales] Fetch ignored (304 in error)')
-        return
-      }
-      
       handleError(error, toast, 'Failed to load locales')
       logger.error('Error loading locales:', error)
-      
-      if (cachedLocalesRef.current) {
-        setLocales(cachedLocalesRef.current)
-      } else {
-        setLocales([])
-        setTotalPages(1)
-        setTotalLocales(0)
-        setBackendStatistics(null)
-      }
+      if (cachedLocalesRef.current) setLocales(cachedLocalesRef.current)
     } finally {
-      // Reset isFetchingRef ONLY in finally block
-      if (isMountedRef.current) {
-        setLoading(false)
-      }
-      isFetchingRef.current = false
+      if (seq === fetchSeqRef.current && isMountedRef.current) setLoading(false)
     }
-  }, [])
-  
-  // Sync currentPageRef with currentPage state
+  }, [searchQuery, selectedCountryCode, sortField, sortOrder, pageSize])
+
+  const loadLocales = useCallback(async (_force = false, pageOverride = null) => {
+    const pageToUse = pageOverride !== null ? pageOverride : currentPageRef.current
+    await fetchLocaleList({ page: pageToUse, review: reviewFilterRef.current })
+  }, [fetchLocaleList])
+
   useEffect(() => {
     currentPageRef.current = currentPage
   }, [currentPage])
-  
-  // Load locales function - used for manual calls (refresh, etc.)
-  const loadLocales = useCallback(async (force = false, pageOverride = null) => {
-    console.debug('[Locales] loadLocales called:', { force, pageOverride, isFetching: isFetchingRef.current })
-    
-    // Hard guard: prevent duplicate concurrent calls (but allow force)
-    if (isFetchingRef.current && !force) {
-      console.debug('[Locales] Fetch skipped: already in progress')
-      return
-    }
-    
-    // If forcing, reset fetch guard
-    if (force) {
-      isFetchingRef.current = false
-    }
-    
-    // Use pageOverride if provided, otherwise use current page from ref (for immediate updates)
-    const pageToUse = pageOverride !== null ? pageOverride : currentPageRef.current
-    
-    // Generate fetchKey
-    // If forcing, add timestamp to make key unique and bypass cache
-    const fetchKey = force 
-      ? `${searchQuery}|${selectedCountryCode}|${pageToUse}|${FETCH_LIMIT}|${Date.now()}`
-      : `${searchQuery}|${selectedCountryCode}|${pageToUse}|${FETCH_LIMIT}`
-    
-    console.debug('[Locales] Generated fetchKey:', { fetchKey, lastKey: lastFetchKeyRef.current, force })
-    
-    // LAST FETCH KEY LOCK: if same key, return immediately (unless forcing)
-    // When forcing, fetchKey includes timestamp so it will always be different
-    if (fetchKey === lastFetchKeyRef.current && !force) {
-      console.debug('[Locales] Fetch skipped (same key)', fetchKey)
-      return
-    }
-    
-    // Update lastFetchKeyRef BEFORE starting fetch
-    lastFetchKeyRef.current = fetchKey
-    
-    const params = { searchQuery, selectedCountryCode, currentPage: pageToUse }
-    console.debug('[Locales] Calling performFetch with params:', params, 'force:', force)
-    await performFetch(fetchKey, params, force)
-  }, [searchQuery, selectedCountryCode, performFetch])
-  
-  // SINGLE useEffect - depends ONLY on fetchKey string
+
   useEffect(() => {
-    if (!isMountedRef.current) return
-    
-    // HARD ISOLATE FETCH TRIGGER: Create fetchKey string
-    // Use currentPageRef to get the latest page value immediately
-    const fetchKey = `${searchQuery}|${selectedCountryCode}|${currentPageRef.current}|${FETCH_LIMIT}`
-    
-    // ALWAYS fetch on initial mount (first render)
-    const isInitialFetch = !hasInitialFetchRef.current
-    
-    // LAST FETCH KEY LOCK: If fetchKey === lastFetchKeyRef.current → RETURN immediately (unless initial fetch)
-    if (fetchKey === lastFetchKeyRef.current && !isInitialFetch) {
-      console.debug('[Locales] Fetch skipped (same key)', fetchKey)
-      return
+    reviewFilterRef.current = reviewFilter
+  }, [reviewFilter])
+
+  useEffect(() => {
+    reviewChecksRef.current = reviewChecks
+    localStorage.setItem('taatom.admin.localeReview.v1', JSON.stringify(reviewChecks))
+  }, [reviewChecks])
+
+  useEffect(() => {
+    localStorage.setItem('taatom.admin.locales.pageSize', String(pageSize))
+  }, [pageSize])
+
+  const handleSelectLocale = useCallback((id, checked) => {
+    setSelectedLocales((prev) => {
+      if (checked) return prev.includes(id) ? prev : [...prev, id]
+      return prev.filter((lid) => lid !== id)
+    })
+  }, [])
+
+  const setReviewChecked = useCallback((id, checked) => {
+    setReviewChecks((prev) => {
+      const next = { ...prev }
+      if (checked) next[id] = { checked: true, at: new Date().toISOString() }
+      else delete next[id]
+      return next
+    })
+    const filter = reviewFilterRef.current
+    if ((filter === 'unchecked' && checked) || (filter === 'checked' && !checked)) {
+      setLocales((prev) => prev.filter((row) => row._id !== id))
     }
-    
-    // ISFETCHING HARD GUARD: If isFetchingRef.current === true → RETURN (unless initial fetch)
-    if (isFetchingRef.current && !isInitialFetch) {
-      console.debug('[Locales] Fetch skipped: already in progress')
-      // Update lastFetchKeyRef to prevent retry on next render
-      lastFetchKeyRef.current = fetchKey
-      return
-    }
-    
-    // Mark that initial fetch is being attempted
-    if (isInitialFetch) {
-      hasInitialFetchRef.current = true
-      console.debug('[Locales] Initial fetch triggered')
-    }
-    
-    // Update lastFetchKeyRef BEFORE starting debounce or request
-    lastFetchKeyRef.current = fetchKey
-    
-    // Clear any existing debounce timer
-    if (debounceTimeoutRef.current) {
-      clearTimeout(debounceTimeoutRef.current)
-    }
-    
-    // For initial fetch, execute immediately without debounce
-    if (isInitialFetch) {
-      console.debug('[Locales] Initial fetch - executing immediately without debounce')
-      // Execute fetch immediately using inline logic
-      const params = { searchQuery, selectedCountryCode, currentPage: currentPageRef.current }
-      const { searchQuery: sq, selectedCountryCode: scc, currentPage: cp } = params
-      
-      // Set fetching flag
-      isFetchingRef.current = true
-      if (isMountedRef.current) {
-        setLoading(true)
-      }
-      
-      // Abort previous request if exists
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
-      abortControllerRef.current = new AbortController()
-      
-      // Make API call immediately
-      import('../services/api').then(({ default: api }) => {
-        const paramsObj = new URLSearchParams()
-        if (sq) paramsObj.append('search', sq)
-        if (scc && scc !== 'all') paramsObj.append('countryCode', scc)
-        paramsObj.append('page', cp.toString())
-        paramsObj.append('limit', FETCH_LIMIT.toString())
-        paramsObj.append('includeInactive', 'true')
-        
-        return api.get(`/api/v1/locales?${paramsObj.toString()}`, {
-          signal: abortControllerRef.current.signal,
-          validateStatus: (status) => status === 200 || status === 304
-        })
-      }).then((response) => {
-        if (abortControllerRef.current?.signal?.aborted || !isMountedRef.current) {
-          return
-        }
-        
-        if (response.status === 304) {
-          console.debug('[Locales] Initial fetch ignored (304)')
-          return
-        }
-        
-        const result = response.data
-        const locales = result.locales || result.data?.locales || []
-        const pagination = result.pagination || result.data?.pagination
-        const statistics = result.statistics || result.data?.statistics
-        
-        console.debug('[Locales] Initial fetch response:', { 
-          hasLocales: !!locales, 
-          localesCount: locales?.length || 0,
-          statistics: statistics
-        })
-        
-        if (locales && Array.isArray(locales)) {
-          const minimalLocales = locales.map(locale => ({
-            _id: locale._id,
-            name: locale.name,
-            country: locale.country,
-            countryCode: locale.countryCode,
-            stateProvince: locale.stateProvince,
-            city: locale.city,
-            displayOrder: locale.displayOrder,
-            createdAt: locale.createdAt,
-            isActive: locale.isActive ?? true,
-            imageUrl: locale.imageUrl,
-            latitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.latitude : null,
-            longitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.longitude : null,
-            description: null,
-            fullDataLoaded: false
-          }))
-          
-          setLocales(minimalLocales)
-          setTotalPages(pagination?.totalPages || 1)
-          setTotalLocales(pagination?.total || 0)
-          if (statistics) {
-            setBackendStatistics(statistics)
-          }
-          cachedLocalesRef.current = minimalLocales
-        }
-      }).catch((error) => {
-        if (abortControllerRef.current?.signal?.aborted || error.name === 'AbortError' || error.name === 'CanceledError' || !isMountedRef.current) {
-          return
-        }
-        logger.error('[Locales] Initial fetch error:', error)
-        handleError(error, toast, 'Failed to load locales')
-      }).finally(() => {
-        if (isMountedRef.current) {
-          setLoading(false)
-        }
-        isFetchingRef.current = false
-      })
-      
-      return
-    }
-    
-    // Debounce safety: Apply debounce (≈400ms) for subsequent fetches
-    debounceTimeoutRef.current = setTimeout(() => {
-      if (!isMountedRef.current) {
-        console.debug('[Locales] Fetch aborted: component unmounted')
-        return
-      }
-      
-      // Re-check fetchKey after debounce - strict comparison
-      // Use currentPageRef to get the latest page value
-      const latestFetchKey = `${searchQuery}|${selectedCountryCode}|${currentPageRef.current}|${FETCH_LIMIT}`
-      
-      // If fetchKey reverted during debounce, cancel fetch
-      if (latestFetchKey !== lastFetchKeyRef.current) {
-        console.debug('[Locales] Fetch cancelled: key changed during debounce', { latestFetchKey, lastKey: lastFetchKeyRef.current })
-        return
-      }
-      
-      // Final check - are we still supposed to fetch?
-      if (isFetchingRef.current) {
-        console.debug('[Locales] Fetch skipped: fetch started during debounce')
-        return
-      }
-      
-      console.debug('[Locales] Fetch start', latestFetchKey)
-      
-      // Inline fetch to avoid callback dependency
-      const params = { searchQuery, selectedCountryCode, currentPage: currentPageRef.current }
-      const { searchQuery: sq, selectedCountryCode: scc, currentPage: cp } = params
-      
-      // Hard guard: if already fetching, abort
-      if (isFetchingRef.current) {
-        console.debug('[Locales] Fetch blocked: already in progress')
-        return
-      }
-      
-      // Abort previous request if exists
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
-      
-      abortControllerRef.current = new AbortController()
-      isFetchingRef.current = true // Set immediately before fetch
-      
-      if (isMountedRef.current) {
-        setLoading(true)
-      }
-      
-      // Make API call with 304 handling
-      import('../services/api').then(({ default: api }) => {
-        const paramsObj = new URLSearchParams()
-        if (sq) paramsObj.append('search', sq)
-        if (scc && scc !== 'all') paramsObj.append('countryCode', scc)
-        paramsObj.append('page', cp.toString())
-        paramsObj.append('limit', FETCH_LIMIT.toString())
-        paramsObj.append('includeInactive', 'true')
-        
-        return api.get(`/api/v1/locales?${paramsObj.toString()}`, {
-          signal: abortControllerRef.current.signal,
-          validateStatus: (status) => status === 200 || status === 304
-        })
-      }).then((response) => {
-        if (abortControllerRef.current?.signal?.aborted || !isMountedRef.current) {
-          return
-        }
-        
-        // STRICT 304 NO-OP HANDLING
-        if (response.status === 304) {
-          console.debug('[Locales] Fetch ignored (304)')
-          // Complete no-op: do NOT update state, refs, or analytics
-          return
-        }
-        
-        // Only process 200 responses
-        // Backend sends: { success: true, message, locales: [...], pagination: {...} }
-        const result = response.data
-        
-        if (abortControllerRef.current?.signal?.aborted || !isMountedRef.current) {
-          return
-        }
-        
-        // Handle both response structures: direct data or nested in data property
-        const locales = result.locales || result.data?.locales || []
-        const pagination = result.pagination || result.data?.pagination
-        const statistics = result.statistics || result.data?.statistics
-        
-        console.debug('[Locales] Response received:', { 
-          hasLocales: !!locales, 
-          localesCount: locales?.length || 0,
-          resultKeys: Object.keys(result),
-          pagination,
-          statistics
-        })
-        
-        if (locales && Array.isArray(locales)) {
-          const minimalLocales = locales.map(locale => ({
-            _id: locale._id,
-            name: locale.name,
-            country: locale.country,
-            countryCode: locale.countryCode,
-            stateProvince: locale.stateProvince,
-            city: locale.city,
-            displayOrder: locale.displayOrder,
-            createdAt: locale.createdAt,
-            isActive: locale.isActive ?? true,
-            imageUrl: locale.imageUrl,
-            latitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.latitude : null,
-            longitude: isValidCoordinate(locale.latitude, locale.longitude) ? locale.longitude : null,
-            description: locale.description || null,
-            spotTypes: Array.isArray(locale.spotTypes) ? locale.spotTypes : (locale.spotTypes ? [locale.spotTypes] : []),
-            travelInfo: locale.travelInfo || 'Drivable',
-            fullDataLoaded: false
-          }))
-          
-          setLocales(minimalLocales)
-          setTotalPages(pagination?.totalPages || 1)
-          setTotalLocales(pagination?.total || 0)
-          if (statistics) {
-            setBackendStatistics(statistics)
-          }
-          cachedLocalesRef.current = minimalLocales
-          
-          // Analytics: track only once per fetchKey on successful 200 response
-          if (!trackedFetchKeysRef.current.has(latestFetchKey)) {
-            trackedFetchKeysRef.current.add(latestFetchKey)
-            // Analytics tracking would go here if needed - decoupled from locales array
-          }
-        } else {
-          logger.error('Unexpected response structure:', result)
-          if (isMountedRef.current) {
-            setLocales([])
-            setTotalPages(1)
-            setTotalLocales(0)
-            setBackendStatistics(null)
-          }
-        }
-      }).catch((error) => {
-        if (abortControllerRef.current?.signal?.aborted || error.name === 'AbortError' || error.name === 'CanceledError' || !isMountedRef.current) {
-          return
-        }
-        
-        // Check if error is 304 (shouldn't happen with validateStatus, but defensive)
-        if (error.response?.status === 304) {
-          console.debug('[Locales] Fetch ignored (304 in error)')
-          return
-        }
-        
-        handleError(error, toast, 'Failed to load locales')
-        logger.error('Error loading locales:', error)
-        
-        if (cachedLocalesRef.current) {
-          setLocales(cachedLocalesRef.current)
-        } else {
-          setLocales([])
-          setTotalPages(1)
-          setTotalLocales(0)
-          setBackendStatistics(null)
-        }
-      }).finally(() => {
-        // Reset isFetchingRef ONLY in finally block
-        if (isMountedRef.current) {
-          setLoading(false)
-        }
-        isFetchingRef.current = false
-      })
-    }, 400) // 400ms debounce
-    
-    return () => {
-      // CLEANUP & ABORT: Clear debounce timer and abort in-flight requests
-      if (debounceTimeoutRef.current) {
-        clearTimeout(debounceTimeoutRef.current)
-        debounceTimeoutRef.current = null
-      }
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
-    }
-  }, [searchQuery, selectedCountryCode, currentPage]) // Dependencies: only fetch params (fetchKey components), NO derived state, NO callbacks
+  }, [])
+
+  const reviewedCount = useMemo(
+    () => Object.values(reviewChecks).filter((v) => v?.checked).length,
+    [reviewChecks]
+  )
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchLocaleList({ page: currentPage, review: reviewFilter })
+    }, searchQuery ? 300 : 0)
+    return () => clearTimeout(timer)
+  }, [currentPage, pageSize, searchQuery, selectedCountryCode, sortField, sortOrder, reviewFilter, fetchLocaleList])
 
   /** Load every page of locales for the world map (respects search + country filter). */
   const loadAllLocalesForMap = useCallback(async () => {
@@ -766,7 +592,7 @@ const Locales = () => {
           paramsObj.append('countryCode', selectedCountryCode)
         }
         paramsObj.append('page', String(page))
-        paramsObj.append('limit', '50')
+        paramsObj.append('limit', '200')
         paramsObj.append('includeInactive', 'true')
         const { data } = await api.get(`/api/v1/locales?${paramsObj}`)
         const batch = data.locales || data.data?.locales || []
@@ -1717,7 +1543,9 @@ const Locales = () => {
     };
     
     loadAllCountries();
-  }, []) // Only run on mount - fetch all countries from backend
+    // locales is only a fallback inside this mount-only load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Get filtered countries based on search query
   const filteredCountries = useMemo(() => {
@@ -1731,260 +1559,32 @@ const Locales = () => {
     );
   }, [allCountries, countrySearchQuery])
 
-  // Get unique country codes for filter (backward compatibility - now using allCountries)
-  const countryCodes = useMemo(() => {
-    return allCountries.map(c => c.code).sort()
-  }, [allCountries])
-
   const SortIcon = ({ field }) => {
     if (sortField !== field) return null
     return sortOrder === 'asc' ? <SortAsc className="w-4 h-4 ml-1" /> : <SortDesc className="w-4 h-4 ml-1" />
   }
 
-  // Memoized Locale Row Component for performance
-  const LocaleRow = memo(({ 
-    locale, 
-    index, 
-    isSelected, 
-    onSelect, 
-    onToggleStatus, 
-    onPreview, 
-    onEdit, 
-    onDelete,
-    onExpand,
-    isExpanded,
-    duplicateHints,
-    hasInvalidCoordinates
-  }) => {
-    const hasDuplicates = duplicateHints.has(locale._id)
-    const duplicates = duplicateHints.get(locale._id) || []
-    
-    return (
-      <>
-        <motion.tr
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -20 }}
-          transition={{ delay: index * 0.05 }}
-          className={`border-b border-gray-100 transition-colors ${
-            locale.isActive 
-              ? 'hover:bg-green-50/50 bg-white' 
-              : 'hover:bg-gray-50/50 bg-gray-50/30'
-          }`}
-        >
-          <TableCell>
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={(e) => onSelect(locale._id, e.target.checked)}
-              className="rounded border-gray-300 text-green-600 focus:ring-green-500"
-            />
-          </TableCell>
-          <TableCell>
-            <button
-              onClick={() => onExpand(locale._id)}
-              className="p-1 hover:bg-gray-100 rounded transition-colors"
-              title={isExpanded ? 'Collapse details' : 'Expand details'}
-            >
-              {isExpanded ? (
-                <ChevronUp className="w-4 h-4 text-gray-600" />
-              ) : (
-                <ChevronDown className="w-4 h-4 text-gray-600" />
-              )}
-            </button>
-          </TableCell>
-          <TableCell>
-            <div className="flex items-center gap-3">
-              {locale.imageUrl && (
-                <img 
-                  src={locale.imageUrl} 
-                  alt={locale.name}
-                  className="w-10 h-10 rounded-lg object-cover"
-                />
-              )}
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <span className={`font-medium ${locale.isActive ? 'text-gray-900' : 'text-gray-500'}`}>
-                  {locale.name}
-                </span>
-                {Array.isArray(locale.imageUrls) && locale.imageUrls.length > 0 && (
-                  <span className="text-xs text-gray-500 font-normal">
-                    {locale.imageUrls.length} photo{locale.imageUrls.length !== 1 ? 's' : ''}
-                  </span>
-                )}
-                {hasDuplicates && (
-                  <div className="flex items-center gap-1 mt-1">
-                    <AlertTriangle className="w-3 h-3 text-orange-500" />
-                    <span className="text-xs text-orange-600">
-                      Possible duplicate ({duplicates.length})
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          </TableCell>
-          <TableCell className={locale.isActive ? 'text-gray-700' : 'text-gray-500'}>
-            {locale.country}
-          </TableCell>
-          <TableCell>
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs font-semibold">
-              {locale.countryCode}
-            </span>
-          </TableCell>
-          <TableCell className={locale.isActive ? 'text-gray-700' : 'text-gray-500'}>
-            {locale.stateProvince || '-'}
-          </TableCell>
-          <TableCell className={locale.isActive ? 'text-gray-700' : 'text-gray-500'}>
-            {locale.displayOrder || 0}
-          </TableCell>
-          <TableCell className={`text-sm ${locale.isActive ? 'text-gray-600' : 'text-gray-400'}`}>
-            {formatDate(locale.createdAt)}
-          </TableCell>
-          <TableCell>
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => onToggleStatus(locale._id, locale.isActive)}
-                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 cursor-pointer ${
-                  locale.isActive
-                    ? 'bg-green-500'
-                    : 'bg-gray-300'
-                }`}
-                title={`Click to ${locale.isActive ? 'deactivate' : 'activate'}`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-md ${
-                    locale.isActive ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-              <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                locale.isActive
-                  ? 'bg-green-100 text-green-700'
-                  : 'bg-red-100 text-red-700'
-              }`}>
-                {locale.isActive ? 'Active' : 'Inactive'}
-              </span>
-              {hasInvalidCoordinates && (
-                <span className="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-700 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" />
-                  Invalid coords
-                </span>
-              )}
-            </div>
-          </TableCell>
-          <TableCell>
-            <div className="flex items-center justify-end gap-2">
-              <button
-                onClick={() => onPreview(locale)}
-                className="p-2 hover:bg-green-100 rounded-lg transition-colors"
-                title="View details and all photos"
-              >
-                <Eye className="w-4 h-4 text-green-600" />
-              </button>
-              <button
-                onClick={() => onEdit(locale)}
-                className="p-2 hover:bg-blue-100 rounded-lg transition-colors"
-                title="Edit"
-              >
-                <Edit2 className="w-4 h-4 text-blue-600" />
-              </button>
-              <button
-                onClick={() => onDelete(locale)}
-                className="p-2 hover:bg-red-100 rounded-lg transition-colors"
-                title="Delete"
-              >
-                <Trash2 className="w-4 h-4 text-red-600" />
-              </button>
-            </div>
-          </TableCell>
-        </motion.tr>
-        {isExpanded && (
-          <motion.tr
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="bg-gray-50"
-          >
-            <TableCell colSpan={10} className="p-4">
-              <div className="space-y-3">
-                {locale.fullDataLoaded ? (
-                  <>
-                    {locale.description && (
-                      <div>
-                        <p className="text-sm font-semibold text-gray-700 mb-1">Description:</p>
-                        <p className="text-sm text-gray-600">{locale.description}</p>
-                      </div>
-                    )}
-                    {isValidCoordinate(locale.latitude, locale.longitude) ? (
-                      <div>
-                        <p className="text-sm font-semibold text-gray-700 mb-1">Coordinates:</p>
-                        <p className="text-sm text-gray-600">
-                          {locale.latitude.toFixed(6)}, {locale.longitude.toFixed(6)}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 text-sm text-yellow-700">
-                        <AlertTriangle className="w-4 h-4" />
-                        <span>Coordinates missing or invalid</span>
-                      </div>
-                    )}
-                    {hasDuplicates && (
-                      <div>
-                        <p className="text-sm font-semibold text-orange-700 mb-1">Possible Duplicates:</p>
-                        <ul className="text-sm text-orange-600 space-y-1">
-                          {duplicates.map(dup => (
-                            <li key={dup.id}>• {dup.name} ({dup.reason})</li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <div className="flex items-center justify-center py-4">
-                    <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
-                    <span className="ml-2 text-sm text-gray-500">Loading details...</span>
-                  </div>
-                )}
-              </div>
-            </TableCell>
-          </motion.tr>
-        )}
-      </>
-    )
-  })
-
-  LocaleRow.displayName = 'LocaleRow'
-
   return (
-    <div className="p-6 space-y-6 bg-gradient-to-br from-gray-50 to-gray-100 min-h-screen">
-      {/* Header Section */}
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="bg-gradient-to-r from-green-600 via-teal-600 to-emerald-600 rounded-2xl p-8 shadow-xl border border-green-200"
-      >
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="p-4 bg-white/20 backdrop-blur-sm rounded-xl shadow-lg">
-              <MapPin className="w-8 h-8 text-white" />
-            </div>
-            <div>
-              <h1 className="text-4xl font-bold text-white mb-2">Locale Management</h1>
-              <p className="text-green-100 text-lg">Manage and organize location locales</p>
-            </div>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[#d5ddd8] pb-5">
+        <div>
+          <h1 className="admin-display text-4xl text-[#17302b]">Locales</h1>
+          <p className="mt-1 text-[#4d615b]">Open a place, then stamp it once you have reviewed it. The stamp is only for you.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 items-center">
           <div className="flex flex-wrap gap-3 items-center">
             <div
-              className="flex rounded-xl overflow-hidden border border-white/40 shadow-md"
+              className="flex rounded-lg overflow-hidden border border-[#c5d0cb]"
               role="group"
               aria-label="View mode"
             >
               <button
                 type="button"
                 onClick={() => setViewMode('list')}
-                className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors ${
+                className={`flex items-center gap-2 px-3 py-2 text-sm font-semibold ${
                   viewMode === 'list'
-                    ? 'bg-white text-green-700'
-                    : 'bg-white/10 text-white hover:bg-white/20'
+                    ? 'bg-[#17302b] text-white'
+                    : 'bg-white text-[#17302b]'
                 }`}
               >
                 <LayoutList className="w-4 h-4" />
@@ -1993,10 +1593,10 @@ const Locales = () => {
               <button
                 type="button"
                 onClick={() => setViewMode('map')}
-                className={`flex items-center gap-2 px-4 py-2 text-sm font-semibold transition-colors border-l border-white/30 ${
+                className={`flex items-center gap-2 px-3 py-2 text-sm font-semibold border-l border-[#c5d0cb] ${
                   viewMode === 'map'
-                    ? 'bg-white text-green-700'
-                    : 'bg-white/10 text-white hover:bg-white/20'
+                    ? 'bg-[#17302b] text-white'
+                    : 'bg-white text-[#17302b]'
                 }`}
               >
                 <Globe2 className="w-4 h-4" />
@@ -2031,100 +1631,52 @@ const Locales = () => {
                 await loadLocales(true, currentPageRef.current)
               }}
               disabled={viewMode === 'map' ? mapLoading : loading}
-              className="flex items-center gap-2 px-4 py-2 bg-white/20 hover:bg-white/30 backdrop-blur-sm text-white rounded-lg transition-all shadow-lg hover:shadow-xl disabled:opacity-50"
+              className="flex items-center gap-2 px-3 py-2 border border-[#c5d0cb] bg-white text-[#17302b] rounded-lg disabled:opacity-50"
             >
-              <RefreshCw className={`w-5 h-5 ${(viewMode === 'map' ? mapLoading : loading) ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${(viewMode === 'map' ? mapLoading : loading) ? 'animate-spin' : ''}`} />
               Refresh
             </button>
             <button
               onClick={() => setShowUploadModal(true)}
-              className="flex items-center gap-2 px-6 py-2 bg-white text-green-600 rounded-lg transition-all shadow-lg hover:shadow-xl font-semibold hover:bg-green-50"
+              className="flex items-center gap-2 px-4 py-2 bg-[#1b5e54] text-white rounded-lg font-semibold"
             >
-              <Upload className="w-5 h-5" />
-              Add Locale
+              <Upload className="w-4 h-4" />
+              Add locale
             </button>
           </div>
         </div>
-      </motion.div>
+      </div>
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.1 }}
-        >
-          <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-green-600 mb-1">Total Locales</p>
-                  <p className="text-3xl font-bold text-green-900">{statistics.total}</p>
-                </div>
-                <div className="p-3 bg-green-500 rounded-xl">
-                  <MapPin className="w-6 h-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.2 }}
-        >
-          <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-blue-600 mb-1">Active Locales</p>
-                  <p className="text-3xl font-bold text-blue-900">{statistics.active}</p>
-                </div>
-                <div className="p-3 bg-blue-500 rounded-xl">
-                  <CheckCircle className="w-6 h-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ delay: 0.3 }}
-        >
-          <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 shadow-lg hover:shadow-xl transition-shadow">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-orange-600 mb-1">Inactive</p>
-                  <p className="text-3xl font-bold text-orange-900">{statistics.inactive}</p>
-                </div>
-                <div className="p-3 bg-orange-500 rounded-xl">
-                  <AlertCircle className="w-6 h-6 text-white" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
+      <div className="grid grid-cols-3 border border-[#d5ddd8] bg-white">
+        <div className="px-5 py-4 border-r border-[#d5ddd8]">
+          <p className="text-sm text-[#4d615b]">Total</p>
+          <p className="admin-display text-3xl text-[#17302b]">{statistics.total}</p>
+        </div>
+        <div className="px-5 py-4 border-r border-[#d5ddd8]">
+          <p className="text-sm text-[#4d615b]">Active</p>
+          <p className="admin-display text-3xl text-[#17302b]">{statistics.active}</p>
+        </div>
+        <div className="px-5 py-4">
+          <p className="text-sm text-[#4d615b]">Inactive</p>
+          <p className="admin-display text-3xl text-[#17302b]">{statistics.inactive}</p>
+        </div>
       </div>
 
       {/* Search and Filter Section — z-index above Leaflet map (.leaflet-container ~400) so dropdown is not covered */}
-      <Card className="shadow-lg border-gray-200 relative z-[10050] overflow-visible">
-        <CardContent className="p-6 overflow-visible">
-          <div className="flex flex-col md:flex-row gap-4 overflow-visible">
+      <Card className="shadow-none border-[#cfd8d4] relative z-[10050] overflow-visible">
+        <CardContent className="p-5 overflow-visible">
+          <div className="flex flex-col md:flex-row gap-3 overflow-visible">
             <div className="flex-1 relative">
-              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-[#6d7c76] w-5 h-5" />
               <input
                 type="text"
-                placeholder="Search locales by name, country, or state..."
+                placeholder="Search locales by name, country, or state"
                 value={searchQuery}
                 onChange={(e) => {
                   setSearchQuery(e.target.value)
                   setCurrentPage(1)
                 }}
-                className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-300 rounded-xl text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all"
+                className="w-full pl-12 pr-4 py-3 bg-white border border-[#cfd8d4] text-[#13241f] placeholder-[#6d7c76] focus:outline-none focus:ring-2 focus:ring-[#1b5e54]"
               />
             </div>
             {/* Enhanced Country Filter with Search */}
@@ -2132,17 +1684,17 @@ const Locales = () => {
               <button
                 type="button"
                 onClick={() => setCountryFilterOpen(!countryFilterOpen)}
-                className="flex items-center gap-3 pl-4 pr-4 py-3 bg-gradient-to-r from-green-50 to-emerald-50 border-2 border-green-300 rounded-xl text-gray-900 hover:border-green-400 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent transition-all min-w-[200px] md:min-w-[240px]"
+                className="flex items-center gap-3 pl-4 pr-4 py-3 bg-white border border-[#cfd8d4] text-[#13241f] min-w-[200px] md:min-w-[240px]"
               >
-                <Filter className="w-5 h-5 text-green-600" />
+                <Filter className="w-5 h-5 text-[#1b5e54]" />
                 <span className="flex-1 text-left font-medium">
                   {selectedCountryCode === 'all' 
-                    ? 'All Countries' 
+                    ? 'All countries' 
                     : allCountries.find(c => c.code === selectedCountryCode)?.name || selectedCountryCode}
                 </span>
-                <ChevronDown className={`w-4 h-4 text-gray-500 transition-transform ${countryFilterOpen ? 'rotate-180' : ''}`} />
+                <ChevronDown className={`w-4 h-4 text-[#4d615b] ${countryFilterOpen ? 'rotate-180' : ''}`} />
                 {selectedCountryCode !== 'all' && (
-                  <span className="px-2 py-1 bg-green-600 text-white text-xs font-bold rounded-full">
+                  <span className="px-2 py-1 bg-[#1b5e54] text-white text-xs font-bold">
                     {allCountries.find(c => c.code === selectedCountryCode)?.localeCount || 0}
                   </span>
                 )}
@@ -2154,19 +1706,19 @@ const Locales = () => {
                   initial={{ opacity: 0, y: -10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -10 }}
-                  className="absolute top-full left-0 right-0 mt-2 bg-white border-2 border-green-200 rounded-xl shadow-2xl z-[10052] max-h-[400px] overflow-hidden flex flex-col"
+                  className="absolute top-full left-0 right-0 mt-2 bg-white border border-[#cfd8d4] shadow-lg z-[10052] max-h-[400px] overflow-hidden flex flex-col"
                 >
                   {/* Search Input */}
-                  <div className="p-3 border-b border-gray-200 bg-gradient-to-r from-green-50 to-emerald-50">
+                  <div className="p-3 border-b border-[#cfd8d4] bg-[#f4f7f5]">
                     <div className="relative">
-                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-[#6d7c76] w-4 h-4" />
                       <input
                         type="text"
-                        placeholder="Search countries..."
+                        placeholder="Search countries"
                         value={countrySearchQuery}
                         onChange={(e) => setCountrySearchQuery(e.target.value)}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                        className="w-full pl-10 pr-4 py-2 bg-white border border-[#cfd8d4] text-sm focus:outline-none focus:ring-2 focus:ring-[#1b5e54]"
                       />
                     </div>
                   </div>
@@ -2181,13 +1733,13 @@ const Locales = () => {
                         setCountrySearchQuery('');
                         setCurrentPage(1);
                       }}
-                      className={`w-full px-4 py-3 text-left hover:bg-green-50 transition-colors flex items-center justify-between ${
-                        selectedCountryCode === 'all' ? 'bg-green-100 font-semibold text-green-700' : 'text-gray-700'
+                      className={`w-full px-4 py-3 text-left hover:bg-[#f4f7f5] flex items-center justify-between ${
+                        selectedCountryCode === 'all' ? 'bg-[#e7f0ed] font-semibold text-[#1b5e54]' : 'text-[#13241f]'
                       }`}
                     >
                       <span className="flex items-center gap-2">
                         <MapPin className="w-4 h-4" />
-                        All Countries
+                        All countries
                       </span>
                       <span className="text-xs text-gray-500">{totalLocales}</span>
                     </button>
@@ -2212,14 +1764,14 @@ const Locales = () => {
                             setCountrySearchQuery('');
                             setCurrentPage(1);
                           }}
-                          className={`w-full px-4 py-3 text-left hover:bg-green-50 transition-colors flex items-center justify-between border-b border-gray-100 ${
+                          className={`w-full px-4 py-3 text-left hover:bg-[#f4f7f5] flex items-center justify-between border-b border-[#e7eee9] ${
                             selectedCountryCode === country.code 
-                              ? 'bg-green-100 font-semibold text-green-700' 
-                              : 'text-gray-700'
+                              ? 'bg-[#e7f0ed] font-semibold text-[#1b5e54]' 
+                              : 'text-[#13241f]'
                           }`}
                         >
                           <span className="flex items-center gap-2">
-                            <span className="w-8 h-6 bg-gradient-to-r from-green-400 to-emerald-400 rounded text-white text-xs font-bold flex items-center justify-center">
+                            <span className="w-8 h-6 bg-[#1b5e54] text-white text-xs font-bold flex items-center justify-center">
                               {country.code}
                             </span>
                             <span>{country.name || country.code}</span>
@@ -2261,7 +1813,7 @@ const Locales = () => {
                     setBulkActionType('enable')
                     setShowBulkActionModal(true)
                   }}
-                  className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="px-4 py-2 bg-[#1b5e54] text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                   disabled={isBulkActionInProgress}
                 >
                   Enable
@@ -2303,6 +1855,47 @@ const Locales = () => {
               </div>
             </div>
           )}
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <p className="text-sm text-[#13241f]">
+              <span className="admin-display text-xl mr-2">{reviewedCount}</span>
+              reviewed by you in this browser
+            </p>
+            <select
+              value={reviewFilter}
+              onChange={(e) => {
+                setReviewFilter(e.target.value)
+                setCurrentPage(1)
+              }}
+              className="border border-[#c5d0cb] rounded-md px-2 py-1.5 text-sm bg-white text-[#17302b]"
+            >
+              <option value="all">All locales</option>
+              <option value="unchecked">Still to review</option>
+              <option value="checked">Reviewed</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => {
+                setReviewChecks((prev) => {
+                  const next = { ...prev }
+                  locales.forEach((locale) => {
+                    next[locale._id] = { checked: true, at: new Date().toISOString() }
+                  })
+                  return next
+                })
+                if (reviewFilter === 'unchecked') setLocales([])
+              }}
+              className="px-3 py-1.5 bg-[#13241f] text-white text-sm font-medium"
+            >
+              Mark this page reviewed
+            </button>
+            <button
+              type="button"
+              onClick={() => setReviewChecks({})}
+              className="px-3 py-1.5 rounded-md border border-[#c5d0cb] bg-white text-[#17302b] text-sm"
+            >
+              Clear review marks
+            </button>
+          </div>
         </CardContent>
       </Card>
 
@@ -2338,20 +1931,20 @@ const Locales = () => {
       )}
 
       {viewMode === 'list' && (
-      <Card className="shadow-lg border-gray-200 overflow-hidden">
-        <CardHeader className="bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+      <Card className="shadow-none border-[#cfd8d4] overflow-hidden">
+        <CardHeader className="bg-white border-b border-[#cfd8d4] py-4">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-xl font-bold text-gray-900">
-              Locales ({locales.length})
+            <CardTitle className="admin-display text-2xl text-[#13241f]">
+              {locales.length} on this page, {totalLocales} matching
             </CardTitle>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          {loading ? (
+          {loading && locales.length === 0 ? (
             <div className="flex justify-center items-center py-20">
               <div className="flex flex-col items-center gap-4">
-                <div className="animate-spin rounded-full h-12 w-12 border-4 border-green-500 border-t-transparent"></div>
-                <p className="text-gray-500">Loading locales...</p>
+                <div className="animate-spin rounded-full h-12 w-12 border-4 border-[#1b5e54] border-t-transparent"></div>
+                <p className="text-[#4d615b]">Loading locales</p>
               </div>
             </div>
           ) : locales.length === 0 ? (
@@ -2359,14 +1952,14 @@ const Locales = () => {
               <div className="inline-flex items-center justify-center w-20 h-20 bg-gray-100 rounded-full mb-4">
                 <MapPin className="w-10 h-10 text-gray-400" />
               </div>
-              <h3 className="text-lg font-semibold text-gray-900 mb-2">No locales found</h3>
-              <p className="text-gray-500 mb-6">Get started by adding your first locale</p>
+              <h3 className="text-lg font-semibold text-[#13241f] mb-2">No locales found</h3>
+              <p className="text-[#4d615b] mb-6">Add a locale, or clear the current filters.</p>
               <button
                 onClick={() => setShowUploadModal(true)}
-                className="inline-flex items-center gap-2 px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors font-medium"
+                className="inline-flex items-center gap-2 px-6 py-3 bg-[#1b5e54] text-white font-medium"
               >
                 <Upload className="w-5 h-5" />
-                Add Locale
+                Add locale
               </button>
             </div>
           ) : (
@@ -2385,7 +1978,8 @@ const Locales = () => {
                             setSelectedLocales([])
                           }
                         }}
-                        className="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                        className="rounded border-[#b7c4be] text-[#1f6a5c] focus:ring-[#1f6a5c]"
+                        aria-label="Select all locales on this page"
                       />
                     </TableHead>
                     <TableHead className="w-12"></TableHead>
@@ -2428,26 +2022,19 @@ const Locales = () => {
                       </button>
                     </TableHead>
                     <TableHead className="font-semibold text-gray-700">Status</TableHead>
+                    <TableHead className="font-semibold text-gray-700">Review</TableHead>
                     <TableHead className="font-semibold text-gray-700 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <AnimatePresence>
-                    {sortedLocales.map((locale, index) => {
+                    {sortedLocales.map((locale) => {
                       const hasInvalidCoords = !isValidCoordinate(locale.latitude, locale.longitude)
                       return (
                         <LocaleRow
                           key={locale._id}
                           locale={locale}
-                          index={index}
                           isSelected={selectedLocales.includes(locale._id)}
-                          onSelect={(id, checked) => {
-                            if (checked) {
-                              setSelectedLocales(prev => [...prev, id])
-                            } else {
-                              setSelectedLocales(prev => prev.filter(lid => lid !== id))
-                            }
-                          }}
+                          onSelect={handleSelectLocale}
                           onToggleStatus={handleToggleStatus}
                           onPreview={handlePreview}
                           onEdit={handleEditClick}
@@ -2456,20 +2043,40 @@ const Locales = () => {
                           isExpanded={expandedLocales.has(locale._id)}
                           duplicateHints={duplicateHints}
                           hasInvalidCoordinates={hasInvalidCoords}
+                          isReviewed={!!reviewChecks[locale._id]?.checked}
+                          onReview={setReviewChecked}
                         />
                       )
                     })}
-                  </AnimatePresence>
                 </TableBody>
               </Table>
             </div>
           )}
 
           {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex items-center justify-between px-6 py-4 bg-gray-50 border-t border-gray-200">
-              <div className="text-sm text-gray-600">
-                Showing page {currentPage} of {totalPages}
+          {(totalPages > 1 || locales.length > 0) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-white border-t border-[#cfd8d4]">
+              <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
+                <span>
+                  Showing page {currentPage} of {totalPages}, {totalLocales} locales
+                  {loading ? '. Loading…' : ''}
+                </span>
+                <label className="flex items-center gap-2">
+                  Per page
+                  <select
+                    value={pageSize}
+                    onChange={(e) => {
+                      setPageSize(Number(e.target.value))
+                      setCurrentPage(1)
+                    }}
+                    className="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white"
+                  >
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                    <option value={100}>100</option>
+                    <option value={200}>200</option>
+                  </select>
+                </label>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -2490,7 +2097,7 @@ const Locales = () => {
                         onClick={() => setCurrentPage(page)}
                         className={`px-3 py-2 rounded-lg transition-colors ${
                           currentPage === page
-                            ? 'bg-green-600 text-white'
+                            ? 'bg-[#1b5e54] text-white'
                             : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                         }`}
                       >

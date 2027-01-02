@@ -9,13 +9,15 @@ import logger from '../utils/logger';
  * @param {number} limit - Items per page
  * @returns {Promise} Locales array with pagination
  */
-export const getLocales = async (search = '', countryCode = '', page = 1, limit = 50, includeInactive = true) => {
+export const getLocales = async (search = '', countryCode = '', page = 1, limit = 50, includeInactive = true, sort = '', order = '') => {
   try {
     const params = new URLSearchParams();
     if (search) params.append('search', search);
     if (countryCode && countryCode !== 'all') params.append('countryCode', countryCode);
     params.append('page', page.toString());
     params.append('limit', limit.toString());
+    if (sort) params.append('sort', sort);
+    if (order) params.append('order', order);
     // For SuperAdmin, include inactive locales to see status
     if (includeInactive) {
       params.append('includeInactive', 'true');

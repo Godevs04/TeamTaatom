@@ -3,18 +3,14 @@ import PropTypes from 'prop-types'
 import {
   Bell,
   LogOut,
-  User,
   Moon,
   Sun,
-  Search,
   ChevronDown,
   Settings,
   User as UserIcon,
   HelpCircle,
-  Mail,
   FileText,
   Shield,
-  Activity,
   Menu,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
@@ -131,7 +127,7 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
   )
 
   // Get user display name and role
-  const { displayName, roleName, capitalizedName } = useMemo(() => {
+  const { roleName, capitalizedName } = useMemo(() => {
     const name = user?.email?.split('@')[0]?.replace(/[._]/g, ' ') || 'Admin'
     const role = user?.role === 'founder' ? 'Founder' : 
                  user?.role === 'admin' ? 'Administrator' : 
@@ -141,27 +137,27 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
       word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
     ).join(' ')
     
-    return { displayName: name, roleName: role, capitalizedName: capitalized }
+    return { roleName: role, capitalizedName: capitalized }
   }, [user])
 
   return (
-    <header className="bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-800 text-white border-b border-blue-700 px-4 sm:px-6 py-4 shadow-lg">
+    <header className="bg-white text-[#13241f] border-b border-[#cfd8d4] px-4 sm:px-6 py-3">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center space-x-3">
           {!isDesktop && (
             <button
               onClick={onToggleSidebar}
-              className="p-2 rounded-xl border border-white/30 bg-white/10 hover:bg-white/20 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+              className="p-2 border border-[#cfd8d4] bg-white"
               aria-label="Toggle navigation"
             >
               <Menu className="w-5 h-5" />
             </button>
           )}
           <div>
-            <h2 className="text-2xl font-bold">
-              Welcome back, {capitalizedName}
+            <h2 className="admin-display text-xl">
+              {capitalizedName}
             </h2>
-            <p className="text-blue-100">Manage your Taatom platform</p>
+            <p className="text-sm text-[#4d615b]">{roleName}</p>
           </div>
         </div>
         
@@ -174,7 +170,7 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
           {/* Dark Mode Toggle */}
           <button
             onClick={toggleDarkMode}
-            className="relative p-2.5 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105 backdrop-blur-sm border border-white/20"
+            className="relative p-2.5 border border-[#cfd8d4] bg-white"
             title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
             {isDarkMode ? (
@@ -185,16 +181,16 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
           </button>
           
           {/* Connection Status */}
-          <div className="relative px-3 py-1.5 bg-white/10 backdrop-blur-sm rounded-full border border-white/20 flex items-center space-x-2">
-            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-green-400 animate-pulse' : 'bg-red-400'}`}></div>
-            <span className="text-xs font-semibold">{isConnected ? 'Live' : 'Offline'}</span>
+          <div className="relative px-3 py-1.5 border border-[#cfd8d4] bg-white flex items-center space-x-2">
+            <div className={`w-2 h-2 rounded-full ${isConnected ? 'bg-[#1b5e54]' : 'bg-[#8a3d2a]'}`}></div>
+            <span className="text-xs font-semibold text-[#13241f]">{isConnected ? 'Live' : 'Offline'}</span>
           </div>
           
           {/* Notifications */}
           <div className="relative" ref={notificationsRef}>
             <button 
               onClick={() => setShowNotifications(!showNotifications)}
-              className="relative p-2.5 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105 backdrop-blur-sm border border-white/20"
+              className="relative p-2.5 border border-[#cfd8d4] bg-white"
               title="Notifications"
             >
               <Bell className="w-5 h-5" />
@@ -208,9 +204,9 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
             {/* Notifications Dropdown */}
             {showNotifications && (
               <div className="absolute right-0 mt-2 w-80 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50">
-                <div className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                <div className="p-4 bg-[#10201c] text-white">
                   <h3 className="font-bold text-lg">Notifications</h3>
-                  <p className="text-sm text-blue-100">{unreadCount} unread</p>
+                  <p className="text-sm text-[#9bb0a8]">{unreadCount} unread</p>
                 </div>
                 <div className="max-h-96 overflow-y-auto">
                   {isLoadingNotifications ? (
@@ -276,16 +272,16 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
           <div className="relative" ref={profileMenuRef}>
             <button
               onClick={() => setShowProfileMenu(!showProfileMenu)}
-              className="flex items-center space-x-3 px-4 py-2 hover:bg-white/10 rounded-xl transition-all duration-200 hover:scale-105 backdrop-blur-sm border border-white/20"
+              className="flex items-center space-x-3 px-3 py-1.5 border border-[#cfd8d4] bg-white"
             >
-              <div className="w-10 h-10 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30 shadow-lg">
-                <span className="text-lg font-bold text-white">
+              <div className="w-9 h-9 bg-[#1b5e54] flex items-center justify-center">
+                <span className="text-sm font-bold text-white">
                   {capitalizedName.charAt(0)}
                 </span>
               </div>
               <div className="text-left">
-                <p className="text-sm font-bold">{capitalizedName}</p>
-                <p className="text-xs text-blue-100">{roleName}</p>
+                <p className="text-sm font-bold text-[#13241f]">{capitalizedName}</p>
+                <p className="text-xs text-[#4d615b]">{roleName}</p>
               </div>
               <ChevronDown className={`w-4 h-4 transition-transform ${showProfileMenu ? 'rotate-180' : ''}`} />
             </button>
@@ -294,17 +290,17 @@ const Topbar = ({ onToggleSidebar = () => {}, isDesktop = true }) => {
             {showProfileMenu && (
               <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden z-50">
                 {/* User Info Header */}
-                <div className="p-4 bg-gradient-to-r from-blue-600 to-indigo-600 text-white">
+                <div className="p-4 bg-[#10201c] text-white">
                   <div className="flex items-center space-x-3">
-                    <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center border-2 border-white/30">
+                    <div className="w-12 h-12 bg-[#1b5e54] flex items-center justify-center">
                       <span className="text-xl font-bold">
                         {capitalizedName.charAt(0)}
                       </span>
                     </div>
                     <div className="flex-1">
                       <p className="font-bold">{capitalizedName}</p>
-                      <p className="text-sm text-blue-100">{user?.email || 'admin@taatom.com'}</p>
-                      <p className="text-xs bg-white/20 px-2 py-1 rounded-full mt-1 inline-block">
+                      <p className="text-sm text-[#9bb0a8]">{user?.email || 'admin@taatom.com'}</p>
+                      <p className="text-xs mt-1 text-[#d5e2dc]">
                         {roleName}
                       </p>
                     </div>

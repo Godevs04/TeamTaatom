@@ -98,10 +98,11 @@ async function deleteAllLocaleStorageObjects(locale) {
 const getLocales = async (req, res) => {
   try {
     // Backend Defensive Guards: Validate and sanitize query params
-    let { search, countryCode, stateCode, stateProvince, page = 1, limit = 50, includeInactive, spotType, spotTypes, lat, long, sort, cursor } = req.query;
-    
-    // Validate and cap limit (max 100)
-    const parsedLimit = Math.min(Math.max(parseInt(limit) || 50, 1), 100);
+    let { search, countryCode, stateCode, stateProvince, page = 1, limit = 50, includeInactive, spotType, spotTypes, lat, long, sort, order, cursor, idsOnly, ids } = req.query;
+
+    // Public lists stay capped at 100. SuperAdmin (includeInactive) can request up to 200.
+    const maxLimit = includeInactive === 'true' ? 200 : 100;
+    const parsedLimit = Math.min(Math.max(parseInt(limit) || 50, 1), maxLimit);
     const parsedPage = Math.max(parseInt(page) || 1, 1);
 
 
@@ -232,6 +233,22 @@ const getLocales = async (req, res) => {
       query.spotTypes = { $in: [new RegExp(`^${spotType.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')] };
     }
 
+    // SuperAdmin review tools: return matching ids only, or a specific id set, without image signing.
+    if (includeInactive === 'true' && idsOnly === 'true') {
+      const idSortFields = { name: 'name', country: 'country', displayOrder: 'displayOrder', createdAt: 'createdAt' };
+      const idSortField = idSortFields[sort] || 'displayOrder';
+      const idSortDir = order === 'desc' ? -1 : 1;
+      const idDocs = await Locale.find(query).select('_id').sort({ [idSortField]: idSortDir, _id: idSortDir }).lean().maxTimeMS(10000);
+      return sendSuccess(res, 200, 'Locale ids fetched successfully', {
+        ids: idDocs.map((d) => String(d._id)),
+        pagination: { currentPage: 1, totalPages: 1, total: idDocs.length, limit: idDocs.length },
+      });
+    }
+    if (includeInactive === 'true' && typeof ids === 'string' && ids.trim()) {
+      const idList = ids.split(',').map((v) => v.trim()).filter((v) => mongoose.Types.ObjectId.isValid(v)).slice(0, 200);
+      query._id = { $in: idList };
+    }
+
     const localeCacheKey = includeInactive === 'true' ? null : CacheKeys.localeList({
       search: search || '',
       countryCode: (countryCode && countryCode !== 'all') ? countryCode.toUpperCase() : '',
@@ -345,21 +362,42 @@ const getLocales = async (req, res) => {
         }
       }
 
-      locales = await Locale.find(query)
-        .select('name countryCode stateProvince stateCode city isActive displayOrder _id createdAt latitude longitude altitude spotTypes travelInfo storageKey cloudinaryKey imageKey imageStorageKeys blurhash')
-        .sort({ displayOrder: 1, _id: 1 })
-        .limit(parsedLimit + 1)
+      const adminSortFields = { name: 'name', country: 'country', displayOrder: 'displayOrder', createdAt: 'createdAt' };
+      const adminSortField = includeInactive === 'true' ? adminSortFields[sort] : null;
+      const adminSortDir = order === 'asc' ? 1 : -1;
+      const sortSpec = adminSortField
+        ? { [adminSortField]: adminSortDir, _id: adminSortDir }
+        : { displayOrder: 1, _id: 1 };
+      // Page numbers (SuperAdmin) must skip. Cursor pagination (mobile) must not, or page 2 repeats page 1.
+      const usePageOffset = !cursor;
+
+      let localeQuery = Locale.find(query)
+        .select('name country countryCode stateProvince stateCode city isActive displayOrder _id createdAt latitude longitude altitude spotTypes travelInfo storageKey cloudinaryKey imageKey imageStorageKeys blurhash')
+        .sort(sortSpec)
         .lean()
-        .maxTimeMS(5000); // Prevent slow queries from hanging (>5s = timeout)
-        
-      if (locales.length > parsedLimit) {
+        .maxTimeMS(includeInactive === 'true' ? 15000 : 5000);
+      const fetchingByIds = includeInactive === 'true' && typeof ids === 'string' && ids.trim();
+      if (usePageOffset) {
+        localeQuery = localeQuery.skip(fetchingByIds ? 0 : (parsedPage - 1) * parsedLimit).limit(parsedLimit);
+      } else {
+        localeQuery = localeQuery.limit(parsedLimit + 1);
+      }
+      locales = await localeQuery;
+
+      if (!usePageOffset && locales.length > parsedLimit) {
         hasMore = true;
         locales = locales.slice(0, parsedLimit);
         const lastItem = locales[locales.length - 1];
         nextCursor = `${lastItem.displayOrder}_${lastItem._id}`;
       } else {
-        hasMore = false;
+        hasMore = usePageOffset ? locales.length === parsedLimit : false;
         nextCursor = null;
+      }
+
+      // Keep the order the admin asked for when fetching a review page by id.
+      if (includeInactive === 'true' && typeof ids === 'string' && ids.trim()) {
+        const orderIndex = new Map(ids.split(',').map((v, i) => [v.trim(), i]));
+        locales.sort((a, b) => (orderIndex.get(String(a._id)) ?? 0) - (orderIndex.get(String(b._id)) ?? 0));
       }
     }
     
@@ -371,10 +409,8 @@ const getLocales = async (req, res) => {
       return attachLocaleImagesToPlain(copy);
     }));
 
-    // OPTIMIZATION: Only count total documents on initial request (page 1 without cursor)
-    // For paginated requests, skip countDocuments to accelerate page transition and response times
-    const isPaginatedRequest = !!cursor || parsedPage > 1;
-    const total = isPaginatedRequest ? -1 : await Locale.countDocuments(query).maxTimeMS(2000);
+    // Always count. Skipping the count on page 2 made totalPages collapse and broke Next.
+    const total = await Locale.countDocuments(query).maxTimeMS(includeInactive === 'true' ? 8000 : 2000);
 
     // Include statistics for SuperAdmin when includeInactive is true
     // OPTIMIZATION: Use Promise.all for parallel execution (faster than sequential)
@@ -397,10 +433,10 @@ const getLocales = async (req, res) => {
       locales: mappedLocales,
       pagination: {
         currentPage: parsedPage,
-        totalPages: Math.ceil(total / parsedLimit),
+        totalPages: Math.max(1, Math.ceil((total || 0) / parsedLimit)),
         total,
         limit: parsedLimit,
-        hasMore,
+        hasMore: hasMore || (parsedPage * parsedLimit < total),
         nextCursor
       }
     };

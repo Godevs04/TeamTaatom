@@ -99,21 +99,21 @@ const Login = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full space-y-8">
+    <div className="min-h-screen bg-[#eef2f0] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-md w-full space-y-8 bg-white border border-[#cfd8d4] px-8 py-10">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="text-center"
         >
-          <div className="mx-auto h-12 w-12 bg-blue-600 rounded-lg flex items-center justify-center">
+          <div className="mx-auto h-12 w-12 bg-[#1b5e54] flex items-center justify-center">
             <Shield className="h-8 w-8 text-white" />
           </div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+          <h2 className="admin-display mt-6 text-center text-3xl text-[#13241f]">
             {requires2FA ? 'Two-Factor Authentication' : 'SuperAdmin Login'}
           </h2>
-          <p className="mt-2 text-sm text-gray-600">
+          <p className="mt-2 text-sm text-[#4d615b]">
             {requires2FA 
               ? 'Enter the 6-digit code sent to your email'
               : 'Sign in to your SuperAdmin account'
@@ -144,7 +144,7 @@ const Login = () => {
                     type="email"
                     autoComplete="email"
                     required
-                    className="appearance-none relative block w-full px-10 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                    className="appearance-none relative block w-full px-10 py-3 border border-[#cfd8d4] placeholder-[#6d7c76] text-[#13241f] focus:outline-none focus:ring-2 focus:ring-[#1b5e54] focus:border-[#1b5e54] focus:z-10 sm:text-sm"
                     placeholder="Email address"
                     value={email}
                     onChange={(e) => setEmail(sanitizeText(e.target.value))}
@@ -165,7 +165,7 @@ const Login = () => {
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
                     required
-                    className="appearance-none relative block w-full px-10 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 focus:z-10 sm:text-sm"
+                    className="appearance-none relative block w-full px-10 py-3 border border-[#cfd8d4] placeholder-[#6d7c76] text-[#13241f] focus:outline-none focus:ring-2 focus:ring-[#1b5e54] focus:border-[#1b5e54] focus:z-10 sm:text-sm"
                     placeholder="Password"
                     value={password}
                     onChange={(e) => setPassword(sanitizeText(e.target.value))}
@@ -197,7 +197,7 @@ const Login = () => {
               <button
                 type="submit"
                 disabled={loading}
-                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium text-white bg-[#1b5e54] hover:bg-[#164c44] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1b5e54] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
@@ -208,12 +208,12 @@ const Login = () => {
             </div>
 
             {/* Security Notice */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+            <div className="bg-[#f4f7f5] border border-[#cfd8d4] p-4">
               <div className="flex items-start">
-                <Shield className="w-5 h-5 text-blue-600 mt-0.5 mr-3" />
+                <Shield className="w-5 h-5 text-[#1b5e54] mt-0.5 mr-3" />
                 <div>
-                  <h4 className="text-sm font-semibold text-blue-900">Mandatory Security</h4>
-                  <p className="text-sm text-blue-700 mt-1">
+                  <h4 className="text-sm font-semibold text-[#13241f]">Mandatory Security</h4>
+                  <p className="text-sm text-[#4d615b] mt-1">
                     <strong>Two-factor authentication is required for every login.</strong> You&apos;ll receive a verification code via email after entering your credentials.
                   </p>
                 </div>
@@ -242,7 +242,7 @@ const Login = () => {
                     type="text"
                     maxLength="6"
                     required
-                    className="appearance-none relative block w-full px-4 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-2xl font-mono tracking-widest"
+                    className="appearance-none relative block w-full px-4 py-3 border border-[#cfd8d4] placeholder-[#6d7c76] text-[#13241f] focus:outline-none focus:ring-2 focus:ring-[#1b5e54] focus:border-[#1b5e54] text-center text-2xl font-mono tracking-widest"
                     placeholder="000000"
                     value={twoFACode}
                     onChange={(e) => setTwoFACode(e.target.value.replace(/\D/g, ''))}
@@ -270,7 +270,7 @@ const Login = () => {
               <button
                 type="submit"
                 disabled={loading || twoFACode.length !== 6}
-                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium text-white bg-[#1b5e54] hover:bg-[#164c44] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1b5e54] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
@@ -287,7 +287,7 @@ const Login = () => {
                   type="button"
                   onClick={handleResendCode}
                   disabled={resendCooldown > 0}
-                  className="flex-1 py-2 px-4 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="flex-1 py-2 px-4 border border-[#cfd8d4] text-sm font-medium text-[#13241f] bg-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
                 </button>
@@ -295,7 +295,7 @@ const Login = () => {
                 <button
                   type="button"
                   onClick={handleBackToLogin}
-                  className="flex-1 py-2 px-4 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+                  className="flex-1 py-2 px-4 border border-[#cfd8d4] text-sm font-medium text-[#13241f] bg-white"
                 >
                   <ArrowLeft className="w-4 h-4 mr-1 inline" />
                   Back

@@ -46,12 +46,12 @@ const Layout = ({ children }) => {
   }), [handleToggleSidebar, isDesktop])
 
   return (
-    <div className="min-h-screen bg-gray-50 lg:bg-gradient-to-br lg:from-slate-50 lg:via-white lg:to-slate-100">
+    <div className="min-h-screen bg-[#eef2f0] text-[#13241f]">
       <Sidebar {...sidebarProps} />
-      <div className={`flex flex-col min-h-screen transition-all duration-300 ${isDesktop ? 'lg:pl-64' : ''}`}>
+      <div className={`flex flex-col min-h-screen ${isDesktop ? 'lg:pl-64' : ''}`}>
         <Topbar {...topbarProps} />
         <main className="flex-1 p-4 sm:p-6 overflow-auto">
-          <div className="max-w-7xl mx-auto w-full">
+          <div className="max-w-[1600px] mx-auto w-full">
             {children}
           </div>
         </main>

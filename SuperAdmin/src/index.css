@@ -3,37 +3,105 @@
 @tailwind utilities;
 
 @layer base {
-  * {
-    @apply border-gray-200;
+  :root {
+    --admin-ink: #13241f;
+    --admin-pine: #1b5e54;
+    --admin-paper: #eef2f0;
+    --admin-line: #cfd8d4;
+    --admin-muted: #4d615b;
+    --admin-stamp: #8d5a12;
   }
+
+  * {
+    @apply border-[#cfd8d4];
+  }
+
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
   body {
-    @apply bg-background text-gray-900;
+    background: var(--admin-paper);
+    color: var(--admin-ink);
+    font-family: "Avenir Next", "Gill Sans", "Segoe UI", system-ui, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--admin-pine);
+    outline-offset: 2px;
   }
 }
 
 @layer components {
+  .admin-display {
+    font-family: "Avenir Next", "Gill Sans", "Segoe UI", system-ui, sans-serif;
+    font-weight: 650;
+    letter-spacing: -0.035em;
+    line-height: 1.05;
+  }
+
   .card {
-    @apply rounded-lg border border-gray-200 bg-white shadow-sm;
+    @apply rounded-lg border border-[#cfd8d4] bg-white shadow-none;
   }
-  
+
   .btn {
-    @apply inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b5e54] focus-visible:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
   }
-  
+
   .btn-primary {
-    @apply bg-blue-600 text-white hover:bg-blue-700 h-10 sm:h-10 py-2.5 sm:py-2 px-4 sm:px-4 w-full sm:w-auto text-base sm:text-sm font-semibold rounded-lg shadow-sm;
+    @apply bg-[#1b5e54] text-white hover:bg-[#164c44] h-10 py-2 px-4 w-full sm:w-auto text-sm font-semibold rounded-lg;
   }
-  
+
   .btn-secondary {
-    @apply bg-gray-100 text-gray-700 hover:bg-gray-200 h-10 sm:h-10 py-2.5 sm:py-2 px-4 sm:px-4 w-full sm:w-auto text-base sm:text-sm font-semibold rounded-lg shadow-sm;
+    @apply bg-white text-[#13241f] border border-[#cfd8d4] hover:bg-[#f4f7f5] h-10 py-2 px-4 w-full sm:w-auto text-sm font-semibold rounded-lg;
   }
-  
+
   .btn-destructive {
-    @apply bg-red-600 text-white hover:bg-red-700 h-10 sm:h-10 py-2.5 sm:py-2 px-4 sm:px-4 w-full sm:w-auto text-base sm:text-sm font-semibold rounded-lg shadow-sm;
+    @apply bg-[#8a3d2a] text-white hover:bg-[#733224] h-10 py-2 px-4 w-full sm:w-auto text-sm font-semibold rounded-lg;
   }
-  
+
   .input {
-    @apply flex h-10 w-full rounded-md border border-gray-300 bg-transparent px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-gray-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply flex h-10 w-full rounded-md border border-[#cfd8d4] bg-white px-3 py-2 text-sm file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-[#6d7c76] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1b5e54] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .review-stamp {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 8.4rem;
+    border: 1px solid #b7c4be;
+    background: #fff;
+    color: #2c433d;
+    padding: 0.38rem 0.7rem;
+    font-size: 0.75rem;
+    font-weight: 650;
+    line-height: 1;
+  }
+
+  .review-stamp-mark {
+    width: 0.58rem;
+    height: 0.58rem;
+    border: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    flex-shrink: 0;
+  }
+
+  .review-stamp[aria-pressed="true"] {
+    border-color: #1b5e54;
+    background: #1b5e54;
+    color: #fff;
+  }
+
+  .review-stamp[aria-pressed="true"] .review-stamp-mark {
+    transform: none;
+    width: 0.7rem;
+    height: 0.4rem;
+    border: 0;
+    border-left: 1.5px solid currentColor;
+    border-bottom: 1.5px solid currentColor;
+    transform: rotate(-45deg) translateY(-1px);
   }
 }

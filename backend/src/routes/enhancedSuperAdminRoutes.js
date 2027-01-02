@@ -748,7 +748,9 @@ router.get('/users', checkPermission('canManageUsers'), async (req, res) => {
   try {
     
     const { page = 1, limit = 20, search, status, sortBy = 'createdAt', sortOrder = 'desc' } = req.query
-    const skip = (page - 1) * limit
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 200)
+    const skip = (pageNum - 1) * limitNum
     
     const User = require('../models/User')
     const Post = require('../models/Post')
@@ -794,7 +796,7 @@ router.get('/users', checkPermission('canManageUsers'), async (req, res) => {
       .select('fullName email bio profilePic isVerified deletedAt createdAt updatedAt username')
       .sort(sortOptions)
       .skip(skip)
-      .limit(parseInt(limit))
+      .limit(limitNum)
     
     const total = await User.countDocuments(query)
     
@@ -948,10 +950,10 @@ router.get('/users', checkPermission('canManageUsers'), async (req, res) => {
     return sendSuccess(res, 200, 'Users fetched successfully', {
       users: usersWithMetrics,
       pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         total,
-        pages: Math.ceil(total / limit)
+        pages: Math.max(1, Math.ceil(total / limitNum))
       }
     })
   } catch (error) {
@@ -1195,7 +1197,7 @@ router.get('/travel-content', checkPermission('canManageContent'), async (req, r
     const { page = 1, limit = 20, search, type, status } = req.query
     
     // Defensive guards: Validate and cap limit
-    const validatedLimit = Math.min(Math.max(parseInt(limit) || 20, 1), 100) // Max 100 per page
+    const validatedLimit = Math.min(Math.max(parseInt(limit) || 20, 1), 200) // Max 200 per page
     const validatedPage = Math.max(parseInt(page) || 1, 1)
     const skip = (validatedPage - 1) * validatedLimit
     
@@ -1599,8 +1601,10 @@ router.patch('/posts/:id/flag', authenticateSuperAdmin, async (req, res) => {
  */
 router.get('/reports', checkPermission('canManageContent'), async (req, res) => {
   try {
-    const { page = 1, limit = 20, status, type, priority } = req.query
-    const skip = (page - 1) * limit
+    const { page = 1, limit = 20, status, type, priority, search } = req.query
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 200)
+    const skip = (pageNum - 1) * limitNum
     
     const Report = require('../models/Report')
     let query = {}
@@ -1624,7 +1628,7 @@ router.get('/reports', checkPermission('canManageContent'), async (req, res) => 
       .populate('resolvedBy', 'profile firstName lastName')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit))
+      .limit(limitNum)
       .lean()
     
     const total = await Report.countDocuments(query)
@@ -1632,10 +1636,10 @@ router.get('/reports', checkPermission('canManageContent'), async (req, res) => 
     return sendSuccess(res, 200, 'Reports fetched successfully', {
       reports,
       pagination: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         total,
-        pages: Math.ceil(total / limit)
+        pages: Math.max(1, Math.ceil(total / limitNum))
       }
     })
   } catch (error) {
@@ -3287,7 +3291,9 @@ function generateCSV(logs) {
 router.get('/moderators', checkPermission('canManageModerators'), async (req, res) => {
   try {
     const { page = 1, limit = 20, search } = req.query
-    const skip = (page - 1) * limit
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 200)
+    const skip = (pageNum - 1) * limitNum
     
     // Build query
     const query = {
@@ -3308,7 +3314,7 @@ router.get('/moderators', checkPermission('canManageModerators'), async (req, re
       SuperAdmin.find(query)
         .sort({ createdAt: -1 })
         .skip(skip)
-        .limit(parseInt(limit))
+        .limit(limitNum)
         .select('email role isActive profile lastLogin permissions createdAt'),
       SuperAdmin.countDocuments(query)
     ])
@@ -3316,9 +3322,9 @@ router.get('/moderators', checkPermission('canManageModerators'), async (req, re
     return sendSuccess(res, 200, 'Moderators fetched successfully', {
       moderators,
       total,
-      page: parseInt(page),
-      limit: parseInt(limit),
-      totalPages: Math.ceil(total / limit)
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum))
     })
   } catch (error) {
     logger.error('Get moderators error:', error)
@@ -3581,7 +3587,9 @@ router.get('/security-logs', async (req, res) => {
 router.get('/logs', async (req, res) => {
   try {
     const { page = 1, limit = 20, search, level, type } = req.query
-    const skip = (page - 1) * limit
+    const pageNum = Math.max(1, parseInt(page, 10) || 1)
+    const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 200)
+    const skip = (pageNum - 1) * limitNum
     
     const SuperAdmin = require('../models/SuperAdmin')
 
@@ -3656,7 +3664,7 @@ router.get('/logs', async (req, res) => {
     }
     
     const total = filtered.length
-    const paginatedLogs = filtered.slice(skip, skip + parseInt(limit))
+    const paginatedLogs = filtered.slice(skip, skip + limitNum)
     
     // Enrich with user information if available
     const enrichedLogs = await Promise.all(paginatedLogs.map(async (log, index) => {
@@ -3686,9 +3694,9 @@ router.get('/logs', async (req, res) => {
     return sendSuccess(res, 200, 'Logs fetched successfully', {
       logs: enrichedLogs,
       total,
-      page: parseInt(page),
-      limit: parseInt(limit),
-      totalPages: Math.ceil(total / limit)
+      page: pageNum,
+      limit: limitNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum))
     })
   } catch (error) {
     logger.error('Logs fetch error:', error)

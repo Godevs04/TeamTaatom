@@ -7,9 +7,9 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: '#F9FAFB',
-        sidebar: '#0F172A',
-        accent: '#2563EB',
+        background: '#eef2f0',
+        sidebar: '#10201c',
+        accent: '#1b5e54',
         primary: {
           50: '#eff6ff',
           100: '#dbeafe',
@@ -24,7 +24,7 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'Poppins', 'system-ui', 'sans-serif'],
+        sans: ['Avenir Next', 'Gill Sans', 'Segoe UI', 'system-ui', 'sans-serif'],
       },
     },
   },
